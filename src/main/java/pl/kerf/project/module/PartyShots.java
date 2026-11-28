@@ -106,6 +106,7 @@ public final class PartyShots {
 				this.uploadState = "";
 			} catch (IOException | InterruptedException | RuntimeException e) {
 				this.uploadState = Lang.t("Nie udało się wysłać screena: ") + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
+				pl.kerf.project.ModLog.log("shots", "upload failed: " + e);
 			} finally {
 				this.uploading = false;
 			}
@@ -140,6 +141,7 @@ public final class PartyShots {
 				this.ready.put(file, NativeImage.read(new ByteArrayInputStream(bytes)));
 			} catch (IOException | InterruptedException | RuntimeException e) {
 				this.failed.put(file, true);
+				pl.kerf.project.ModLog.log("shots", "download " + file + " failed: " + e);
 			}
 		});
 	}

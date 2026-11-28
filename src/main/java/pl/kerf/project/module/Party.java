@@ -64,6 +64,7 @@ public final class Party extends Module {
 	private static final double POSITION_MIN_MOVE_SQ = 5.0 * 5.0;
 
 	public final Setting.Str whisper = this.add(new Setting.Str("whisper_command", "Komenda wiadomości prywatnej", "msg"));
+	public final Setting.Num sendGap = this.add(new Setting.Num("send_gap", "Odstęp między wiadomościami party", 1.0, 0.3, 3.0, 0.1, " s"));
 	public final Setting.Num positionInterval = this.add(new Setting.Num("position_interval", "Odświeżaj moją pozycję w party co", 10.0, 5.0, 60.0, 5.0, " s"));
 	/** Zapisuje w logu gry surowe wiadomości party (do szukania błędów na konkretnym serwerze). */
 	public final Setting.Bool memberHeads = this.add(new Setting.Bool("member_heads", "Głowy członków na ekranie", true));
@@ -156,6 +157,10 @@ public final class Party extends Module {
 	/** Zaproszenia, które przyjęliśmy: od tych osób przyjmiemy pierwszy opis party. */
 	private final Set<String> pendingJoin = new LinkedHashSet<>();
 	private final Deque<String> outbox = new ArrayDeque<>();
+	private long lastSendAt;
+	/** Przyjęte zaproszenie, na które nie przyszedł jeszcze opis party: kiedy wysłaliśmy "acc" i ile razy. */
+	private long acceptSentAt;
+	private int acceptTries;
 	private int sendCooldown;
 	private long lastPositionSent;
 	private Position lastPositionSentAt;
@@ -371,6 +376,7 @@ public final class Party extends Module {
 
 		this.invitedByMe.add(target);
 		this.pendingAck.put(target, System.currentTimeMillis());
+		pl.kerf.project.ModLog.log("party", "invite " + target);
 		// Tekst po numerze wersji czytają tylko ludzie bez moda (mod go ignoruje): zaproszenie to jedyna wiadomość, która może trafić do kogoś bez moda.
 		this.to(target, "inv " + PROTOCOL + " " + MOD_VERSION + " AIO PvP mod: party invite (install the AIO PvP mod to accept)");
 		this.say(Lang.t("Wysłano zaproszenie do party: ") + target);
@@ -397,6 +403,9 @@ public final class Party extends Module {
 		this.invites.remove(inviter);
 		this.pendingJoin.add(inviter);
 		this.to(inviter, "acc");
+		this.acceptSentAt = System.currentTimeMillis();
+		this.acceptTries = 1;
+		pl.kerf.project.ModLog.log("party", "accept invite from " + inviter);
 		this.version++;
 		return true;
 	}
@@ -732,6 +741,11 @@ public final class Party extends Module {
 
 		int at = text.indexOf(TOKEN);
 		if (at < 0) {
+			// Komunikat serwera zaraz po naszej wiadomości (np. antyspam, "gracz nie jest online"): tylko systemowe, bez czatu graczy.
+			if (sender == null && System.currentTimeMillis() - this.lastSendAt < 2500L) {
+				pl.kerf.project.ModLog.log("server", text);
+			}
+
 			return false;
 		}
 
@@ -776,6 +790,7 @@ public final class Party extends Module {
 			}
 		}
 
+		pl.kerf.project.ModLog.log("recv", "from=" + from + " sender=" + sender + " origin=" + origin + " raw=" + text);
 		if (this.debug.on()) {
 			pl.kerf.project.AioPvp.LOGGER.info("[party] raw='{}' sender='{}' resolved='{}' origin='{}'", text, sender, from, origin);
 		}
@@ -856,7 +871,15 @@ public final class Party extends Module {
 				this.version++;
 			}
 			case "acc" -> {
-				if (this.invitedByMe.remove(from)) {
+				if (fromRole != null && this.isLeader(client)) {
+					// Powtórzone "acc" (poprzedni opis party nie doszedł): wysyłamy go jeszcze raz.
+					pl.kerf.project.ModLog.log("party", "repeated acc from " + from + ", resending state");
+					this.to(from, this.stateText());
+					break;
+				}
+
+				final String accFrom = from;
+				if (this.invitedByMe.removeIf(name -> name.equalsIgnoreCase(accFrom)) || this.accIgnored(accFrom)) {
 					if (!this.inParty()) {
 						// Pierwsza osoba, która przyjęła zaproszenie, zakłada party: zapraszający zostaje leaderem.
 						this.roles.put(me, Role.LEADER);
@@ -1015,6 +1038,7 @@ public final class Party extends Module {
 
 	/** Serwer odrzucił komendę wiadomości prywatnej: próbujemy następnej z listy i wysyłamy ostatnią wiadomość jeszcze raz. */
 	private void commandFailed() {
+		pl.kerf.project.ModLog.log("party", "server rejected /" + this.lastSentCommand + ", trying the next private message command");
 		if (this.lastSentLine == null) {
 			return;
 		}
@@ -1069,9 +1093,10 @@ public final class Party extends Module {
 	/** Opis party od leadera (albo pierwszy opis od osoby, której zaproszenie przyjęliśmy). */
 	private void applyState(Minecraft client, String from, String[] p) {
 		boolean fromLeader = from.equals(this.leader());
-		boolean firstState = this.roles.isEmpty() && (this.pendingJoin.contains(from)
+		boolean firstState = this.roles.isEmpty() && (this.pendingJoin.stream().anyMatch(name -> name.equalsIgnoreCase(from))
 			|| this.rejoinNames.stream().anyMatch(name -> name.equalsIgnoreCase(from)) && System.currentTimeMillis() - this.rejoinAt < REJOIN_MS);
 		if ((!fromLeader && !firstState) || p.length < 3) {
+			pl.kerf.project.ModLog.log("party", "state from " + from + " ignored (leader=" + this.leader() + ", pendingJoin=" + this.pendingJoin + ")");
 			return;
 		}
 
@@ -1381,6 +1406,7 @@ public final class Party extends Module {
 		this.presence(client);
 		this.rejoin(client);
 		this.hello(client);
+		this.retryAccept();
 		this.shots.tick(client);
 		if (this.voteSoundTicks > 0 && --this.voteSoundTicks == 0) {
 			this.playVoteSound(client, 1.35F);
@@ -1414,7 +1440,9 @@ public final class Party extends Module {
 			this.lastSentLine = line;
 			this.lastSentCommand = command;
 			client.player.connection.sendCommand(command + " " + line);
-			this.sendCooldown = SEND_GAP_TICKS;
+			this.lastSendAt = System.currentTimeMillis();
+			pl.kerf.project.ModLog.log("send", "/" + command + " " + line);
+			this.sendCooldown = Math.max(SEND_GAP_TICKS, (int) Math.round(this.sendGap.get() * 20.0));
 		}
 	}
 
@@ -1479,6 +1507,42 @@ public final class Party extends Module {
 				}
 			}
 		}
+	}
+
+	/** Loguje "acc" od kogoś, kogo nie zapraszaliśmy; zawsze false. */
+	private boolean accIgnored(String from) {
+		pl.kerf.project.ModLog.log("party", "acc from " + from + " ignored: not invited by me " + this.invitedByMe);
+		return false;
+	}
+
+	/**
+	 * Przyjęte zaproszenie bez odpowiedzi: serwery z antyspamem potrafią zgubić "acc", więc po 6 s wysyłamy je jeszcze raz
+	 * (najwyżej 3 razy), a potem mówimy, co się stało.
+	 */
+	private void retryAccept() {
+		if (this.pendingJoin.isEmpty() || this.inParty()) {
+			this.acceptTries = 0;
+			return;
+		}
+
+		if (this.acceptTries == 0 || System.currentTimeMillis() - this.acceptSentAt < 6000L) {
+			return;
+		}
+
+		String inviter = this.pendingJoin.iterator().next();
+		if (this.acceptTries >= 3) {
+			this.say(inviter + Lang.t(" nie potwierdził dołączenia. Serwer mógł zablokować wiadomość (antyspam). Szczegóły: logs/aio-pvp.log"));
+			pl.kerf.project.ModLog.log("party", "no state from " + inviter + " after 3 acc, giving up");
+			this.pendingJoin.clear();
+			this.acceptTries = 0;
+			this.version++;
+			return;
+		}
+
+		this.acceptTries++;
+		this.acceptSentAt = System.currentTimeMillis();
+		pl.kerf.project.ModLog.log("party", "no state from " + inviter + ", acc again (" + this.acceptTries + "/3)");
+		this.to(inviter, "acc");
 	}
 
 	/** Jak długo po ostatniej wiadomości członek spoza listy graczy liczy się jako "na innym serwerze sieci". */

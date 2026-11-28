@@ -110,6 +110,9 @@ public class PartyScreen extends Screen {
 		}
 
 		this.addRenderableWidget(FlatButton.builder(CommonComponents.GUI_DONE, button -> this.onClose()).dimensions(x0 + total - 60, Ui.PAD, 60, TAB_H).build());
+		int logsW = this.font.width(Lang.t("Logi")) + 16;
+		this.addRenderableWidget(FlatButton.builder(Component.literal(Lang.t("Logi")), button -> pl.kerf.project.ModLog.openFolder())
+			.dimensions(x0 + total - 64 - logsW, Ui.PAD, logsW, TAB_H).tooltip(tip("Otwiera folder z plikiem aio-pvp.log. Wyślij go, gdy coś w party nie działa.")).build());
 		switch (tab) {
 			case 1 -> this.initNotes();
 			case 2 -> this.initShots();

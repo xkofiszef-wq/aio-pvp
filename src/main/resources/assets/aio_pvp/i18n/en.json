@@ -636,5 +636,9 @@
   "Klik albo Esc zamyka": "Click or Esc closes",
   "(party)": "(party)",
   "Udostępniono party: ": "Shared with the party: ",
-  " udostępnił waypoint: ": " shared a waypoint: "
+  " udostępnił waypoint: ": " shared a waypoint: ",
+  "Logi": "Logs",
+  "Otwiera folder z plikiem aio-pvp.log. Wyślij go, gdy coś w party nie działa.": "Opens the folder with aio-pvp.log. Send it when something in the party does not work.",
+  " nie potwierdził dołączenia. Serwer mógł zablokować wiadomość (antyspam). Szczegóły: logs/aio-pvp.log": " did not confirm you joining. The server may have blocked the message (anti-spam). Details: logs/aio-pvp.log",
+  "Odstęp między wiadomościami party": "Gap between party messages"
 }
