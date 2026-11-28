@@ -81,6 +81,7 @@ public class HudEditorScreen extends Screen {
 		this.elements.add(new EditorElement.Actionbar());
 		this.elements.add(new EditorElement.Scoreboard());
 		this.elements.add(new EditorElement.Bossbar());
+		this.elements.add(new EditorElement.TabList());
 
 		String query = this.search == null ? "" : this.search.getValue();
 		this.search = new EditBox(this.font, 0, 0, 100, 12, Component.literal(Lang.t("Szukaj")));

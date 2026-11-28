@@ -4,51 +4,83 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import net.minecraft.client.Minecraft;
-//? if >=26.1.2 {
-/*import net.minecraft.client.input.MouseButtonEvent;
-*///?}
 import net.minecraft.client.gui.GuiGraphics;
-//? if >=26.1.2 {
-/*import net.minecraft.client.gui.components.PlayerFaceExtractor;
-import net.minecraft.client.gui.screens.Screen;
-*///?}
 import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.components.MultiLineEditBox;
+import net.minecraft.client.gui.components.MultilineTextField;
+import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.gui.components.Whence;
 //? if <26.1.2 {
 import net.minecraft.client.gui.components.PlayerFaceRenderer;
+//?} else {
+/*import net.minecraft.client.gui.components.PlayerFaceExtractor;
+*///?}
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
-//?}
 import net.minecraft.client.multiplayer.PlayerInfo;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.Style;
+import net.minecraft.util.FormattedCharSequence;
 import pl.kerf.project.Lang;
 import pl.kerf.project.gui.theme.Draw;
 import pl.kerf.project.gui.theme.FlatButton;
 import pl.kerf.project.gui.theme.Theme;
+import pl.kerf.project.mixin.MultiLineEditBoxAccessor;
 import pl.kerf.project.module.Modules;
 import pl.kerf.project.module.Party;
+import pl.kerf.project.module.PartyNotes;
+import pl.kerf.project.module.PartyShots;
 
 /**
- * Menu party. Po lewej członkowie: głowa ze skina, nick, koordynaty (jeśli wszyscy się zgodzili) i ranga; leader klika
- * głowę, żeby nadać albo zabrać rangę Inviter, i może wyrzucić gracza przyciskiem X. Po prawej ustawienia party:
- * zapraszanie, koordynaty (włączane głosowaniem), trwające głosowanie, zaproszenia dla ciebie i wyjście z party.
+ * Menu party w trzech zakładkach.
+ * Członkowie: lista z głowami, rangą i koordynatami (albo nazwą serwera, gdy ktoś jest w innym miejscu sieci), a po prawej
+ * zapraszanie, koordynaty, stałe party (oba przez głosowanie) i wyjście.
+ * Notatki: wspólne notatki party z formatowaniem i zadaniami do odhaczania; notatkę można przypiąć na ekran.
+ * Screeny: screeny wysłane przez party (hosting catbox.moe) z podglądem; swój wysyłasz przyciskiem na dole.
  */
 public class PartyScreen extends Screen {
 	private static final int ROW = 40;
 	private static final int HEAD = 28;
+	private static final int NOTE_ROW = 30;
+	private static final int SHOT_ROW = 22;
+	private static final int TAB_H = 18;
+	/** Ostatnio otwarta zakładka: 0 członkowie, 1 notatki, 2 screeny (zostaje po zamknięciu menu). */
+	private static int tab;
+	private static String selectedNote;
+	private static String selectedShot;
 	private final Screen parent;
 	private int seenVersion = -1;
 	private String inviteName = "";
 	private int scroll;
+	private int bodyScroll;
 	private int leftX;
 	private int leftW;
 	private int rightX;
 	private int rightW;
+	private int top;
 	private int listTop;
+	/** Edytor notatki: null = podgląd, "" = nowa notatka, inaczej id edytowanej. */
+	private String editingId;
+	private String draft = "";
+	private MultiLineEditBox editor;
+	private int toolbarY;
+	private int swatchX;
 
 	public PartyScreen(Screen parent) {
 		super(Component.literal(Lang.t("Party")));
 		this.parent = parent;
+	}
+
+	/** Menu otwarte od razu na danej zakładce (0 członkowie, 1 notatki, 2 screeny); newNote = od razu edytor nowej notatki. */
+	public PartyScreen(Screen parent, int openTab, boolean newNote) {
+		this(parent);
+		tab = openTab;
+		if (newNote && openTab == 1) {
+			this.editingId = "";
+			this.draft = "**Plan** 120 64 -300\n- [ ] ";
+		}
 	}
 
 	private Party party() {
@@ -58,17 +90,54 @@ public class PartyScreen extends Screen {
 	@Override
 	protected void init() {
 		this.seenVersion = this.party().version();
-		int total = Math.min(this.width - 12, 440);
+		int total = Math.min(this.width - 12, 460);
 		int x0 = (this.width - total) / 2;
-		this.leftW = total * 56 / 100;
+		this.top = Ui.PAD + TAB_H + 6;
+		this.leftW = total * (tab == 0 ? 56 : 46) / 100;
 		this.leftX = x0;
 		this.rightX = x0 + this.leftW + 6;
 		this.rightW = total - this.leftW - 6;
-		this.listTop = Ui.PAD + 24;
+		this.listTop = this.top + 20;
+		this.editor = null;
+		String[] names = {Lang.t("Członkowie"), Lang.t("Notatki"), Lang.t("Screeny")};
+		int tx = x0;
+		for (int i = 0; i < names.length; i++) {
+			int index = i;
+			int w = this.font.width(names[i]) + 20;
+			this.addRenderableWidget(FlatButton.builder(Component.literal(names[i]), button -> this.switchTab(index))
+				.dimensions(tx, Ui.PAD, w, TAB_H).style(tab == i ? FlatButton.Style.PRIMARY : FlatButton.Style.SECONDARY).build());
+			tx += w + 4;
+		}
+
+		this.addRenderableWidget(FlatButton.builder(CommonComponents.GUI_DONE, button -> this.onClose()).dimensions(x0 + total - 60, Ui.PAD, 60, TAB_H).build());
+		switch (tab) {
+			case 1 -> this.initNotes();
+			case 2 -> this.initShots();
+			default -> this.initMembers();
+		}
+	}
+
+	private void switchTab(int index) {
+		if (tab != index) {
+			tab = index;
+			this.scroll = 0;
+			this.bodyScroll = 0;
+			this.editingId = null;
+			this.rebuildWidgets();
+		}
+	}
+
+	private static Tooltip tip(String polish) {
+		return Tooltip.create(Component.literal(Lang.t(polish)));
+	}
+
+	// ---------- członkowie ----------
+
+	private void initMembers() {
 		Minecraft client = Minecraft.getInstance();
 		int inner = this.rightX + 8;
 		int content = this.rightW - 16;
-		int y = Ui.PAD + 24;
+		int y = this.top + 20;
 		if (this.party().canInvite(client)) {
 			EditBox field = new EditBox(this.font, inner, y, content, 18, Component.literal(Lang.t("Nick gracza")));
 			field.setMaxLength(16);
@@ -85,8 +154,8 @@ public class PartyScreen extends Screen {
 		}
 
 		y += 46;
-		// Koordynaty: leader włącza (głosowanie) albo wyłącza; reszta widzi tylko stan.
-		if (this.party().isLeader(client)) {
+		boolean leader = this.party().isLeader(client);
+		if (leader) {
 			String label = this.party().coordsEnabled() ? Lang.t("Wyłącz koordynaty") : Lang.t("Włącz koordynaty (głosowanie)");
 			FlatButton coords = FlatButton.builder(Component.literal(label), button -> {
 				this.party().setCoords(!this.party().coordsEnabled());
@@ -97,6 +166,17 @@ public class PartyScreen extends Screen {
 		}
 
 		y += 36;
+		if (leader) {
+			String label = this.party().permanent() ? Lang.t("Zrób party tymczasowe") : Lang.t("Zrób stałe party (głosowanie)");
+			FlatButton perm = FlatButton.builder(Component.literal(label), button -> {
+				this.party().setPermanent(!this.party().permanent());
+				this.rebuildWidgets();
+			}).dimensions(inner, y + 12, content, 18).tooltip(tip(PERM_INFO)).build();
+			perm.active = this.party().vote() == null && this.party().inParty();
+			this.addRenderableWidget(perm);
+		}
+
+		y += 34 + 9 * this.permLines().size() + 4;
 		Party.Vote vote = this.party().vote();
 		if (vote != null && !vote.proposer.equals(client.player.getName().getString()) && vote.myAnswer == null) {
 			int half = (content - 4) / 2;
@@ -122,58 +202,40 @@ public class PartyScreen extends Screen {
 			y += 20;
 		}
 
-		int by = this.height - Ui.PAD - 26;
-		int half = (content - 4) / 2;
 		FlatButton leave = FlatButton.builder(Component.literal(Lang.t("Opuść party")), button -> {
 			this.party().leave();
 			this.rebuildWidgets();
-		}).dimensions(inner, by, half, 20).build();
+		}).dimensions(inner, this.height - Ui.PAD - 26, content, 20).build();
 		leave.active = this.party().inParty();
 		this.addRenderableWidget(leave);
-		this.addRenderableWidget(FlatButton.builder(CommonComponents.GUI_DONE, button -> this.onClose()).dimensions(inner + half + 4, by, half, 20).build());
 	}
 
-	@Override
-	public void tick() {
-		if (this.party().version() != this.seenVersion) {
-			this.rebuildWidgets();
-		}
+	private static final String PERM_INFO = "Stałe party nie znika, gdy wszyscy wyjdą z gry: zostaje zapisane u każdego razem z notatkami i wraca samo, gdy znów spotkacie się na serwerze. Tymczasowe znika 30 minut po rozłączeniu.";
+
+	/** Opis stałego party w prawym panelu: tyle linii, ile zmieści się nad przyciskiem wyjścia (całość jest też w podpowiedzi przycisku). */
+	private List<FormattedCharSequence> permLines() {
+		List<FormattedCharSequence> lines = this.font.split(Component.literal(Lang.t(PERM_INFO)), this.rightW - 16);
+		int start = this.top + 20 + 46 + 36 + 34;
+		int room = Math.max(0, (this.height - Ui.PAD - 30 - start) / 9);
+		return lines.size() <= room ? lines : lines.subList(0, Math.max(0, room));
 	}
 
-	private int rows() {
+	private int memberRows() {
 		return Math.max(1, (this.height - Ui.PAD - 24 - this.listTop - 4) / ROW);
 	}
 
-	@Override
-	//? if <26.1.2 {
-	public void renderBackground(GuiGraphics context, int mouseX, int mouseY, float deltaTicks) {
-		super.renderBackground(context, mouseX, mouseY, deltaTicks);
-	//?} else {
-	/*public void extractBackground(GuiGraphics context, int mouseX, int mouseY, float deltaTicks) {
-		super.extractBackground(context, mouseX, mouseY, deltaTicks);
-	*///?}
-		int h = this.height - 2 * Ui.PAD;
-		Ui.panel(context, this.leftX, Ui.PAD, this.leftW, h);
-		Ui.panel(context, this.rightX, Ui.PAD, this.rightW, h);
-	}
-
-	@Override
-	//? if <26.1.2 {
-	public void render(GuiGraphics context, int mouseX, int mouseY, float deltaTicks) {
-	//?} else {
-	/*public void extractRenderState(GuiGraphics context, int mouseX, int mouseY, float deltaTicks) {
-	*///?}
-		Minecraft client = Minecraft.getInstance();
+	private void renderMembers(GuiGraphics context, Minecraft client, int mouseX, int mouseY) {
 		String me = client.player.getName().getString();
 		List<Map.Entry<String, Party.Role>> members = new ArrayList<>(this.party().roles().entrySet());
-		context.drawString(this.font, Lang.t("Party") + " (" + members.size() + ")", this.leftX + 8, Ui.PAD + 8, Theme.TEXT, false);
+		String kind = this.party().inParty() ? Lang.t(this.party().permanent() ? "stałe" : "tymczasowe") : "";
+		context.drawString(this.font, Lang.t("Party") + " (" + members.size() + ")" + (kind.isEmpty() ? "" : ", " + kind), this.leftX + 8, this.top + 8, Theme.TEXT, false);
 		if (members.isEmpty()) {
-			context.drawString(this.font, Lang.t("Nie jesteś w party. Zaproś kogoś po prawej."), this.leftX + 8, this.listTop + 4, 0xFFA0A4B0, false);
+			this.wrapped(context, Lang.t("Nie jesteś w party. Zaproś kogoś po prawej."), this.leftX + 8, this.listTop + 4, this.leftW - 16, Theme.TEXT_3);
 		}
 
-		this.scroll = Math.max(0, Math.min(this.scroll, Math.max(0, members.size() - this.rows())));
+		this.scroll = Math.max(0, Math.min(this.scroll, Math.max(0, members.size() - this.memberRows())));
 		boolean leader = this.party().isLeader(client);
-		for (int i = 0; i < this.rows() && i + this.scroll < members.size(); i++) {
+		for (int i = 0; i < this.memberRows() && i + this.scroll < members.size(); i++) {
 			Map.Entry<String, Party.Role> member = members.get(i + this.scroll);
 			String name = member.getKey();
 			Party.Role role = member.getValue();
@@ -181,7 +243,6 @@ public class PartyScreen extends Screen {
 			int ry = this.listTop + i * ROW;
 			int rw = this.leftW - 12;
 			Draw.roundExact(context, rx, ry, rw, ROW - 4, 4, Theme.SURFACE);
-			// Głowa ze skina (zielone pole z rysunku: nick, czerwone: głowa, niebieskie: koordynaty, fioletowe: ranga).
 			PlayerInfo entry = client.getConnection() == null ? null : client.getConnection().getPlayerInfo(name);
 			int hx = rx + 4;
 			int hy = ry + 4;
@@ -192,42 +253,50 @@ public class PartyScreen extends Screen {
 				/*PlayerFaceExtractor.extractRenderState(context, entry.getSkin(), hx, hy, HEAD);
 				*///?}
 			} else {
-				context.fill(hx, hy, hx + HEAD, hy + HEAD, 0xFF3A3E4A);
+				context.fill(hx, hy, hx + HEAD, hy + HEAD, Theme.SURFACE_3);
 				context.drawString(this.font, "?", hx + 11, hy + 10, Theme.TEXT, false);
 			}
 
-			boolean headHover = leader && role != Party.Role.LEADER && Ui.inside(mouseX, mouseY, hx, hy, HEAD, HEAD);
-			if (headHover) {
+			if (leader && role != Party.Role.LEADER && Ui.inside(mouseX, mouseY, hx, hy, HEAD, HEAD)) {
 				//? if <26.1.2 {
-				context.renderOutline(hx - 1, hy - 1, HEAD + 2, HEAD + 2, 0xFFFFFFFF);
+				context.renderOutline(hx - 1, hy - 1, HEAD + 2, HEAD + 2, Theme.TEXT);
 				//?} else {
-				/*context.outline(hx - 1, hy - 1, HEAD + 2, HEAD + 2, 0xFFFFFFFF);
+				/*context.outline(hx - 1, hy - 1, HEAD + 2, HEAD + 2, Theme.TEXT);
 				*///?}
 			}
 
 			int tx = hx + HEAD + 8;
-			boolean online = this.party().isOnline(name);
-			context.drawString(this.font, Ui.ellipsis(this.font, name, rw - HEAD - 40), tx, ry + 5, online ? Theme.TEXT : 0xFF808490, false);
-			context.drawString(this.font, online ? this.coordsText(client, name, me) : Lang.t("Offline (poza serwerem)"), tx, ry + 15, online ? 0xFF7FB0FF : 0xFFE06060, false);
+			boolean online = this.party().isOnline(name) || name.equals(me);
+			context.drawString(this.font, Ui.ellipsis(this.font, name, rw - HEAD - 40), tx, ry + 5, online ? Theme.TEXT : Theme.TEXT_3, false);
+			String where;
+			int whereColor;
+			if (!online) {
+				where = Lang.t("Offline (poza serwerem)");
+				whereColor = Theme.DANGER;
+			} else if (this.party().isElsewhere(name)) {
+				String server = this.party().serverOf(name);
+				where = server.isEmpty() ? Lang.t("Inny serwer w sieci") : Lang.t("Serwer: ") + server;
+				whereColor = Theme.WARNING;
+			} else {
+				where = this.coordsText(client, name, me);
+				whereColor = NoteFormat.COORDS;
+			}
+
+			context.drawString(this.font, Ui.ellipsis(this.font, where, rw - HEAD - 16), tx, ry + 15, whereColor, false);
 			context.drawString(this.font, role.label, tx, ry + 25, role.color, false);
 			if (leader && !name.equals(me)) {
 				int kx = rx + rw - 18;
 				boolean hover = Ui.inside(mouseX, mouseY, kx, ry + 4, 14, 14);
 				context.fill(kx, ry + 4, kx + 14, ry + 18, hover ? Theme.DANGER : Theme.SURFACE_HOVER);
-				context.drawString(this.font, "X", kx + 4, ry + 7, Theme.TEXT, false);
+				Draw.icon(context, Draw.Icon.CLOSE, kx + 3, ry + 7, Theme.TEXT);
 			}
 		}
 
 		if (leader) {
-			context.drawString(this.font, Lang.t("Klik w głowę: ranga Inviter"), this.leftX + 8, this.height - Ui.PAD - 12, 0xFFA0A4B0, false);
+			context.drawString(this.font, Lang.t("Klik w głowę: ranga Inviter"), this.leftX + 8, this.height - Ui.PAD - 12, Theme.TEXT_3, false);
 		}
 
-		this.renderRight(context, client);
-		//? if <26.1.2 {
-		super.render(context, mouseX, mouseY, deltaTicks);
-		//?} else {
-		/*super.extractRenderState(context, mouseX, mouseY, deltaTicks);
-		*///?}
+		this.renderMembersRight(context, client);
 	}
 
 	private String coordsText(Minecraft client, String name, String me) {
@@ -243,25 +312,34 @@ public class PartyScreen extends Screen {
 		return position == null ? Lang.t("Brak danych") : String.format("%d, %d, %d", Math.round(position.x()), Math.round(position.y()), Math.round(position.z()));
 	}
 
-	private void renderRight(GuiGraphics context, Minecraft client) {
+	private void renderMembersRight(GuiGraphics context, Minecraft client) {
 		int inner = this.rightX + 8;
-		context.drawString(this.font, Lang.t("Ustawienia party"), inner, Ui.PAD + 8, Theme.TEXT, false);
-		int y = Ui.PAD + 24;
+		int content = this.rightW - 16;
+		context.drawString(this.font, Lang.t("Ustawienia party"), inner, this.top + 8, Theme.TEXT, false);
+		int y = this.top + 20;
 		if (!this.party().canInvite(client)) {
-			context.drawString(this.font, Ui.ellipsis(this.font, Lang.t("Zapraszać może leader i inviter."), this.rightW - 16), inner, y + 4, 0xFFA0A4B0, false);
+			context.drawString(this.font, Ui.ellipsis(this.font, Lang.t("Zapraszać może leader i inviter."), content), inner, y + 4, Theme.TEXT_3, false);
 		}
 
 		y += 46;
-		String state = Lang.t("Koordynaty członków: ") + Lang.t(this.party().coordsEnabled() ? "Wł." : "Wył.");
-		context.drawString(this.font, Ui.ellipsis(this.font, state, this.rightW - 16), inner, y + 2, Theme.TEXT, false);
+		String coords = Lang.t("Koordynaty członków: ") + Lang.t(this.party().coordsEnabled() ? "Wł." : "Wył.");
+		context.drawString(this.font, Ui.ellipsis(this.font, coords, content), inner, y + 2, Theme.TEXT, false);
 		y += 36;
+		String perm = Lang.t("Rodzaj party: ") + Lang.t(this.party().permanent() ? "stałe" : "tymczasowe");
+		context.drawString(this.font, Ui.ellipsis(this.font, perm, content), inner, y + 2, Theme.TEXT, false);
+		int ly = y + 34;
+		for (FormattedCharSequence line : this.permLines()) {
+			context.drawString(this.font, line, inner, ly, Theme.TEXT_3, false);
+			ly += 9;
+		}
+
+		y = ly + 4;
 		Party.Vote vote = this.party().vote();
 		if (vote != null) {
 			long seconds = Math.max(0, (vote.expires - System.currentTimeMillis()) / 1000L);
-			String text = vote.proposer.equals(client.player.getName().getString())
-				? Lang.t("Czekanie na głosy... ") + seconds + "s"
-				: vote.proposer + Lang.t(" chce włączyć koordynaty ") + seconds + "s";
-			context.drawString(this.font, Ui.ellipsis(this.font, text, this.rightW - 16), inner, y + 1, Theme.WARNING, false);
+			String what = Lang.t(vote.permanent() ? " chce zrobić stałe party " : " chce włączyć koordynaty ");
+			String text = vote.proposer.equals(client.player.getName().getString()) ? Lang.t("Czekanie na głosy... ") + seconds + "s" : vote.proposer + what + seconds + "s";
+			context.drawString(this.font, Ui.ellipsis(this.font, text, content), inner, y + 1, Theme.WARNING, false);
 			y += 34;
 		}
 
@@ -271,44 +349,620 @@ public class PartyScreen extends Screen {
 				break;
 			}
 
-			context.drawString(this.font, Ui.ellipsis(this.font, invite.getKey() + Lang.t(" zaprasza"), this.rightW - 90), inner, y + 4, Theme.TEXT, false);
+			context.drawString(this.font, Ui.ellipsis(this.font, invite.getKey() + Lang.t(" zaprasza"), content - 60), inner, y + 4, Theme.TEXT, false);
 			y += 20;
 		}
 	}
 
-	@Override
-	public boolean mouseClicked(MouseButtonEvent click, boolean doubled) {
+	private boolean clickMembers(MouseButtonEvent click) {
 		Minecraft client = Minecraft.getInstance();
-		if (this.party().isLeader(client)) {
-			List<Map.Entry<String, Party.Role>> members = new ArrayList<>(this.party().roles().entrySet());
-			String me = client.player.getName().getString();
-			for (int i = 0; i < this.rows() && i + this.scroll < members.size(); i++) {
-				String name = members.get(i + this.scroll).getKey();
-				int rx = this.leftX + 6;
-				int ry = this.listTop + i * ROW;
-				int rw = this.leftW - 12;
-				if (name.equals(me)) {
-					continue;
-				}
+		if (!this.party().isLeader(client)) {
+			return false;
+		}
 
-				if (Ui.inside(click.x(), click.y(), rx + rw - 18, ry + 4, 14, 14)) {
-					this.party().kick(name);
-					return true;
-				}
+		List<Map.Entry<String, Party.Role>> members = new ArrayList<>(this.party().roles().entrySet());
+		String me = client.player.getName().getString();
+		for (int i = 0; i < this.memberRows() && i + this.scroll < members.size(); i++) {
+			String name = members.get(i + this.scroll).getKey();
+			int rx = this.leftX + 6;
+			int ry = this.listTop + i * ROW;
+			int rw = this.leftW - 12;
+			if (name.equals(me)) {
+				continue;
+			}
 
-				if (Ui.inside(click.x(), click.y(), rx + 4, ry + 4, HEAD, HEAD)) {
-					this.party().toggleInviter(name);
-					return true;
-				}
+			if (Ui.inside(click.x(), click.y(), rx + rw - 18, ry + 4, 14, 14)) {
+				this.party().kick(name);
+				Ui.click();
+				return true;
+			}
+
+			if (Ui.inside(click.x(), click.y(), rx + 4, ry + 4, HEAD, HEAD)) {
+				this.party().toggleInviter(name);
+				Ui.click();
+				return true;
 			}
 		}
 
-		return super.mouseClicked(click, doubled);
+		return false;
+	}
+
+	// ---------- notatki ----------
+
+	private PartyNotes notes() {
+		return this.party().notes;
+	}
+
+	private PartyNotes.Note selected() {
+		PartyNotes.Note note = selectedNote == null ? null : this.notes().get(selectedNote);
+		if (note == null && !this.notes().all().isEmpty()) {
+			note = this.notes().all().getFirst();
+			selectedNote = note.id;
+		}
+
+		return note;
+	}
+
+	private void pin(PartyNotes.Note note) {
+		this.notes().togglePin(note);
+		// Przypięcie bez włączonego elementu HUD nic by nie pokazało, więc włączamy go przy pierwszym przypięciu.
+		if (this.notes().isPinned(note) && !Modules.NOTES.on()) {
+			Modules.NOTES.toggle();
+		}
+	}
+
+	private void initNotes() {
+		int inner = this.rightX + 8;
+		int content = this.rightW - 16;
+		int bottom = this.height - Ui.PAD - 26;
+		FlatButton create = FlatButton.builder(Component.literal(Lang.t("Nowa notatka")), button -> {
+			this.editingId = "";
+			this.draft = "";
+			this.rebuildWidgets();
+		}).dimensions(this.leftX + 8, bottom, this.leftW - 16, 20).style(FlatButton.Style.PRIMARY).build();
+		create.active = this.party().inParty() && this.editingId == null;
+		this.addRenderableWidget(create);
+		if (this.editingId != null) {
+			this.initEditor(inner, content, bottom);
+			return;
+		}
+
+		PartyNotes.Note note = this.selected();
+		if (note == null) {
+			return;
+		}
+
+		boolean canEdit = this.notes().canEdit(note);
+		int third = (content - 8) / 3;
+		this.addRenderableWidget(FlatButton.builder(Component.literal(Lang.t(this.notes().isPinned(note) ? "Odepnij" : "Przypnij")), button -> {
+			this.pin(note);
+			this.rebuildWidgets();
+		}).dimensions(inner, bottom, third, 20).tooltip(tip("Pokazuje notatkę na ekranie (element HUD Notes).")).build());
+		FlatButton edit = FlatButton.builder(Component.literal(Lang.t("Edytuj")), button -> {
+			this.editingId = note.id;
+			this.draft = note.text;
+			this.rebuildWidgets();
+		}).dimensions(inner + third + 4, bottom, third, 20).tooltip(tip(canEdit ? "Zmień treść notatki" : "Zmienić może autor notatki i leader")).build();
+		edit.active = canEdit;
+		this.addRenderableWidget(edit);
+		FlatButton delete = FlatButton.builder(Component.literal(Lang.t("Usuń")), button -> {
+			this.notes().delete(note);
+			selectedNote = null;
+			this.rebuildWidgets();
+		}).dimensions(inner + 2 * (third + 4), bottom, content - 2 * (third + 4), 20).tooltip(tip(canEdit ? "Usuwa notatkę u całego party" : "Usunąć może autor notatki i leader")).build();
+		delete.active = canEdit;
+		this.addRenderableWidget(delete);
+	}
+
+	private void initEditor(int inner, int content, int bottom) {
+		this.toolbarY = this.top + 20;
+		int ty = this.toolbarY;
+		this.addRenderableWidget(FlatButton.builder(Component.literal("B").withStyle(Style.EMPTY.withBold(true)), button -> this.wrap("**", "**"))
+			.dimensions(inner, ty, 18, 16).tooltip(tip("Pogrubienie zaznaczonego tekstu")).build());
+		this.addRenderableWidget(FlatButton.builder(Component.literal("U").withStyle(Style.EMPTY.withUnderlined(true)), button -> this.wrap("__", "__"))
+			.dimensions(inner + 20, ty, 18, 16).tooltip(tip("Podkreślenie zaznaczonego tekstu")).build());
+		int taskW = this.font.width(Lang.t("Zadanie")) + 12;
+		this.addRenderableWidget(FlatButton.builder(Component.literal(Lang.t("Zadanie")), button -> this.toggleTaskLine())
+			.dimensions(inner + 40, ty, taskW, 16).tooltip(tip("Linia z kratką do odhaczania")).build());
+		this.swatchX = inner + 40 + taskW + 6;
+		int editorTop = ty + 22;
+		this.editor = MultiLineEditBox.builder().setX(inner).setY(editorTop).setPlaceholder(Component.literal(Lang.t("Treść notatki. Linia od \"- [ ] \" to zadanie.")))
+			.build(this.font, content, Math.max(40, bottom - 16 - editorTop), Component.literal(Lang.t("Notatka")));
+		this.editor.setCharacterLimit(PartyNotes.MAX_CHARS);
+		this.editor.setValue(this.draft);
+		this.editor.setValueListener(text -> this.draft = text);
+		this.addRenderableWidget(this.editor);
+		this.setInitialFocus(this.editor);
+		int half = (content - 4) / 2;
+		this.addRenderableWidget(FlatButton.builder(Component.literal(Lang.t("Zapisz")), button -> this.saveNote())
+			.dimensions(inner, bottom, half, 20).style(FlatButton.Style.PRIMARY).build());
+		this.addRenderableWidget(FlatButton.builder(Component.literal(Lang.t("Anuluj")), button -> {
+			this.editingId = null;
+			this.rebuildWidgets();
+		}).dimensions(inner + half + 4, bottom, content - half - 4, 20).build());
+	}
+
+	private void saveNote() {
+		if (this.draft.isBlank()) {
+			return;
+		}
+
+		if (this.editingId.isEmpty()) {
+			PartyNotes.Note created = this.notes().create(this.draft);
+			if (created != null) {
+				selectedNote = created.id;
+			}
+		} else {
+			PartyNotes.Note note = this.notes().get(this.editingId);
+			if (note != null) {
+				this.notes().edit(note, this.draft);
+			}
+		}
+
+		this.editingId = null;
+		this.rebuildWidgets();
+	}
+
+	private MultilineTextField field() {
+		return ((MultiLineEditBoxAccessor) this.editor).aio$textField();
+	}
+
+	/** Otacza zaznaczenie znacznikami (bez zaznaczenia wstawia parę i stawia kursor w środku). */
+	private void wrap(String open, String close) {
+		if (this.editor == null) {
+			return;
+		}
+
+		MultilineTextField field = this.field();
+		String value = this.editor.getValue();
+		int a = field.cursor();
+		int b = field.hasSelection() ? ((pl.kerf.project.mixin.MultilineTextFieldAccessor) field).aio$selectCursor() : a;
+		int begin = Math.min(Math.min(a, b), value.length());
+		int end = Math.min(Math.max(a, b), value.length());
+		String next = value.substring(0, begin) + open + value.substring(begin, end) + close + value.substring(end);
+		if (next.length() > PartyNotes.MAX_CHARS) {
+			return;
+		}
+
+		this.editor.setValue(next);
+		field.seekCursor(Whence.ABSOLUTE, begin == end ? begin + open.length() : end + open.length() + close.length());
+		this.setFocused(this.editor);
+	}
+
+	/** Zamienia linię z kursorem w zadanie albo z powrotem w zwykły tekst. */
+	private void toggleTaskLine() {
+		if (this.editor == null) {
+			return;
+		}
+
+		MultilineTextField field = this.field();
+		String value = this.editor.getValue();
+		int cursor = Math.min(field.cursor(), value.length());
+		int start = cursor == 0 ? 0 : value.lastIndexOf('\n', cursor - 1) + 1;
+		String rest = value.substring(start);
+		String next;
+		int shift;
+		if (rest.startsWith(PartyNotes.TASK_OPEN) || rest.startsWith(PartyNotes.TASK_DONE)) {
+			next = value.substring(0, start) + rest.substring(PartyNotes.TASK_OPEN.length());
+			shift = -PartyNotes.TASK_OPEN.length();
+		} else {
+			next = value.substring(0, start) + PartyNotes.TASK_OPEN + rest;
+			shift = PartyNotes.TASK_OPEN.length();
+		}
+
+		if (next.length() > PartyNotes.MAX_CHARS) {
+			return;
+		}
+
+		this.editor.setValue(next);
+		field.seekCursor(Whence.ABSOLUTE, Math.max(start, cursor + shift));
+		this.setFocused(this.editor);
+	}
+
+	private int noteRows() {
+		return Math.max(1, (this.height - Ui.PAD - 30 - this.listTop) / NOTE_ROW);
+	}
+
+	private void renderNotes(GuiGraphics context, int mouseX, int mouseY) {
+		List<PartyNotes.Note> list = this.notes().all();
+		context.drawString(this.font, Lang.t("Notatki party") + " (" + list.size() + ")", this.leftX + 8, this.top + 8, Theme.TEXT, false);
+		if (!this.party().inParty() && list.isEmpty()) {
+			this.wrapped(context, Lang.t("Dołącz do party, żeby mieć wspólne notatki."), this.leftX + 8, this.listTop + 4, this.leftW - 16, Theme.TEXT_3);
+		} else if (list.isEmpty()) {
+			this.wrapped(context, Lang.t("Brak notatek. Dodaj pierwszą przyciskiem na dole."), this.leftX + 8, this.listTop + 4, this.leftW - 16, Theme.TEXT_3);
+		}
+
+		this.scroll = Math.max(0, Math.min(this.scroll, Math.max(0, list.size() - this.noteRows())));
+		PartyNotes.Note current = this.editingId == null ? this.selected() : null;
+		long now = System.currentTimeMillis();
+		for (int i = 0; i < this.noteRows() && i + this.scroll < list.size(); i++) {
+			PartyNotes.Note note = list.get(i + this.scroll);
+			int rx = this.leftX + 6;
+			int ry = this.listTop + i * NOTE_ROW;
+			int rw = this.leftW - 12;
+			boolean hover = Ui.inside(mouseX, mouseY, rx, ry, rw, NOTE_ROW - 2);
+			Draw.roundExact(context, rx, ry, rw, NOTE_ROW - 2, 4, note == current ? Theme.SURFACE_3 : hover ? Theme.SURFACE_2 : Theme.SURFACE);
+			String title = note.title().isEmpty() ? Lang.t("(pusta)") : note.title();
+			context.drawString(this.font, Ui.ellipsis(this.font, title, rw - 26), rx + 6, ry + 5, Theme.TEXT, false);
+			int[] tasks = note.tasks();
+			String author = Ui.ellipsis(this.font, note.author, rw / 2);
+			context.drawString(this.font, author, rx + 6, ry + 16, NoteFormat.NAME, false);
+			String meta = "  " + ago(now - note.updated) + (tasks[1] > 0 ? "  " + tasks[0] + "/" + tasks[1] : "");
+			context.drawString(this.font, Ui.ellipsis(this.font, meta, rw - 26 - this.font.width(author)), rx + 6 + this.font.width(author), ry + 16, Theme.TEXT_3, false);
+			boolean pinHover = Ui.inside(mouseX, mouseY, rx + rw - 20, ry, 20, NOTE_ROW - 2);
+			Draw.icon(context, Draw.Icon.PIN, rx + rw - 15, ry + 9, this.notes().isPinned(note) ? Theme.ACCENT : pinHover ? Theme.TEXT_2 : Theme.TEXT_4);
+		}
+
+		this.renderNoteRight(context, mouseX, mouseY, current);
+	}
+
+	private void renderNoteRight(GuiGraphics context, int mouseX, int mouseY, PartyNotes.Note note) {
+		int inner = this.rightX + 8;
+		int content = this.rightW - 16;
+		if (this.editingId != null) {
+			context.drawString(this.font, Lang.t(this.editingId.isEmpty() ? "Nowa notatka" : "Edycja notatki"), inner, this.top + 8, Theme.TEXT, false);
+			// Kolory: klik otacza zaznaczenie znacznikiem koloru.
+			for (int i = 0; i < NoteFormat.PALETTE.length; i++) {
+				int sx = this.swatchX + i * 14;
+				if (sx + 12 > inner + content) {
+					break;
+				}
+
+				boolean hover = Ui.inside(mouseX, mouseY, sx, this.toolbarY + 2, 12, 12);
+				context.fill(sx, this.toolbarY + 2, sx + 12, this.toolbarY + 14, hover ? Theme.TEXT : Theme.BORDER_STRONG);
+				context.fill(sx + 1, this.toolbarY + 3, sx + 11, this.toolbarY + 13, NoteFormat.PALETTE[i]);
+			}
+
+			return;
+		}
+
+		if (note == null) {
+			context.drawString(this.font, Lang.t("Notatka"), inner, this.top + 8, Theme.TEXT, false);
+			return;
+		}
+
+		context.drawString(this.font, Lang.t("od ") + note.author, inner, this.top + 8, NoteFormat.NAME, false);
+		String when = ago(System.currentTimeMillis() - note.updated);
+		context.drawString(this.font, when, inner + content - this.font.width(when), this.top + 8, Theme.TEXT_3, false);
+		int bodyTop = this.top + 22;
+		int bodyBottom = this.height - Ui.PAD - 32;
+		List<NoteFormat.Line> lines = NoteFormat.layout(this.font, note.text, this.party().roles().keySet(), content, Theme.TEXT);
+		int maxScroll = Math.max(0, lines.size() * 10 - (bodyBottom - bodyTop));
+		this.bodyScroll = Math.max(0, Math.min(this.bodyScroll, maxScroll));
+		context.enableScissor(inner, bodyTop, inner + content, bodyBottom);
+		try {
+			int y = bodyTop - this.bodyScroll;
+			for (NoteFormat.Line line : lines) {
+				int x = inner;
+				if (line.task()) {
+					if (line.first()) {
+						boolean hover = Ui.inside(mouseX, mouseY, x - 2, y - 1, 11, 11);
+						NoteFormat.checkbox(context, x, y + 1, line.done(), hover ? Theme.TEXT : Theme.TEXT_2, Theme.SUCCESS);
+					}
+
+					x += NoteFormat.TASK_INDENT;
+				}
+
+				context.drawString(this.font, line.text(), x, y, Theme.TEXT, false);
+				y += 10;
+			}
+		} finally {
+			context.disableScissor();
+		}
+	}
+
+	private boolean clickNotes(MouseButtonEvent click) {
+		List<PartyNotes.Note> list = this.notes().all();
+		for (int i = 0; i < this.noteRows() && i + this.scroll < list.size(); i++) {
+			PartyNotes.Note note = list.get(i + this.scroll);
+			int rx = this.leftX + 6;
+			int ry = this.listTop + i * NOTE_ROW;
+			int rw = this.leftW - 12;
+			if (Ui.inside(click.x(), click.y(), rx + rw - 20, ry, 20, NOTE_ROW - 2)) {
+				this.pin(note);
+				Ui.click();
+				if (this.editingId == null) {
+					this.rebuildWidgets();
+				}
+
+				return true;
+			}
+
+			if (Ui.inside(click.x(), click.y(), rx, ry, rw, NOTE_ROW - 2)) {
+				if (this.editingId != null) {
+					return true;
+				}
+
+				selectedNote = note.id;
+				this.bodyScroll = 0;
+				Ui.click();
+				this.rebuildWidgets();
+				return true;
+			}
+		}
+
+		int inner = this.rightX + 8;
+		int content = this.rightW - 16;
+		if (this.editingId != null) {
+			for (int i = 0; i < NoteFormat.PALETTE.length; i++) {
+				int sx = this.swatchX + i * 14;
+				if (sx + 12 <= inner + content && Ui.inside(click.x(), click.y(), sx, this.toolbarY + 2, 12, 12)) {
+					this.wrap(String.format("{#%06X}", NoteFormat.PALETTE[i] & 0xFFFFFF), "{/}");
+					Ui.click();
+					return true;
+				}
+			}
+
+			return false;
+		}
+
+		PartyNotes.Note note = this.selected();
+		int bodyTop = this.top + 22;
+		int bodyBottom = this.height - Ui.PAD - 32;
+		if (note == null || click.y() < bodyTop || click.y() >= bodyBottom) {
+			return false;
+		}
+
+		// Klik w kratkę zadania odhacza je u całego party.
+		int y = bodyTop - this.bodyScroll;
+		for (NoteFormat.Line line : NoteFormat.layout(this.font, note.text, this.party().roles().keySet(), content, Theme.TEXT)) {
+			if (line.task() && line.first() && Ui.inside(click.x(), click.y(), inner - 2, y - 1, 11, 11)) {
+				this.notes().toggleTask(note, line.source());
+				Ui.click();
+				return true;
+			}
+
+			y += 10;
+		}
+
+		return false;
+	}
+
+	// ---------- screeny ----------
+
+	private PartyShots shots() {
+		return this.party().shots;
+	}
+
+	private PartyShots.Shot selectedShot() {
+		for (PartyShots.Shot shot : this.shots().all()) {
+			if (shot.file().equals(selectedShot)) {
+				return shot;
+			}
+		}
+
+		if (!this.shots().all().isEmpty()) {
+			PartyShots.Shot first = this.shots().all().getFirst();
+			selectedShot = first.file();
+			return first;
+		}
+
+		return null;
+	}
+
+	private void initShots() {
+		int bottom = this.height - Ui.PAD - 26;
+		FlatButton send = FlatButton.builder(Component.literal(Lang.t("Wyślij screena")), button -> {
+			//? if <26.2 {
+			this.minecraft.setScreen(new ShotPickScreen(this));
+			//?} else {
+			/*this.minecraft.gui.setScreen(new ShotPickScreen(this));
+			*///?}
+		}).dimensions(this.leftX + 8, bottom, this.leftW - 16, 20).style(FlatButton.Style.PRIMARY).build();
+		send.active = this.party().inParty() && !this.shots().uploading();
+		this.addRenderableWidget(send);
+		PartyShots.Shot shot = this.selectedShot();
+		if (shot == null) {
+			return;
+		}
+
+		int inner = this.rightX + 8;
+		int content = this.rightW - 16;
+		int half = (content - 4) / 2;
+		FlatButton open = FlatButton.builder(Component.literal(Lang.t("Otwórz")), button -> this.openShot(shot))
+			.dimensions(inner, bottom, half, 20).style(FlatButton.Style.PRIMARY).build();
+		open.active = this.shots().status(shot.file()) == PartyShots.Status.READY;
+		this.addRenderableWidget(open);
+		this.addRenderableWidget(FlatButton.builder(Component.literal(Lang.t("Usuń z listy")), button -> {
+			this.shots().remove(shot);
+			selectedShot = null;
+			this.rebuildWidgets();
+		}).dimensions(inner + half + 4, bottom, content - half - 4, 20).tooltip(tip("Usuwa screena tylko z twojej listy")).build());
+	}
+
+	private void openShot(PartyShots.Shot shot) {
+		if (this.shots().status(shot.file()) == PartyShots.Status.READY) {
+			//? if <26.2 {
+			this.minecraft.setScreen(new ShotViewScreen(this, shot));
+			//?} else {
+			/*this.minecraft.gui.setScreen(new ShotViewScreen(this, shot));
+			*///?}
+		}
+	}
+
+	private int shotRows() {
+		return Math.max(1, (this.height - Ui.PAD - 44 - this.listTop) / SHOT_ROW);
+	}
+
+	private void renderShots(GuiGraphics context, int mouseX, int mouseY) {
+		List<PartyShots.Shot> list = this.shots().all();
+		context.drawString(this.font, Lang.t("Screeny party") + " (" + list.size() + ")", this.leftX + 8, this.top + 8, Theme.TEXT, false);
+		if (list.isEmpty()) {
+			this.wrapped(context, Lang.t(this.party().inParty() ? "Nikt jeszcze nie wysłał screena." : "Dołącz do party, żeby wysyłać screeny."), this.leftX + 8, this.listTop + 4, this.leftW - 16, Theme.TEXT_3);
+		}
+
+		this.scroll = Math.max(0, Math.min(this.scroll, Math.max(0, list.size() - this.shotRows())));
+		PartyShots.Shot current = this.selectedShot();
+		long now = System.currentTimeMillis();
+		for (int i = 0; i < this.shotRows() && i + this.scroll < list.size(); i++) {
+			PartyShots.Shot shot = list.get(i + this.scroll);
+			int rx = this.leftX + 6;
+			int ry = this.listTop + i * SHOT_ROW;
+			int rw = this.leftW - 12;
+			boolean hover = Ui.inside(mouseX, mouseY, rx, ry, rw, SHOT_ROW - 2);
+			Draw.roundExact(context, rx, ry, rw, SHOT_ROW - 2, 4, shot == current ? Theme.SURFACE_3 : hover ? Theme.SURFACE_2 : Theme.SURFACE);
+			Draw.icon(context, Draw.Icon.IMAGE, rx + 6, ry + 6, Theme.TEXT_3);
+			context.drawString(this.font, Ui.ellipsis(this.font, shot.from(), rw - 70), rx + 20, ry + 6, NoteFormat.NAME, false);
+			String when = ago(now - shot.time());
+			context.drawString(this.font, when, rx + rw - 6 - this.font.width(when), ry + 6, Theme.TEXT_3, false);
+		}
+
+		String state = this.shots().uploadState();
+		if (!state.isEmpty()) {
+			this.wrapped(context, state, this.leftX + 8, this.height - Ui.PAD - 48, this.leftW - 16, this.shots().uploading() ? Theme.TEXT_2 : Theme.DANGER);
+		}
+
+		this.renderShotRight(context, current);
+	}
+
+	private void renderShotRight(GuiGraphics context, PartyShots.Shot shot) {
+		int inner = this.rightX + 8;
+		int content = this.rightW - 16;
+		if (shot == null) {
+			context.drawString(this.font, Lang.t("Podgląd"), inner, this.top + 8, Theme.TEXT, false);
+			return;
+		}
+
+		context.drawString(this.font, Lang.t("od ") + shot.from(), inner, this.top + 8, NoteFormat.NAME, false);
+		int boxTop = this.top + 22;
+		int boxH = this.height - Ui.PAD - 32 - boxTop;
+		PartyShots.Status status = this.shots().status(shot.file());
+		if (status == PartyShots.Status.NONE) {
+			this.shots().load(shot.file());
+		}
+
+		Ui.inset(context, inner, boxTop, content, boxH);
+		PartyShots.Image image = this.shots().image(shot.file());
+		if (status == PartyShots.Status.READY && image != null) {
+			float scale = Math.min((float) (content - 4) / image.width(), (float) (boxH - 4) / image.height());
+			int w = Math.round(image.width() * scale);
+			int h = Math.round(image.height() * scale);
+			context.pose().pushMatrix();
+			context.pose().translate(inner + (content - w) / 2.0F, boxTop + (boxH - h) / 2.0F);
+			context.pose().scale(scale, scale);
+			context.blit(RenderPipelines.GUI_TEXTURED, image.texture(), 0, 0, 0.0F, 0.0F, image.width(), image.height(), image.width(), image.height());
+			context.pose().popMatrix();
+		} else {
+			String text = Lang.t(status == PartyShots.Status.FAILED ? "Nie udało się pobrać screena." : "Pobieranie...");
+			context.drawString(this.font, text, inner + (content - this.font.width(text)) / 2, boxTop + boxH / 2 - 4, status == PartyShots.Status.FAILED ? Theme.DANGER : Theme.TEXT_3, false);
+		}
+	}
+
+	private boolean clickShots(MouseButtonEvent click) {
+		List<PartyShots.Shot> list = this.shots().all();
+		for (int i = 0; i < this.shotRows() && i + this.scroll < list.size(); i++) {
+			if (Ui.inside(click.x(), click.y(), this.leftX + 6, this.listTop + i * SHOT_ROW, this.leftW - 12, SHOT_ROW - 2)) {
+				PartyShots.Shot shot = list.get(i + this.scroll);
+				selectedShot = shot.file();
+				if (this.shots().status(shot.file()) == PartyShots.Status.FAILED) {
+					this.shots().load(shot.file());
+				}
+
+				Ui.click();
+				this.rebuildWidgets();
+				return true;
+			}
+		}
+
+		PartyShots.Shot shot = this.selectedShot();
+		int boxTop = this.top + 22;
+		if (shot != null && Ui.inside(click.x(), click.y(), this.rightX + 8, boxTop, this.rightW - 16, this.height - Ui.PAD - 32 - boxTop)) {
+			this.openShot(shot);
+			return true;
+		}
+
+		return false;
+	}
+
+	// ---------- wspólne ----------
+
+	/** "teraz", "5 min", "3 h", "2 d". */
+	static String ago(long ms) {
+		long minutes = ms / 60_000L;
+		if (minutes < 1) {
+			return Lang.t("teraz");
+		}
+
+		if (minutes < 60) {
+			return minutes + " min";
+		}
+
+		return minutes < 60 * 24 ? minutes / 60 + " h" : minutes / (60 * 24) + " d";
+	}
+
+	private void wrapped(GuiGraphics context, String text, int x, int y, int width, int color) {
+		for (FormattedCharSequence line : this.font.split(Component.literal(text), width)) {
+			context.drawString(this.font, line, x, y, color, false);
+			y += 9;
+		}
+	}
+
+	@Override
+	public void tick() {
+		// Przy edycji notatki okno się nie przebudowuje (zgubiłby się kursor); zmiany z party pokażą się po zapisaniu.
+		if (this.party().version() != this.seenVersion && this.editingId == null) {
+			this.rebuildWidgets();
+		}
+	}
+
+	@Override
+	//? if <26.1.2 {
+	public void renderBackground(GuiGraphics context, int mouseX, int mouseY, float deltaTicks) {
+		super.renderBackground(context, mouseX, mouseY, deltaTicks);
+	//?} else {
+	/*public void extractBackground(GuiGraphics context, int mouseX, int mouseY, float deltaTicks) {
+		super.extractBackground(context, mouseX, mouseY, deltaTicks);
+	*///?}
+		int h = this.height - this.top - Ui.PAD;
+		Ui.panel(context, this.leftX, this.top, this.leftW, h);
+		Ui.panel(context, this.rightX, this.top, this.rightW, h);
+	}
+
+	@Override
+	//? if <26.1.2 {
+	public void render(GuiGraphics context, int mouseX, int mouseY, float deltaTicks) {
+	//?} else {
+	/*public void extractRenderState(GuiGraphics context, int mouseX, int mouseY, float deltaTicks) {
+	*///?}
+		Minecraft client = Minecraft.getInstance();
+		switch (tab) {
+			case 1 -> this.renderNotes(context, mouseX, mouseY);
+			case 2 -> this.renderShots(context, mouseX, mouseY);
+			default -> this.renderMembers(context, client, mouseX, mouseY);
+		}
+
+		//? if <26.1.2 {
+		super.render(context, mouseX, mouseY, deltaTicks);
+		//?} else {
+		/*super.extractRenderState(context, mouseX, mouseY, deltaTicks);
+		*///?}
+	}
+
+	@Override
+	public boolean mouseClicked(MouseButtonEvent click, boolean doubled) {
+		if (super.mouseClicked(click, doubled)) {
+			return true;
+		}
+
+		return switch (tab) {
+			case 1 -> this.clickNotes(click);
+			case 2 -> this.clickShots(click);
+			default -> this.clickMembers(click);
+		};
 	}
 
 	@Override
 	public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
-		this.scroll -= (int) Math.signum(verticalAmount);
+		if (this.editor != null && this.editor.isMouseOver(mouseX, mouseY)) {
+			return super.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount);
+		}
+
+		if (tab == 1 && mouseX >= this.rightX) {
+			this.bodyScroll -= (int) Math.signum(verticalAmount) * 10;
+		} else {
+			this.scroll -= (int) Math.signum(verticalAmount);
+		}
+
 		return true;
 	}
 

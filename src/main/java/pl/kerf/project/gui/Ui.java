@@ -43,6 +43,12 @@ public final class Ui {
 		}
 	}
 
+	/** Dźwięk kliknięcia jak w przyciskach moda (dla rysowanych ręcznie przycisków ikon). */
+	public static void click() {
+		net.minecraft.client.Minecraft.getInstance().getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(
+			net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK.value(), 1.2F, 0.35F));
+	}
+
 	public static String ellipsis(Font font, String text, int width) {
 		return Draw.fit(font, text, width);
 	}

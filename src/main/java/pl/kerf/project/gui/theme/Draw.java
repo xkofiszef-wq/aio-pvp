@@ -257,9 +257,35 @@ public final class Draw {
 		"####.####", "#..#.#..#", "####.####", ".........", "#########", "#.......#", "#########", ".........", "........."
 	};
 
+	private static final String[] ICON_EYE = {
+		".........", ".........", "..#####..", ".#..#..#.", "#..###..#", ".#..#..#.", "..#####..", ".........", "........."
+	};
+	private static final String[] ICON_EYE_OFF = {
+		"........#", ".......#.", "..####...", ".#..##.#.", "#..###..#", ".#.##..#.", "..#####..", ".#.......", "#........"
+	};
+	private static final String[] ICON_SHARE = {
+		"....#....", "...###...", "..#.#.#..", "....#....", "....#....", "#...#...#", "#.......#", "#.......#", "#########"
+	};
+	private static final String[] ICON_PIN = {
+		"..#####..", "..#...#..", "..#...#..", "..#...#..", ".#######.", "....#....", "....#....", "....#....", "....#...."
+	};
+	private static final String[] ICON_CHECK = {
+		".........", "........#", ".......##", "......##.", "#....##..", "##..##...", ".####....", "..##.....", "........."
+	};
+	private static final String[] ICON_IMAGE = {
+		"#########", "#.......#", "#.##....#", "#.##....#", "#.....#.#", "#..#.###.", "#.######.", "#########", "........."
+	};
+	private static final String[] ICON_TRASH = {
+		"...###...", "#########", ".#.....#.", ".#.#.#.#.", ".#.#.#.#.", ".#.#.#.#.", ".#.#.#.#.", ".#.....#.", "..#####.."
+	};
+	private static final String[] ICON_PLUS = {
+		".........", "....#....", "....#....", "....#....", "#########", "....#....", "....#....", "....#....", "........."
+	};
+
 	public enum Icon {
 		ALL(ICON_ALL), HUD(ICON_HUD), COMBAT(ICON_COMBAT), VISUALS(ICON_VISUALS), ITEMS(ICON_ITEMS), MISC(ICON_MISC),
-		SEARCH(ICON_SEARCH), GEAR(ICON_GEAR), CLOSE(ICON_CLOSE), BACK(ICON_BACK), LAYOUT(ICON_LAYOUT);
+		SEARCH(ICON_SEARCH), GEAR(ICON_GEAR), CLOSE(ICON_CLOSE), BACK(ICON_BACK), LAYOUT(ICON_LAYOUT),
+		EYE(ICON_EYE), EYE_OFF(ICON_EYE_OFF), SHARE(ICON_SHARE), PIN(ICON_PIN), CHECK(ICON_CHECK), IMAGE(ICON_IMAGE), TRASH(ICON_TRASH), PLUS(ICON_PLUS);
 
 		final String[] mask;
 

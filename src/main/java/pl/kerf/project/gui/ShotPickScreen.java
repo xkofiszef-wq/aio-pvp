@@ -1,0 +1,261 @@
+package pl.kerf.project.gui;
+
+import com.mojang.blaze3d.platform.NativeImage;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.stream.Stream;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.FormattedCharSequence;
+import pl.kerf.project.Lang;
+import pl.kerf.project.gui.theme.Draw;
+import pl.kerf.project.gui.theme.FlatButton;
+import pl.kerf.project.gui.theme.Theme;
+import pl.kerf.project.module.Modules;
+
+/**
+ * Wybór screena do wysłania party: lista PNG z folderu screenshots (najnowsze na górze) z podglądem, albo dowolny plik z dysku
+ * przez systemowe okno wyboru (tam, gdzie gra ma bibliotekę tinyfd). Pod spodem stoi ostrzeżenie, że screen trafi na catbox.moe.
+ */
+public class ShotPickScreen extends Screen {
+	private static final int ROW = 14;
+	private static final Identifier PREVIEW = Identifier.fromNamespaceAndPath("aio_pvp", "party_shot_pick");
+	private final Screen parent;
+	private final List<Path> files = new ArrayList<>();
+	private int selected = -1;
+	private int previewW;
+	private int previewH;
+	private boolean previewReady;
+	private int scroll;
+	private int panelX;
+	private int panelW;
+	private int listW;
+	private int listTop;
+	private int listBottom;
+	private FlatButton send;
+
+	public ShotPickScreen(Screen parent) {
+		super(Component.literal(Lang.t("Wyślij screena")));
+		this.parent = parent;
+		Path dir = Minecraft.getInstance().gameDirectory.toPath().resolve("screenshots");
+		if (Files.isDirectory(dir)) {
+			try (Stream<Path> stream = Files.list(dir)) {
+				stream.filter(path -> path.getFileName().toString().toLowerCase(java.util.Locale.ROOT).endsWith(".png"))
+					.sorted(Comparator.comparingLong(ShotPickScreen::modified).reversed()).limit(300).forEach(this.files::add);
+			} catch (IOException ignored) {
+				// Brak dostępu do folderu: pusta lista, zostaje wybór z dysku.
+			}
+		}
+	}
+
+	private static long modified(Path path) {
+		try {
+			return Files.getLastModifiedTime(path).toMillis();
+		} catch (IOException e) {
+			return 0L;
+		}
+	}
+
+	/** Systemowe okno wyboru pliku (LWJGL tinyfd) albo null, gdy tej wersji gry go brakuje. */
+	private static java.lang.reflect.Method fileDialog() {
+		try {
+			Class<?> dialogs = Class.forName("org.lwjgl.util.tinyfd.TinyFileDialogs");
+			return dialogs.getMethod("tinyfd_openFileDialog", CharSequence.class, CharSequence.class, Class.forName("org.lwjgl.PointerBuffer"), CharSequence.class, boolean.class);
+		} catch (ReflectiveOperationException | LinkageError e) {
+			return null;
+		}
+	}
+
+	@Override
+	protected void init() {
+		this.panelW = Math.min(this.width - 12, 440);
+		this.panelX = (this.width - this.panelW) / 2;
+		this.listW = Math.min(170, this.panelW * 42 / 100);
+		this.listTop = Ui.PAD + 24;
+		this.listBottom = this.height - Ui.PAD - 60;
+		int by = this.height - Ui.PAD - 26;
+		int inner = this.panelX + 8;
+		int content = this.panelW - 16;
+		java.lang.reflect.Method dialog = fileDialog();
+		int third = (content - 8) / 3;
+		if (dialog != null) {
+			this.addRenderableWidget(FlatButton.builder(Component.literal(Lang.t("Plik z dysku...")), button -> this.pickFile(dialog))
+				.dimensions(inner, by, third, 20).build());
+		}
+
+		this.addRenderableWidget(FlatButton.builder(Component.literal(Lang.t("Anuluj")), button -> this.onClose())
+			.dimensions(inner + third + 4, by, third, 20).build());
+		this.send = FlatButton.builder(Component.literal(Lang.t("Wyślij")), button -> this.upload(this.files.get(this.selected)))
+			.dimensions(inner + 2 * (third + 4), by, content - 2 * (third + 4), 20).style(FlatButton.Style.PRIMARY).build();
+		this.send.active = this.selected >= 0;
+		this.addRenderableWidget(this.send);
+	}
+
+	private void pickFile(java.lang.reflect.Method dialog) {
+		String start = Minecraft.getInstance().gameDirectory.toPath().resolve("screenshots").toAbsolutePath() + java.io.File.separator;
+		// Okno systemu blokuje wątek, więc działa obok gry; wybór wraca do wątku gry.
+		CompletableFuture.runAsync(() -> {
+			try {
+				Object result = dialog.invoke(null, Lang.t("Wybierz screena"), start, null, null, false);
+				if (result instanceof String path && !path.isBlank()) {
+					Minecraft.getInstance().execute(() -> this.upload(Path.of(path)));
+				}
+			} catch (ReflectiveOperationException | RuntimeException ignored) {
+				// Okno się nie otworzyło: zostaje lista z folderu.
+			}
+		});
+	}
+
+	private void upload(Path path) {
+		Modules.PARTY.shots.upload(path);
+		this.onClose();
+	}
+
+	private void select(int index) {
+		this.selected = index;
+		this.previewReady = false;
+		try (InputStream in = Files.newInputStream(this.files.get(index))) {
+			NativeImage image = NativeImage.read(in);
+			this.previewW = image.getWidth();
+			this.previewH = image.getHeight();
+			Minecraft.getInstance().getTextureManager().register(PREVIEW, new DynamicTexture(() -> "AIO PvP screenshot preview", image));
+			this.previewReady = true;
+		} catch (IOException | RuntimeException e) {
+			this.previewReady = false;
+		}
+
+		this.send.active = true;
+	}
+
+	private int rows() {
+		return Math.max(1, (this.listBottom - this.listTop) / ROW);
+	}
+
+	@Override
+	//? if <26.1.2 {
+	public void renderBackground(GuiGraphics context, int mouseX, int mouseY, float deltaTicks) {
+		super.renderBackground(context, mouseX, mouseY, deltaTicks);
+	//?} else {
+	/*public void extractBackground(GuiGraphics context, int mouseX, int mouseY, float deltaTicks) {
+		super.extractBackground(context, mouseX, mouseY, deltaTicks);
+	*///?}
+		Ui.panel(context, this.panelX, Ui.PAD, this.panelW, this.height - 2 * Ui.PAD);
+	}
+
+	@Override
+	//? if <26.1.2 {
+	public void render(GuiGraphics context, int mouseX, int mouseY, float deltaTicks) {
+	//?} else {
+	/*public void extractRenderState(GuiGraphics context, int mouseX, int mouseY, float deltaTicks) {
+	*///?}
+		int inner = this.panelX + 8;
+		int content = this.panelW - 16;
+		context.drawString(this.font, this.title, inner, Ui.PAD + 8, Theme.TEXT, false);
+		if (this.files.isEmpty()) {
+			context.drawString(this.font, Ui.ellipsis(this.font, Lang.t("Brak screenów w folderze screenshots (F2 robi screena)."), content), inner, this.listTop + 4, Theme.TEXT_3, false);
+		}
+
+		this.scroll = Math.max(0, Math.min(this.scroll, Math.max(0, this.files.size() - this.rows())));
+		for (int i = 0; i < this.rows() && i + this.scroll < this.files.size(); i++) {
+			int index = i + this.scroll;
+			int ry = this.listTop + i * ROW;
+			boolean hover = Ui.inside(mouseX, mouseY, inner, ry, this.listW, ROW - 1);
+			if (index == this.selected || hover) {
+				context.fill(inner, ry, inner + this.listW, ry + ROW - 1, index == this.selected ? Theme.SURFACE_3 : Theme.SURFACE_2);
+			}
+
+			String name = this.files.get(index).getFileName().toString();
+			context.drawString(this.font, Ui.ellipsis(this.font, name.substring(0, name.length() - 4), this.listW - 8), inner + 4, ry + 3, index == this.selected ? Theme.TEXT : Theme.TEXT_2, false);
+		}
+
+		int px = inner + this.listW + 8;
+		int pw = inner + content - px;
+		int ph = this.listBottom - this.listTop;
+		if (!this.files.isEmpty()) {
+			Ui.inset(context, px, this.listTop, pw, ph);
+			if (this.previewReady) {
+				float scale = Math.min((float) (pw - 4) / this.previewW, (float) (ph - 4) / this.previewH);
+				int w = Math.round(this.previewW * scale);
+				int h = Math.round(this.previewH * scale);
+				context.pose().pushMatrix();
+				context.pose().translate(px + (pw - w) / 2.0F, this.listTop + (ph - h) / 2.0F);
+				context.pose().scale(scale, scale);
+				context.blit(RenderPipelines.GUI_TEXTURED, PREVIEW, 0, 0, 0.0F, 0.0F, this.previewW, this.previewH, this.previewW, this.previewH);
+				context.pose().popMatrix();
+			} else {
+				String hint = Lang.t(this.selected < 0 ? "Wybierz screena z listy" : "Nie da się wczytać podglądu");
+				Draw.icon(context, Draw.Icon.IMAGE, px + pw / 2 - 4, this.listTop + ph / 2 - 14, Theme.TEXT_4);
+				context.drawString(this.font, hint, px + (pw - this.font.width(hint)) / 2, this.listTop + ph / 2, Theme.TEXT_3, false);
+			}
+		}
+
+		int ny = this.listBottom + 6;
+		for (FormattedCharSequence line : this.font.split(Component.literal(Lang.t(
+			"Screen trafi na catbox.moe (darmowy hosting bez konta), a party dostanie tylko kod pliku. Każdy, kto zna link, może go zobaczyć.")), content)) {
+			context.drawString(this.font, line, inner, ny, Theme.TEXT_3, false);
+			ny += 9;
+		}
+
+		//? if <26.1.2 {
+		super.render(context, mouseX, mouseY, deltaTicks);
+		//?} else {
+		/*super.extractRenderState(context, mouseX, mouseY, deltaTicks);
+		*///?}
+	}
+
+	@Override
+	public boolean mouseClicked(MouseButtonEvent click, boolean doubled) {
+		if (super.mouseClicked(click, doubled)) {
+			return true;
+		}
+
+		int inner = this.panelX + 8;
+		for (int i = 0; i < this.rows() && i + this.scroll < this.files.size(); i++) {
+			if (Ui.inside(click.x(), click.y(), inner, this.listTop + i * ROW, this.listW, ROW - 1)) {
+				int index = i + this.scroll;
+				if (doubled && index == this.selected) {
+					this.upload(this.files.get(index));
+				} else {
+					this.select(index);
+					Ui.click();
+				}
+
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	@Override
+	public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
+		this.scroll -= (int) Math.signum(verticalAmount) * 3;
+		return true;
+	}
+
+	@Override
+	public void removed() {
+		Minecraft.getInstance().getTextureManager().release(PREVIEW);
+	}
+
+	@Override
+	public void onClose() {
+		//? if <26.2 {
+		this.minecraft.setScreen(this.parent);
+		//?} else {
+		/*this.minecraft.gui.setScreen(this.parent);
+		*///?}
+	}
+}

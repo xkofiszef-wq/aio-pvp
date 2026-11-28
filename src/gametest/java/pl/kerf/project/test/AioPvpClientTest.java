@@ -623,6 +623,91 @@ public class AioPvpClientTest implements FabricClientGameTest {
 			context.waitTicks(3);
 			context.takeScreenshot("06g4_waypoint_icon_editor");
 			context.setScreen(() -> null);
+			// Daleki waypoint: wiązka 300 bloków dalej musi być widoczna (wcześniej wypadała za dalekie cięcie kamery).
+			server.runCommand("execute at @p run tp @p ~300 ~ ~300 facing ~-300 ~ ~-300");
+			context.waitTicks(40);
+			context.takeScreenshot("06g5_waypoint_far");
+			server.runCommand("execute at @p run tp @p ~-300 ~ ~-300");
+			context.waitTicks(20);
+			// Party: Bob (symulowany) przyjmuje zaproszenie, udostępnia waypoint, przysyła notatkę w dwóch kawałkach
+			// i nazwę serwera z innego lobby. Wiadomości idą tą samą drogą co z czatu.
+			context.runOnClient(client -> {
+				var party = Modules.PARTY;
+				party.setEnabled(true);
+				party.invite("Bob");
+				party.receive(client, "[aio]ack 1 1.0.55 on ~Bob", "Bob");
+				party.receive(client, "Bob whispers to you: [aio]acc ~Bob", "Bob");
+				if (!party.inParty() || !party.isLeader(client)) {
+					throw new AssertionError("Party: Bob nie dolaczyl");
+				}
+
+				var baza = Modules.WAYPOINTS.here(client).get(0);
+				party.receive(client, "[aio]wp " + pl.kerf.project.module.Party.encode("Kopalnia Boba") + " " + (baza.x() + 4) + " " + baza.y() + " " + (baza.z() - 5)
+					+ " " + 0xFF55FF55 + " " + baza.dim() + " - ~Bob", "Bob");
+				if (Modules.WAYPOINTS.here(client).stream().noneMatch(p -> p.name().equals("Kopalnia Boba") && "Bob".equals(p.sharedBy()))) {
+					throw new AssertionError("Party: waypoint od Boba nie dotarl");
+				}
+
+				String data = pl.kerf.project.module.Party.encode("Bob\n**Plan** na baze 120 64 -300\n- [x] Zebrac zelazo\n- [ ] {#E5675F}Enchant{/} miecza\n- [ ] Kerfuss_ robi farme");
+				int half = data.length() / 2;
+				party.receive(client, "[aio]nt abc123 1000 0 2 " + data.substring(0, half) + " ~Bob", "Bob");
+				party.receive(client, "[aio]nt abc123 1000 1 2 " + data.substring(half) + " ~Bob", "Bob");
+				var note = party.notes.get("abc123");
+				if (note == null || !note.author.equals("Bob") || note.tasks()[0] != 1 || note.tasks()[1] != 3) {
+					throw new AssertionError("Party: notatka od Boba nie zlozyla sie z kawalkow");
+				}
+
+				// Bob nie może zmienić cudzej notatki (nie jest jej autorem ani leaderem).
+				var mine = party.notes.create("Moja notatka\n- [ ] test");
+				String fake = pl.kerf.project.module.Party.encode(client.player.getName().getString() + "\nPodmiana");
+				party.receive(client, "[aio]nt " + mine.id + " " + (mine.updated + 5) + " 0 1 " + fake + " ~Bob", "Bob");
+				if (!mine.text.startsWith("Moja notatka")) {
+					throw new AssertionError("Party: Bob podmienil cudza notatke");
+				}
+
+				String label = pl.kerf.project.module.Party.hypixelLabel("{\"server\":\"mini12C\",\"gametype\":\"BEDWARS\",\"mode\":\"BEDWARS_EIGHT_ONE\",\"map\":\"Lighthouse\"}");
+				if (!label.equals("Bedwars Eight One (mini12C)")) {
+					throw new AssertionError("Party: zla nazwa serwera z /locraw: " + label);
+				}
+
+				party.receive(client, "[aio]srv " + pl.kerf.project.module.Party.encode(label) + " ~Bob", "Bob");
+				if (!party.isElsewhere("Bob") || !party.serverOf("Bob").equals(label)) {
+					throw new AssertionError("Party: Bob powinien byc na innym serwerze sieci");
+				}
+
+				party.notes.togglePin(note);
+				Modules.NOTES.setEnabled(true);
+				var skarbiec = Modules.WAYPOINTS.here(client).stream().filter(p -> p.name().equals("Skarbiec")).findFirst().get();
+				Modules.WAYPOINTS.toggleHidden(skarbiec);
+			});
+			context.waitTicks(3);
+			context.takeScreenshot("06p0_notes_hud");
+			context.setScreen(() -> new pl.kerf.project.gui.WaypointScreen(null));
+			context.waitTicks(3);
+			context.takeScreenshot("06p1_waypoints_party_eye");
+			context.setScreen(() -> new pl.kerf.project.gui.PartyScreen(null, 0, false));
+			context.waitTicks(3);
+			context.takeScreenshot("06p2_party_members");
+			context.setScreen(() -> new pl.kerf.project.gui.PartyScreen(null, 1, false));
+			context.waitTicks(3);
+			context.takeScreenshot("06p3_party_notes");
+			context.setScreen(() -> new pl.kerf.project.gui.PartyScreen(null, 1, true));
+			context.waitTicks(3);
+			context.takeScreenshot("06p4_party_note_editor");
+			context.setScreen(() -> new pl.kerf.project.gui.PartyScreen(null, 2, false));
+			context.waitTicks(3);
+			context.takeScreenshot("06p5_party_shots");
+			context.setScreen(() -> new pl.kerf.project.gui.ShotPickScreen(null));
+			context.waitTicks(3);
+			context.takeScreenshot("06p6_shot_pick");
+			context.setScreen(() -> null);
+			context.runOnClient(client -> {
+				var skarbiec = Modules.WAYPOINTS.here(client).stream().filter(p -> p.name().equals("Skarbiec")).findFirst().get();
+				Modules.WAYPOINTS.toggleHidden(skarbiec);
+				Modules.WAYPOINTS.here(client).stream().filter(p -> p.fromParty()).toList().forEach(Modules.WAYPOINTS::delete);
+				Modules.PARTY.leave();
+				Modules.NOTES.setEnabled(false);
+			});
 			// Układy HUD: koordynaty pionowo, efekty mikstur poziomo.
 			context.runOnClient(client -> {
 				Modules.COORDINATES.layout.set(1);

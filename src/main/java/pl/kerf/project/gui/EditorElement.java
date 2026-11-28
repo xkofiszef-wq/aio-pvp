@@ -382,6 +382,53 @@ abstract class EditorElement {
 		}
 	}
 
+	/** Lista graczy pod Tab: przykład z kilkoma nickami w tym samym układzie (środek u góry, 10 px od krawędzi). */
+	static final class TabList extends Vanilla {
+		private static final String[] NAMES = {"Steve", "Alex", "Kerfuss_", "Notch", "Herobrine", "Jeb_"};
+
+		TabList() {
+			super("Tab", Modules.HUD_TWEAKER.tablist);
+		}
+
+		@Override
+		float anchorX() {
+			return screenW() / 2.0F;
+		}
+
+		@Override
+		float anchorY() {
+			return 0.0F;
+		}
+
+		private static int column(Font font) {
+			int w = 0;
+			for (String name : NAMES) {
+				w = Math.max(w, font.width(name));
+			}
+
+			return w + 13;
+		}
+
+		@Override
+		float[] local(Font font) {
+			int w = column(font) * 2 + 3;
+			return new float[] {-w / 2.0F, 10.0F, w, 3 * 9 + 2.0F};
+		}
+
+		@Override
+		void drawLocal(GuiGraphics context, Font font) {
+			int col = column(font);
+			int left = -(col * 2 + 3) / 2;
+			context.fill(left, 10, left + col * 2 + 3, 10 + 3 * 9 + 2, 0x80000000);
+			for (int i = 0; i < NAMES.length; i++) {
+				int x = left + 1 + i / 3 * (col + 1);
+				int y = 11 + i % 3 * 9;
+				context.fill(x, y, x + col, y + 8, 0x20FFFFFF);
+				context.drawString(font, NAMES[i], x + 10, y, 0xFFFFFFFF, true);
+			}
+		}
+	}
+
 	static final class Bossbar extends Vanilla {
 		private static final Identifier BACKGROUND = Identifier.withDefaultNamespace("boss_bar/pink_background");
 		private static final Identifier PROGRESS = Identifier.withDefaultNamespace("boss_bar/pink_progress");

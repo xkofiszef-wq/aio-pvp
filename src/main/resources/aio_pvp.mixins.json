@@ -42,6 +42,8 @@
         "PlayerArmMixin",
         "PlayerEntityRendererMixin",
         "GuiGraphicsAccessor",
+        "MultiLineEditBoxAccessor",
+        "MultilineTextFieldAccessor",
         "GuiHudCacheMixin",
         "HandsTickMixin",
         "LivingSwingMixin",

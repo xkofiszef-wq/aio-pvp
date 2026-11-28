@@ -97,7 +97,7 @@ public final class PartyVoteHud extends HudModule {
 	private String title(Minecraft client, boolean editing) {
 		Party.Vote vote = Modules.PARTY.pendingFor(client);
 		if (vote != null) {
-			return vote.proposer + Lang.t(" chce włączyć koordynaty w party");
+			return vote.proposer + Lang.t(vote.permanent() ? " chce zrobić stałe party" : " chce włączyć koordynaty w party");
 		}
 
 		if (editing) {

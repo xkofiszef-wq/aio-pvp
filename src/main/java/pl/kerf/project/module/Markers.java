@@ -264,9 +264,26 @@ public final class Markers extends Module {
 		double half = this.beaconWidth.f() / 2.0;
 		int argb = this.color.argb();
 		int fill = Math.min(argb >>> 24, 110) << 24 | argb & 0xFFFFFF;
+		//? if <26.2 {
+		Vec3 eye = client.gameRenderer.getMainCamera().position();
+		//?} else {
+		/*Vec3 eye = client.gameRenderer.mainCamera().position();
+		*///?}
 		for (Marker marker : this.markers) {
 			if (marker.dim.equals(dim)) {
-				AABB box = new AABB(marker.pos.x - half, marker.pos.y - 0.3, marker.pos.z - half, marker.pos.x + half, marker.pos.y + BEACON_HEIGHT, marker.pos.z + half);
+				// Daleki beacon wypadłby za dalekie cięcie kamery: przysuwamy go wzdłuż linii wzroku (na ekranie wygląda tak samo).
+				Vec3 bottom = marker.pos.add(0.0, -0.3, 0.0);
+				Vec3 top = marker.pos.add(0.0, BEACON_HEIGHT, 0.0);
+				double w = half;
+				double flat = Math.hypot(bottom.x - eye.x, bottom.z - eye.z);
+				if (flat > 96.0) {
+					double k = 96.0 / flat;
+					bottom = eye.add(bottom.subtract(eye).scale(k));
+					top = eye.add(top.subtract(eye).scale(k));
+					w *= k;
+				}
+
+				AABB box = new AABB(bottom.x - w, bottom.y, bottom.z - w, top.x + w, top.y, top.z + w);
 				Gizmos.cuboid(box, GizmoStyle.strokeAndFill(argb, 1.5F, fill)).setAlwaysOnTop();
 			}
 		}

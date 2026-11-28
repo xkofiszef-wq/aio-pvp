@@ -179,6 +179,24 @@ public class InGameHudMixin {
 		context.pose().popMatrix();
 	}
 
+	//? if <26.1.2 {
+	@Inject(method = "renderTabList", at = @At("HEAD"))
+	//?} else {
+	/*@Inject(method = "extractTabList", at = @At("HEAD"))
+	*///?}
+	private void aio$tabListPush(GuiGraphics context, DeltaTracker tickCounter, CallbackInfo ci) {
+		aio$push(context, Modules.HUD_TWEAKER.tablist, context.guiWidth() / 2.0F, 0.0F);
+	}
+
+	//? if <26.1.2 {
+	@Inject(method = "renderTabList", at = @At("RETURN"))
+	//?} else {
+	/*@Inject(method = "extractTabList", at = @At("RETURN"))
+	*///?}
+	private void aio$tabListPop(GuiGraphics context, DeltaTracker tickCounter, CallbackInfo ci) {
+		context.pose().popMatrix();
+	}
+
 	/** Czy w tej klatce podnieśliśmy dolny pasek (żeby RETURN zdjął dokładnie to, co włożył HEAD). */
 	private boolean aio$lifted;
 

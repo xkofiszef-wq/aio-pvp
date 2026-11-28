@@ -51,6 +51,8 @@ public final class Waypoints extends Module {
 	/** Napis dalej niż tyle bloków jest przesuwany na promień do punktu, żeby zawsze mieścił się w polu widzenia. */
 	private static final double LABEL_MAX_DISTANCE = 24.0;
 	private static final double BEAM_HEIGHT = 320.0;
+	/** Dalej niż tyle bloków (w poziomie) wiązka jest przysuwana do kamery; mniej niż najmniejsze dalekie cięcie (2 chunki x 16 x 4). */
+	private static final double BEAM_MAX_DISTANCE = 96.0;
 	/** Szerokość ikony jako ułamek odległości od kamery: stały rozmiar na ekranie. */
 	private static final double ICON_WIDTH_PER_BLOCK = 0.15;
 
@@ -66,8 +68,18 @@ public final class Waypoints extends Module {
 	/** Sparsowane {@link #data}; null = trzeba wczytać (start, reset). */
 	private List<Point> points;
 
-	/** icon = rysunek w formacie {@link PixelGrid} albo pusty tekst (bez ikony). */
-	public record Point(String world, String dim, String name, int x, int y, int z, int color, String icon) {
+	/**
+	 * icon = rysunek w formacie {@link PixelGrid} albo pusty tekst (bez ikony). hidden = wyłączony oczkiem na liście (nie rysuje się
+	 * w świecie). sharedBy = nick osoby z party, która udostępniła punkt (pusty = twój własny).
+	 */
+	public record Point(String world, String dim, String name, int x, int y, int z, int color, String icon, boolean hidden, String sharedBy) {
+		public Point(String world, String dim, String name, int x, int y, int z, int color, String icon) {
+			this(world, dim, name, x, y, z, color, icon, false, "");
+		}
+
+		public boolean fromParty() {
+			return !this.sharedBy.isEmpty();
+		}
 	}
 
 	public Waypoints() {
@@ -198,9 +210,73 @@ public final class Waypoints extends Module {
 			return Lang.t("Nie ma takiego waypointa: ") + old.name();
 		}
 
-		this.points().set(index, new Point(old.world(), old.dim(), label, x, y, z, argb | 0xFF000000, icon));
+		this.points().set(index, new Point(old.world(), old.dim(), label, x, y, z, argb | 0xFF000000, icon, old.hidden(), old.sharedBy()));
 		this.save();
 		return null;
+	}
+
+	/** Oczko na liście: wyłącza albo włącza rysowanie punktu w świecie. */
+	public void toggleHidden(Point point) {
+		int index = this.points().indexOf(point);
+		if (index >= 0) {
+			this.points().set(index, new Point(point.world(), point.dim(), point.name(), point.x(), point.y(), point.z(), point.color(), point.icon(), !point.hidden(), point.sharedBy()));
+			this.save();
+		}
+	}
+
+	/** Wysyła punkt całemu party; każdy dostaje go na tym serwerze, na którym go udostępniono. */
+	public boolean share(Point point) {
+		if (!Modules.PARTY.inParty()) {
+			return false;
+		}
+
+		String icon = point.icon().length() <= 120 ? point.icon() : "";
+		Modules.PARTY.broadcast(String.format(java.util.Locale.ROOT, "wp %s %d %d %d %d %s %s", Party.encode(point.name()), point.x(), point.y(), point.z(),
+			point.color(), point.dim(), icon.isEmpty() ? "-" : icon));
+		return true;
+	}
+
+	/** Waypoint udostępniony przez kogoś z party ("wp nazwa x y z kolor wymiar ikona"); dubel tego samego miejsca od tej samej osoby jest pomijany. */
+	public void receive(String from, String[] p) {
+		Minecraft client = Minecraft.getInstance();
+		if (p.length < 7 || client.player == null) {
+			return;
+		}
+
+		try {
+			String name = Party.decode(p[1]);
+			int x = Integer.parseInt(p[2]);
+			int y = Integer.parseInt(p[3]);
+			int z = Integer.parseInt(p[4]);
+			int color = Integer.parseInt(p[5]) | 0xFF000000;
+			String dim = p[6];
+			String icon = p.length > 7 && !p[7].equals("-") && p[7].length() <= 120 ? p[7] : "";
+			if (name.isBlank() || name.length() > 32 || !dim.matches("[a-z0-9_.-]+:[a-z0-9_./-]+")) {
+				return;
+			}
+
+			String world = world(client);
+			for (Point point : this.points()) {
+				if (point.world().equals(world) && point.dim().equals(dim) && point.x() == x && point.y() == y && point.z() == z && from.equals(point.sharedBy())) {
+					return;
+				}
+			}
+
+			String label = name;
+			for (int i = 2; this.nameTaken(world, dim, label); i++) {
+				label = name + " " + i;
+			}
+
+			this.points().add(new Point(world, dim, label, x, y, z, color, icon, false, from));
+			this.save();
+			this.say(null, from + Lang.t(" udostępnił waypoint: ") + label);
+		} catch (RuntimeException ignored) {
+			// Zepsuta wiadomość: pomijamy.
+		}
+	}
+
+	private boolean nameTaken(String world, String dim, String name) {
+		return this.points().stream().anyMatch(point -> point.world().equals(world) && point.dim().equals(dim) && point.name().equalsIgnoreCase(name));
 	}
 
 	public void delete(Point point) {
@@ -255,10 +331,22 @@ public final class Waypoints extends Module {
 		return 1;
 	}
 
-	/** Wiązka: cienka linia (grubość 0) albo półprzezroczysty słup o podanej szerokości, jak beacon w Markers; widać ją przez ściany. */
-	private void beam(Vec3 from, Vec3 to, int argb) {
+	/**
+	 * Wiązka: cienka linia (grubość 0) albo półprzezroczysty słup o podanej szerokości, jak beacon w Markers; widać ją przez ściany.
+	 * Daleka wiązka wypadłaby za dalekie cięcie kamery (render distance x 4) i znikała, więc przysuwamy ją wzdłuż linii wzroku:
+	 * przeskalowana względem oka wygląda na ekranie tak samo.
+	 */
+	private void beam(Vec3 eye, Vec3 from, Vec3 to, int argb) {
 		float width = this.beamWidth.f();
-		if (width < 0.05F) {
+		double flat = Math.hypot(from.x - eye.x, from.z - eye.z);
+		if (flat > BEAM_MAX_DISTANCE) {
+			double k = BEAM_MAX_DISTANCE / flat;
+			from = eye.add(from.subtract(eye).scale(k));
+			to = eye.add(to.subtract(eye).scale(k));
+			width *= (float) k;
+		}
+
+		if (width < 0.05F && this.beamWidth.f() < 0.05F) {
 			Gizmos.line(from, to, argb, 3.0F).setAlwaysOnTop();
 			return;
 		}
@@ -285,6 +373,10 @@ public final class Waypoints extends Module {
 		float opacity = this.opacity.f() / 100.0F;
 		double lookFlat = Math.sqrt(forward.x * forward.x + forward.z * forward.z);
 		for (Point point : this.here(client)) {
+			if (point.hidden()) {
+				continue;
+			}
+
 			int argb = fade(point.color(), opacity);
 			Vec3 base = new Vec3(point.x() + 0.5, point.y(), point.z() + 0.5);
 			Vec3 beamTop = base.add(0.0, BEAM_HEIGHT, 0.0);
@@ -296,7 +388,7 @@ public final class Waypoints extends Module {
 			boolean hover = flat < 0.5 || lookFlat > 1.0E-4
 				&& Math.acos(Math.max(-1.0, Math.min(1.0, (dx * forward.x + dz * forward.z) / (flat * lookFlat)))) < Math.max(Math.toRadians(2.5), Math.atan(0.5 / flat));
 			if (!hasIcon && !hover && !this.alwaysNames.on()) {
-				this.beam(base, beamTop, argb);
+				this.beam(eye, base, beamTop, argb);
 				continue;
 			}
 
@@ -317,7 +409,7 @@ public final class Waypoints extends Module {
 			double pad = 2.0 * unit;
 			boolean labelShown = hover || this.alwaysNames.on();
 			if (!hasIcon) {
-				this.beam(base, beamTop, argb);
+				this.beam(eye, base, beamTop, argb);
 			} else {
 				// Wiązka przerywa się tam, gdzie wisi ikona (i napis pod nią), żeby nie przecinała rysunku.
 				// Rozmiary ikony i napisu policzone w odległości napisu przeliczamy na odległość samego punktu.
@@ -326,11 +418,11 @@ public final class Waypoints extends Module {
 				double low = anchor.y - ((labelShown ? 9.0 * unit + 3.0 * pad : pad)) * back;
 				double high = anchor.y + (3.0 * pad + iconW + 0.04 * shown) * back;
 				if (low > base.y) {
-					this.beam(base, new Vec3(base.x, low, base.z), argb);
+					this.beam(eye, base, new Vec3(base.x, low, base.z), argb);
 				}
 
 				if (high < beamTop.y) {
-					this.beam(new Vec3(base.x, high, base.z), beamTop, argb);
+					this.beam(eye, new Vec3(base.x, high, base.z), beamTop, argb);
 				}
 			}
 
@@ -440,7 +532,8 @@ public final class Waypoints extends Module {
 					// Punkty z 1.0.31 nie mają koloru ani ikony: dostają domyślny kolor, bez ikony.
 					this.points.add(new Point(o.get("w").getAsString(), o.get("d").getAsString(), o.get("n").getAsString(),
 						o.get("x").getAsInt(), o.get("y").getAsInt(), o.get("z").getAsInt(),
-						o.has("c") ? o.get("c").getAsInt() : 0xFF55FFFF, o.has("i") ? o.get("i").getAsString() : ""));
+						o.has("c") ? o.get("c").getAsInt() : 0xFF55FFFF, o.has("i") ? o.get("i").getAsString() : "",
+						o.has("h") && o.get("h").getAsBoolean(), o.has("s") ? o.get("s").getAsString() : ""));
 				}
 			} catch (RuntimeException e) {
 				// Uszkodzone dane to pusta lista, nie crash; następny zapis je nadpisze.
@@ -463,6 +556,14 @@ public final class Waypoints extends Module {
 			o.addProperty("z", point.z());
 			o.addProperty("c", point.color());
 			o.addProperty("i", point.icon());
+			if (point.hidden()) {
+				o.addProperty("h", true);
+			}
+
+			if (point.fromParty()) {
+				o.addProperty("s", point.sharedBy());
+			}
+
 			array.add(o);
 		}
 

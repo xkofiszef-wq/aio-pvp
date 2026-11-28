@@ -19,6 +19,7 @@ import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import pl.kerf.project.Lang;
 import pl.kerf.project.config.PixelGrid;
+import pl.kerf.project.gui.theme.Draw;
 import pl.kerf.project.gui.theme.FlatButton;
 import pl.kerf.project.gui.theme.Theme;
 import pl.kerf.project.module.Modules;
@@ -255,12 +256,26 @@ public class WaypointScreen extends Screen {
 			}
 
 			double distance = Math.sqrt(this.minecraft.player.distanceToSqr(point.x() + 0.5, point.y(), point.z() + 0.5));
-			context.drawString(this.font, Ui.ellipsis(this.font, point.name(), this.panelW - 80), inner + 24, ry + 2, point.color(), false);
-			context.drawString(this.font, point.x() + " " + point.y() + " " + point.z() + "  " + Math.round(distance) + "m", inner + 24, ry + 11, 0xFFA0A4B0, false);
-			int dx = inner + this.panelW - 16 - 20;
-			boolean hover = Ui.inside(mouseX, mouseY, dx, ry + 1, 18, ROW - 4);
-			context.fill(dx, ry + 1, dx + 18, ry + ROW - 3, hover ? Theme.DANGER : Theme.SURFACE_HOVER);
-			context.drawString(this.font, "X", dx + 6, ry + 6, Theme.TEXT, false);
+			int textW = this.panelW - 16 - 24 - this.buttonsWidth() - 4;
+			String tag = point.fromParty() ? " " + Lang.t("(party)") : "";
+			String name = Ui.ellipsis(this.font, point.name(), textW - this.font.width(tag));
+			int nameColor = point.hidden() ? Theme.TEXT_4 : point.color();
+			context.drawString(this.font, name, inner + 24, ry + 2, nameColor, false);
+			if (!tag.isEmpty()) {
+				context.drawString(this.font, tag, inner + 24 + this.font.width(name), ry + 2, Theme.TEXT_3, false);
+			}
+
+			String info = point.x() + " " + point.y() + " " + point.z() + "  " + Math.round(distance) + "m" + (point.fromParty() ? "  " + Lang.t("od ") + point.sharedBy() : "");
+			context.drawString(this.font, Ui.ellipsis(this.font, info, textW), inner + 24, ry + 11, point.hidden() ? Theme.TEXT_4 : Theme.TEXT_3, false);
+			int bx = inner + this.panelW - 16 - this.buttonsWidth();
+			this.iconButton(context, mouseX, mouseY, bx, ry, point.hidden() ? Draw.Icon.EYE_OFF : Draw.Icon.EYE, false, true);
+			bx += 20;
+			if (Modules.PARTY.inParty()) {
+				this.iconButton(context, mouseX, mouseY, bx, ry, Draw.Icon.SHARE, false, true);
+				bx += 20;
+			}
+
+			this.iconButton(context, mouseX, mouseY, bx, ry, Draw.Icon.TRASH, true, true);
 		}
 
 		//? if <26.1.2 {
@@ -268,6 +283,18 @@ public class WaypointScreen extends Screen {
 		//?} else {
 		/*super.extractRenderState(context, mouseX, mouseY, deltaTicks);
 		*///?}
+	}
+
+	/** Szerokość przycisków na końcu wiersza: oczko, udostępnij (tylko w party) i usuń, po 18 px z odstępem 2 px. */
+	private int buttonsWidth() {
+		return Modules.PARTY.inParty() ? 58 : 38;
+	}
+
+	/** Mały przycisk z ikoną 9x9 na końcu wiersza; danger = czerwony po najechaniu (usuwanie). */
+	private void iconButton(GuiGraphics context, int mouseX, int mouseY, int bx, int ry, Draw.Icon icon, boolean danger, boolean enabled) {
+		boolean hover = enabled && Ui.inside(mouseX, mouseY, bx, ry + 1, 18, ROW - 4);
+		context.fill(bx, ry + 1, bx + 18, ry + ROW - 3, hover ? (danger ? Theme.DANGER : Theme.SURFACE_3) : Theme.SURFACE_HOVER);
+		Draw.icon(context, icon, bx + 5, ry + 5, enabled ? Theme.TEXT : Theme.TEXT_4);
 	}
 
 	/** Ikona 15x15 w skali 1:1 (bez ikony nic nie rysuje). */
@@ -297,18 +324,40 @@ public class WaypointScreen extends Screen {
 
 		List<Waypoints.Point> list = Modules.WAYPOINTS.here(this.minecraft);
 		for (int i = 0; i < this.visibleRows() && i + this.scroll < list.size(); i++) {
-			if (Ui.inside(click.x(), click.y(), inner + this.panelW - 16 - 20, this.listTop() + i * ROW + 1, 18, ROW - 4)) {
-				Waypoints.Point removed = list.get(i + this.scroll);
-				Modules.WAYPOINTS.delete(removed);
-				if (removed.equals(this.editing)) {
+			Waypoints.Point point = list.get(i + this.scroll);
+			int ry = this.listTop() + i * ROW + 1;
+			int bx = inner + this.panelW - 16 - this.buttonsWidth();
+			if (Ui.inside(click.x(), click.y(), bx, ry, 18, ROW - 4)) {
+				Modules.WAYPOINTS.toggleHidden(point);
+				Ui.click();
+				return true;
+			}
+
+			bx += 20;
+			if (Modules.PARTY.inParty()) {
+				if (Ui.inside(click.x(), click.y(), bx, ry, 18, ROW - 4)) {
+					Modules.WAYPOINTS.share(point);
+					this.message = Lang.t("Udostępniono party: ") + point.name();
+					this.messageColor = Theme.SUCCESS;
+					Ui.click();
+					return true;
+				}
+
+				bx += 20;
+			}
+
+			if (Ui.inside(click.x(), click.y(), bx, ry, 18, ROW - 4)) {
+				Modules.WAYPOINTS.delete(point);
+				if (point.equals(this.editing)) {
 					this.cancelEdit();
 				}
 
+				Ui.click();
 				return true;
 			}
 
 			// Klik w resztę wiersza wybiera punkt do edycji.
-			if (Ui.inside(click.x(), click.y(), inner, this.listTop() + i * ROW, this.panelW - 16 - 22, ROW - 2)) {
+			if (Ui.inside(click.x(), click.y(), inner, this.listTop() + i * ROW, this.panelW - 16 - this.buttonsWidth() - 2, ROW - 2)) {
 				this.startEdit(list.get(i + this.scroll));
 				return true;
 			}

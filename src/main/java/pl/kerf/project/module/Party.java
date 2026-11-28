@@ -113,13 +113,20 @@ public final class Party extends Module {
 		public final int id;
 		public final String proposer;
 		public final long expires;
+		/** "coords" (koordynaty członków) albo "perm" (stałe party). */
+		public final String kind;
 		public Boolean myAnswer;
 		final Map<String, Boolean> answers = new HashMap<>();
 
-		Vote(int id, String proposer, long expires) {
+		Vote(int id, String proposer, long expires, String kind) {
 			this.id = id;
 			this.proposer = proposer;
 			this.expires = expires;
+			this.kind = kind;
+		}
+
+		public boolean permanent() {
+			return this.kind.equals("perm");
 		}
 	}
 
@@ -162,13 +169,78 @@ public final class Party extends Module {
 	private final Set<String> rejoinNames = new LinkedHashSet<>();
 	private long rejoinAt;
 	private int rejoinDelay;
+	/** Stałe party: nie znika po rozłączeniu ani gdy wszyscy wyjdą; zapisane w configu u każdego członka. */
+	private boolean permanent;
+	private final Setting.Str saved = this.add(new Setting.Str("saved_party", "Zapisane stałe party", "")).hide();
+	private int savedVersion = -1;
+	private long savedAt;
+	private boolean restoreTried;
+	/** Ile ticków po wejściu na serwer (albo po wczytaniu stałego party) czekamy, zanim przywitamy resztę party. */
+	private int helloDelay;
+	/** Notatki i screeny party. */
+	public final PartyNotes notes = new PartyNotes(this);
+	public final PartyShots shots = new PartyShots(this);
+	/** Nazwa serwera w sieci (np. lobby Hypixela), na którym jesteś; pusta = nie wiadomo. */
+	private String myServer = "";
+	private String sentServer;
+	/** Serwery pozostałych (nick małymi literami -> nazwa) i kiedy ostatnio coś od nich przyszło. */
+	private final Map<String, String> servers = new HashMap<>();
+	private final Map<String, Long> heard = new HashMap<>();
+	private Object lastLevel;
+	private int serverCheck;
+	private long locrawAt;
+	private int heartbeatTimer;
 
 	public Party() {
 		super("party", "Party (beta)", "Party po stronie klienta: leader, inviter i członkowie, markery wspólne dla party i opcjonalne koordynaty (za zgodą wszystkich). Menu party otwierasz klawiszem (Sterowanie) albo przyciskiem tutaj. Okienko głosowania (Party Vote) ustawisz w Edytorze HUD, a jego wygląd i dźwięk poniżej.", Category.MISC, false);
 		this.preview = false;
 	}
 
+	/** Tekst w wiadomości party: base64 (URL) z UTF-8, bez spacji, więc nie rozbija podziału wiadomości na pola. */
+	public static String encode(String text) {
+		return java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(text.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+	}
+
+	public static String decode(String b64) {
+		return new String(java.util.Base64.getUrlDecoder().decode(b64), java.nio.charset.StandardCharsets.UTF_8);
+	}
+
 	// ---------- odczyt stanu (dla ekranu) ----------
+
+	public boolean permanent() {
+		return this.permanent;
+	}
+
+	/** Ktoś z party zmienił notatki albo screeny: ekran się odświeży, a stałe party zapisze. */
+	void changed() {
+		this.version++;
+	}
+
+	String meName() {
+		Minecraft client = Minecraft.getInstance();
+		return client.player == null ? "" : this.me(client);
+	}
+
+	boolean isLeaderName(String name) {
+		String leader = this.leader();
+		return leader != null && leader.equalsIgnoreCase(name);
+	}
+
+	/** Czy członek jest na innym serwerze tej samej sieci (np. inne lobby Hypixela): dostaje wiadomości, ale nie ma go na liście graczy. */
+	public boolean isElsewhere(String name) {
+		Minecraft client = Minecraft.getInstance();
+		String key = name.toLowerCase(java.util.Locale.ROOT);
+		return this.isOnline(name) && this.heard.containsKey(key) && !onlineNames(client).contains(key) && !name.equalsIgnoreCase(this.meName());
+	}
+
+	/** Nazwa serwera, na którym jest członek (pusta = nie wiadomo). */
+	public String serverOf(String name) {
+		return this.servers.getOrDefault(name.toLowerCase(java.util.Locale.ROOT), "");
+	}
+
+	public String myServer() {
+		return this.myServer;
+	}
 
 	public int version() {
 		return this.version;
@@ -410,14 +482,51 @@ public final class Party extends Module {
 			return true;
 		}
 
-		this.vote = new Vote(++this.voteCounter, this.me(client), System.currentTimeMillis() + VOTE_MS);
+		this.startVote(client, others, "coords");
+		this.say(Lang.t("Rozpoczęto głosowanie: koordynaty w party."));
+		return true;
+	}
+
+	private void startVote(Minecraft client, Set<String> others, String kind) {
+		this.vote = new Vote(++this.voteCounter, this.me(client), System.currentTimeMillis() + VOTE_MS, kind);
 		this.vote.myAnswer = true;
 		for (String name : others) {
-			this.to(name, "vote " + this.vote.id + " coords");
+			this.to(name, "vote " + this.vote.id + " " + kind);
 		}
 
-		this.say(Lang.t("Rozpoczęto głosowanie: koordynaty w party."));
 		this.version++;
+	}
+
+	/**
+	 * Leader: stałe party włącza głosowanie (wszyscy muszą się zgodzić), wyłączenie działa od razu i party znów jest tymczasowe.
+	 * Stałe party zapisuje się u każdego członka i nie znika, nawet gdy wszyscy wyjdą z gry.
+	 */
+	public boolean setPermanent(boolean enable) {
+		Minecraft client = Minecraft.getInstance();
+		if (!this.ready(client) || !this.isLeader(client)) {
+			return false;
+		}
+
+		if (!enable) {
+			this.permanent = false;
+			this.broadcastState(null);
+			this.say(Lang.t("Party jest znowu tymczasowe."));
+			return true;
+		}
+
+		if (this.vote != null) {
+			return false;
+		}
+
+		Set<String> others = this.others(client);
+		if (others.isEmpty()) {
+			this.permanent = true;
+			this.broadcastState(null);
+			return true;
+		}
+
+		this.startVote(client, others, "perm");
+		this.say(Lang.t("Rozpoczęto głosowanie: stałe party."));
 		return true;
 	}
 
@@ -448,6 +557,11 @@ public final class Party extends Module {
 	}
 
 	private void clear() {
+		this.permanent = false;
+		this.notes.clear();
+		this.shots.clear();
+		this.servers.clear();
+		this.heard.clear();
 		this.roles.clear();
 		this.positions.clear();
 		this.previousPositions.clear();
@@ -464,6 +578,27 @@ public final class Party extends Module {
 
 	/** Rozłączenie z serwerem: party znika lokalnie, ale zapamiętujemy członków, żeby po powrocie do nich dołączyć. */
 	private void resetAll() {
+		if (this.permanent && this.inParty()) {
+			// Stałe party zostaje: po powrocie wszyscy są najpierw offline, a powitanie po wejściu odnowi kontakt.
+			for (String name : this.roles.keySet()) {
+				this.offline.add(name.toLowerCase(java.util.Locale.ROOT));
+			}
+
+			this.seenOnline.clear();
+			this.servers.clear();
+			this.heard.clear();
+			this.vote = null;
+			this.invites.clear();
+			this.outbox.clear();
+			this.whisperFallback = -1;
+			this.whisperTries = 0;
+			this.lastSentLine = null;
+			this.helloDelay = 0;
+			this.sentServer = null;
+			this.lastLevel = null;
+			return;
+		}
+
 		// Wołane co tick, dopóki nie ma świata, więc zapamiętane nazwy przenosimy przez clear().
 		Set<String> keep = new LinkedHashSet<>(this.rejoinNames);
 		if (this.inParty()) {
@@ -504,6 +639,36 @@ public final class Party extends Module {
 		}
 	}
 
+	/** Do wszystkich członków party oprócz ciebie, także tych uznanych za offline (powitanie po powrocie, stałe party). */
+	void toAll(String payload) {
+		Minecraft client = Minecraft.getInstance();
+		if (client.player == null) {
+			return;
+		}
+
+		for (String name : this.roles.keySet()) {
+			if (!name.equalsIgnoreCase(this.me(client))) {
+				this.to(name, payload);
+			}
+		}
+	}
+
+	/** Do pozostałych członków (bez offline); dla notatek i screenów. */
+	void toOthers(String payload) {
+		Minecraft client = Minecraft.getInstance();
+		if (client.player == null) {
+			return;
+		}
+
+		for (String name : this.others(client)) {
+			this.to(name, payload);
+		}
+	}
+
+	void sendTo(String name, String payload) {
+		this.to(name, payload);
+	}
+
 	/** Leader wysyła pełny opis party wszystkim członkom (i ewentualnie osobie, która właśnie odeszła, żeby też się zaktualizowała). */
 	private void broadcastState(String extraRecipient) {
 		Minecraft client = Minecraft.getInstance();
@@ -517,7 +682,17 @@ public final class Party extends Module {
 	private String stateText() {
 		StringBuilder state = new StringBuilder("state ").append(this.coords ? "1" : "0");
 		this.roles.forEach((name, role) -> state.append(' ').append(name).append(':').append(role.code));
+		// Starsze wersje pomijają ten wpis (to nie jest poprawny nick), nowsze czytają z niego stałe party.
+		if (this.permanent) {
+			state.append(" +perm:1");
+		}
+
 		return state.toString();
+	}
+
+	/** Komunikat moda w czacie (dla notatek i screenów). */
+	void inform(String message) {
+		this.say(message);
 	}
 
 	private void say(String message) {
@@ -548,6 +723,13 @@ public final class Party extends Module {
 	 * (dotyczy też naszego własnego echa "You whisper to ...").
 	 */
 	public boolean receive(Minecraft client, String text, String sender) {
+		// Odpowiedź Hypixela na nasze /locraw: tylko gdy właśnie o nią prosiliśmy, i znika z czatu.
+		if (sender == null && text.startsWith("{\"server\"") && System.currentTimeMillis() - this.locrawAt < 6000L) {
+			this.locrawAt = 0L;
+			this.setServer(hypixelLabel(text));
+			return true;
+		}
+
 		int at = text.indexOf(TOKEN);
 		if (at < 0) {
 			return false;
@@ -642,6 +824,15 @@ public final class Party extends Module {
 		}
 
 		Role fromRole = this.roles.get(from);
+		if (fromRole != null) {
+			// Każda wiadomość od członka to znak, że jest w sieci (np. w innym lobby), nawet jeśli nie ma go na liście graczy.
+			String key = from.toLowerCase(java.util.Locale.ROOT);
+			this.heard.put(key, System.currentTimeMillis());
+			if (this.offline.remove(key)) {
+				this.version++;
+			}
+		}
+
 		switch (p[0]) {
 			case "ack" -> {
 				// Potwierdzenie, że zaproszony ma moda: "ack <protokół> <wersja> [on|off]". Pola dopisane w przyszłości są ignorowane.
@@ -689,6 +880,14 @@ public final class Party extends Module {
 				if (fromRole != null && (this.isLeader(client) || from.equals(this.leader()))) {
 					this.offline.remove(from.toLowerCase(java.util.Locale.ROOT));
 					this.to(from, this.stateText());
+					if (this.isLeader(client)) {
+						this.notes.sendAll(from);
+						this.shots.sendAll(from);
+					}
+				}
+
+				if (fromRole != null) {
+					this.to(from, "srv " + encode(this.myServer.isEmpty() ? "-" : this.myServer));
 				}
 			}
 			case "kick" -> {
@@ -708,11 +907,13 @@ public final class Party extends Module {
 				}
 			}
 			case "vote" -> {
-				if (fromRole == Role.LEADER && p.length > 2 && p[2].equals("coords")) {
+				if (fromRole == Role.LEADER && p.length > 2 && (p[2].equals("coords") || p[2].equals("perm"))) {
 					try {
-						this.vote = new Vote(Integer.parseInt(p[1]), from, System.currentTimeMillis() + VOTE_MS);
+						this.vote = new Vote(Integer.parseInt(p[1]), from, System.currentTimeMillis() + VOTE_MS, p[2]);
 						this.startVoteSound(client);
-						this.say(Lang.t("Leader chce włączyć koordynaty w party. Y = tak, N = nie (albo menu party)."));
+						this.say(Lang.t(p[2].equals("perm")
+							? "Leader chce zrobić stałe party (nie zniknie, gdy wszyscy wyjdą). Y = tak, N = nie (albo menu party)."
+							: "Leader chce włączyć koordynaty w party. Y = tak, N = nie (albo menu party)."));
 						this.version++;
 					} catch (NumberFormatException ignored) {
 						// Zepsuty numer głosowania: pomijamy.
@@ -727,8 +928,8 @@ public final class Party extends Module {
 			}
 			case "end" -> {
 				if (fromRole == Role.LEADER && this.vote != null) {
+					this.say(this.voteResult(this.vote.permanent(), p.length > 2 && p[2].equals("ok")));
 					this.vote = null;
-					this.say(Lang.t(p.length > 2 && p[2].equals("ok") ? "Głosowanie zakończone: koordynaty włączone." : "Głosowanie zakończone: koordynaty nie zostały włączone."));
 					this.version++;
 				}
 			}
@@ -750,6 +951,32 @@ public final class Party extends Module {
 			case "m" -> {
 				if (fromRole != null) {
 					Modules.MARKERS.receive(from, p);
+				}
+			}
+			case "wp" -> {
+				if (fromRole != null) {
+					Modules.WAYPOINTS.receive(from, p);
+				}
+			}
+			case "nt", "nd", "nc" -> {
+				if (fromRole != null) {
+					this.notes.receive(from, p);
+				}
+			}
+			case "ss" -> {
+				if (fromRole != null) {
+					this.shots.receive(from, p);
+				}
+			}
+			case "srv" -> {
+				if (fromRole != null && p.length > 1) {
+					try {
+						String label = decode(p[1]);
+						this.servers.put(from.toLowerCase(java.util.Locale.ROOT), label.equals("-") ? "" : label.length() > 48 ? label.substring(0, 48) : label);
+						this.version++;
+					} catch (IllegalArgumentException ignored) {
+						// Zepsuta nazwa serwera: pomijamy.
+					}
 				}
 			}
 			default -> { }
@@ -830,6 +1057,8 @@ public final class Party extends Module {
 			this.roles.put(name, Role.MEMBER);
 			this.say(name + Lang.t(" dołączył do party."));
 			this.broadcastState(null);
+			this.notes.sendAll(name);
+			this.shots.sendAll(name);
 		}
 	}
 
@@ -864,6 +1093,7 @@ public final class Party extends Module {
 		this.roles.clear();
 		this.roles.putAll(parsed);
 		this.coords = p[1].equals("1");
+		this.permanent = java.util.Arrays.asList(p).contains("+perm:1");
 		this.positions.keySet().retainAll(parsed.keySet());
 		this.pendingJoin.clear();
 		if (joining) {
@@ -886,17 +1116,30 @@ public final class Party extends Module {
 	private void finishVote(boolean ok) {
 		Minecraft client = Minecraft.getInstance();
 		int id = this.vote.id;
+		boolean perm = this.vote.permanent();
 		this.vote = null;
 		if (ok) {
-			this.coords = true;
+			if (perm) {
+				this.permanent = true;
+			} else {
+				this.coords = true;
+			}
 		}
 
 		for (String name : this.others(client)) {
 			this.to(name, "end " + id + " " + (ok ? "ok" : "fail"));
 		}
 
-		this.say(Lang.t(ok ? "Głosowanie zakończone: koordynaty włączone." : "Głosowanie zakończone: koordynaty nie zostały włączone."));
+		this.say(this.voteResult(perm, ok));
 		this.broadcastState(null);
+	}
+
+	private String voteResult(boolean perm, boolean ok) {
+		if (perm) {
+			return Lang.t(ok ? "Głosowanie zakończone: party jest teraz stałe." : "Głosowanie zakończone: party zostaje tymczasowe.");
+		}
+
+		return Lang.t(ok ? "Głosowanie zakończone: koordynaty włączone." : "Głosowanie zakończone: koordynaty nie zostały włączone.");
 	}
 
 	/** Nadawca z tekstu wiadomości prywatnej, gdy serwer nie podał go osobno: pierwszy gracz z listy, którego nick tam stoi. */
@@ -1004,6 +1247,11 @@ public final class Party extends Module {
 			if (pos != null) {
 				this.shownPositions.remove(name);
 			} else {
+				// Inny serwer w sieci (np. inne lobby): jego koordynaty nie dotyczą twojego świata.
+				if (this.isElsewhere(name)) {
+					continue;
+				}
+
 				Position shared = this.positions.get(name);
 				if (!this.coords || shared == null || !shared.dim().equals(dim)) {
 					continue;
@@ -1088,9 +1336,18 @@ public final class Party extends Module {
 	/** Kolejka wiadomości, wysyłanie pozycji, wygasanie głosowania i klawisze; wołane co tick. */
 	public void tick(Minecraft client) {
 		if (client.level == null || client.player == null) {
-			this.resetAll();
+			// Przejście między serwerami sieci (np. lobby -> gra na Hypixelu) na chwilę nie ma świata, ale połączenie trwa: party zostaje.
+			if (client.getConnection() == null) {
+				this.resetAll();
+			}
+
 			return;
 		}
+
+		this.restore(client);
+		this.offline.remove(this.me(client).toLowerCase(java.util.Locale.ROOT));
+		this.trackServer(client);
+		this.persist();
 
 		while (menuKey != null && menuKey.consumeClick()) {
 			//? if <26.2 {
@@ -1123,6 +1380,8 @@ public final class Party extends Module {
 
 		this.presence(client);
 		this.rejoin(client);
+		this.hello(client);
+		this.shots.tick(client);
 		if (this.voteSoundTicks > 0 && --this.voteSoundTicks == 0) {
 			this.playVoteSound(client, 1.35F);
 		}
@@ -1193,13 +1452,211 @@ public final class Party extends Module {
 				this.seenOnline.add(key);
 				if (this.offline.remove(key)) {
 					this.say(name + Lang.t(" wrócił na serwer."));
+					if (this.permanent && this.isLeader(client)) {
+						// Stałe party: ktoś wrócił, więc dostaje aktualny opis party, notatki i screeny.
+						this.to(name, this.stateText());
+						this.notes.sendAll(name);
+						this.shots.sendAll(name);
+					}
+
 					this.version++;
 				}
+			} else if (System.currentTimeMillis() - this.heard.getOrDefault(key, 0L) < ELSEWHERE_MS) {
+				// Nie ma go na liście, ale niedawno coś przysłał: jest w innym miejscu sieci (inne lobby), nie offline.
+				this.offline.remove(key);
 			} else if (this.seenOnline.contains(key) && this.offline.add(key)) {
 				this.say(name + Lang.t(" wyszedł z serwera."));
 				this.version++;
 			}
 		}
+
+		// Co minutę dajemy znać członkom spoza listy graczy (inne lobby), że nadal jesteśmy, i gdzie.
+		if (++this.heartbeatTimer >= 60) {
+			this.heartbeatTimer = 0;
+			for (String name : this.others(client)) {
+				if (!online.contains(name.toLowerCase(java.util.Locale.ROOT))) {
+					this.to(name, "srv " + encode(this.myServer.isEmpty() ? "-" : this.myServer));
+				}
+			}
+		}
+	}
+
+	/** Jak długo po ostatniej wiadomości członek spoza listy graczy liczy się jako "na innym serwerze sieci". */
+	private static final long ELSEWHERE_MS = 150_000L;
+
+	/** Po wejściu na serwer (i po wczytaniu stałego party) witamy członków: leader wysyła opis party, reszta prosi o niego. */
+	private void hello(Minecraft client) {
+		if (this.helloDelay <= 0 || --this.helloDelay > 0 || !this.inParty()) {
+			return;
+		}
+
+		if (this.isLeader(client)) {
+			this.toAll(this.stateText());
+			for (String name : this.roles.keySet()) {
+				if (!name.equalsIgnoreCase(this.me(client))) {
+					this.notes.sendAll(name);
+				}
+			}
+		} else {
+			this.toAll("rj");
+		}
+	}
+
+	/** Raz po starcie gry: stałe party z configu wraca, jeśli jesteś na jego liście. */
+	private void restore(Minecraft client) {
+		if (this.restoreTried) {
+			return;
+		}
+
+		this.restoreTried = true;
+		if (this.inParty() || this.saved.get().isBlank()) {
+			return;
+		}
+
+		try {
+			com.google.gson.JsonObject root = com.google.gson.JsonParser.parseString(this.saved.get()).getAsJsonObject();
+			Map<String, Role> parsed = new LinkedHashMap<>();
+			for (Map.Entry<String, com.google.gson.JsonElement> entry : root.getAsJsonObject("roles").entrySet()) {
+				if (this.validName(entry.getKey())) {
+					parsed.put(entry.getKey(), Role.of(entry.getValue().getAsString()));
+				}
+			}
+
+			String me = this.me(client);
+			if (parsed.keySet().stream().noneMatch(name -> name.equalsIgnoreCase(me))) {
+				return;
+			}
+
+			this.roles.putAll(parsed);
+			this.permanent = true;
+			this.coords = root.has("coords") && root.get("coords").getAsBoolean();
+			if (root.has("notes")) {
+				this.notes.load(root.getAsJsonObject("notes"));
+			}
+
+			if (root.has("shots")) {
+				this.shots.load(root.getAsJsonArray("shots"));
+			}
+
+			for (String name : parsed.keySet()) {
+				if (!name.equalsIgnoreCase(me)) {
+					this.offline.add(name.toLowerCase(java.util.Locale.ROOT));
+				}
+			}
+
+			this.helloDelay = 80;
+			this.version++;
+			this.savedVersion = this.version;
+		} catch (RuntimeException e) {
+			// Zepsuty zapis: zaczynamy bez party (następny zapis go nadpisze).
+			this.roles.clear();
+			this.permanent = false;
+		}
+	}
+
+	/** Stałe party zapisuje się po każdej zmianie (najwyżej co 2 s); tymczasowe czyści zapis. */
+	private void persist() {
+		if (this.version == this.savedVersion || System.currentTimeMillis() - this.savedAt < 2000L) {
+			return;
+		}
+
+		this.savedVersion = this.version;
+		this.savedAt = System.currentTimeMillis();
+		String json = "";
+		if (this.permanent && this.inParty()) {
+			com.google.gson.JsonObject root = new com.google.gson.JsonObject();
+			com.google.gson.JsonObject roles = new com.google.gson.JsonObject();
+			this.roles.forEach((name, role) -> roles.addProperty(name, role.code));
+			root.add("roles", roles);
+			root.addProperty("coords", this.coords);
+			root.add("notes", this.notes.save());
+			root.add("shots", this.shots.save());
+			json = root.toString();
+		}
+
+		if (!json.equals(this.saved.get())) {
+			this.saved.set(json);
+			pl.kerf.project.config.ConfigManager.save();
+		}
+	}
+
+	/**
+	 * Po każdej zmianie świata (wejście, wymiar, inny serwer sieci) ustala nazwę serwera: na Hypixelu z /locraw (odpowiedź jest
+	 * chowana z czatu), gdzie indziej z tytułu tabeli wyników. Nowa nazwa idzie do party, a pierwsze wejście wita resztę party.
+	 */
+	private void trackServer(Minecraft client) {
+		if (client.level != this.lastLevel) {
+			boolean firstWorld = this.lastLevel == null;
+			this.lastLevel = client.level;
+			this.serverCheck = 50;
+			if (firstWorld && this.inParty() && this.helloDelay <= 0) {
+				this.helloDelay = 80;
+			}
+		}
+
+		if (this.serverCheck <= 0 || --this.serverCheck > 0) {
+			return;
+		}
+
+		net.minecraft.client.multiplayer.ServerData server = client.getCurrentServer();
+		if (this.on() && server != null && server.ip.toLowerCase(java.util.Locale.ROOT).contains("hypixel")) {
+			this.locrawAt = System.currentTimeMillis();
+			client.player.connection.sendCommand("locraw");
+			return;
+		}
+
+		this.setServer(sidebarTitle(client));
+	}
+
+	private void setServer(String label) {
+		this.myServer = label == null ? "" : label.strip();
+		if (this.inParty() && !this.myServer.equals(this.sentServer)) {
+			this.sentServer = this.myServer;
+			this.toAll("srv " + encode(this.myServer.isEmpty() ? "-" : this.myServer));
+		}
+
+		this.version++;
+	}
+
+	/** Tytuł tabeli wyników po prawej (bez kolorów) albo pusty tekst. */
+	private static String sidebarTitle(Minecraft client) {
+		net.minecraft.world.scores.Objective objective = client.level.getScoreboard().getDisplayObjective(net.minecraft.world.scores.DisplaySlot.SIDEBAR);
+		if (objective == null) {
+			return "";
+		}
+
+		String title = net.minecraft.ChatFormatting.stripFormatting(objective.getDisplayName().getString());
+		return title == null ? "" : title.strip();
+	}
+
+	/** Odpowiedź /locraw Hypixela, np. {"server":"mini12C","gametype":"BEDWARS","mode":"BEDWARS_EIGHT_ONE"} -> "Bedwars Eight One (mini12C)". */
+	public static String hypixelLabel(String json) {
+		try {
+			com.google.gson.JsonObject o = com.google.gson.JsonParser.parseString(json).getAsJsonObject();
+			String server = o.has("server") ? o.get("server").getAsString() : "";
+			if (server.equalsIgnoreCase("limbo")) {
+				return "Limbo";
+			}
+
+			String type = o.has("gametype") ? o.get("gametype").getAsString() : "";
+			String place = o.has("lobbyname") ? Lang.t("lobby") : o.has("mode") ? pretty(o.get("mode").getAsString().replace(type, "")) : "";
+			String label = (pretty(type) + " " + place).strip();
+			return label.isEmpty() ? server : label + (server.isEmpty() ? "" : " (" + server + ")");
+		} catch (RuntimeException e) {
+			return "";
+		}
+	}
+
+	/** "BEDWARS_EIGHT_ONE" -> "Bedwars Eight One". */
+	private static String pretty(String raw) {
+		StringBuilder out = new StringBuilder();
+		for (String word : raw.toLowerCase(java.util.Locale.ROOT).split("_")) {
+			if (!word.isEmpty()) {
+				out.append(out.isEmpty() ? "" : " ").append(Character.toUpperCase(word.charAt(0))).append(word.substring(1));
+			}
+		}
+
+		return out.toString();
 	}
 
 	/** Po powrocie na serwer (kilka sekund po wejściu, gdy lista graczy jest już pełna) pyta członków party, czy party jeszcze istnieje. */

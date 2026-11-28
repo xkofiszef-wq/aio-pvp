@@ -97,7 +97,8 @@ Any module can get its own toggle key in its settings.
 | Elytra Pitch, Bow Pitch | Your pitch angle while gliding or drawing a bow. |
 | Saturation | Gold outline on the hunger bar for saturation. Holding food blinks what it would add. Follows the shape of your resource pack's icons. |
 | Media Player | What is playing in Spotify or the browser, with play/pause and skip buttons. Windows only. |
-| HUD Tweaker | Position and scale of the title, actionbar, scoreboard and bossbar, and an option to lift the hotbar off the bottom edge. |
+| HUD Tweaker | Position and scale of the title, actionbar, scoreboard, bossbar and the Tab player list, and an option to lift the hotbar off the bottom edge. |
+| Notes | Party notes pinned to the screen: a "Notes" heading with the note text and its tasks below (ticked ones are crossed out). Pin a note in the party menu, Notes tab. |
 
 Armor HUD, Item Preview and Potion Status have three styles: plain, Vanilla GUI (always the original Minecraft textures) and Resourcepack GUI (textures from your resource pack).
 
@@ -147,9 +148,9 @@ Armor HUD, Item Preview and Potion Status have three styles: plain, Vanilla GUI 
 | Command Keys | Bind a key or mouse button to a command (`/spawn`) or a chat message. |
 | More Chat History | Keeps more chat messages than vanilla's 100. |
 | No Sign GUI | Placed signs don't open the edit screen. |
-| Waypoints | Save places with a name, color and icon, with a key or /waypoint; a beam, name and distance show in the world. The label size setting scales the name and the icon together. |
+| Waypoints | Save places with a name, color and icon, with a key or /waypoint; a beam, name and distance show in the world, also far away and underground. The eye button in the list hides a single waypoint. In a party, the share button sends a waypoint to everyone; it stays on the server where it was shared and shows "(party)" next to its name. |
 | Markers | Middle mouse button places a marker where you look (block icon, distance, coordinates); people in your client-side party see it too (`/mparty invite`). |
-| Party (beta) | Client-side party with leader, inviter and member roles, a party menu (heads, ranks, kick), shared markers and member coordinates enabled by vote. Members' heads show on screen where they are, with distance and name; heads of far members move smoothly between position updates. |
+| Party (beta) | Client-side party with leader, inviter and member roles, a party menu (heads, ranks, kick), shared markers, shared waypoints and member coordinates enabled by vote. Members' heads show on screen where they are, with distance and name; heads of far members move smoothly between position updates. The menu has three tabs: Members, Notes (shared notes with bold, underline, colours and tasks to tick off; the author and the leader can edit or delete a note) and Screenshots (see below). A party is temporary by default; by vote it becomes permanent, which keeps it for every member even when everyone leaves the game, and it comes back by itself when you meet again. On networks with several servers (like Hypixel lobbies and games) the party stays when members are on different servers, and the menu shows which server each member is on instead of coordinates. |
 | Party Vote | The vote window of the party (place it in the HUD Editor). It drops in from the top with one bounce, can play a sound and can use the vanilla look. Its settings are in the Party module. |
 | Sounds | Change the volume of any sound by name (0-200%), with search and a hint to turn on subtitles. |
 | Optimization | FPS options, see [Performance](#performance). An option another mod already handles is locked with the reason shown. |
@@ -238,6 +239,10 @@ The benchmark is part of the repository's test code. Run it with `./gradlew :1.2
 ## Instant Hit and Freelook
 
 Some servers forbid mods like these. Both open a warning before they turn on, and once enabled they stay on until you restart the game. They are always off when the game starts. Check a server's rules before joining with them.
+
+## Party screenshots and catbox.moe
+
+A screenshot is too big to send through chat messages, so the Screenshots tab of the party menu uploads it to catbox.moe, a free image host without an account. The mod scales the image down to at most 1920 px, saves it as PNG and uploads it only when you click Send. The party only gets the short file code; the others download the image when they open it in the menu. Anyone who knows the link can see an uploaded screenshot, and the screen says so before you send. Nothing else is uploaded.
 
 ## Media Player and PowerShell
 
