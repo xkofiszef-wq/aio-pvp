@@ -231,7 +231,7 @@ public final class Waypoints extends Module {
 		}
 
 		String icon = point.icon().length() <= 120 ? point.icon() : "";
-		Modules.PARTY.broadcast(String.format(java.util.Locale.ROOT, "wp %s %d %d %d %d %s %s", Party.encode(point.name()), point.x(), point.y(), point.z(),
+		Modules.PARTY.toAll(String.format(java.util.Locale.ROOT, "wp %s %d %d %d %d %s %s", Party.encode(point.name()), point.x(), point.y(), point.z(),
 			point.color(), point.dim(), icon.isEmpty() ? "-" : icon));
 		return true;
 	}

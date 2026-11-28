@@ -640,5 +640,8 @@
   "Logi": "Logs",
   "Otwiera folder z plikiem aio-pvp.log. Wyślij go, gdy coś w party nie działa.": "Opens the folder with aio-pvp.log. Send it when something in the party does not work.",
   " nie potwierdził dołączenia. Serwer mógł zablokować wiadomość (antyspam). Szczegóły: logs/aio-pvp.log": " did not confirm you joining. The server may have blocked the message (anti-spam). Details: logs/aio-pvp.log",
-  "Odstęp między wiadomościami party": "Gap between party messages"
+  "Odstęp między wiadomościami party": "Gap between party messages",
+  "Ukryj u siebie": "Hide for me",
+  "Usuwa screena u całego party": "Deletes the screenshot for the whole party",
+  "Usunąć u wszystkich może autor screena i leader; ten przycisk chowa go tylko u ciebie": "Only the sender and the leader can delete it for everyone; this button hides it for you only"
 }

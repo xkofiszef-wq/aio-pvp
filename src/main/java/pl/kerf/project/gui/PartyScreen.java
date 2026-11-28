@@ -63,6 +63,8 @@ public class PartyScreen extends Screen {
 	private int listTop;
 	/** Edytor notatki: null = podgląd, "" = nowa notatka, inaczej id edytowanej. */
 	private String editingId;
+	/** Lista "kto może zmieniać notatkę" zamiast jej treści. */
+	private boolean accessMode;
 	private String draft = "";
 	private MultiLineEditBox editor;
 	private int toolbarY;
@@ -113,6 +115,11 @@ public class PartyScreen extends Screen {
 		int logsW = this.font.width(Lang.t("Logi")) + 16;
 		this.addRenderableWidget(FlatButton.builder(Component.literal(Lang.t("Logi")), button -> pl.kerf.project.ModLog.openFolder())
 			.dimensions(x0 + total - 64 - logsW, Ui.PAD, logsW, TAB_H).tooltip(tip("Otwiera folder z plikiem aio-pvp.log. Wyślij go, gdy coś w party nie działa.")).build());
+		if (Minecraft.getInstance().player == null) {
+			// Menu otwarte z menu głównego (Mod Menu): bez świata nie ma party.
+			return;
+		}
+
 		switch (tab) {
 			case 1 -> this.initNotes();
 			case 2 -> this.initShots();
@@ -126,6 +133,7 @@ public class PartyScreen extends Screen {
 			this.scroll = 0;
 			this.bodyScroll = 0;
 			this.editingId = null;
+			this.accessMode = false;
 			this.rebuildWidgets();
 		}
 	}
@@ -436,6 +444,24 @@ public class PartyScreen extends Screen {
 		}
 
 		boolean canEdit = this.notes().canEdit(note);
+		boolean canManage = this.notes().canManage(note);
+		if (this.accessMode && canManage) {
+			this.addRenderableWidget(FlatButton.builder(CommonComponents.GUI_DONE, button -> {
+				this.accessMode = false;
+				this.rebuildWidgets();
+			}).dimensions(inner, bottom, content, 20).style(FlatButton.Style.PRIMARY).build());
+			return;
+		}
+
+		this.accessMode = false;
+		if (canManage) {
+			int accessW = this.font.width(Lang.t("Dostęp")) + 12;
+			this.addRenderableWidget(FlatButton.builder(Component.literal(Lang.t("Dostęp")), button -> {
+				this.accessMode = true;
+				this.rebuildWidgets();
+			}).dimensions(inner + content - accessW, this.top + 5, accessW, 14).tooltip(tip("Kto oprócz ciebie i leadera może zmieniać tę notatkę")).build());
+		}
+
 		int third = (content - 8) / 3;
 		this.addRenderableWidget(FlatButton.builder(Component.literal(Lang.t(this.notes().isPinned(note) ? "Odepnij" : "Przypnij")), button -> {
 			this.pin(note);
@@ -445,15 +471,15 @@ public class PartyScreen extends Screen {
 			this.editingId = note.id;
 			this.draft = note.text;
 			this.rebuildWidgets();
-		}).dimensions(inner + third + 4, bottom, third, 20).tooltip(tip(canEdit ? "Zmień treść notatki" : "Zmienić może autor notatki i leader")).build();
+		}).dimensions(inner + third + 4, bottom, third, 20).tooltip(tip(canEdit ? "Zmień treść notatki" : "Zmienić może autor notatki, leader i osoby z dostępem")).build();
 		edit.active = canEdit;
 		this.addRenderableWidget(edit);
 		FlatButton delete = FlatButton.builder(Component.literal(Lang.t("Usuń")), button -> {
 			this.notes().delete(note);
 			selectedNote = null;
 			this.rebuildWidgets();
-		}).dimensions(inner + 2 * (third + 4), bottom, content - 2 * (third + 4), 20).tooltip(tip(canEdit ? "Usuwa notatkę u całego party" : "Usunąć może autor notatki i leader")).build();
-		delete.active = canEdit;
+		}).dimensions(inner + 2 * (third + 4), bottom, content - 2 * (third + 4), 20).tooltip(tip(canManage ? "Usuwa notatkę u całego party" : "Usunąć może autor notatki i leader")).build();
+		delete.active = canManage;
 		this.addRenderableWidget(delete);
 	}
 
@@ -624,10 +650,15 @@ public class PartyScreen extends Screen {
 			return;
 		}
 
-		context.drawString(this.font, Lang.t("od ") + note.author, inner, this.top + 8, NoteFormat.NAME, false);
-		String when = ago(System.currentTimeMillis() - note.updated);
-		context.drawString(this.font, when, inner + content - this.font.width(when), this.top + 8, Theme.TEXT_3, false);
+		String by = Lang.t("od ") + note.author;
+		context.drawString(this.font, by, inner, this.top + 8, NoteFormat.NAME, false);
+		context.drawString(this.font, "  " + ago(System.currentTimeMillis() - note.updated), inner + this.font.width(by), this.top + 8, Theme.TEXT_3, false);
 		int bodyTop = this.top + 22;
+		if (this.accessMode) {
+			this.renderAccess(context, mouseX, mouseY, note, inner, bodyTop);
+			return;
+		}
+
 		int bodyBottom = this.height - Ui.PAD - 32;
 		List<NoteFormat.Line> lines = NoteFormat.layout(this.font, note.text, this.party().roles().keySet(), content, Theme.TEXT);
 		int maxScroll = Math.max(0, lines.size() * 10 - (bodyBottom - bodyTop));
@@ -651,6 +682,42 @@ public class PartyScreen extends Screen {
 			}
 		} finally {
 			context.disableScissor();
+		}
+	}
+
+	/** Członkowie party (bez autora) z kratką "może zmieniać"; leader może zawsze. */
+	private List<String> accessRows(PartyNotes.Note note) {
+		List<String> rows = new ArrayList<>();
+		for (String name : this.party().roles().keySet()) {
+			if (!name.equalsIgnoreCase(note.author)) {
+				rows.add(name);
+			}
+		}
+
+		return rows;
+	}
+
+	private void renderAccess(GuiGraphics context, int mouseX, int mouseY, PartyNotes.Note note, int inner, int bodyTop) {
+		int content = this.rightW - 16;
+		context.drawString(this.font, Ui.ellipsis(this.font, Lang.t("Kto może zmieniać tę notatkę:"), content), inner, bodyTop, Theme.TEXT, false);
+		List<String> rows = this.accessRows(note);
+		if (rows.isEmpty()) {
+			context.drawString(this.font, Ui.ellipsis(this.font, Lang.t("Nikogo poza tobą nie ma w party."), content), inner, bodyTop + 14, Theme.TEXT_3, false);
+		}
+
+		for (int i = 0; i < rows.size(); i++) {
+			String name = rows.get(i);
+			int ry = bodyTop + 14 + i * 14;
+			boolean leader = this.party().isLeaderName(name);
+			boolean allowed = leader || note.editors.stream().anyMatch(editor -> editor.equalsIgnoreCase(name));
+			boolean hover = !leader && Ui.inside(mouseX, mouseY, inner, ry - 2, content, 13);
+			if (hover) {
+				context.fill(inner - 2, ry - 2, inner + content, ry + 11, Theme.SURFACE_2);
+			}
+
+			NoteFormat.checkbox(context, inner, ry + 1, allowed, hover ? Theme.TEXT : leader ? Theme.TEXT_4 : Theme.TEXT_2, leader ? Theme.TEXT_3 : Theme.SUCCESS);
+			String label = leader ? name + "  " + Lang.t("(leader, zawsze)") : name;
+			context.drawString(this.font, Ui.ellipsis(this.font, label, content - 14), inner + 12, ry, leader ? Theme.TEXT_3 : Theme.TEXT, false);
 		}
 	}
 
@@ -678,6 +745,7 @@ public class PartyScreen extends Screen {
 
 				selectedNote = note.id;
 				this.bodyScroll = 0;
+				this.accessMode = false;
 				Ui.click();
 				this.rebuildWidgets();
 				return true;
@@ -703,6 +771,21 @@ public class PartyScreen extends Screen {
 		int bodyTop = this.top + 22;
 		int bodyBottom = this.height - Ui.PAD - 32;
 		if (note == null || click.y() < bodyTop || click.y() >= bodyBottom) {
+			return false;
+		}
+
+		if (this.accessMode) {
+			List<String> rows = this.accessRows(note);
+			for (int i = 0; i < rows.size(); i++) {
+				String name = rows.get(i);
+				if (!this.party().isLeaderName(name) && Ui.inside(click.x(), click.y(), inner, bodyTop + 12 + i * 14, content, 13)) {
+					boolean allowed = note.editors.stream().anyMatch(editor -> editor.equalsIgnoreCase(name));
+					this.notes().setEditor(note, name, !allowed);
+					Ui.click();
+					return true;
+				}
+			}
+
 			return false;
 		}
 
@@ -766,11 +849,13 @@ public class PartyScreen extends Screen {
 			.dimensions(inner, bottom, half, 20).style(FlatButton.Style.PRIMARY).build();
 		open.active = this.shots().status(shot.file()) == PartyShots.Status.READY;
 		this.addRenderableWidget(open);
-		this.addRenderableWidget(FlatButton.builder(Component.literal(Lang.t("Usuń z listy")), button -> {
+		boolean forAll = this.shots().canDelete(shot);
+		this.addRenderableWidget(FlatButton.builder(Component.literal(Lang.t(forAll ? "Usuń" : "Ukryj u siebie")), button -> {
 			this.shots().remove(shot);
 			selectedShot = null;
 			this.rebuildWidgets();
-		}).dimensions(inner + half + 4, bottom, content - half - 4, 20).tooltip(tip("Usuwa screena tylko z twojej listy")).build());
+		}).dimensions(inner + half + 4, bottom, content - half - 4, 20)
+			.tooltip(tip(forAll ? "Usuwa screena u całego party" : "Usunąć u wszystkich może autor screena i leader; ten przycisk chowa go tylko u ciebie")).build());
 	}
 
 	private void openShot(PartyShots.Shot shot) {
@@ -928,7 +1013,9 @@ public class PartyScreen extends Screen {
 	/*public void extractRenderState(GuiGraphics context, int mouseX, int mouseY, float deltaTicks) {
 	*///?}
 		Minecraft client = Minecraft.getInstance();
-		switch (tab) {
+		if (client.player == null) {
+			context.drawString(this.font, Lang.t("Wejdź na serwer albo do świata, żeby używać party."), this.leftX + 8, this.top + 8, Theme.TEXT_3, false);
+		} else switch (tab) {
 			case 1 -> this.renderNotes(context, mouseX, mouseY);
 			case 2 -> this.renderShots(context, mouseX, mouseY);
 			default -> this.renderMembers(context, client, mouseX, mouseY);
@@ -945,6 +1032,10 @@ public class PartyScreen extends Screen {
 	public boolean mouseClicked(MouseButtonEvent click, boolean doubled) {
 		if (super.mouseClicked(click, doubled)) {
 			return true;
+		}
+
+		if (Minecraft.getInstance().player == null) {
+			return false;
 		}
 
 		return switch (tab) {

@@ -191,6 +191,8 @@ public final class Party extends Module {
 	/** Serwery pozostałych (nick małymi literami -> nazwa) i kiedy ostatnio coś od nich przyszło. */
 	private final Map<String, String> servers = new HashMap<>();
 	private final Map<String, Long> heard = new HashMap<>();
+	/** Kiedy członek został uznany za offline (do sygnału "jestem tu" przez 10 minut). */
+	private final Map<String, Long> offlineSince = new HashMap<>();
 	private Object lastLevel;
 	private int serverCheck;
 	private long locrawAt;
@@ -226,7 +228,7 @@ public final class Party extends Module {
 		return client.player == null ? "" : this.me(client);
 	}
 
-	boolean isLeaderName(String name) {
+	public boolean isLeaderName(String name) {
 		String leader = this.leader();
 		return leader != null && leader.equalsIgnoreCase(name);
 	}
@@ -311,7 +313,7 @@ public final class Party extends Module {
 	}
 
 	private String me(Minecraft client) {
-		return client.player.getName().getString();
+		return client.player == null ? "" : client.player.getName().getString();
 	}
 
 	private String leader() {
@@ -662,16 +664,12 @@ public final class Party extends Module {
 		}
 	}
 
-	/** Do pozostałych członków (bez offline); dla notatek i screenów. */
+	/**
+	 * Notatki, screeny i waypointy: do wszystkich członków, także uznanych za offline. Wiadomość prywatna przechodzi przez całą sieć
+	 * (inne lobby), a kto naprawdę wyszedł, dostanie zaległości przy powrocie (notes.syncTo).
+	 */
 	void toOthers(String payload) {
-		Minecraft client = Minecraft.getInstance();
-		if (client.player == null) {
-			return;
-		}
-
-		for (String name : this.others(client)) {
-			this.to(name, payload);
-		}
+		this.toAll(payload);
 	}
 
 	void sendTo(String name, String payload) {
@@ -844,6 +842,8 @@ public final class Party extends Module {
 			String key = from.toLowerCase(java.util.Locale.ROOT);
 			this.heard.put(key, System.currentTimeMillis());
 			if (this.offline.remove(key)) {
+				this.offlineSince.remove(key);
+				this.notes.syncTo(from);
 				this.version++;
 			}
 		}
@@ -986,7 +986,7 @@ public final class Party extends Module {
 					this.notes.receive(from, p);
 				}
 			}
-			case "ss" -> {
+			case "ss", "sd" -> {
 				if (fromRole != null) {
 					this.shots.receive(from, p);
 				}
@@ -1480,11 +1480,15 @@ public final class Party extends Module {
 				this.seenOnline.add(key);
 				if (this.offline.remove(key)) {
 					this.say(name + Lang.t(" wrócił na serwer."));
+					this.offlineSince.remove(key);
 					if (this.permanent && this.isLeader(client)) {
 						// Stałe party: ktoś wrócił, więc dostaje aktualny opis party, notatki i screeny.
 						this.to(name, this.stateText());
 						this.notes.sendAll(name);
 						this.shots.sendAll(name);
+					} else {
+						// Notatki dodane albo usunięte, gdy go nie było.
+						this.notes.syncTo(name);
 					}
 
 					this.version++;
@@ -1493,6 +1497,7 @@ public final class Party extends Module {
 				// Nie ma go na liście, ale niedawno coś przysłał: jest w innym miejscu sieci (inne lobby), nie offline.
 				this.offline.remove(key);
 			} else if (this.seenOnline.contains(key) && this.offline.add(key)) {
+				this.offlineSince.put(key, System.currentTimeMillis());
 				this.say(name + Lang.t(" wyszedł z serwera."));
 				this.version++;
 			}
@@ -1501,8 +1506,15 @@ public final class Party extends Module {
 		// Co minutę dajemy znać członkom spoza listy graczy (inne lobby), że nadal jesteśmy, i gdzie.
 		if (++this.heartbeatTimer >= 60) {
 			this.heartbeatTimer = 0;
-			for (String name : this.others(client)) {
-				if (!online.contains(name.toLowerCase(java.util.Locale.ROOT))) {
+			long now = System.currentTimeMillis();
+			for (String name : this.roles.keySet()) {
+				String key = name.toLowerCase(java.util.Locale.ROOT);
+				if (key.equals(me) || online.contains(key)) {
+					continue;
+				}
+
+				// Do uznanych za offline też, przez 10 minut: mogą być w innym lobby i czekać na znak od nas.
+				if (!this.offline.contains(key) || now - this.offlineSince.getOrDefault(key, now) < 600_000L) {
 					this.to(name, "srv " + encode(this.myServer.isEmpty() ? "-" : this.myServer));
 				}
 			}

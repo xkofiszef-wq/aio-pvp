@@ -177,7 +177,22 @@ public final class PartyShots {
 	}
 
 	void receive(String from, String[] p) {
-		if (p.length < 2 || !validFile(p[1]) || this.shots.stream().anyMatch(shot -> shot.file().equals(p[1]))) {
+		if (p.length < 2 || !validFile(p[1])) {
+			return;
+		}
+
+		if (p[0].equals("sd")) {
+			// Usunięcie działa tylko od autora screena albo leadera.
+			for (Shot shot : new ArrayList<>(this.shots)) {
+				if (shot.file().equals(p[1]) && (shot.from().equalsIgnoreCase(from) || this.party.isLeaderName(from))) {
+					this.drop(shot);
+				}
+			}
+
+			return;
+		}
+
+		if (this.shots.stream().anyMatch(shot -> shot.file().equals(p[1]))) {
 			return;
 		}
 
@@ -195,7 +210,22 @@ public final class PartyShots {
 		this.party.changed();
 	}
 
+	/** Autor screena i leader usuwają go u całego party; pozostali tylko u siebie. */
+	public boolean canDelete(Shot shot) {
+		String me = this.party.meName();
+		return shot.from().equalsIgnoreCase(me) || this.party.isLeaderName(me);
+	}
+
 	public void remove(Shot shot) {
+		if (this.canDelete(shot) && this.party.inParty()) {
+			this.party.toOthers("sd " + shot.file());
+			pl.kerf.project.ModLog.log("shots", "delete for party " + shot.file());
+		}
+
+		this.drop(shot);
+	}
+
+	private void drop(Shot shot) {
 		this.shots.remove(shot);
 		this.release(shot.file());
 		this.party.changed();

@@ -13,11 +13,12 @@ import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
- * Notatki party: każdy członek może dodać notatkę, zmienić ją albo usunąć może jej autor i leader, a zadania ("- [ ] ...")
- * odhacza każdy. Notatki idą zwykłymi wiadomościami party, więc dłuższy tekst jest dzielony na kawałki po ok. 170 znaków.
+ * Notatki party: każdy członek może dodać notatkę. Zmieniać ją może autor, leader i osoby, którym autor dał dostęp; usunąć
+ * i rozdawać dostęp może autor i leader. Zadania ("- [ ] ...") odhacza każdy. Notatki idą zwykłymi wiadomościami party,
+ * więc dłuższy tekst jest dzielony na kawałki po ok. 170 znaków.
  *
- * Wiadomości: "nt id czas nr ile dane" (kawałek notatki: autor + "\n" + tekst w base64), "nd id" (usunięcie) i
- * "nc id linia 0|1" (odhaczenie zadania). Przypięcie notatki na ekran jest tylko twoje i nie idzie do party.
+ * Wiadomości: "nt id czas nr ile dane" (kawałek notatki: "autor|osoby,z,dostępem" + "\n" + tekst w base64), "nd id"
+ * (usunięcie) i "nc id linia 0|1" (odhaczenie zadania). Przypięcie notatki na ekran jest tylko twoje i nie idzie do party.
  */
 public final class PartyNotes {
 	public static final int MAX_CHARS = 600;
@@ -31,6 +32,8 @@ public final class PartyNotes {
 		public final String author;
 		public String text;
 		public long updated;
+		/** Osoby, którym autor dał prawo zmieniania notatki. */
+		public final Set<String> editors = new LinkedHashSet<>();
 
 		Note(String id, String author, String text, long updated) {
 			this.id = id;
@@ -77,6 +80,8 @@ public final class PartyNotes {
 	/** Najnowsza na górze. */
 	private final List<Note> notes = new ArrayList<>();
 	private final Set<String> pinned = new LinkedHashSet<>();
+	/** Notatki usunięte przez ciebie (ostatnie 100): kto wróci po nieobecności, dostanie o nich informację. */
+	private final Set<String> deleted = new LinkedHashSet<>();
 	/** Kawałki notatek w drodze: "nadawca|id|czas" -> kawałki. */
 	private final Map<String, String[]> incoming = new HashMap<>();
 
@@ -104,9 +109,30 @@ public final class PartyNotes {
 		return null;
 	}
 
+	/** Zmieniać treść: autor, leader i osoby z dostępem. */
 	public boolean canEdit(Note note) {
 		String me = this.party.meName();
+		return this.canManage(note) || note.editors.stream().anyMatch(name -> name.equalsIgnoreCase(me));
+	}
+
+	/** Usuwać notatkę i rozdawać dostęp: autor i leader. */
+	public boolean canManage(Note note) {
+		String me = this.party.meName();
 		return note.author.equalsIgnoreCase(me) || this.party.isLeaderName(me);
+	}
+
+	/** Daje albo zabiera osobie prawo zmieniania notatki (tylko autor i leader). */
+	public void setEditor(Note note, String name, boolean allowed) {
+		if (!this.canManage(note) || name.equalsIgnoreCase(note.author)) {
+			return;
+		}
+
+		boolean changed = allowed ? note.editors.add(name) : note.editors.removeIf(editor -> editor.equalsIgnoreCase(name));
+		if (changed) {
+			note.updated = Math.max(System.currentTimeMillis(), note.updated + 1);
+			this.send(note, null);
+			this.party.changed();
+		}
 	}
 
 	public boolean isPinned(Note note) {
@@ -165,12 +191,13 @@ public final class PartyNotes {
 	}
 
 	public void delete(Note note) {
-		if (!this.canEdit(note)) {
+		if (!this.canManage(note)) {
 			return;
 		}
 
 		this.notes.remove(note);
 		this.pinned.remove(note.id);
+		this.remember(note.id);
 		this.party.toOthers("nd " + note.id);
 		this.party.changed();
 	}
@@ -207,16 +234,38 @@ public final class PartyNotes {
 		return clean.length() > MAX_CHARS ? clean.substring(0, MAX_CHARS) : clean;
 	}
 
-	/** Wszystkie notatki do jednej osoby (nowy członek, powrót do stałego party). */
+	private void remember(String id) {
+		this.deleted.add(id);
+		while (this.deleted.size() > 100) {
+			this.deleted.remove(this.deleted.iterator().next());
+		}
+	}
+
+	/** Wszystkie notatki do jednej osoby (nowy członek, powrót do stałego party) i usunięcia, które mogła przegapić. */
 	void sendAll(String to) {
 		for (Note note : this.notes) {
 			this.send(note, to);
 		}
+
+		this.deleted.forEach(id -> this.party.sendTo(to, "nd " + id));
+	}
+
+	/** Ktoś wrócił po nieobecności: dostaje twoje notatki i twoje usunięcia (resztę dośle ich autor albo leader). */
+	void syncTo(String to) {
+		String me = this.party.meName();
+		for (Note note : this.notes) {
+			if (note.author.equalsIgnoreCase(me)) {
+				this.send(note, to);
+			}
+		}
+
+		this.deleted.forEach(id -> this.party.sendTo(to, "nd " + id));
 	}
 
 	/** Notatka w kawałkach do jednej osoby albo (to == null) do całego party. */
 	private void send(Note note, String to) {
-		String data = Party.encode(note.author + "\n" + note.text);
+		String header = note.author + (note.editors.isEmpty() ? "" : "|" + String.join(",", note.editors));
+		String data = Party.encode(header + "\n" + note.text);
 		int total = Math.max(1, (data.length() + CHUNK - 1) / CHUNK);
 		for (int i = 0; i < total; i++) {
 			String chunk = data.substring(i * CHUNK, Math.min(data.length(), (i + 1) * CHUNK));
@@ -238,6 +287,7 @@ public final class PartyNotes {
 					if (note != null && (note.author.equalsIgnoreCase(from) || this.party.isLeaderName(from))) {
 						this.notes.remove(note);
 						this.pinned.remove(note.id);
+						this.remember(note.id);
 						this.party.changed();
 					}
 				}
@@ -286,9 +336,25 @@ public final class PartyNotes {
 			return;
 		}
 
-		String author = decoded.substring(0, split);
+		String header = decoded.substring(0, split);
+		int bar = header.indexOf('|');
+		String author = bar < 0 ? header : header.substring(0, bar);
+		List<String> editors = new ArrayList<>();
+		if (bar >= 0) {
+			for (String name : header.substring(bar + 1).split(",")) {
+				if (name.matches("[A-Za-z0-9_]{1,16}")) {
+					editors.add(name);
+				}
+			}
+		}
+
 		String text = clamp(decoded.substring(split + 1));
 		boolean fromLeader = this.party.isLeaderName(from);
+		if (this.deleted.contains(p[1])) {
+			// Usunięta notatka nie wraca od kogoś, kto nie dostał jeszcze informacji o usunięciu.
+			return;
+		}
+
 		Note existing = this.get(p[1]);
 		if (existing == null) {
 			// Nową notatkę przyjmujemy od jej autora albo od leadera (który przesyła notatki nowym członkom).
@@ -296,15 +362,24 @@ public final class PartyNotes {
 				return;
 			}
 
-			this.notes.add(new Note(p[1], author, text, updated));
+			Note note = new Note(p[1], author, text, updated);
+			note.editors.addAll(editors);
+			this.notes.add(note);
 			this.notes.sort((a, b) -> Long.compare(b.updated, a.updated));
 		} else {
-			if (!existing.author.equalsIgnoreCase(from) && !fromLeader || updated <= existing.updated) {
+			boolean manager = existing.author.equalsIgnoreCase(from) || fromLeader;
+			boolean editor = existing.editors.stream().anyMatch(name -> name.equalsIgnoreCase(from));
+			if (!manager && !editor || updated <= existing.updated) {
 				return;
 			}
 
 			existing.text = text;
 			existing.updated = updated;
+			// Listę osób z dostępem zmienia tylko autor i leader.
+			if (manager) {
+				existing.editors.clear();
+				existing.editors.addAll(editors);
+			}
 		}
 
 		this.party.changed();
@@ -314,6 +389,7 @@ public final class PartyNotes {
 		this.notes.clear();
 		this.incoming.clear();
 		this.pinned.clear();
+		this.deleted.clear();
 	}
 
 	JsonObject save() {
@@ -325,13 +401,19 @@ public final class PartyNotes {
 			o.addProperty("a", note.author);
 			o.addProperty("t", note.text);
 			o.addProperty("u", note.updated);
+			JsonArray editors = new JsonArray();
+			note.editors.forEach(editors::add);
+			o.add("e", editors);
 			list.add(o);
 		}
 
 		JsonArray pins = new JsonArray();
 		this.pinned.forEach(pins::add);
+		JsonArray gone = new JsonArray();
+		this.deleted.forEach(gone::add);
 		root.add("list", list);
 		root.add("pinned", pins);
+		root.add("deleted", gone);
 		return root;
 	}
 
@@ -340,8 +422,17 @@ public final class PartyNotes {
 		if (root.has("list")) {
 			for (JsonElement element : root.getAsJsonArray("list")) {
 				JsonObject o = element.getAsJsonObject();
-				this.notes.add(new Note(o.get("id").getAsString(), o.get("a").getAsString(), clamp(o.get("t").getAsString()), o.get("u").getAsLong()));
+				Note note = new Note(o.get("id").getAsString(), o.get("a").getAsString(), clamp(o.get("t").getAsString()), o.get("u").getAsLong());
+				if (o.has("e")) {
+					o.getAsJsonArray("e").forEach(name -> note.editors.add(name.getAsString()));
+				}
+
+				this.notes.add(note);
 			}
+		}
+
+		if (root.has("deleted")) {
+			root.getAsJsonArray("deleted").forEach(id -> this.deleted.add(id.getAsString()));
 		}
 
 		if (root.has("pinned")) {

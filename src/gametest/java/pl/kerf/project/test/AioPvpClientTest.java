@@ -701,6 +701,19 @@ public class AioPvpClientTest implements FabricClientGameTest {
 			context.waitTicks(3);
 			context.takeScreenshot("06p6_shot_pick");
 			context.setScreen(() -> null);
+			// Screen od Boba: Bob go usuwa, więc znika też u nas (bez pobierania obrazka, bez sieci).
+			context.runOnClient(client -> {
+				var shots = Modules.PARTY.shots;
+				Modules.PARTY.receive(client, "[aio]ss zz9abc.png ~Bob", "Bob");
+				if (shots.all().stream().noneMatch(s -> s.file().equals("zz9abc.png") && s.from().equals("Bob"))) {
+					throw new AssertionError("Party: screen od Boba nie dotarl");
+				}
+
+				Modules.PARTY.receive(client, "[aio]sd zz9abc.png ~Bob", "Bob");
+				if (shots.all().stream().anyMatch(s -> s.file().equals("zz9abc.png"))) {
+					throw new AssertionError("Party: usuniecie screena przez autora nie dotarlo");
+				}
+			});
 			context.runOnClient(client -> {
 				var skarbiec = Modules.WAYPOINTS.here(client).stream().filter(p -> p.name().equals("Skarbiec")).findFirst().get();
 				Modules.WAYPOINTS.toggleHidden(skarbiec);
