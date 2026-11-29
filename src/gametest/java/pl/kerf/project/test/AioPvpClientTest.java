@@ -429,6 +429,62 @@ public class AioPvpClientTest implements FabricClientGameTest {
 		});
 		context.waitTicks(3);
 		context.takeScreenshot("01l_menu_big_acrylic");
+		// Profile: nowy profil pamięta swoje ustawienia, przełączanie je podmienia, kod przenosi profil do innej osoby.
+		context.runOnClient(client -> {
+			var start = pl.kerf.project.config.Profiles.active();
+			boolean fpsBefore = Modules.FPS.on();
+			var test = pl.kerf.project.config.Profiles.create("Test");
+			pl.kerf.project.config.Profiles.switchTo(test);
+			Modules.FPS.setEnabled(!fpsBefore);
+			pl.kerf.project.config.ConfigManager.save();
+			pl.kerf.project.config.Profiles.switchTo(start);
+			if (Modules.FPS.on() != fpsBefore) {
+				throw new AssertionError("Profile: powrot do pierwszego profilu nie przywrocil ustawien");
+			}
+
+			String code = pl.kerf.project.config.Profiles.export(test);
+			if (!code.startsWith("AIO1-") || code.length() > 2000) {
+				throw new AssertionError("Profile: kod ma zly format albo jest za dlugi (" + code.length() + ")");
+			}
+
+			var imported = pl.kerf.project.config.Profiles.importCode(code);
+			pl.kerf.project.config.Profiles.switchTo(imported);
+			if (Modules.FPS.on() == fpsBefore || !imported.name.startsWith("Test")) {
+				throw new AssertionError("Profile: profil z kodu nie ma ustawien nadawcy");
+			}
+
+			pl.kerf.project.config.Profiles.switchTo(start);
+			try {
+				pl.kerf.project.config.Profiles.importCode("AIO1-zepsuty");
+				throw new AssertionError("Profile: zly kod powinien zostac odrzucony");
+			} catch (IllegalArgumentException expected) {
+				// Dobrze: zły kod nie dodaje profilu.
+			}
+
+			pl.kerf.project.config.Profiles.delete(imported);
+		});
+		context.setScreen(() -> {
+			SettingsScreen.select(null);
+			return new SettingsScreen(null);
+		});
+		context.waitTicks(2);
+		context.runOnClient(client -> {
+			//? if <26.2 {
+			SettingsScreen menu = (SettingsScreen) client.screen;
+			//?} else {
+			/*SettingsScreen menu = (SettingsScreen) client.gui.screen();
+			*///?}
+			menu.openPageForTest(pl.kerf.project.gui.ProfilesScreen::new);
+		});
+		context.waitTicks(3);
+		context.takeScreenshot("01m_menu_big_profiles");
+		context.runOnClient(client -> {
+			for (var profile : java.util.List.copyOf(pl.kerf.project.config.Profiles.all())) {
+				if (profile.name.startsWith("Test")) {
+					pl.kerf.project.config.Profiles.delete(profile);
+				}
+			}
+		});
 		context.getInput().resizeWindow(854, 480);
 		context.runOnClient(client -> {
 			client.options.guiScale().set(guiScaleBefore);

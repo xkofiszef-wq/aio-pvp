@@ -158,5 +158,8 @@ public final class ConfigManager {
 		} catch (IOException e) {
 			AioPvp.LOGGER.error("Nie udało się zapisać {}", PATH, e);
 		}
+
+		// Aktywny profil śledzi każdą zmianę ustawień.
+		Profiles.onSave();
 	}
 }

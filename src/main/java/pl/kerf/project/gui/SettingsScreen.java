@@ -252,7 +252,11 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 		}
 
 		this.side.add(new SideEntry(Lang.t("Personalizacja"), null, null, null, true));
-		this.side.add(new SideEntry(Lang.t("Ustawienia"), Draw.Icon.GEAR, null, () -> this.buildPanel(Modules.GUI_THEME), false));
+		this.side.add(new SideEntry(Lang.t("Profile"), Draw.Icon.PROFILE, null, () -> this.embed(new ProfilesScreen(this)), false, ProfilesScreen.class));
+		this.side.add(new SideEntry(Lang.t("Ustawienia"), Draw.Icon.GEAR, null, () -> {
+			this.closeEmbedded();
+			this.buildPanel(Modules.GUI_THEME);
+		}, false));
 	}
 
 	private void refresh() {
