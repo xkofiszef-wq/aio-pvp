@@ -437,7 +437,7 @@ public class PartyScreen extends Screen {
 			this.draft = "";
 			this.rebuildWidgets();
 		}).dimensions(this.leftX + 8, bottom, this.leftW - 16, 20).style(FlatButton.Style.PRIMARY).build();
-		create.active = this.party().inParty() && this.editingId == null;
+		create.active = this.editingId == null;
 		this.addRenderableWidget(create);
 		if (this.editingId != null) {
 			this.initEditor(inner, content, bottom);
@@ -460,7 +460,7 @@ public class PartyScreen extends Screen {
 		}
 
 		this.accessMode = false;
-		if (canManage) {
+		if (canManage && !note.local) {
 			int accessW = this.font.width(Lang.t("Dostęp")) + 12;
 			this.addRenderableWidget(FlatButton.builder(Component.literal(Lang.t("Dostęp")), button -> {
 				this.accessMode = true;
@@ -600,9 +600,9 @@ public class PartyScreen extends Screen {
 
 	private void renderNotes(GuiGraphics context, int mouseX, int mouseY) {
 		List<PartyNotes.Note> list = this.notes().all();
-		context.drawString(this.font, Lang.t("Notatki party") + " (" + list.size() + ")", this.leftX + 8, this.top + 8, Theme.TEXT, false);
+		context.drawString(this.font, Lang.t("Notatki") + " (" + list.size() + ")", this.leftX + 8, this.top + 8, Theme.TEXT, false);
 		if (!this.party().inParty() && list.isEmpty()) {
-			this.wrapped(context, Lang.t("Dołącz do party, żeby mieć wspólne notatki."), this.leftX + 8, this.listTop + 4, this.leftW - 16, Theme.TEXT_3);
+			this.wrapped(context, Lang.t("Bez party notatki widzisz tylko ty. W party nowe notatki są wspólne."), this.leftX + 8, this.listTop + 4, this.leftW - 16, Theme.TEXT_3);
 		} else if (list.isEmpty()) {
 			this.wrapped(context, Lang.t("Brak notatek. Dodaj pierwszą przyciskiem na dole."), this.leftX + 8, this.listTop + 4, this.leftW - 16, Theme.TEXT_3);
 		}
@@ -620,7 +620,7 @@ public class PartyScreen extends Screen {
 			String title = note.title().isEmpty() ? Lang.t("(pusta)") : note.title();
 			context.drawString(this.font, Ui.ellipsis(this.font, title, rw - 26), rx + 6, ry + 5, Theme.TEXT, false);
 			int[] tasks = note.tasks();
-			String author = Ui.ellipsis(this.font, note.author, rw / 2);
+			String author = Ui.ellipsis(this.font, note.local ? Lang.t("tylko ty") : note.author, rw / 2);
 			context.drawString(this.font, author, rx + 6, ry + 16, NoteFormat.NAME, false);
 			String meta = "  " + ago(now - note.updated) + (tasks[1] > 0 ? "  " + tasks[0] + "/" + tasks[1] : "");
 			context.drawString(this.font, Ui.ellipsis(this.font, meta, rw - 26 - this.font.width(author)), rx + 6 + this.font.width(author), ry + 16, Theme.TEXT_3, false);
@@ -635,7 +635,8 @@ public class PartyScreen extends Screen {
 		int inner = this.rightX + 8;
 		int content = this.rightW - 16;
 		if (this.editingId != null) {
-			context.drawString(this.font, Lang.t(this.editingId.isEmpty() ? "Nowa notatka" : "Edycja notatki"), inner, this.top + 8, Theme.TEXT, false);
+			String heading = this.editingId.isEmpty() ? (this.party().inParty() ? "Nowa notatka" : "Nowa notatka (tylko ty)") : "Edycja notatki";
+			context.drawString(this.font, Lang.t(heading), inner, this.top + 8, Theme.TEXT, false);
 			// Kolory: klik otacza zaznaczenie znacznikiem koloru.
 			for (int i = 0; i < NoteFormat.PALETTE.length; i++) {
 				int sx = this.swatchX + i * 14;
@@ -656,7 +657,7 @@ public class PartyScreen extends Screen {
 			return;
 		}
 
-		String by = Lang.t("od ") + note.author;
+		String by = note.local ? Lang.t("Notatka osobista (tylko ty)") : Lang.t("od ") + note.author;
 		context.drawString(this.font, by, inner, this.top + 8, NoteFormat.NAME, false);
 		context.drawString(this.font, "  " + ago(System.currentTimeMillis() - note.updated), inner + this.font.width(by), this.top + 8, Theme.TEXT_3, false);
 		int bodyTop = this.top + 22;

@@ -34,6 +34,8 @@ public final class PartyNotes {
 		public long updated;
 		/** Osoby, którym autor dał prawo zmieniania notatki. */
 		public final Set<String> editors = new LinkedHashSet<>();
+		/** Notatka osobista (stworzona bez party): widzisz ją tylko ty, nie idzie do party i zostaje po wyjściu z gry. */
+		public boolean local;
 
 		Note(String id, String author, String text, long updated) {
 			this.id = id;
@@ -96,10 +98,12 @@ public final class PartyNotes {
 	}
 
 	public List<Note> all() {
+		this.loadLocal();
 		return Collections.unmodifiableList(this.notes);
 	}
 
 	public Note get(String id) {
+		this.loadLocal();
 		for (Note note : this.notes) {
 			if (note.id.equals(id)) {
 				return note;
@@ -115,15 +119,15 @@ public final class PartyNotes {
 		return this.canManage(note) || note.editors.stream().anyMatch(name -> name.equalsIgnoreCase(me));
 	}
 
-	/** Usuwać notatkę i rozdawać dostęp: autor i leader. */
+	/** Usuwać notatkę i rozdawać dostęp: autor i leader (osobistą zawsze ty). */
 	public boolean canManage(Note note) {
 		String me = this.party.meName();
-		return note.author.equalsIgnoreCase(me) || this.party.isLeaderName(me);
+		return note.local || note.author.equalsIgnoreCase(me) || this.party.isLeaderName(me);
 	}
 
 	/** Daje albo zabiera osobie prawo zmieniania notatki (tylko autor i leader). */
 	public void setEditor(Note note, String name, boolean allowed) {
-		if (!this.canManage(note) || name.equalsIgnoreCase(note.author)) {
+		if (note.local || !this.canManage(note) || name.equalsIgnoreCase(note.author)) {
 			return;
 		}
 
@@ -157,12 +161,13 @@ public final class PartyNotes {
 			this.pinned.add(note.id);
 		}
 
-		this.party.changed();
+		this.changed(note);
 	}
 
+	/** Bez party powstaje notatka osobista, w party wspólna dla całego party. */
 	public Note create(String text) {
 		String clean = clamp(text);
-		if (clean.isBlank() || !this.party.inParty()) {
+		if (clean.isBlank()) {
 			return null;
 		}
 
@@ -172,9 +177,10 @@ public final class PartyNotes {
 		} while (this.get(id) != null);
 
 		Note note = new Note(id, this.party.meName(), clean, System.currentTimeMillis());
+		note.local = !this.party.inParty();
 		this.notes.addFirst(note);
 		this.send(note, null);
-		this.party.changed();
+		this.changed(note);
 		return note;
 	}
 
@@ -187,7 +193,7 @@ public final class PartyNotes {
 		note.text = clean;
 		note.updated = Math.max(System.currentTimeMillis(), note.updated + 1);
 		this.send(note, null);
-		this.party.changed();
+		this.changed(note);
 	}
 
 	public void delete(Note note) {
@@ -197,18 +203,86 @@ public final class PartyNotes {
 
 		this.notes.remove(note);
 		this.pinned.remove(note.id);
-		this.remember(note.id);
-		this.party.toOthers("nd " + note.id);
-		this.party.changed();
+		if (!note.local) {
+			this.remember(note.id);
+			this.party.toOthers("nd " + note.id);
+		}
+
+		this.changed(note);
 	}
 
 	/** Odhacza albo odznacza zadanie w danej linii (każdy członek może). */
 	public void toggleTask(Note note, int line) {
 		Boolean done = this.setTask(note, line, null);
 		if (done != null) {
-			this.party.toOthers("nc " + note.id + " " + line + " " + (done ? "1" : "0"));
-			this.party.changed();
+			if (!note.local) {
+				this.party.toOthers("nc " + note.id + " " + line + " " + (done ? "1" : "0"));
+			}
+
+			this.changed(note);
 		}
+	}
+
+	/** Zmiana notatki: wspólna zapisuje się razem ze stałym party, osobista od razu do ustawień. */
+	private void changed(Note note) {
+		this.party.changed();
+		if (note.local) {
+			this.saveLocal();
+		}
+	}
+
+	private boolean localLoaded;
+
+	/** Notatki osobiste (i ich przypięcie) czytane raz z ustawień, przy pierwszym użyciu. */
+	private void loadLocal() {
+		if (this.localLoaded) {
+			return;
+		}
+
+		this.localLoaded = true;
+		String json = this.party.personalNotes();
+		if (json.isBlank()) {
+			return;
+		}
+
+		try {
+			JsonObject root = com.google.gson.JsonParser.parseString(json).getAsJsonObject();
+			for (JsonElement element : root.getAsJsonArray("list")) {
+				JsonObject o = element.getAsJsonObject();
+				Note note = new Note(o.get("id").getAsString(), o.get("a").getAsString(), clamp(o.get("t").getAsString()), o.get("u").getAsLong());
+				note.local = true;
+				this.notes.add(note);
+			}
+
+			if (root.has("pinned")) {
+				root.getAsJsonArray("pinned").forEach(id -> this.pinned.add(id.getAsString()));
+			}
+		} catch (RuntimeException e) {
+			// Zepsuty zapis: zaczynamy bez notatek osobistych (następny zapis go nadpisze).
+		}
+	}
+
+	private void saveLocal() {
+		JsonObject root = new JsonObject();
+		JsonArray list = new JsonArray();
+		JsonArray pins = new JsonArray();
+		for (Note note : this.notes) {
+			if (note.local) {
+				JsonObject o = new JsonObject();
+				o.addProperty("id", note.id);
+				o.addProperty("a", note.author);
+				o.addProperty("t", note.text);
+				o.addProperty("u", note.updated);
+				list.add(o);
+				if (this.pinned.contains(note.id)) {
+					pins.add(note.id);
+				}
+			}
+		}
+
+		root.add("list", list);
+		root.add("pinned", pins);
+		this.party.savePersonalNotes(list.isEmpty() ? "" : root.toString());
 	}
 
 	/** Ustawia stan zadania (null = odwróć); zwraca nowy stan albo null, gdy w tej linii nie ma zadania. */
@@ -264,6 +338,10 @@ public final class PartyNotes {
 
 	/** Notatka w kawałkach do jednej osoby albo (to == null) do całego party. */
 	private void send(Note note, String to) {
+		if (note.local) {
+			return;
+		}
+
 		String header = note.author + (note.editors.isEmpty() ? "" : "|" + String.join(",", note.editors));
 		String data = Party.encode(header + "\n" + note.text);
 		int total = Math.max(1, (data.length() + CHUNK - 1) / CHUNK);
@@ -284,7 +362,7 @@ public final class PartyNotes {
 				case "nt" -> this.receiveChunk(from, p);
 				case "nd" -> {
 					Note note = p.length > 1 ? this.get(p[1]) : null;
-					if (note != null && (note.author.equalsIgnoreCase(from) || this.party.isLeaderName(from))) {
+					if (note != null && !note.local && (note.author.equalsIgnoreCase(from) || this.party.isLeaderName(from))) {
 						this.notes.remove(note);
 						this.pinned.remove(note.id);
 						this.remember(note.id);
@@ -293,7 +371,7 @@ public final class PartyNotes {
 				}
 				case "nc" -> {
 					Note note = p.length > 3 ? this.get(p[1]) : null;
-					if (note != null && this.setTask(note, Integer.parseInt(p[2]), p[3].equals("1")) != null) {
+					if (note != null && !note.local && this.setTask(note, Integer.parseInt(p[2]), p[3].equals("1")) != null) {
 						this.party.changed();
 					}
 				}
@@ -356,6 +434,10 @@ public final class PartyNotes {
 		}
 
 		Note existing = this.get(p[1]);
+		if (existing != null && existing.local) {
+			return;
+		}
+
 		if (existing == null) {
 			// Nową notatkę przyjmujemy od jej autora albo od leadera (który przesyła notatki nowym członkom).
 			if (!author.equalsIgnoreCase(from) && !fromLeader || !author.matches("[A-Za-z0-9_]{1,16}")) {
@@ -385,10 +467,12 @@ public final class PartyNotes {
 		this.party.changed();
 	}
 
+	/** Koniec party: znikają notatki party, osobiste (i ich przypięcie) zostają. */
 	void clear() {
-		this.notes.clear();
+		this.loadLocal();
+		this.notes.removeIf(note -> !note.local);
+		this.pinned.removeIf(id -> this.notes.stream().noneMatch(note -> note.id.equals(id)));
 		this.incoming.clear();
-		this.pinned.clear();
 		this.deleted.clear();
 	}
 
@@ -396,6 +480,10 @@ public final class PartyNotes {
 		JsonObject root = new JsonObject();
 		JsonArray list = new JsonArray();
 		for (Note note : this.notes) {
+			if (note.local) {
+				continue;
+			}
+
 			JsonObject o = new JsonObject();
 			o.addProperty("id", note.id);
 			o.addProperty("a", note.author);

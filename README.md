@@ -99,7 +99,7 @@ Any module can get its own toggle key in its settings.
 | Saturation | Gold outline on the hunger bar for saturation. Holding food blinks what it would add. Follows the shape of your resource pack's icons. |
 | Media Player | What is playing in Spotify or the browser, with play/pause and skip buttons. Windows only. |
 | HUD Tweaker | Position and scale of the title, actionbar, scoreboard, bossbar and the Tab player list, and an option to lift the hotbar off the bottom edge. |
-| Notes | Party notes pinned to the screen: a "Notes" heading with the note text and its tasks below (ticked ones are crossed out). Pin a note in the party menu, Notes tab. |
+| Notes | Notes pinned to the screen: a "Notes" heading with the note text and its tasks below (ticked ones are crossed out). Pin a note in the party menu, Notes tab. You can write notes without a party too: those are personal (only you see them) and are saved for good; notes made while in a party are shared with it. |
 
 Armor HUD, Item Preview and Potion Status have three styles: plain, Vanilla GUI (always the original Minecraft textures) and Resourcepack GUI (textures from your resource pack).
 

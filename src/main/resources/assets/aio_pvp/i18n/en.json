@@ -654,5 +654,9 @@
   "(leader, zawsze)": "(leader, always)",
   "Wejdź na serwer albo do świata, żeby używać party.": "Join a server or a world to use the party.",
   "Cofnięto udostępnienie: ": "Stopped sharing: ",
-  " cofnął udostępnienie waypointa: ": " stopped sharing a waypoint: "
+  " cofnął udostępnienie waypointa: ": " stopped sharing a waypoint: ",
+  "tylko ty": "only you",
+  "Notatka osobista (tylko ty)": "Personal note (only you)",
+  "Bez party notatki widzisz tylko ty. W party nowe notatki są wspólne.": "Without a party, only you see your notes. In a party, new notes are shared.",
+  "Nowa notatka (tylko ty)": "New note (only you)"
 }

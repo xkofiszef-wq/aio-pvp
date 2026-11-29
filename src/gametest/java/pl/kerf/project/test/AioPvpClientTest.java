@@ -638,6 +638,29 @@ public class AioPvpClientTest implements FabricClientGameTest {
 			context.takeScreenshot("06g5_waypoint_far");
 			server.runCommand("execute at @p run tp @p ~-300 ~ ~-300");
 			context.waitTicks(20);
+			// Notatki bez party: notatka osobista powstaje, nie idzie do nikogo i od razu zapisuje się w ustawieniach.
+			context.runOnClient(client -> {
+				var party = Modules.PARTY;
+				party.setEnabled(true);
+				if (party.inParty()) {
+					throw new AssertionError("Notatki osobiste: test zaczyna sie bez party");
+				}
+
+				var own = party.notes.create("Lista zakupow\n- [ ] Diamenty 64\n- [x] Perly");
+				if (own == null || !own.local || !party.notes.canEdit(own)) {
+					throw new AssertionError("Notatki osobiste: bez party nie da sie stworzyc notatki");
+				}
+
+				party.notes.togglePin(own);
+				var saved = party.settings.stream().filter(s -> s.key.equals("personal_notes")).findFirst().get();
+				if (!String.valueOf(saved.get()).contains(own.id) || !String.valueOf(saved.get()).contains("Lista zakupow")) {
+					throw new AssertionError("Notatki osobiste: notatka nie zapisala sie w ustawieniach");
+				}
+			});
+			context.setScreen(() -> new pl.kerf.project.gui.PartyScreen(null, 1, false));
+			context.waitTicks(3);
+			context.takeScreenshot("06p_notes_personal");
+			context.setScreen(() -> null);
 			// Party: Bob (symulowany) przyjmuje zaproszenie, udostępnia waypoint, przysyła notatkę w dwóch kawałkach
 			// i nazwę serwera z innego lobby. Wiadomości idą tą samą drogą co z czatu.
 			context.runOnClient(client -> {
@@ -1272,6 +1295,13 @@ public class AioPvpClientTest implements FabricClientGameTest {
 					}
 
 					party.leave();
+					// Po wyjściu z party notatki party znikają, a osobista zostaje (razem z przypięciem).
+					var personal = party.notes.all().stream().filter(n -> n.local).findFirst().orElse(null);
+					if (personal == null || !party.notes.isPinned(personal) || party.notes.all().stream().anyMatch(n -> !n.local)) {
+						throw new AssertionError("Notatki osobiste: po wyjsciu z party osobista powinna zostac, a party zniknac");
+					}
+
+					party.notes.delete(personal);
 				} catch (ReflectiveOperationException e) {
 					throw new AssertionError(e);
 				}

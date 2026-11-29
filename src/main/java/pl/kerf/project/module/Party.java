@@ -177,6 +177,8 @@ public final class Party extends Module {
 	/** Stałe party: nie znika po rozłączeniu ani gdy wszyscy wyjdą; zapisane w configu u każdego członka. */
 	private boolean permanent;
 	private final Setting.Str saved = this.add(new Setting.Str("saved_party", "Zapisane stałe party", "")).hide();
+	/** Notatki osobiste (stworzone bez party), zapisane niezależnie od party. */
+	private final Setting.Str personal = this.add(new Setting.Str("personal_notes", "Notatki osobiste", "")).hide();
 	private int savedVersion = -1;
 	private long savedAt;
 	private boolean restoreTried;
@@ -219,6 +221,17 @@ public final class Party extends Module {
 	}
 
 	/** Ktoś z party zmienił notatki albo screeny: ekran się odświeży, a stałe party zapisze. */
+	String personalNotes() {
+		return this.personal.get();
+	}
+
+	void savePersonalNotes(String json) {
+		if (!json.equals(this.personal.get())) {
+			this.personal.set(json);
+			pl.kerf.project.config.ConfigManager.save();
+		}
+	}
+
 	void changed() {
 		this.version++;
 	}
