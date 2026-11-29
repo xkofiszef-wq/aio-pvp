@@ -83,6 +83,7 @@ public final class Previews {
 		icon(Modules.REACH, Items.SPYGLASS);
 		icon(Modules.NOTES, Items.WRITABLE_BOOK);
 		icon(Modules.MOTION_BLUR, Items.FEATHER);
+		icon(Modules.PARTY_LIST, Items.PLAYER_HEAD);
 		icon(Modules.OLD_ANIMATIONS, Items.GOLDEN_SWORD);
 		//? if <26.2 {
 		icon(Modules.INSTANT_HIT, Items.LIGHTNING_ROD);

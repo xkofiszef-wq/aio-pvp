@@ -105,9 +105,16 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 	private boolean english;
 	private int scaleSetting;
 	private final List<SideEntry> side = new ArrayList<>();
+	/** Ekran otwarty jako strona w oknie menu (party, waypointy, dźwięki, kolor...), zamiast osobnego okna. */
+	private Screen embedded;
+	/** Przejście między stronami: treść wjeżdża kilka pikseli z dołu i wyłania się z tła okna. */
+	private final Anim pageAnim = new Anim(1.0F, 11.0F);
 
 	/** Wiersz paska bocznego: nagłówek sekcji (action == null i icon == null) albo pozycja z ikoną. */
-	private record SideEntry(String label, Draw.Icon icon, Module.Category category, Runnable action, boolean header) {
+	private record SideEntry(String label, Draw.Icon icon, Module.Category category, Runnable action, boolean header, Class<?> page) {
+		SideEntry(String label, Draw.Icon icon, Module.Category category, Runnable action, boolean header) {
+			this(label, icon, category, action, header, null);
+		}
 	}
 
 	public SettingsScreen(Screen parent) {
@@ -122,6 +129,49 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 		query = "";
 	}
 
+	/** Otwiera ekran jako stronę w tym oknie (pod górnym paskiem, obok paska bocznego). */
+	private void embed(Screen child) {
+		this.closeEmbedded();
+		this.embedded = child;
+		child.init(this.contentW, this.embedH());
+		this.pageAnim.set(0.0F);
+	}
+
+	/** Do testu: otwiera ekran jako stronę menu od razu, bez animacji. */
+	public void openPageForTest(java.util.function.Function<Screen, Screen> page) {
+		this.embed(page.apply(this));
+		this.pageAnim.set(1.0F);
+	}
+
+	public boolean embeds(Screen screen) {
+		return screen != null && this.embedded == screen;
+	}
+
+	/** Zamyka osadzoną stronę (np. "Gotowe" albo Esc w niej) i wraca do listy funkcji. */
+	public void closeEmbedded() {
+		if (this.embedded != null) {
+			this.embedded.removed();
+			this.embedded = null;
+			this.pageAnim.set(0.0F);
+		}
+	}
+
+	private int embedY() {
+		return this.wy + TOP_H + 1;
+	}
+
+	private int embedH() {
+		return this.wh - TOP_H - 2;
+	}
+
+	private MouseButtonEvent toEmbedded(MouseButtonEvent click) {
+		return new MouseButtonEvent(click.x() - this.contentX, click.y() - this.embedY(), click.buttonInfo());
+	}
+
+	private boolean insideEmbed(double mx, double my) {
+		return this.embedded != null && inside(mx, my, this.contentX, this.embedY(), this.contentW, this.embedH());
+	}
+
 	private static String categoryTitle(Module.Category entry) {
 		return entry == null ? Lang.t("Wszystkie funkcje") : entry.label;
 	}
@@ -131,8 +181,9 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 	@Override
 	protected void init() {
 		// Jedno okno na ok. 92% ekranu; w większym oknie gry rośnie razem ze skalą menu (MenuScale).
-		this.ww = Math.min(this.width - 12, Math.max(380, Math.min(860, Math.round(this.width * 0.92F))));
-		this.wh = Math.min(this.height - 12, Math.max(220, Math.min(500, Math.round(this.height * 0.9F))));
+		// Proporcje jak w OneClient: ok. 72% szerokości i 66% wysokości ekranu, w małym oknie prawie cały ekran.
+		this.ww = Math.min(this.width - 12, Math.max(380, Math.round(this.width * 0.72F)));
+		this.wh = Math.min(this.height - 12, Math.max(220, Math.round(this.height * 0.66F)));
 		this.wx = (this.width - this.ww) / 2;
 		this.wy = (this.height - this.wh) / 2;
 		this.sideW = this.ww >= 520 ? 134 : 112;
@@ -169,6 +220,10 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 			this.buildPanel(openModule);
 			this.panel.set(1.0F);
 		}
+
+		if (this.embedded != null) {
+			this.embedded.init(this.contentW, this.embedH());
+		}
 	}
 
 	/** Sekcje paska bocznego jak w OneClient: funkcje (kategorie), narzędzia i personalizacja. */
@@ -182,11 +237,11 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 
 		this.side.add(new SideEntry(Lang.t("Narzędzia"), null, null, null, true));
 		//? if <26.2 {
-		this.side.add(new SideEntry(Lang.t("Party (beta)"), Draw.Icon.SHARE, null, () -> this.minecraft.setScreen(new PartyScreen(this)), false));
-		this.side.add(new SideEntry(Lang.t("Waypointy"), Draw.Icon.PIN, null, () -> this.minecraft.setScreen(new WaypointScreen(this)), false));
+		this.side.add(new SideEntry(Lang.t("Party (beta)"), Draw.Icon.SHARE, null, () -> this.embed(new PartyScreen(this)), false, PartyScreen.class));
+		this.side.add(new SideEntry(Lang.t("Waypointy"), Draw.Icon.PIN, null, () -> this.embed(new WaypointScreen(this)), false, WaypointScreen.class));
 		//?} else {
-		/*this.side.add(new SideEntry(Lang.t("Party (beta)"), Draw.Icon.SHARE, null, () -> this.minecraft.gui.setScreen(new PartyScreen(this)), false));
-		this.side.add(new SideEntry(Lang.t("Waypointy"), Draw.Icon.PIN, null, () -> this.minecraft.gui.setScreen(new WaypointScreen(this)), false));
+		/*this.side.add(new SideEntry(Lang.t("Party (beta)"), Draw.Icon.SHARE, null, () -> this.embed(new PartyScreen(this)), false, PartyScreen.class));
+		this.side.add(new SideEntry(Lang.t("Waypointy"), Draw.Icon.PIN, null, () -> this.embed(new WaypointScreen(this)), false, WaypointScreen.class));
 		*///?}
 		if (this.minecraft.player != null) {
 			//? if <26.2 {
@@ -473,13 +528,19 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 		return -1;
 	}
 
-	private boolean onMenuKeyRow(double mx, double my) {
-		return inside(mx, my, this.wx + 6, this.wy + this.wh - 28, this.sideW - 12, 20);
-	}
-
-	/** Do testu: środek wiersza "Menu: klawisz" w stopce paska bocznego (piksele menu). */
+	/** Do testu: otwiera Ustawienia i podaje środek wiersza "Klawisz menu" (piksele menu). */
 	public double[] menuKeyRowForTest() {
-		return new double[] {this.wx + this.sideW / 2.0, this.wy + this.wh - 18};
+		this.closeEmbedded();
+		this.buildPanel(Modules.GUI_THEME);
+		this.panel.set(1.0F);
+		this.pageAnim.set(1.0F);
+		for (Control control : this.controls) {
+			if (control instanceof MenuKeyControl) {
+				return new double[] {this.contentX + this.contentW / 2.0, this.rowsTop() + control.y + control.outerHeight() / 2.0 - CARD_GAP / 2.0};
+			}
+		}
+
+		throw new IllegalStateException("Brak wiersza klawisza menu");
 	}
 
 	// --- geometria strony modułu ---
@@ -527,6 +588,7 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 		this.capturingBind = null;
 		this.panelModule = module;
 		openModule = module;
+		this.pageAnim.set(0.0F);
 		this.panelScrollTarget = 0.0;
 		this.panelScroll.set(0.0F);
 
@@ -538,33 +600,33 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 
 		if (module == Modules.CROSSHAIR) {
 			//? if <26.2 {
-			this.controls.add(new ActionControl("Rysuj celownik: bez celu i na celu", () -> this.minecraft.setScreen(new CrosshairEditorScreen(this))));
+			this.controls.add(new ActionControl("Rysuj celownik: bez celu i na celu", () -> this.embed(new CrosshairEditorScreen(this))));
 			//?} else {
-			/*this.controls.add(new ActionControl("Rysuj celownik: bez celu i na celu", () -> this.minecraft.gui.setScreen(new CrosshairEditorScreen(this))));
+			/*this.controls.add(new ActionControl("Rysuj celownik: bez celu i na celu", () -> this.embed(new CrosshairEditorScreen(this))));
 			*///?}
 		}
 
 		if (module == Modules.PARTY) {
 			//? if <26.2 {
-			this.controls.add(new ActionControl("Otwórz menu party", () -> this.minecraft.setScreen(new PartyScreen(this))));
+			this.controls.add(new ActionControl("Otwórz menu party", () -> this.embed(new PartyScreen(this))));
 			//?} else {
-			/*this.controls.add(new ActionControl("Otwórz menu party", () -> this.minecraft.gui.setScreen(new PartyScreen(this))));
+			/*this.controls.add(new ActionControl("Otwórz menu party", () -> this.embed(new PartyScreen(this))));
 			*///?}
 		}
 
 		if (module == Modules.SOUNDS) {
 			//? if <26.2 {
-			this.controls.add(new ActionControl("Otwórz listę dźwięków", () -> this.minecraft.setScreen(new SoundsScreen(this))));
+			this.controls.add(new ActionControl("Otwórz listę dźwięków", () -> this.embed(new SoundsScreen(this))));
 			//?} else {
-			/*this.controls.add(new ActionControl("Otwórz listę dźwięków", () -> this.minecraft.gui.setScreen(new SoundsScreen(this))));
+			/*this.controls.add(new ActionControl("Otwórz listę dźwięków", () -> this.embed(new SoundsScreen(this))));
 			*///?}
 		}
 
 		if (module == Modules.WAYPOINTS) {
 			//? if <26.2 {
-			this.controls.add(new ActionControl("Otwórz menu waypointów", () -> this.minecraft.setScreen(new WaypointScreen(this))));
+			this.controls.add(new ActionControl("Otwórz menu waypointów", () -> this.embed(new WaypointScreen(this))));
 			//?} else {
-			/*this.controls.add(new ActionControl("Otwórz menu waypointów", () -> this.minecraft.gui.setScreen(new WaypointScreen(this))));
+			/*this.controls.add(new ActionControl("Otwórz menu waypointów", () -> this.embed(new WaypointScreen(this))));
 			*///?}
 			this.controls.add(new KeybindControl(module, pl.kerf.project.module.Waypoints.key, "Klawisz: dodaj waypoint tutaj"));
 			this.controls.add(new KeybindControl(module, pl.kerf.project.module.Waypoints.menuKey, "Klawisz: menu waypointów"));
@@ -576,12 +638,16 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 					Notifications.push("Fight Report", "Jeszcze nie było żadnej walki", Theme.WARNING);
 				} else {
 					//? if <26.2 {
-					this.minecraft.setScreen(new FightReportScreen(this, FightTracker.last()));
+					this.embed(new FightReportScreen(this, FightTracker.last()));
 					//?} else {
-					/*this.minecraft.gui.setScreen(new FightReportScreen(this, FightTracker.last()));
+					/*this.embed(new FightReportScreen(this, FightTracker.last()));
 					*///?}
 				}
 			}));
+		}
+
+		if (module == Modules.GUI_THEME) {
+			this.controls.add(new MenuKeyControl());
 		}
 
 		if (module != Modules.COMMAND_KEYS) {
@@ -655,6 +721,10 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 	}
 
 	private void closePanel() {
+		if (openModule != null) {
+			this.pageAnim.set(0.0F);
+		}
+
 		openModule = null;
 		this.dropdown = null;
 		this.capturing = null;
@@ -748,10 +818,16 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 			Ui.click();
 			SideEntry chosen = this.side.get(entry);
 			if (chosen.action != null) {
+				if (chosen.page != null) {
+					this.closePanel();
+				}
+
 				chosen.action.run();
 			} else {
 				category = chosen.category;
+				this.closeEmbedded();
 				this.closePanel();
+				this.pageAnim.set(0.0F);
 				this.search.setValue("");
 				this.cardScrollTarget = 0.0;
 				this.refresh();
@@ -760,10 +836,14 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 			return true;
 		}
 
-		if (button == 0 && this.onMenuKeyRow(mx, my)) {
-			Ui.click();
-			this.capturingMenuKey = true;
-			return true;
+		if (this.embedded != null) {
+			if (inside(mx, my, this.contentX + 8, this.wy + 8, 14, 14)) {
+				Ui.click();
+				this.closeEmbedded();
+				return true;
+			}
+
+			return this.insideEmbed(mx, my) && this.embedded.mouseClicked(this.toEmbedded(click), doubled);
 		}
 
 		if (this.panel.get() > 0.05F && this.panelOpen()) {
@@ -840,6 +920,10 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 
 	@Override
 	public boolean mouseDragged(MouseButtonEvent click, double offsetX, double offsetY) {
+		if (this.embedded != null) {
+			return this.embedded.mouseDragged(this.toEmbedded(click), offsetX, offsetY);
+		}
+
 		if (this.draggingSlider != null) {
 			this.draggingSlider.drag(click.x());
 			return true;
@@ -857,7 +941,54 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 	public boolean mouseReleased(MouseButtonEvent click) {
 		this.draggingSlider = null;
 		this.draggingBar = 0;
+		if (this.embedded != null) {
+			return this.embedded.mouseReleased(this.toEmbedded(click));
+		}
+
 		return super.mouseReleased(click);
+	}
+
+	@Override
+	public void mouseMoved(double mouseX, double mouseY) {
+		if (this.embedded != null) {
+			this.embedded.mouseMoved(mouseX - this.contentX, mouseY - this.embedY());
+		}
+
+		super.mouseMoved(mouseX, mouseY);
+	}
+
+	@Override
+	public boolean charTyped(net.minecraft.client.input.CharacterEvent input) {
+		if (this.embedded != null) {
+			return this.embedded.charTyped(input);
+		}
+
+		return super.charTyped(input);
+	}
+
+	@Override
+	public boolean keyReleased(KeyEvent input) {
+		if (this.embedded != null) {
+			return this.embedded.keyReleased(input);
+		}
+
+		return super.keyReleased(input);
+	}
+
+	@Override
+	public void tick() {
+		super.tick();
+		if (this.embedded != null) {
+			this.embedded.tick();
+		}
+	}
+
+	@Override
+	public void removed() {
+		super.removed();
+		if (this.embedded != null) {
+			this.embedded.removed();
+		}
 	}
 
 	// --- paski przewijania ---
@@ -914,6 +1045,10 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 
 	@Override
 	public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
+		if (this.embedded != null) {
+			return this.embedded.mouseScrolled(mouseX - this.contentX, mouseY - this.embedY(), horizontalAmount, verticalAmount);
+		}
+
 		if (this.dropdown != null) {
 			return true;
 		}
@@ -992,6 +1127,11 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 			return true;
 		}
 
+		// Osadzona strona dostaje klawisze (pola tekstowe, Esc zamyka ją przez Ui.back).
+		if (this.embedded != null) {
+			return this.embedded.keyPressed(input);
+		}
+
 		//? if <26.3 {
 		if (input.key() == GLFW.GLFW_KEY_ESCAPE) {
 		//?} else {
@@ -1053,13 +1193,25 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 		context.fill(this.contentX, this.wy + 1, this.contentX + 1, this.wy + this.wh - 1, Theme.DIVIDER);
 
 		this.renderSidebar(context, mouseX, mouseY);
-		boolean page = this.panel.get() > 0.5F && this.panelModule != null;
-		this.search.visible = !page;
+		boolean page = this.embedded == null && this.panel.get() > 0.5F && this.panelModule != null;
+		this.search.visible = this.embedded == null && !page;
 		this.defaultsButton.visible = page;
-		if (page) {
+		// Zmiana strony: treść wjeżdża z 10 px niżej, a tło okna nad nią znika (jak w OneClient).
+		float t = Anim.ease(this.pageAnim.to(1.0F));
+		context.pose().pushMatrix();
+		context.pose().translate(0.0F, Math.round((1.0F - t) * 10.0F));
+		if (this.embedded != null) {
+			this.renderEmbedded(context, mouseX, mouseY, deltaTicks);
+		} else if (page) {
 			this.renderPage(context, mouseX, mouseY);
 		} else {
 			this.renderGrid(context, mouseX, mouseY);
+		}
+
+		context.pose().popMatrix();
+		if (t < 0.99F) {
+			int fade = Math.round((Theme.BASE >>> 24) * (1.0F - t));
+			context.fill(this.contentX + 1, this.wy + TOP_H + 1, this.contentX + this.contentW - 1, this.wy + this.wh - 1, Theme.alpha(Theme.BASE, fade));
 		}
 
 		this.renderClose(context, mouseX, mouseY);
@@ -1099,7 +1251,8 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 				continue;
 			}
 
-			boolean active = entry.action == null && !searching && !this.panelOpen() && entry.category == category
+			boolean active = this.embedded != null ? entry.page != null && entry.page.isInstance(this.embedded)
+				: entry.action == null && !searching && !this.panelOpen() && entry.category == category
 				|| entry.icon == Draw.Icon.GEAR && this.panelModule == Modules.GUI_THEME && this.panelOpen();
 			int h = pitch - 2;
 			if (active) {
@@ -1119,16 +1272,48 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 			Draw.text(context, font, Draw.fit(font, entry.label, w - 26), x + 21, textY, active ? 0xFFFFFFFF : hovered == i ? Theme.TEXT : Theme.TEXT_2);
 		}
 
-		// Stopka: klawisz otwierający menu (klik i naciśnij klawisz).
+		// Stopka jak w OneClient: twoja główka, nick i wersja gry.
 		int fy = this.wy + this.wh - 28;
 		context.fill(x, fy - 6, x + w, fy - 5, Theme.DIVIDER);
-		boolean keyHover = this.onMenuKeyRow(mouseX, mouseY);
-		Draw.roundExact(context, x, fy, w, 20, 4, this.capturingMenuKey ? Theme.alpha(Theme.ACCENT, 0x30) : keyHover ? Theme.SURFACE_2 : Theme.SURFACE);
-		String key = this.capturingMenuKey ? Lang.t("Naciśnij…") : Lang.t("Menu: ") + ModuleKeys.menuKeyName();
-		Draw.text(context, font, Draw.fit(font, key, w - 12), x + 6, fy + 6, this.capturingMenuKey ? Theme.ACCENT : Theme.TEXT_2);
-		if (keyHover && !this.capturingMenuKey) {
-			Tip.offer(Lang.t("Klawisz otwierający to menu (ten sam co w Opcje -> Sterowanie). Kliknij i naciśnij klawisz albo boczny/środkowy przycisk myszy, Backspace usuwa."));
+		java.util.UUID id = this.minecraft.getUser().getProfileId();
+		var info = this.minecraft.getConnection() != null ? this.minecraft.getConnection().getPlayerInfo(id) : null;
+		var skin = info != null ? info.getSkin() : net.minecraft.client.resources.DefaultPlayerSkin.get(id);
+		//? if <26.1.2 {
+		net.minecraft.client.gui.components.PlayerFaceRenderer.draw(context, skin, x + 4, fy + 2, 16, 0xFFFFFFFF);
+		//?} else {
+		/*net.minecraft.client.gui.components.PlayerFaceExtractor.extractRenderState(context, skin, x + 4, fy + 2, 16, 0xFFFFFFFF);
+		*///?}
+		Draw.text(context, font, Draw.fit(font, this.minecraft.getUser().getName(), w - 30), x + 26, fy + 1, Theme.TEXT);
+		Draw.text(context, font, Draw.fit(font, GAME_VERSION, w - 30), x + 26, fy + 11, Theme.TEXT_4);
+	}
+
+	/** "Fabric 1.21.11" pod nickiem w stopce. */
+	private static final String GAME_VERSION = "Fabric " + net.fabricmc.loader.api.FabricLoader.getInstance().getModContainer("minecraft")
+		.map(container -> container.getMetadata().getVersion().getFriendlyString()).orElse("");
+
+	/** Strona z innym ekranem (party, waypointy...): wstecz i tytuł u góry, ekran pod spodem w swoim prostokącie. */
+	private void renderEmbedded(GuiGraphics context, int mouseX, int mouseY, float deltaTicks) {
+		Font font = this.font;
+		boolean backHover = inside(mouseX, mouseY, this.contentX + 8, this.wy + 8, 14, 14);
+		if (backHover) {
+			Draw.roundExact(context, this.contentX + 8, this.wy + 8, 14, 14, 4, Theme.SURFACE_HOVER);
 		}
+
+		Draw.icon(context, Draw.Icon.BACK, this.contentX + 11, this.wy + 11, backHover ? Theme.TEXT : Theme.TEXT_3);
+		Draw.text(context, font, Draw.fit(font, this.embedded.getTitle().getString(), this.contentW - 60), this.contentX + 28, this.wy + 11, Theme.TEXT);
+		context.fill(this.contentX + 1, this.wy + TOP_H, this.contentX + this.contentW - 1, this.wy + TOP_H + 1, Theme.DIVIDER);
+
+		int ey = this.embedY();
+		context.enableScissor(this.contentX + 1, ey, this.contentX + this.contentW - 1, ey + this.embedH());
+		context.pose().pushMatrix();
+		context.pose().translate(this.contentX, ey);
+		//? if <26.1.2 {
+		this.embedded.render(context, mouseX - this.contentX, mouseY - ey, deltaTicks);
+		//?} else {
+		/*this.embedded.extractRenderState(context, mouseX - this.contentX, mouseY - ey, deltaTicks);
+		*///?}
+		context.pose().popMatrix();
+		context.disableScissor();
 	}
 
 	private void renderClose(GuiGraphics context, int mouseX, int mouseY) {
@@ -1831,9 +2016,9 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 		@Override
 		void click(double mx, double my, int button, int x, int y, int w) {
 			//? if <26.2 {
-			SettingsScreen.this.minecraft.setScreen(new ColorScreen(SettingsScreen.this, this.setting, this.module));
+			SettingsScreen.this.embed(new ColorScreen(SettingsScreen.this, this.setting, this.module));
 			//?} else {
-			/*SettingsScreen.this.minecraft.gui.setScreen(new ColorScreen(SettingsScreen.this, this.setting, this.module));
+			/*SettingsScreen.this.embed(new ColorScreen(SettingsScreen.this, this.setting, this.module));
 			*///?}
 		}
 	}
@@ -1936,6 +2121,29 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 			} else {
 				SettingsScreen.this.setFocused(this.field);
 			}
+		}
+	}
+
+	/** Klawisz otwierający to menu (ten sam co w Opcje -> Sterowanie): klik i naciśnij klawisz. */
+	private final class MenuKeyControl extends Control {
+		@Override
+		void render(GuiGraphics context, int x, int y, int w, boolean hover, int mouseX, int mouseY) {
+			this.row(context, x, y, w, hover, Component.literal(Lang.t("Klawisz menu")));
+			int cw = this.controlW(w);
+			int bx = x + w - cw - 4;
+			boolean capturing = SettingsScreen.this.capturingMenuKey;
+			Draw.round(context, bx, y + 2, cw, 16, 4, capturing ? Theme.alpha(Theme.ACCENT, 0x26) : Theme.SURFACE_2);
+			Draw.outline(context, bx, y + 2, cw, 16, 4, capturing ? Theme.ACCENT : hover ? Theme.BORDER_STRONG : Theme.BORDER);
+			String text = Draw.fit(SettingsScreen.this.font, capturing ? Lang.t("Naciśnij klawisz…") : ModuleKeys.menuKeyName(), cw - 10);
+			Draw.text(context, SettingsScreen.this.font, text, bx + (cw - SettingsScreen.this.font.width(text)) / 2, y + 6, capturing ? Theme.ACCENT : Theme.TEXT);
+			if (hover && !capturing) {
+				Tip.offer(Lang.t("Klawisz otwierający to menu (ten sam co w Opcje -> Sterowanie). Kliknij i naciśnij klawisz albo boczny/środkowy przycisk myszy, Backspace usuwa."));
+			}
+		}
+
+		@Override
+		void click(double mx, double my, int button, int x, int y, int w) {
+			SettingsScreen.this.capturingMenuKey = true;
 		}
 	}
 

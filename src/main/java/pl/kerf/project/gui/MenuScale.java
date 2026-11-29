@@ -19,15 +19,16 @@ public final class MenuScale {
 	public static float drawing = 1.0F;
 
 	/** Auto szuka takiej skali, przy której menu ma co najmniej tyle miejsca (w pikselach GUI). */
-	private static final int AUTO_MIN_W = 600;
-	private static final int AUTO_MIN_H = 340;
+	private static final int AUTO_MIN_W = 900;
+	private static final int AUTO_MIN_H = 500;
 
 	private MenuScale() {
 	}
 
 	/** Ile razy ekran jest większy niż przy skali GUI gry (1 = bez zmian). */
 	public static float factor(Screen screen) {
-		if (!(screen instanceof Scaled)) {
+		// Tylko ekran, który jest teraz otwarty: ekran osadzony w menu (strona w oknie SettingsScreen) już jest w skali menu.
+		if (!(screen instanceof Scaled) || screen != current()) {
 			return 1.0F;
 		}
 
@@ -54,12 +55,16 @@ public final class MenuScale {
 		return factor == 1.0F ? size : Math.max(1, (int) Math.floor(size / factor));
 	}
 
-	public static double mouse(double guiPos) {
+	private static Screen current() {
 		//? if <26.2 {
-		float factor = factor(Minecraft.getInstance().screen);
+		return Minecraft.getInstance().screen;
 		//?} else {
-		/*float factor = factor(Minecraft.getInstance().gui.screen());
+		/*return Minecraft.getInstance().gui.screen();
 		*///?}
+	}
+
+	public static double mouse(double guiPos) {
+		float factor = factor(current());
 		return factor == 1.0F ? guiPos : guiPos / factor;
 	}
 }

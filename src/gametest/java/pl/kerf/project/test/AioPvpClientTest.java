@@ -401,6 +401,34 @@ public class AioPvpClientTest implements FabricClientGameTest {
 		});
 		context.waitTicks(3);
 		context.takeScreenshot("01j_menu_big_module");
+		// Inne ekrany (tu dźwięki) otwierają się jako strona w tym samym oknie, a nie osobne okno.
+		context.setScreen(() -> {
+			SettingsScreen.select(null);
+			SettingsScreen menu = new SettingsScreen(null);
+			return menu;
+		});
+		context.waitTicks(2);
+		context.runOnClient(client -> {
+			//? if <26.2 {
+			SettingsScreen menu = (SettingsScreen) client.screen;
+			//?} else {
+			/*SettingsScreen menu = (SettingsScreen) client.gui.screen();
+			*///?}
+			menu.openPageForTest(pl.kerf.project.gui.SoundsScreen::new);
+		});
+		context.waitTicks(3);
+		context.takeScreenshot("01k_menu_big_page");
+		// Motyw Akryl (domyślny): półprzezroczyste okno nad rozmytym światem.
+		context.runOnClient(client -> {
+			Modules.GUI_THEME.theme.set(9);
+			Modules.GUI_THEME.sync();
+		});
+		context.setScreen(() -> {
+			SettingsScreen.select(null);
+			return new SettingsScreen(null);
+		});
+		context.waitTicks(3);
+		context.takeScreenshot("01l_menu_big_acrylic");
 		context.getInput().resizeWindow(854, 480);
 		context.runOnClient(client -> {
 			client.options.guiScale().set(guiScaleBefore);
@@ -756,6 +784,12 @@ public class AioPvpClientTest implements FabricClientGameTest {
 			context.setScreen(() -> new pl.kerf.project.gui.WaypointScreen(null));
 			context.waitTicks(3);
 			context.takeScreenshot("06p1_waypoints_party_eye");
+			// Party List na HUD: główki i nicki członków party (ty i Bob).
+			context.runOnClient(client -> Modules.PARTY_LIST.setEnabled(true));
+			context.setScreen(() -> null);
+			context.waitTicks(3);
+			context.takeScreenshot("06p1b_party_list_hud");
+			context.runOnClient(client -> Modules.PARTY_LIST.setEnabled(false));
 			context.setScreen(() -> new pl.kerf.project.gui.PartyScreen(null, 0, false));
 			context.waitTicks(3);
 			context.takeScreenshot("06p2_party_members");

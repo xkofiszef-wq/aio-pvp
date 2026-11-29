@@ -549,6 +549,7 @@
   "Włączony": "Enabled",
   "Przezroczystość menu": "Menu transparency",
   "Szron": "Frost",
+  "Akryl": "Acrylic",
   "Rozmiar głowy": "Head size",
   "Domyślnie": "Default",
   "A-Z": "A-Z",
@@ -676,5 +677,8 @@
   "3": "3",
   "4": "4",
   "5": "5",
-  "6": "6"
+  "6": "6",
+  "Klawisz menu": "Menu key",
+  "Członkowie party na ekranie: główka i nick, leader na złoto, offline przyciemnieni.": "Party members on screen: head and name, the leader in gold, offline members dimmed.",
+  "Złoty nick leadera": "Leader name in gold"
 }

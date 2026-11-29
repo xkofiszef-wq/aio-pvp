@@ -1069,10 +1069,7 @@ public class PartyScreen extends Screen {
 
 	@Override
 	public void onClose() {
-		//? if <26.2 {
-		this.minecraft.setScreen(this.parent);
-		//?} else {
-		/*this.minecraft.gui.setScreen(this.parent);
-		*///?}
+		// Osadzony w menu (strona okna SettingsScreen) zamyka tylko stronę, inaczej wraca do poprzedniego ekranu.
+		Ui.back(this, this.parent);
 	}
 }

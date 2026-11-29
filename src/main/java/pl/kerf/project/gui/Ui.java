@@ -17,6 +17,20 @@ public final class Ui {
 	private Ui() {
 	}
 
+	/** Powrót z ekranu: osadzony w oknie menu zamyka tylko swoją stronę, samodzielny wraca do poprzedniego ekranu. */
+	public static void back(net.minecraft.client.gui.screens.Screen self, net.minecraft.client.gui.screens.Screen parent) {
+		if (parent instanceof SettingsScreen host && host.embeds(self)) {
+			host.closeEmbedded();
+			return;
+		}
+
+		//? if <26.2 {
+		net.minecraft.client.Minecraft.getInstance().setScreen(parent);
+		//?} else {
+		/*net.minecraft.client.Minecraft.getInstance().gui.setScreen(parent);
+		*///?}
+	}
+
 	/** Okno pomocnicze: mocniej kryjące niż menu, bo bywa nad światem bez rozmycia (edytor HUD). */
 	public static void panel(GuiGraphics context, int x, int y, int w, int h) {
 		Draw.shadow(context, x, y, w, h, PANEL_R, 4);

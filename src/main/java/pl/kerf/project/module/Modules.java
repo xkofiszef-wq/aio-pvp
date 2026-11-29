@@ -141,6 +141,7 @@ public final class Modules {
 	public static final Party PARTY = new Party();
 	public static final pl.kerf.project.hud.PartyVoteHud PARTY_VOTE = new pl.kerf.project.hud.PartyVoteHud();
 	public static final pl.kerf.project.hud.NotesHud NOTES = new pl.kerf.project.hud.NotesHud();
+	public static final pl.kerf.project.hud.PartyListHud PARTY_LIST = new pl.kerf.project.hud.PartyListHud();
 	public static final Sounds SOUNDS = new Sounds();
 	public static final Optimization OPTIMIZATION = new Optimization();
 	public static final CommandKeys COMMAND_KEYS = new CommandKeys();
@@ -148,7 +149,7 @@ public final class Modules {
 
 	public static final List<Module> ALL = List.of(
 		ARMOR_HUD, ITEM_PREVIEW, POTION_STATUS, KEY_OVERLAY, ELYTRA_PITCH, BOW_PITCH,
-		COORDINATES, FPS, PING, CPS, REACH, DAY, CLOCK, SPRINT_STATUS, LAG_DETECTOR, COMPASS, MEDIA, PARTY_VOTE, NOTES, HUD_TWEAKER, SATURATION, LOCATOR_BAR,
+		COORDINATES, FPS, PING, CPS, REACH, DAY, CLOCK, SPRINT_STATUS, LAG_DETECTOR, COMPASS, MEDIA, PARTY_VOTE, NOTES, PARTY_LIST, HUD_TWEAKER, SATURATION, LOCATOR_BAR,
 		CROSSHAIR, HITBOXES, HIT_COLOR, HEALTH, FIGHT_REPORT, INSTANT_HIT, DAMAGE_CALC, COOLDOWN_FIX,
 		LOW_FIRE, NO_POTION_PARTICLES, NO_EXPLOSION_PARTICLES, FULLBRIGHT, BLOCK_OUTLINE, NAMETAGS, OWN_NAME, NO_CAMERA_SHAKE, MOTION_BLUR, CLEAR_VIEW, FREELOOK,
 		VIEW_MODEL, SHIELD, TOTEM, BOAT_VIEW, FAST_XP, INVISIBLE_HAND, OLD_ANIMATIONS,
@@ -156,11 +157,11 @@ public final class Modules {
 	);
 
 	public static final List<HudModule> HUD = List.of(
-		ARMOR_HUD, ITEM_PREVIEW, POTION_STATUS, ELYTRA_PITCH, BOW_PITCH, COORDINATES, FPS, PING, CPS, REACH, DAY, CLOCK, SPRINT_STATUS, LAG_DETECTOR, COMPASS, MEDIA, KEY_OVERLAY, PARTY_VOTE, NOTES
+		ARMOR_HUD, ITEM_PREVIEW, POTION_STATUS, ELYTRA_PITCH, BOW_PITCH, COORDINATES, FPS, PING, CPS, REACH, DAY, CLOCK, SPRINT_STATUS, LAG_DETECTOR, COMPASS, MEDIA, KEY_OVERLAY, PARTY_VOTE, NOTES, PARTY_LIST
 	);
 
 	/** Kolejność dodawania modułów od najstarszego (tylko te dodane w nowszych wersjach); reszta ma rangę 0. Służy do sortowania "najnowsze". */
-	private static final List<String> ADDED_ORDER = List.of("waypoints", "markers", "party", "sounds", "optimization", "locator_bar", "reach_display", "party_notes", "motion_blur");
+	private static final List<String> ADDED_ORDER = List.of("waypoints", "markers", "party", "sounds", "optimization", "locator_bar", "reach_display", "party_notes", "motion_blur", "party_list");
 
 	public static int addedRank(Module module) {
 		return ADDED_ORDER.indexOf(module.id) + 1;
@@ -559,7 +560,7 @@ public final class Modules {
 	}
 
 	public static final class GuiTheme extends Module {
-		public final Setting.Mode theme = this.add(new Setting.Mode("theme", "Motyw", 0, pl.kerf.project.gui.theme.Theme.THEME_NAMES));
+		public final Setting.Mode theme = this.add(new Setting.Mode("theme", "Motyw", 9, pl.kerf.project.gui.theme.Theme.THEME_NAMES));
 		public final Setting.Bool customAccent = this.add(new Setting.Bool("custom_accent", "Własny kolor akcentu", false));
 		public final Setting.Color accent = this.add(new Setting.Color("accent", "Kolor akcentu", 0xFF8C8CF0, false));
 		/** Układ menu: klasyczne trzy panele albo pływające (osobna pigułka wyszukiwarki, moduły i podgląd w jednym panelu). */

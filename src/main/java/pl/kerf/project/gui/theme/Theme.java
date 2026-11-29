@@ -44,7 +44,7 @@ public final class Theme {
 	 * CARD_HOVER, INSET, BORDER, BORDER_STRONG, BORDER_ACTIVE, DIVIDER, ACCENT. Teksty i kolory kategorii zostają,
 	 * więc każdy motyw ma tę samą czytelność. Pierwszy to domyślny (granat), zgodny z plikiem Figmy.
 	 */
-	public static final String[] THEME_NAMES = {"Granat", "Grafit", "Północ (czarny)", "Las", "Wino", "Ocean", "Zachód", "Redstone", "Szron"};
+	public static final String[] THEME_NAMES = {"Granat", "Grafit", "Północ (czarny)", "Las", "Wino", "Ocean", "Zachód", "Redstone", "Szron", "Akryl"};
 	private static final int[][] THEMES = {
 		{0xB40C1020, 0xE80E1222, 0xF4121728, 0xD8282B34, 0xE233363F, 0xD0040508, 0x40707896, 0x90808AA8, 0xE0B4B0E8, 0x30707896, 0xFF8C8CF0},
 		{0xB4121316, 0xE8151619, 0xF418191D, 0xD82A2B2F, 0xE2353639, 0xD0050506, 0x40808084, 0x90A0A0A8, 0xE0D0D0D8, 0x30808084, 0xFFC8C8D0},
@@ -56,7 +56,9 @@ public final class Theme {
 		// Redstone: grafit z czerwienią redstone jako jedynym akcentem, prawie kryjące panele.
 		{0xF00F1318, 0xF80F1318, 0xFC141A21, 0xFF161B22, 0xFF1D242C, 0xFF0B0E12, 0xFF27303A, 0xFF333D48, 0xFFD9452E, 0xFF27303A, 0xFFD9452E},
 		// Szron: matowe szkło w stylu OneConfig, półprzezroczyste karty, cienka biała ramka, jedna niebieska barwa akcentu.
-		{0xC411171C, 0xE011171C, 0xF21A2229, 0x59232D32, 0x80232D32, 0xB2151C22, 0x26FFFFFF, 0x40FFFFFF, 0xB0FFFFFF, 0x1AFFFFFF, 0xFF2B4BFF}
+		{0xC411171C, 0xE011171C, 0xF21A2229, 0x59232D32, 0x80232D32, 0xB2151C22, 0x26FFFFFF, 0x40FFFFFF, 0xB0FFFFFF, 0x1AFFFFFF, 0xFF2B4BFF},
+		// Akryl: półprzezroczyste okno nad rozmytym światem (jak w OneClient), karty jeszcze lżejsze, niebieski akcent.
+		{0x9A0E131C, 0xC80E131C, 0xF0161C26, 0x5A1C2330, 0x86242C3A, 0x8C06080C, 0x22FFFFFF, 0x3AFFFFFF, 0xB0FFFFFF, 0x16FFFFFF, 0xFF3352FF}
 	};
 
 	private Theme() {
