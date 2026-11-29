@@ -505,6 +505,15 @@ public class AioPvpClientTest implements FabricClientGameTest {
 		context.takeScreenshot("05c_modmenu");
 		context.setScreen(() -> new net.minecraft.client.gui.screens.TitleScreen());
 
+		// Nowsza wersja na GitHubie: na dole po lewej wysuwa się powiadomienie (po angielsku).
+		if (!pl.kerf.project.UpdateCheck.newer("1.0.10", "1.0.9") || pl.kerf.project.UpdateCheck.newer("1.0.55", "1.0.55") || pl.kerf.project.UpdateCheck.newer("1.0.9", "1.1")) {
+			throw new AssertionError("UpdateCheck: zle porownanie wersji");
+		}
+
+		context.runOnClient(client -> pl.kerf.project.UpdateCheck.found("1.0.56"));
+		context.waitTicks(10);
+		context.takeScreenshot("05d_update_notice");
+
 		try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
 			//? if <26.1.2 {
 			singleplayer.getClientWorld().waitForChunksRender();

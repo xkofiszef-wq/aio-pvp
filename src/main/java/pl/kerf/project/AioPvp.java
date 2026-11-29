@@ -151,6 +151,7 @@ public class AioPvp implements ClientModInitializer {
 			/*ScreenEvents.afterExtract(screen).register((current, context, mouseX, mouseY, delta) -> Notifications.render(context)));
 			*///?}
 		ClientLifecycleEvents.CLIENT_STOPPING.register(client -> MediaSession.stop());
+		UpdateCheck.start();
 
 		// Odtwarzacz zostaje na ekranie przy czacie, ekwipunku i innych oknach w grze: rysuje się na wierzchu okna
 		// (okno przyciemnia zwykły HUD) i ma klikalne przyciski, bo kursor jest wtedy wolny. Własne okna moda go nie rysują.

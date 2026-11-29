@@ -38,6 +38,7 @@ public final class Notifications {
 	}
 
 	public static void render(GuiGraphics context) {
+		pl.kerf.project.UpdateCheck.render(context);
 		long now = System.currentTimeMillis();
 		List<Entry> entries;
 		synchronized (ENTRIES) {
