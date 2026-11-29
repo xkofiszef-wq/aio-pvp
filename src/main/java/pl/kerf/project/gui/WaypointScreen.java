@@ -271,7 +271,7 @@ public class WaypointScreen extends Screen {
 			this.iconButton(context, mouseX, mouseY, bx, ry, point.hidden() ? Draw.Icon.EYE_OFF : Draw.Icon.EYE, false, true);
 			bx += 20;
 			if (Modules.PARTY.inParty()) {
-				this.iconButton(context, mouseX, mouseY, bx, ry, Draw.Icon.SHARE, false, true);
+				this.iconButton(context, mouseX, mouseY, bx, ry, Draw.Icon.SHARE, false, true, Modules.WAYPOINTS.isShared(point));
 				bx += 20;
 			}
 
@@ -292,8 +292,14 @@ public class WaypointScreen extends Screen {
 
 	/** Mały przycisk z ikoną 9x9 na końcu wiersza; danger = czerwony po najechaniu (usuwanie). */
 	private void iconButton(GuiGraphics context, int mouseX, int mouseY, int bx, int ry, Draw.Icon icon, boolean danger, boolean enabled) {
+		this.iconButton(context, mouseX, mouseY, bx, ry, icon, danger, enabled, false);
+	}
+
+	/** active = przycisk włączony (np. punkt udostępniony): wypełnienie w kolorze akcentu. */
+	private void iconButton(GuiGraphics context, int mouseX, int mouseY, int bx, int ry, Draw.Icon icon, boolean danger, boolean enabled, boolean active) {
 		boolean hover = enabled && Ui.inside(mouseX, mouseY, bx, ry + 1, 18, ROW - 4);
-		context.fill(bx, ry + 1, bx + 18, ry + ROW - 3, hover ? (danger ? Theme.DANGER : Theme.SURFACE_3) : Theme.SURFACE_HOVER);
+		int fill = active ? Theme.mix(Theme.ACCENT, 0xFF000000, hover ? 0.1F : 0.3F) : hover ? (danger ? Theme.DANGER : Theme.SURFACE_3) : Theme.SURFACE_HOVER;
+		context.fill(bx, ry + 1, bx + 18, ry + ROW - 3, fill);
 		Draw.icon(context, icon, bx + 5, ry + 5, enabled ? Theme.TEXT : Theme.TEXT_4);
 	}
 
@@ -336,8 +342,8 @@ public class WaypointScreen extends Screen {
 			bx += 20;
 			if (Modules.PARTY.inParty()) {
 				if (Ui.inside(click.x(), click.y(), bx, ry, 18, ROW - 4)) {
-					Modules.WAYPOINTS.share(point);
-					this.message = Lang.t("Udostępniono party: ") + point.name();
+					boolean now = Modules.WAYPOINTS.share(point);
+					this.message = Lang.t(now ? "Udostępniono party: " : "Cofnięto udostępnienie: ") + point.name();
 					this.messageColor = Theme.SUCCESS;
 					Ui.click();
 					return true;

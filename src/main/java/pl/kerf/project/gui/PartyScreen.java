@@ -75,6 +75,12 @@ public class PartyScreen extends Screen {
 		this.parent = parent;
 	}
 
+	/** Notatki od razu z listą "kto może zmieniać" wybranej notatki (do testów i zrzutów). */
+	public PartyScreen access() {
+		this.accessMode = true;
+		return this;
+	}
+
 	/** Menu otwarte od razu na danej zakładce (0 członkowie, 1 notatki, 2 screeny); newNote = od razu edytor nowej notatki. */
 	public PartyScreen(Screen parent, int openTab, boolean newNote) {
 		this(parent);

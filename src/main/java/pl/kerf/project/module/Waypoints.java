@@ -65,6 +65,9 @@ public final class Waypoints extends Module {
 	public final Setting.Bool labelBackground = this.add(new Setting.Bool("label_background", "Tło napisu", true));
 	public final Setting.Color labelBackgroundColor = this.add(new Setting.Color("label_background_color", "Kolor tła napisu", 0x80000000, true));
 	private final Setting.Str data = this.add(new Setting.Str("data", "Punkty", "[]")).hide();
+	/** Twoje punkty udostępnione party ("świat|wymiar|x|y|z"): przycisk udostępniania cofa udostępnienie. */
+	private final Setting.Str sharedData = this.add(new Setting.Str("shared", "Udostępnione party", "")).hide();
+	private java.util.Set<String> shared;
 	/** Sparsowane {@link #data}; null = trzeba wczytać (start, reset). */
 	private List<Point> points;
 
@@ -210,8 +213,14 @@ public final class Waypoints extends Module {
 			return Lang.t("Nie ma takiego waypointa: ") + old.name();
 		}
 
-		this.points().set(index, new Point(old.world(), old.dim(), label, x, y, z, argb | 0xFF000000, icon, old.hidden(), old.sharedBy()));
+		Point updated = new Point(old.world(), old.dim(), label, x, y, z, argb | 0xFF000000, icon, old.hidden(), old.sharedBy());
+		this.points().set(index, updated);
 		this.save();
+		// Udostępniony punkt po zmianie: party dostaje nową wersję zamiast starej.
+		if (this.isShared(old) && Modules.PARTY.inParty()) {
+			this.unshare(old);
+			this.share(updated);
+		}
 		return null;
 	}
 
@@ -225,15 +234,84 @@ public final class Waypoints extends Module {
 	}
 
 	/** Wysyła punkt całemu party; każdy dostaje go na tym serwerze, na którym go udostępniono. */
+	private static String key(Point point) {
+		return point.world() + "|" + point.dim() + "|" + point.x() + "|" + point.y() + "|" + point.z();
+	}
+
+	private java.util.Set<String> shared() {
+		if (this.shared == null) {
+			this.shared = new java.util.LinkedHashSet<>();
+			for (String entry : this.sharedData.get().split("\n")) {
+				if (!entry.isBlank()) {
+					this.shared.add(entry);
+				}
+			}
+		}
+
+		return this.shared;
+	}
+
+	private void saveShared() {
+		this.sharedData.set(String.join("\n", this.shared()));
+		ConfigManager.save();
+	}
+
+	public boolean isShared(Point point) {
+		return this.shared().contains(key(point));
+	}
+
+	/**
+	 * Udostępnia punkt całemu party albo, gdy już jest udostępniony, cofa to: wtedy znika u wszystkich, którzy go dostali.
+	 * Zwraca true, gdy punkt jest teraz udostępniony.
+	 */
 	public boolean share(Point point) {
 		if (!Modules.PARTY.inParty()) {
+			return false;
+		}
+
+		if (this.isShared(point)) {
+			this.unshare(point);
 			return false;
 		}
 
 		String icon = point.icon().length() <= 120 ? point.icon() : "";
 		Modules.PARTY.toAll(String.format(java.util.Locale.ROOT, "wp %s %d %d %d %d %s %s", Party.encode(point.name()), point.x(), point.y(), point.z(),
 			point.color(), point.dim(), icon.isEmpty() ? "-" : icon));
+		this.shared().add(key(point));
+		this.saveShared();
 		return true;
+	}
+
+	/** Cofa udostępnienie: pozostali usuwają punkt, który dostali od ciebie ("wpd x y z wymiar"). */
+	private void unshare(Point point) {
+		if (this.shared().remove(key(point))) {
+			Modules.PARTY.toAll(String.format(java.util.Locale.ROOT, "wpd %d %d %d %s", point.x(), point.y(), point.z(), point.dim()));
+			this.saveShared();
+		}
+	}
+
+	/** Ktoś z party cofnął udostępnienie: usuwamy punkt, który dostaliśmy od niego w tym miejscu. */
+	public void receiveUnshare(String from, String[] p) {
+		Minecraft client = Minecraft.getInstance();
+		if (p.length < 5 || client.player == null) {
+			return;
+		}
+
+		try {
+			int x = Integer.parseInt(p[1]);
+			int y = Integer.parseInt(p[2]);
+			int z = Integer.parseInt(p[3]);
+			String world = world(client);
+			List<Point> gone = this.points().stream().filter(point -> from.equals(point.sharedBy()) && point.world().equals(world)
+				&& point.dim().equals(p[4]) && point.x() == x && point.y() == y && point.z() == z).toList();
+			if (!gone.isEmpty()) {
+				this.points().removeAll(gone);
+				this.save();
+				this.say(null, from + Lang.t(" cofnął udostępnienie waypointa: ") + gone.getFirst().name());
+			}
+		} catch (NumberFormatException ignored) {
+			// Zepsuta wiadomość: pomijamy.
+		}
 	}
 
 	/** Waypoint udostępniony przez kogoś z party ("wp nazwa x y z kolor wymiar ikona"); dubel tego samego miejsca od tej samej osoby jest pomijany. */
@@ -280,6 +358,10 @@ public final class Waypoints extends Module {
 	}
 
 	public void delete(Point point) {
+		if (this.isShared(point) && Modules.PARTY.inParty()) {
+			this.unshare(point);
+		}
+
 		this.points().remove(point);
 		this.save();
 	}

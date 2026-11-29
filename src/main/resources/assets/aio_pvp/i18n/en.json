@@ -643,5 +643,14 @@
   "Odstęp między wiadomościami party": "Gap between party messages",
   "Ukryj u siebie": "Hide for me",
   "Usuwa screena u całego party": "Deletes the screenshot for the whole party",
-  "Usunąć u wszystkich może autor screena i leader; ten przycisk chowa go tylko u ciebie": "Only the sender and the leader can delete it for everyone; this button hides it for you only"
+  "Usunąć u wszystkich może autor screena i leader; ten przycisk chowa go tylko u ciebie": "Only the sender and the leader can delete it for everyone; this button hides it for you only",
+  "Dostęp": "Access",
+  "Kto oprócz ciebie i leadera może zmieniać tę notatkę": "Who besides you and the leader can change this note",
+  "Zmienić może autor notatki, leader i osoby z dostępem": "Only the author, the leader and people with access can change it",
+  "Kto może zmieniać tę notatkę:": "Who can change this note:",
+  "Nikogo poza tobą nie ma w party.": "Nobody else is in the party.",
+  "(leader, zawsze)": "(leader, always)",
+  "Wejdź na serwer albo do świata, żeby używać party.": "Join a server or a world to use the party.",
+  "Cofnięto udostępnienie: ": "Stopped sharing: ",
+  " cofnął udostępnienie waypointa: ": " stopped sharing a waypoint: "
 }

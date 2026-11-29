@@ -981,6 +981,11 @@ public final class Party extends Module {
 					Modules.WAYPOINTS.receive(from, p);
 				}
 			}
+			case "wpd" -> {
+				if (fromRole != null) {
+					Modules.WAYPOINTS.receiveUnshare(from, p);
+				}
+			}
 			case "nt", "nd", "nc" -> {
 				if (fromRole != null) {
 					this.notes.receive(from, p);

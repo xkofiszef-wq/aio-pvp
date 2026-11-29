@@ -694,6 +694,25 @@ public class AioPvpClientTest implements FabricClientGameTest {
 			context.setScreen(() -> new pl.kerf.project.gui.PartyScreen(null, 1, true));
 			context.waitTicks(3);
 			context.takeScreenshot("06p4_party_note_editor");
+			// Dostęp: autor daje Bobowi prawo zmieniania swojej notatki; lista pokazuje Boba z kratką.
+			context.runOnClient(client -> {
+				var notes = Modules.PARTY.notes;
+				var mine = notes.all().stream().filter(n -> n.author.equals(client.player.getName().getString())).findFirst().get();
+				notes.setEditor(mine, "Bob", true);
+				if (!mine.editors.contains("Bob") || !notes.canManage(mine)) {
+					throw new AssertionError("Party: dostep do notatki nie zadzialal");
+				}
+
+				// Bob z dostępem może już zmienić treść.
+				String edit = pl.kerf.project.module.Party.encode(mine.author + "|Bob\nZmiana od Boba");
+				Modules.PARTY.receive(client, "[aio]nt " + mine.id + " " + (mine.updated + 5) + " 0 1 " + edit + " ~Bob", "Bob");
+				if (!mine.text.equals("Zmiana od Boba")) {
+					throw new AssertionError("Party: Bob z dostepem nie mogl zmienic notatki");
+				}
+			});
+			context.setScreen(() -> new pl.kerf.project.gui.PartyScreen(null, 1, false).access());
+			context.waitTicks(3);
+			context.takeScreenshot("06p4b_party_note_access");
 			context.setScreen(() -> new pl.kerf.project.gui.PartyScreen(null, 2, false));
 			context.waitTicks(3);
 			context.takeScreenshot("06p5_party_shots");
@@ -715,6 +734,18 @@ public class AioPvpClientTest implements FabricClientGameTest {
 				}
 			});
 			context.runOnClient(client -> {
+				// Cofnięcie udostępnienia: Bob cofa swój waypoint, a nasz udostępniony przełącza się z powrotem.
+				var kopalnia = Modules.WAYPOINTS.here(client).stream().filter(p -> p.name().equals("Kopalnia Boba")).findFirst().get();
+				Modules.PARTY.receive(client, "[aio]wpd " + kopalnia.x() + " " + kopalnia.y() + " " + kopalnia.z() + " " + kopalnia.dim() + " ~Bob", "Bob");
+				if (Modules.WAYPOINTS.here(client).stream().anyMatch(p -> p.name().equals("Kopalnia Boba"))) {
+					throw new AssertionError("Party: cofniecie udostepnienia przez Boba nie dotarlo");
+				}
+
+				var baza = Modules.WAYPOINTS.here(client).get(0);
+				if (!Modules.WAYPOINTS.share(baza) || !Modules.WAYPOINTS.isShared(baza) || Modules.WAYPOINTS.share(baza) || Modules.WAYPOINTS.isShared(baza)) {
+					throw new AssertionError("Party: udostepnij / cofnij nie przelacza sie");
+				}
+
 				var skarbiec = Modules.WAYPOINTS.here(client).stream().filter(p -> p.name().equals("Skarbiec")).findFirst().get();
 				Modules.WAYPOINTS.toggleHidden(skarbiec);
 				Modules.WAYPOINTS.here(client).stream().filter(p -> p.fromParty()).toList().forEach(Modules.WAYPOINTS::delete);
