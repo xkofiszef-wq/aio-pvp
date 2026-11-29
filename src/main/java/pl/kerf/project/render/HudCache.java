@@ -41,6 +41,10 @@ import pl.kerf.project.module.Modules;
  */
 public final class HudCache {
 	private static final long REFRESH_NANOS = 50_000_000L;
+	// Bufor w OpenGL ma początek na dole (v od 1 do 0); VulkanMod rysuje na Vulkanie, gdzie początek jest u góry.
+	private static final boolean TOP_ORIGIN = net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("vulkanmod");
+	private static final float V_TOP = TOP_ORIGIN ? 0.0F : 1.0F;
+	private static final float V_BOTTOM = TOP_ORIGIN ? 1.0F : 0.0F;
 	//? if >=26.1.2 {
 	/*/^* Stan GUI, do którego zbiera się HUD przy odświeżeniu tekstury. ^/
 	public static final GuiRenderState STATE = new GuiRenderState();
@@ -130,7 +134,7 @@ public final class HudCache {
 
 		// Tekstura bufora ma początek na dole, więc v idzie od 1 do 0 (tak samo robi vanilla przy obrazkach w GUI).
 		((GuiGraphicsAccessor) graphics).aio$innerBlit(RenderPipelines.GUI_TEXTURED_PREMULTIPLIED_ALPHA, cache.getColorTextureView(),
-			RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST), 0, 0, graphics.guiWidth(), graphics.guiHeight(), 0.0F, 1.0F, 1.0F, 0.0F, -1);
+			RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST), 0, 0, graphics.guiWidth(), graphics.guiHeight(), 0.0F, 1.0F, V_TOP, V_BOTTOM, -1);
 		Modules.MARKERS.render(graphics, client);
 		Modules.PARTY.renderHeads(graphics, client);
 			*///?}
@@ -172,7 +176,7 @@ public final class HudCache {
 	public static void addQuad(GuiGraphics context) {
 		TextureSetup setup = TextureSetup.singleTexture(cache.getColorTextureView(), RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
 		context.guiRenderState.submitGuiElement(new BlitRenderState(RenderPipelines.GUI_TEXTURED_PREMULTIPLIED_ALPHA, setup, new Matrix3x2f(),
-			0, 0, context.guiWidth(), context.guiHeight(), 0.0F, 1.0F, 1.0F, 0.0F, -1, null));
+			0, 0, context.guiWidth(), context.guiHeight(), 0.0F, 1.0F, V_TOP, V_BOTTOM, -1, null));
 	}
 
 	/** Zwalnia teksturę (wyłączenie opcji, zamknięcie gry). */

@@ -1259,6 +1259,8 @@ public class AioPvpClientTest implements FabricClientGameTest {
 				}
 			});
 			// Animate Only Visible Textures: animowana tekstura (magma) jest "widoczna" tylko, gdy patrzysz na jej blok.
+			// Z VulkanMod opcja jest zablokowana (inny renderer fragmentów), wtedy nie sprawdzamy jej działania.
+			boolean animateLocked = Modules.OPTIMIZATION.animateOnlyVisible.lockReason() != null;
 			context.runOnClient(client -> Modules.OPTIMIZATION.animateOnlyVisible.set(true));
 			double[] magma = context.computeOnClient(client -> {
 				net.minecraft.world.phys.Vec3 f = client.player.getViewVector(1.0F);
@@ -1278,7 +1280,7 @@ public class AioPvpClientTest implements FabricClientGameTest {
 			/*singleplayer.getClientLevel().waitForChunksRender();
 			*///?}
 			java.util.Set<String> inView = context.computeOnClient(client -> pl.kerf.project.render.AnimatedSprites.visiblePaths());
-			if (inView == null || !inView.contains("block/magma")) {
+			if (!animateLocked && (inView == null || !inView.contains("block/magma"))) {
 				//? if =1.21.11 || =26.1.2 || =26.3 {
 				throw new AssertionError("Animate Only Visible: magma przed graczem powinno byc widoczne: " + inView);
 				//?} else {
@@ -1292,11 +1294,11 @@ public class AioPvpClientTest implements FabricClientGameTest {
 			int skippedBefore = pl.kerf.project.render.AnimatedSprites.skipped;
 			context.waitTicks(40);
 			java.util.Set<String> behind = context.computeOnClient(client -> pl.kerf.project.render.AnimatedSprites.visiblePaths());
-			if (behind == null || behind.contains("block/magma")) {
+			if (!animateLocked && (behind == null || behind.contains("block/magma"))) {
 				throw new AssertionError("Animate Only Visible: magma za plecami nie powinno byc widoczne: " + behind);
 			}
 
-			if (pl.kerf.project.render.AnimatedSprites.skipped <= skippedBefore) {
+			if (!animateLocked && pl.kerf.project.render.AnimatedSprites.skipped <= skippedBefore) {
 				throw new AssertionError("Animate Only Visible: wysylka niewidocznej animacji powinna byc pomijana");
 			}
 

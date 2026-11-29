@@ -30,7 +30,7 @@ public final class Optimization extends Module {
 	 * ważne przy paczkach tekstur 128x i większych). Zmiana wymaga przebudowy świata, robi ją sam mod.
 	 */
 	public final Setting.Bool animateOnlyVisible = this.add(new Setting.Bool("animate_only_visible", "Animate Only Visible Textures (beta)", false)
-		.lockedBy(() -> loaded("sodium")));
+		.lockedBy(() -> loaded("sodium") != null ? loaded("sodium") : brokenWith("vulkanmod")));
 	private boolean animateWas;
 
 	/** HUD odświeża się najwyżej 20 razy na sekundę: rysuje się do osobnej tekstury, a w pozostałych klatkach tylko ją wyświetla. Znaczniki i głowy party dalej rysują się co klatkę. */
@@ -62,6 +62,14 @@ public final class Optimization extends Module {
 		return FabricLoader.getInstance().getModContainer(modId)
 			.map(ModContainer::getMetadata)
 			.map(meta -> Lang.t("Wyłączone: ") + meta.getName() + Lang.t(" już to robi."))
+			.orElse(null);
+	}
+
+	/** Powód blokady, gdy zainstalowany jest mod, z którym opcja nie działa, inaczej null. */
+	public static String brokenWith(String modId) {
+		return FabricLoader.getInstance().getModContainer(modId)
+			.map(ModContainer::getMetadata)
+			.map(meta -> Lang.t("Wyłączone: nie działa z ") + meta.getName() + ".")
 			.orElse(null);
 	}
 
