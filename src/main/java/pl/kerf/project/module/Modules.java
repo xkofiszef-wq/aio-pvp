@@ -118,6 +118,7 @@ public final class Modules {
 	public static final Module NO_CAMERA_SHAKE = new Module(
 		"no_camera_shake", "No Camera Shake", "Kamera nie buja się przy chodzeniu (View Bobbing), ręka dalej tak.", Category.VISUALS, false
 	);
+	public static final MotionBlur MOTION_BLUR = new MotionBlur();
 	public static final ClearView CLEAR_VIEW = new ClearView();
 	public static final Freelook FREELOOK = new Freelook();
 
@@ -149,7 +150,7 @@ public final class Modules {
 		ARMOR_HUD, ITEM_PREVIEW, POTION_STATUS, KEY_OVERLAY, ELYTRA_PITCH, BOW_PITCH,
 		COORDINATES, FPS, PING, CPS, REACH, DAY, CLOCK, SPRINT_STATUS, LAG_DETECTOR, COMPASS, MEDIA, PARTY_VOTE, NOTES, HUD_TWEAKER, SATURATION, LOCATOR_BAR,
 		CROSSHAIR, HITBOXES, HIT_COLOR, HEALTH, FIGHT_REPORT, INSTANT_HIT, DAMAGE_CALC, COOLDOWN_FIX,
-		LOW_FIRE, NO_POTION_PARTICLES, NO_EXPLOSION_PARTICLES, FULLBRIGHT, BLOCK_OUTLINE, NAMETAGS, OWN_NAME, NO_CAMERA_SHAKE, CLEAR_VIEW, FREELOOK,
+		LOW_FIRE, NO_POTION_PARTICLES, NO_EXPLOSION_PARTICLES, FULLBRIGHT, BLOCK_OUTLINE, NAMETAGS, OWN_NAME, NO_CAMERA_SHAKE, MOTION_BLUR, CLEAR_VIEW, FREELOOK,
 		VIEW_MODEL, SHIELD, TOTEM, BOAT_VIEW, FAST_XP, INVISIBLE_HAND, OLD_ANIMATIONS,
 		CHAT_HISTORY, NO_SIGN_GUI, WAYPOINTS, MARKERS, PARTY, SOUNDS, OPTIMIZATION, COMMAND_KEYS, GUI_THEME
 	);
@@ -159,7 +160,7 @@ public final class Modules {
 	);
 
 	/** Kolejność dodawania modułów od najstarszego (tylko te dodane w nowszych wersjach); reszta ma rangę 0. Służy do sortowania "najnowsze". */
-	private static final List<String> ADDED_ORDER = List.of("waypoints", "markers", "party", "sounds", "optimization", "locator_bar", "reach_display", "party_notes");
+	private static final List<String> ADDED_ORDER = List.of("waypoints", "markers", "party", "sounds", "optimization", "locator_bar", "reach_display", "party_notes", "motion_blur");
 
 	public static int addedRank(Module module) {
 		return ADDED_ORDER.indexOf(module.id) + 1;
@@ -312,6 +313,15 @@ public final class Modules {
 
 		PotionParticles() {
 			super("no_potion_particles", "No Potion Particles", "Ukrywa cząsteczki efektów mikstur.", Category.VISUALS, false);
+		}
+	}
+
+	/** Rozmycie ruchu: smuga wzdłuż ruchu kamery, liczona dla każdego piksela z głębi i macierzy poprzedniej klatki. */
+	public static final class MotionBlur extends Module {
+		public final Setting.Num strength = this.add(new Setting.Num("strength", "Siła", 50, 10, 100, 5, "%"));
+
+		MotionBlur() {
+			super("motion_blur", "Motion Blur", "Rozmywa obraz przy ruchu kamery, jak w filmie. Ręka i przedmiot w dłoni zostają ostre.", Category.VISUALS, false);
 		}
 	}
 

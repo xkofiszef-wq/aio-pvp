@@ -1231,6 +1231,24 @@ public class AioPvpClientTest implements FabricClientGameTest {
 			context.waitTicks(5);
 			context.takeScreenshot("06s3_marker_beacon");
 			context.runOnClient(client -> Modules.MARKERS.beacon.set(false));
+			// Motion Blur: kamera obraca się co tick, więc klatka zrzutu ma ruch niezależnie od tego, czy wersja gry
+			// bierze obrót z tej, czy z poprzedniej klatki; ręka (rysowana później) zostaje ostra.
+			context.runOnClient(client -> Modules.MOTION_BLUR.setEnabled(true));
+			for (int i = 0; i < 3; i++) {
+				context.runOnClient(client -> client.player.setYRot(client.player.getYRot() + 6.0F));
+				context.waitTick();
+			}
+
+			context.runOnClient(client -> client.player.setYRot(client.player.getYRot() + 6.0F));
+			context.takeScreenshot("06y_motion_blur");
+			context.runOnClient(client -> Modules.MOTION_BLUR.setEnabled(false));
+			for (int i = 0; i < 3; i++) {
+				context.runOnClient(client -> client.player.setYRot(client.player.getYRot() + 6.0F));
+				context.waitTick();
+			}
+
+			context.runOnClient(client -> client.player.setYRot(client.player.getYRot() + 6.0F));
+			context.takeScreenshot("06y2_motion_blur_off");
 			// Powrot do party po rozlaczeniu: pamietany czlonek moze przyslac opis party bez zaproszenia, obcy nie.
 			context.runOnClient(client -> {
 				try {
