@@ -77,7 +77,8 @@ public final class Draw {
 
 	/** Ile pikseli ekranu ma jeden piksel GUI (skala GUI). */
 	private static int screenScale() {
-		return Math.max(1, (int) Minecraft.getInstance().getWindow().getGuiScale());
+		// W powiększonym menu (MenuScale) piksel menu to więcej pikseli ekranu: kształty liczą się wtedy dokładniej.
+		return Math.max(1, Math.round((float) Minecraft.getInstance().getWindow().getGuiScale() * pl.kerf.project.gui.MenuScale.drawing));
 	}
 
 	/**

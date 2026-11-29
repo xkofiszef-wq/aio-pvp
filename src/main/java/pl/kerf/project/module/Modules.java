@@ -563,15 +563,17 @@ public final class Modules {
 		public final Setting.Bool customAccent = this.add(new Setting.Bool("custom_accent", "Własny kolor akcentu", false));
 		public final Setting.Color accent = this.add(new Setting.Color("accent", "Kolor akcentu", 0xFF8C8CF0, false));
 		/** Układ menu: klasyczne trzy panele albo pływające (osobna pigułka wyszukiwarki, moduły i podgląd w jednym panelu). */
-		public final Setting.Mode layout = this.add(new Setting.Mode("layout", "Układ menu", 0, "Klasyczny", "Pływający", "Pływający, pasek z prawej"));
+		public final Setting.Mode layout = this.add(new Setting.Mode("layout", "Układ menu", 0, "Klasyczny", "Pływający", "Pływający, pasek z prawej")).hide();
 		/** Wygląd modułów na liście: karty z przełącznikiem albo kafelki z dwoma równymi przyciskami (Ustawienia i Włącz/Wyłącz). */
-		public final Setting.Mode cardStyle = this.add(new Setting.Mode("card_style", "Styl modułów", 0, "Karty", "Kafelki"));
+		public final Setting.Mode cardStyle = this.add(new Setting.Mode("card_style", "Widok modułów", 0, "Siatka", "Lista"));
 		/** Przezroczystość menu: 100% = jak w motywie, mniej = bardziej widać świat za panelami. */
 		public final Setting.Num menuOpacity = this.add(new Setting.Num("menu_opacity", "Przezroczystość menu", 100.0, 30.0, 100.0, 5.0, "%"));
 		/** Ulubione moduły (id po przecinku): na liście stoją na początku i mają zapełnioną gwiazdkę. Ukryte, zapisywane w configu. */
 		private final Setting.Str favorites = this.add(new Setting.Str("favorites", "Ulubione", "")).hide();
 		/** Język menu i HUD-u moda; domyślnie angielski (patrz {@link pl.kerf.project.Lang}). */
 		public final Setting.Mode language = this.add(new Setting.Mode("language", "Język", 0, "English", "Polski"));
+		/** Skala menu moda niezależna od skali GUI gry: Auto dobiera większe menu na dużym ekranie, liczba = piksele okna na piksel menu. */
+		public final Setting.Mode menuScale = this.add(new Setting.Mode("menu_scale", "Skala menu", 0, "Auto", "1", "2", "3", "4", "5", "6"));
 		/** Na własne ryzyko: moduły z szarej strefy (Freelook, Instant Hit) zostają włączone po restarcie gry. Włącza się tylko przez okno z ostrzeżeniem. */
 		public final Setting.Bool rememberRisky = this.add(new Setting.Bool("remember_risky", "Zapamiętuj ryzykowne moduły", false));
 

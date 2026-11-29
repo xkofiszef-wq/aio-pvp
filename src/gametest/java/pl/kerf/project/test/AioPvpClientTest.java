@@ -376,6 +376,45 @@ public class AioPvpClientTest implements FabricClientGameTest {
 
 		context.setScreen(() -> new SettingsScreen(null));
 		context.takeScreenshot("01_menu_hud");
+		// Duże okno (1920x1080) ze skalą GUI 2: skala menu Auto powiększa menu do 3, lista i strona modułu.
+		int guiScaleBefore = context.computeOnClient(client -> client.options.guiScale().get());
+		context.getInput().resizeWindow(1920, 1080);
+		context.runOnClient(client -> {
+			client.options.guiScale().set(2);
+			//? if <26.1.2 {
+			client.resizeDisplay();
+			//?} else {
+			/*client.resizeGui();
+			*///?}
+		});
+		context.waitTicks(3);
+		context.setScreen(() -> new SettingsScreen(null));
+		context.waitTicks(3);
+		context.takeScreenshot("01h_menu_big");
+		context.runOnClient(client -> Modules.GUI_THEME.cardStyle.set(1));
+		context.waitTicks(2);
+		context.takeScreenshot("01i_menu_big_list");
+		context.runOnClient(client -> Modules.GUI_THEME.cardStyle.set(0));
+		context.setScreen(() -> {
+			SettingsScreen.select(Modules.ARMOR_HUD);
+			return new SettingsScreen(null);
+		});
+		context.waitTicks(3);
+		context.takeScreenshot("01j_menu_big_module");
+		context.getInput().resizeWindow(854, 480);
+		context.runOnClient(client -> {
+			client.options.guiScale().set(guiScaleBefore);
+			//? if <26.1.2 {
+			client.resizeDisplay();
+			//?} else {
+			/*client.resizeGui();
+			*///?}
+		});
+		context.waitTicks(3);
+		context.setScreen(() -> {
+			SettingsScreen.select(null);
+			return new SettingsScreen(null);
+		});
 		// Styl "Kafelki" i motyw Redstone: dwa rowne przyciski na kazdym kafelku.
 		context.runOnClient(client -> {
 			Modules.GUI_THEME.theme.set(7);
@@ -2154,18 +2193,19 @@ public class AioPvpClientTest implements FabricClientGameTest {
 
 			// Zmiana klawisza w samym menu: klik w "Menu: ...", potem K. Ten sam klawisz ma być w Sterowaniu.
 			double[] button = context.computeOnClient(client -> {
-				double scale = client.getWindow().getGuiScale();
 				//? if <26.2 {
-				for (net.minecraft.client.gui.components.events.GuiEventListener element : client.screen.children()) {
+				var screen = client.screen;
 				//?} else {
-				/*for (net.minecraft.client.gui.components.events.GuiEventListener element : client.gui.screen().children()) {
+				/*var screen = client.gui.screen();
 				*///?}
-					if (element instanceof net.minecraft.client.gui.components.AbstractWidget widget && widget.getMessage().getString().startsWith("Menu:")) {
-						return new double[] {(widget.getX() + widget.getWidth() / 2.0) * scale, (widget.getY() + widget.getHeight() / 2.0) * scale};
-					}
+				if (!(screen instanceof SettingsScreen settings)) {
+					throw new AssertionError("Brak przycisku klawisza menu w menu moda");
 				}
 
-				throw new AssertionError("Brak przycisku klawisza menu w menu moda");
+				// Wiersz w stopce paska bocznego, w pikselach okna (skala GUI razy skala menu).
+				double scale = client.getWindow().getGuiScale() * pl.kerf.project.gui.MenuScale.factor(screen);
+				double[] row = settings.menuKeyRowForTest();
+				return new double[] {row[0] * scale, row[1] * scale};
 			});
 			context.getInput().setCursorPos(button[0], button[1]);
 			//? if <26.3 {

@@ -50,7 +50,9 @@
         "AnimationStateMixin",
         "SectionCompilerMixin",
         "ResultsMixin",
-        "CompiledSectionMeshMixin"
+        "CompiledSectionMeshMixin",
+        "ScreenScaleMixin",
+        "MouseScaleMixin"
     ],
     "injectors": {
         "defaultRequire": 1

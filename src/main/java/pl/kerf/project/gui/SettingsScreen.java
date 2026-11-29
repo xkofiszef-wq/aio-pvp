@@ -35,30 +35,33 @@ import pl.kerf.project.module.Module;
 import pl.kerf.project.module.Modules;
 
 /**
- * Główne menu moda: trzy unoszące się szklane panele. Po lewej kategorie, w środku kafelki funkcji z wyszukiwarką,
- * po prawej podgląd funkcji pod kursorem. Ustawienia funkcji wysuwają się nad środkowym panelem.
+ * Główne menu moda w stylu OneClient: jedno okno z paskiem sekcji po lewej (kategorie, narzędzia, ustawienia),
+ * górnym paskiem (tytuł, wyszukiwarka, zamknięcie), pigułkami filtrów i siatką kafelków albo listą modułów.
+ * Ustawienia modułu otwierają się jako osobna strona w tym samym oknie, każde ustawienie w swojej karcie.
  */
-public class SettingsScreen extends Screen {
-	private static final int GAP = 6;
+public class SettingsScreen extends Screen implements MenuScale.Scaled {
 	private static final int ROW = 20;
-	private static final int CARD_H = 46;
-	private static final int TILE_H = 84;
-	private static final int CARD_GAP = 6;
-	private static final int SEARCH_H = 20;
+	/** Wiersz ustawienia w karcie: margines w środku karty i odstęp między kartami. */
+	private static final int CARD_PAD = 4;
+	private static final int CARD_GAP = 4;
+	private static final int TOP_H = 30;
+	private static final int CHIP_H = 14;
+	private static final int LIST_H = 30;
+	private static final int GRID_GAP = 8;
 
-	/** Zapamiętane między otwarciami: kategoria (null = wszystkie), otwarty panel i wyszukiwanie. */
+	/** Zapamiętane między otwarciami: kategoria (null = wszystkie), otwarta strona modułu, wyszukiwanie i filtry. */
 	private static Module.Category category;
 	private static Module openModule;
 	private static String query = "";
-	/** Sortowanie listy: 0 = domyślne, 1 = alfabetycznie, 2 = najnowsze; oraz filtr "tylko ulubione". Zapamiętane między otwarciami. */
+	/** Sortowanie listy: 0 = domyślne, 1 = alfabetycznie, 2 = najnowsze. */
 	private static int sortMode;
 	private static boolean favoritesOnly;
+	private static boolean enabledOnly;
 
 	private final Screen parent;
 	private final List<Module> visible = new ArrayList<>();
 	private final Map<Module, Anim> cardHover = new HashMap<>();
 	private final Map<Module, Anim> cardSwitch = new HashMap<>();
-	private final Anim indicator = new Anim(-1.0F, 16.0F);
 	private final Anim panel = new Anim(0.0F, 13.0F);
 	private final Anim cardScroll = new Anim(0.0F, 18.0F);
 	private final Anim panelScroll = new Anim(0.0F, 18.0F);
@@ -70,10 +73,11 @@ public class SettingsScreen extends Screen {
 	private double barGrab;
 	private static final int BAR_CARDS = 1;
 	private static final int BAR_PANEL = 2;
-	/** Funkcja pokazywana w prawym panelu, gdy kursor nie stoi nad żadnym kafelkiem. */
 	private Module hoveredCard;
+	private int mouseX;
+	private int mouseY;
 
-	// Panel ustawień.
+	// Strona modułu.
 	private Module panelModule;
 	private final List<Control> controls = new ArrayList<>();
 	private int panelContentH;
@@ -86,12 +90,10 @@ public class SettingsScreen extends Screen {
 
 	// Widgety.
 	private EditBox search;
-	private FlatButton hudEditor;
-	private FlatButton menuKey;
-	/** Czeka na klawisz otwierający to menu (przycisk nad "Resetuj"). */
+	/** Czeka na klawisz otwierający to menu (wiersz w stopce paska bocznego). */
 	private boolean capturingMenuKey;
 
-	/** Cały obszar trzech paneli (wy/wh służą też jako granice list rozwijanych). */
+	/** Okno menu (wy/wh służą też jako granice list rozwijanych), pasek boczny i obszar treści. */
 	private int wx;
 	private int wy;
 	private int ww;
@@ -99,80 +101,49 @@ public class SettingsScreen extends Screen {
 	private int sideW;
 	private int contentX;
 	private int contentW;
-	private int rightX;
-	private int rightW;
-	/** Układ z GUI Theme, z którym zbudowano ekran (zmiana w ustawieniach przebudowuje go od razu). */
-	private int layout;
-	/** Język, w którym zbudowano przyciski (zmiana języka przebudowuje ekran). */
+	/** Język i skala, z którymi zbudowano ekran (zmiana w ustawieniach przebudowuje go od razu). */
 	private boolean english;
-	/** Pływający układ: wyszukiwarka to osobna pigułka nad panelami, moduły i podgląd są w jednym panelu. */
-	private boolean floating;
-	private int sideX;
-	/** Pasek kategorii: w pływającym układzie na całą wysokość (razem z rzędem wyszukiwarki), żeby wszystko się mieściło. */
-	private int sideY;
-	private int sideH;
-	private int searchY;
-	private int panelR;
+	private int scaleSetting;
+	private final List<SideEntry> side = new ArrayList<>();
+
+	/** Wiersz paska bocznego: nagłówek sekcji (action == null i icon == null) albo pozycja z ikoną. */
+	private record SideEntry(String label, Draw.Icon icon, Module.Category category, Runnable action, boolean header) {
+	}
 
 	public SettingsScreen(Screen parent) {
 		super(Component.literal(Lang.t("AIO PvP")));
 		this.parent = parent;
 	}
 
-	/** Otwiera menu od razu na ustawieniach danej funkcji. */
+	/** Otwiera menu od razu na ustawieniach danej funkcji (null = lista wszystkich funkcji). */
 	public static void select(Module module) {
-		category = module.category;
+		category = module == null ? null : module.category;
 		openModule = module;
 		query = "";
 	}
 
-	private static String categoryHint(Module.Category entry) {
-		if (entry == null) {
-			return "Przegląd wszystkich funkcji moda";
-		}
-
-		return switch (entry) {
-			case HUD -> "Elementy na ekranie i ich wygląd";
-			case COMBAT -> "Walka, celowanie i trafienia";
-			case VISUALS -> "Wygląd świata i efektów";
-			case ITEMS -> "Przedmioty w rękach i ich użycie";
-			case MISC -> "Pozostałe ustawienia";
-		};
+	private static String categoryTitle(Module.Category entry) {
+		return entry == null ? Lang.t("Wszystkie funkcje") : entry.label;
 	}
 
 	// --- układ ---
 
 	@Override
 	protected void init() {
-		// Trzy panele jak w Shine na ok. 90% ekranu (bez zmiany skali); prawy znika dopiero na bardzo wąskim ekranie.
-		this.ww = Math.min(this.width - 16, Math.max(360, Math.min(760, Math.round(this.width * 0.9F))));
-		this.wh = Math.min(this.height - 16, Math.max(210, Math.min(420, Math.round(this.height * 0.88F))));
+		// Jedno okno na ok. 92% ekranu; w większym oknie gry rośnie razem ze skalą menu (MenuScale).
+		this.ww = Math.min(this.width - 12, Math.max(380, Math.min(860, Math.round(this.width * 0.92F))));
+		this.wh = Math.min(this.height - 12, Math.max(220, Math.min(500, Math.round(this.height * 0.9F))));
 		this.wx = (this.width - this.ww) / 2;
 		this.wy = (this.height - this.wh) / 2;
-		this.sideW = this.ww >= 560 ? 140 : 110;
-		this.rightW = this.ww >= 400 ? Math.max(100, Math.min(190, this.ww * 24 / 100)) : 0;
-		this.layout = layoutSetting();
+		this.sideW = this.ww >= 520 ? 134 : 112;
+		this.contentX = this.wx + this.sideW;
+		this.contentW = this.ww - this.sideW;
 		this.english = Lang.english();
-		this.floating = this.layout > 0;
-		this.panelR = this.floating ? 12 : Ui.PANEL_R;
-		this.sideY = this.wy;
-		this.sideH = this.wh;
-		if (this.floating) {
-			// Pigułka wyszukiwarki zajmuje górny pasek; panele zaczynają się pod nią.
-			this.searchY = this.wy;
-			this.wy += SEARCH_H + GAP;
-			this.wh -= SEARCH_H + GAP;
-		}
+		this.scaleSetting = Modules.GUI_THEME.menuScale.get();
+		this.buildSide();
 
-		boolean sideRight = this.layout == 2;
-		this.sideX = sideRight ? this.wx + this.ww - this.sideW : this.wx;
-		this.contentX = sideRight ? this.wx : this.wx + this.sideW + GAP;
-		this.contentW = this.ww - this.sideW - GAP - (this.rightW > 0 ? this.rightW + GAP : 0);
-		this.rightX = this.contentX + this.contentW + GAP;
-
-		this.search = this.floating
-			? new EditBox(this.font, this.contentX + 14, this.searchY + 6, this.mainW() - 28, 12, Component.literal(Lang.t("Szukaj")))
-			: new EditBox(this.font, this.contentX + 15, this.wy + 46, this.contentW - 30, 12, Component.literal(Lang.t("Szukaj")));
+		int sw = this.searchW();
+		this.search = new EditBox(this.font, this.searchX() + 16, this.wy + 11, sw - 20, 10, Component.literal(Lang.t("Szukaj")));
 		this.search.setBordered(false);
 		this.search.setHint(Component.literal(Lang.t("Szukaj funkcji…")).withColor(Theme.TEXT_4 & 0xFFFFFF));
 		this.search.setValue(query);
@@ -183,41 +154,15 @@ public class SettingsScreen extends Screen {
 		});
 		this.addRenderableWidget(this.search);
 
-		int bw = this.sideW - 12;
-		//? if <26.2 {
-		this.hudEditor = this.addRenderableWidget(FlatButton.builder(Component.literal(Lang.t("Edytor HUD")), button -> this.minecraft.setScreen(new HudEditorScreen(this)))
-		//?} else {
-		/*this.hudEditor = this.addRenderableWidget(FlatButton.builder(Component.literal(Lang.t("Edytor HUD")), button -> this.minecraft.gui.setScreen(new HudEditorScreen(this)))
-		*///?}
-			.dimensions(this.sideX + 6, this.sideY + 38, bw, 20)
-			.style(FlatButton.Style.SECONDARY)
-			.build()
-			.icon(Draw.Icon.LAYOUT)
-			.tip(this.minecraft.player != null ? "Przesuwaj i skaluj elementy HUD-u" : "Dostępny w świecie"));
-		this.hudEditor.active = this.minecraft.player != null;
-		this.menuKey = this.addRenderableWidget(FlatButton.builder(this.menuKeyLabel(), button -> {
-				this.capturingMenuKey = true;
-				this.menuKey.setMessage(this.menuKeyLabel());
-			})
-			.dimensions(this.sideX + 6, this.sideY + this.sideH - 50, bw, 20)
-			.style(FlatButton.Style.SECONDARY)
-			.build()
-			.tip("Klawisz otwierający to menu (ten sam co w Opcje -> Sterowanie). Kliknij i naciśnij klawisz albo boczny/środkowy przycisk myszy, Backspace usuwa."));
-		// Ustawienia samego moda (motyw, układ, język, reset wszystkiego) otwierają się jak panel modułu.
-		this.addRenderableWidget(FlatButton.builder(Component.literal(Lang.t("Ustawienia")), button -> this.buildPanel(Modules.GUI_THEME))
-			.dimensions(this.sideX + 6, this.sideY + this.sideH - 26, bw, 20)
-			.style(FlatButton.Style.SECONDARY)
-			.build()
-			.icon(Draw.Icon.GEAR)
-			.tip("Motyw, układ i język menu oraz reset wszystkich ustawień."));
-
-		this.defaultsButton = this.addRenderableWidget(FlatButton.builder(Component.literal(Lang.t("Przywróć domyślne")), button -> {
+		Component defaults = Component.literal(Lang.t("Przywróć domyślne"));
+		int dw = this.font.width(defaults) + 16;
+		this.defaultsButton = this.addRenderableWidget(FlatButton.builder(defaults, button -> {
 			if (this.panelModule != null) {
 				this.panelModule.reset();
 				Notifications.push(this.panelModule.name, "Przywrócono domyślne ustawienia", Theme.ACCENT);
 				this.buildPanel(this.panelModule);
 			}
-		}).dimensions(0, 0, 100, 16).style(FlatButton.Style.GHOST).build());
+		}).dimensions(this.contentX + this.contentW - 26 - dw, this.wy + 7, dw, 16).style(FlatButton.Style.SECONDARY).build());
 
 		this.refresh();
 		if (openModule != null) {
@@ -226,13 +171,42 @@ public class SettingsScreen extends Screen {
 		}
 	}
 
+	/** Sekcje paska bocznego jak w OneClient: funkcje (kategorie), narzędzia i personalizacja. */
+	private void buildSide() {
+		this.side.clear();
+		this.side.add(new SideEntry(Lang.t("Funkcje"), null, null, null, true));
+		this.side.add(new SideEntry(Lang.t("Wszystkie"), Draw.Icon.ALL, null, null, false));
+		for (Module.Category entry : Module.Category.values()) {
+			this.side.add(new SideEntry(entry.label, Draw.Icon.of(entry), entry, null, false));
+		}
+
+		this.side.add(new SideEntry(Lang.t("Narzędzia"), null, null, null, true));
+		//? if <26.2 {
+		this.side.add(new SideEntry(Lang.t("Party (beta)"), Draw.Icon.SHARE, null, () -> this.minecraft.setScreen(new PartyScreen(this)), false));
+		this.side.add(new SideEntry(Lang.t("Waypointy"), Draw.Icon.PIN, null, () -> this.minecraft.setScreen(new WaypointScreen(this)), false));
+		//?} else {
+		/*this.side.add(new SideEntry(Lang.t("Party (beta)"), Draw.Icon.SHARE, null, () -> this.minecraft.gui.setScreen(new PartyScreen(this)), false));
+		this.side.add(new SideEntry(Lang.t("Waypointy"), Draw.Icon.PIN, null, () -> this.minecraft.gui.setScreen(new WaypointScreen(this)), false));
+		*///?}
+		if (this.minecraft.player != null) {
+			//? if <26.2 {
+			this.side.add(new SideEntry(Lang.t("Edytor HUD"), Draw.Icon.LAYOUT, null, () -> this.minecraft.setScreen(new HudEditorScreen(this)), false));
+			//?} else {
+			/*this.side.add(new SideEntry(Lang.t("Edytor HUD"), Draw.Icon.LAYOUT, null, () -> this.minecraft.gui.setScreen(new HudEditorScreen(this)), false));
+			*///?}
+		}
+
+		this.side.add(new SideEntry(Lang.t("Personalizacja"), null, null, null, true));
+		this.side.add(new SideEntry(Lang.t("Ustawienia"), Draw.Icon.GEAR, null, () -> this.buildPanel(Modules.GUI_THEME), false));
+	}
+
 	private void refresh() {
 		this.visible.clear();
 		String q = query.trim().toLowerCase(Locale.ROOT);
 		for (Module module : Modules.ALL) {
-			// Settings (motyw, język, reset) ma własny przycisk w pasku bocznym, nie kartę.
+			// Settings (motyw, język, reset) ma własną pozycję w pasku bocznym, nie kafelek.
 			boolean match = module != Modules.GUI_THEME && module != Modules.PARTY_VOTE && (q.isEmpty() ? category == null || module.category == category : matches(module, q));
-			if (match && (!favoritesOnly || Modules.GUI_THEME.isFavorite(module))) {
+			if (match && (!favoritesOnly || Modules.GUI_THEME.isFavorite(module)) && (!enabledOnly || module.on())) {
 				this.visible.add(module);
 			}
 		}
@@ -261,11 +235,7 @@ public class SettingsScreen extends Screen {
 		return false;
 	}
 
-	private Component menuKeyLabel() {
-		return this.capturingMenuKey ? Component.literal(Lang.t("Naciśnij…")).withColor(Theme.ACCENT & 0xFFFFFF) : Component.literal("Menu: " + ModuleKeys.menuKeyName());
-	}
-
-	/** Reset wszystkiego (z panelu Settings) dopiero po potwierdzeniu w osobnym oknie. */
+	/** Reset wszystkiego (z ustawień menu) dopiero po potwierdzeniu w osobnym oknie. */
 	private void resetAll() {
 		//? if <26.2 {
 		this.minecraft.setScreen(new ConfirmScreen(confirmed -> {
@@ -288,46 +258,65 @@ public class SettingsScreen extends Screen {
 			Component.literal(Lang.t("Tak, resetuj")).withStyle(ChatFormatting.RED), Component.literal(Lang.t("Anuluj"))));
 	}
 
-	// --- geometria kafelków ---
+	// --- geometria górnego paska ---
 
-	private int columns() {
-		if (Modules.GUI_THEME.cardStyle.is(1)) {
-			return this.contentW - 16 - 2 * CARD_GAP >= 330 ? 3 : this.contentW - 16 - CARD_GAP >= 200 ? 2 : 1;
-		}
-
-		// Dwie kolumny jak w Shine, gdy karta ma min. 140 px (inaczej opisy ucinają się po 2 słowach).
-		return this.contentW - 16 - CARD_GAP >= 280 ? 2 : 1;
+	private int searchW() {
+		return Math.max(90, Math.min(160, this.contentW * 34 / 100));
 	}
 
-	/** Wysokosc modulu na liscie: karta albo kafelek z dwoma przyciskami (ustawienie Styl modulow). */
-	private int cardH() {
-		return Modules.GUI_THEME.cardStyle.is(1) ? TILE_H : CARD_H;
+	private int searchX() {
+		return this.closeX() - 6 - this.searchW();
+	}
+
+	private int closeX() {
+		return this.contentX + this.contentW - 22;
+	}
+
+	// --- geometria siatki i listy ---
+
+	private boolean listView() {
+		return Modules.GUI_THEME.cardStyle.is(1);
 	}
 
 	private int cardsTop() {
-		return this.wy + (this.floating ? 42 : 68);
+		return this.wy + TOP_H + CHIP_H + 12;
 	}
 
 	private int cardsBottom() {
-		return this.wy + this.wh - 6;
+		return this.wy + this.wh - 8;
+	}
+
+	private int columns() {
+		if (this.listView()) {
+			return 1;
+		}
+
+		// Kafelki min. 96 px szerokości, jak w OneClient: na szerokim oknie 4-5 w rzędzie.
+		return Math.max(1, (this.contentW - 20 + GRID_GAP) / (96 + GRID_GAP));
 	}
 
 	private int cardW() {
 		int cols = this.columns();
-		return (this.contentW - 16 - (cols - 1) * CARD_GAP) / cols;
+		return (this.contentW - 20 - (cols - 1) * GRID_GAP) / cols;
+	}
+
+	private int cardH() {
+		return this.listView() ? LIST_H : Math.max(66, Math.min(86, this.cardW() * 3 / 4));
 	}
 
 	private int cardX(int index) {
-		return this.contentX + 8 + index % this.columns() * (this.cardW() + CARD_GAP);
+		return this.contentX + 10 + index % this.columns() * (this.cardW() + GRID_GAP);
 	}
 
 	private int cardY(int index) {
-		return this.cardsTop() + index / this.columns() * (this.cardH() + CARD_GAP) - Math.round(this.cardScroll.get());
+		int gap = this.listView() ? 4 : GRID_GAP;
+		return this.cardsTop() + index / this.columns() * (this.cardH() + gap) - Math.round(this.cardScroll.get());
 	}
 
 	private int cardsContentH() {
+		int gap = this.listView() ? 4 : GRID_GAP;
 		int rows = (this.visible.size() + this.columns() - 1) / this.columns();
-		return Math.max(0, rows * (this.cardH() + CARD_GAP) - CARD_GAP);
+		return Math.max(0, rows * (this.cardH() + gap) - gap);
 	}
 
 	private Module cardAt(double mx, double my) {
@@ -344,92 +333,184 @@ public class SettingsScreen extends Screen {
 		return null;
 	}
 
+	/** Klik w pasek z nazwą (kafelek) albo w przełącznik (lista) włącza/wyłącza; reszta otwiera ustawienia. */
 	private boolean onCardSwitch(Module module, double mx, double my) {
 		int i = this.visible.indexOf(module);
-		int x = this.cardX(i) + this.cardW() - 28;
-		int y = this.cardY(i) + 26;
-		return inside(mx, my, x - 3, y - 3, 26, 16);
+		int x = this.cardX(i);
+		int y = this.cardY(i);
+		int w = this.cardW();
+		if (this.listView()) {
+			return inside(mx, my, x + w - 34, y + 6, 30, 18);
+		}
+
+		return my >= y + this.cardH() - 18;
+	}
+
+	private boolean onCardStar(Module module, double mx, double my) {
+		int i = this.visible.indexOf(module);
+		return inside(mx, my, this.cardX(i) + 2, this.cardY(i) + 2, 15, 14);
 	}
 
 	private static boolean inside(double mx, double my, int x, int y, int w, int h) {
 		return mx >= x && mx < x + w && my >= y && my < y + h;
 	}
 
-	private boolean insideCenter(double mx, double my) {
+	private boolean insideContent(double mx, double my) {
 		return inside(mx, my, this.contentX, this.wy, this.contentW, this.wh);
+	}
+
+	// --- pigułki filtrów ---
+
+	private static final String[] CHIPS = {"Wszystkie", "Ulubione", "Włączone"};
+
+	private int chipX(int index) {
+		int x = this.contentX + 10;
+		for (int i = 0; i < index; i++) {
+			x += this.chipW(i) + 4;
+		}
+
+		return x;
+	}
+
+	private int chipW(int index) {
+		String label = index < CHIPS.length ? Lang.t(CHIPS[index]) : sortLabel();
+		return this.font.width(label) + (index == 1 ? 22 : 12);
+	}
+
+	private int chipY() {
+		return this.wy + TOP_H + 6;
+	}
+
+	private boolean chipActive(int index) {
+		return switch (index) {
+			case 0 -> !favoritesOnly && !enabledOnly;
+			case 1 -> favoritesOnly;
+			case 2 -> enabledOnly;
+			default -> sortMode != 0;
+		};
+	}
+
+	/** Pigułka sortowania znika, gdy nie mieści się przed przełącznikiem widoku (wąskie okno). */
+	private int chipCount() {
+		return this.chipX(CHIPS.length) + this.chipW(CHIPS.length) <= this.viewX(0) - 6 ? CHIPS.length + 1 : CHIPS.length;
+	}
+
+	private int chipAt(double mx, double my) {
+		for (int i = 0; i < this.chipCount(); i++) {
+			if (inside(mx, my, this.chipX(i), this.chipY(), this.chipW(i), CHIP_H)) {
+				return i;
+			}
+		}
+
+		return -1;
+	}
+
+	private static String sortLabel() {
+		return Lang.t(sortMode == 1 ? "A-Z" : sortMode == 2 ? "Najnowsze" : "Domyślnie");
+	}
+
+	/** Przełącznik widoku (siatka / lista) po prawej stronie pigułek. */
+	private int viewX(int index) {
+		return this.contentX + this.contentW - 10 - (2 - index) * 18;
 	}
 
 	// --- geometria paska bocznego ---
 
-	private int sideTop() {
-		return this.sideY + 66;
-	}
-
-	/** Odstęp między kategoriami: przyciski prawie stykają się jak w Shine; w niskim oknie ciaśniej. */
 	private int sidePitch() {
-		// 58 px na dole: przyciski "Menu: klawisz" i "Resetuj".
-		return Math.max(12, Math.min(22, (this.sideH - 66 - 74) / (Module.Category.values().length + 2)));
+		return this.sideLayout()[0];
 	}
 
-	private int sideRowY(int row) {
-		return this.sideTop() + row * this.sidePitch();
+	/** Wysokość nagłówka sekcji: niższa w małym oknie, żeby wszystkie pozycje zmieściły się nad stopką. */
+	private int headerH() {
+		return this.sideLayout()[1];
 	}
 
-	/** -1 = "Wszystkie", 0.. = kategorie, -2 = nic. */
-	private int sideRowAt(double mx, double my) {
-		if (mx < this.sideX + 6 || mx >= this.sideX + this.sideW - 6) {
-			return -2;
-		}
-
-		Module.Category[] categories = Module.Category.values();
-		for (int row = 0; row <= categories.length + 1; row++) {
-			if (inside(mx, my, this.sideX + 6, this.sideRowY(row), this.sideW - 12, this.sidePitch() - 2)) {
-				return row - 1;
+	/** {wysokość pozycji, wysokość nagłówka} dopasowane do miejsca od logo do stopki. */
+	private int[] sideLayout() {
+		int rows = 0;
+		int headers = 0;
+		for (SideEntry entry : this.side) {
+			if (entry.header) {
+				headers++;
+			} else {
+				rows++;
 			}
 		}
 
-		return -2;
+		int room = this.wh - 40 - 34;
+		int header = 14;
+		int pitch = (room - headers * header) / Math.max(1, rows);
+		if (pitch < 14) {
+			header = 10;
+			pitch = (room - headers * header) / Math.max(1, rows);
+		}
+
+		return new int[] {Math.max(11, Math.min(18, pitch)), header};
 	}
 
-	// --- geometria panelu ustawień (wysuwa się nad środkowym panelem) ---
+	private int sideY(int index) {
+		int pitch = this.sidePitch();
+		int y = this.wy + 40;
+		for (int i = 0; i < index; i++) {
+			y += this.side.get(i).header ? this.headerH() : pitch;
+		}
+
+		return y;
+	}
+
+	private int sideAt(double mx, double my) {
+		if (mx < this.wx + 6 || mx >= this.wx + this.sideW - 6) {
+			return -1;
+		}
+
+		int pitch = this.sidePitch();
+		for (int i = 0; i < this.side.size(); i++) {
+			if (!this.side.get(i).header && inside(mx, my, this.wx + 6, this.sideY(i), this.sideW - 12, pitch - 2)) {
+				return i;
+			}
+		}
+
+		return -1;
+	}
+
+	private boolean onMenuKeyRow(double mx, double my) {
+		return inside(mx, my, this.wx + 6, this.wy + this.wh - 28, this.sideW - 12, 20);
+	}
+
+	/** Do testu: środek wiersza "Menu: klawisz" w stopce paska bocznego (piksele menu). */
+	public double[] menuKeyRowForTest() {
+		return new double[] {this.wx + this.sideW / 2.0, this.wy + this.wh - 18};
+	}
+
+	// --- geometria strony modułu ---
 
 	private int panelW() {
-		return this.contentW - 12;
+		return this.contentW - 20;
 	}
 
 	private int panelX() {
-		float t = Anim.ease(this.panel.get());
-		return this.contentX + 6 + Math.round((1.0F - t) * (this.contentW + 4));
+		// Strona wjeżdża z prawej o kilka pikseli: krótki, spokojny ruch zamiast przesuwania całego panelu.
+		return this.contentX + 10 + Math.round((1.0F - Anim.ease(this.panel.get())) * 14.0F);
 	}
 
-	private int panelTop() {
-		return this.wy + 6;
-	}
-
-	private int panelBottom() {
-		return this.wy + this.wh - 6;
-	}
-
-	/** Bez prawego panelu podgląd jest w panelu ustawień; z prawym panelem tam, a ustawienia mają całą wysokość. */
 	private int previewH() {
-		boolean ownPreview = this.rightW == 0 && this.panelModule != null && this.panelModule.preview;
-		return ownPreview ? Math.min(60, (this.panelBottom() - this.panelTop()) / 4) : 0;
+		return this.panelModule != null && this.panelModule.preview ? Math.max(48, Math.min(84, this.wh / 4)) : 0;
 	}
 
 	private int rowsTop() {
 		int preview = this.previewH();
-		return this.panelTop() + 30 + (preview > 0 ? preview + 8 : 0);
+		return this.wy + TOP_H + 8 + (preview > 0 ? preview + 8 : 0);
 	}
 
 	private int rowsBottom() {
-		return this.panelBottom() - 24;
+		return this.wy + this.wh - 8;
 	}
 
 	private boolean panelOpen() {
 		return this.panelModule != null && openModule != null;
 	}
 
-	// --- panel: budowa ---
+	// --- strona modułu: budowa ---
 
 	private void buildPanel(Module module) {
 		for (Control control : this.controls) {
@@ -559,13 +640,13 @@ public class SettingsScreen extends Screen {
 		int y = 0;
 		for (Control control : this.controls) {
 			control.y = y;
-			y += control.height();
+			y += control.outerHeight();
 		}
 
 		this.panelContentH = y;
 	}
 
-	/** Przebudowa panelu po dodaniu/usunięciu wiersza, bez skakania na górę listy. */
+	/** Przebudowa strony po dodaniu/usunięciu wiersza, bez skakania na górę listy. */
 	private void rebuildPanel() {
 		double scroll = this.panelScrollTarget;
 		this.buildPanel(this.panelModule);
@@ -640,7 +721,6 @@ public class SettingsScreen extends Screen {
 				Notifications.push("Menu AIO PvP", Lang.t("Klawisz: ") + ModuleKeys.menuKeyName(), Theme.ACCENT);
 			}
 
-			this.menuKey.setMessage(this.menuKeyLabel());
 			return true;
 		}
 
@@ -654,8 +734,7 @@ public class SettingsScreen extends Screen {
 			return true;
 		}
 
-		// Zamknięcie (X w nagłówku środkowego panelu).
-		if (this.panel.get() < 0.05F && inside(mx, my, this.contentX + this.contentW - 22, this.wy + 8, 16, 16)) {
+		if (inside(mx, my, this.closeX(), this.wy + 7, 16, 16)) {
 			this.onClose();
 			return true;
 		}
@@ -664,46 +743,66 @@ public class SettingsScreen extends Screen {
 			return true;
 		}
 
-		if (this.panel.get() > 0.05F && this.panelOpen() && this.insideCenter(mx, my)) {
-			if (inside(mx, my, this.panelX(), this.panelTop(), this.panelW(), this.panelBottom() - this.panelTop())) {
-				this.clickPanel(mx, my, button);
+		int entry = this.sideAt(mx, my);
+		if (entry >= 0) {
+			Ui.click();
+			SideEntry chosen = this.side.get(entry);
+			if (chosen.action != null) {
+				chosen.action.run();
 			} else {
+				category = chosen.category;
 				this.closePanel();
+				this.search.setValue("");
+				this.cardScrollTarget = 0.0;
+				this.refresh();
 			}
 
 			return true;
 		}
 
-		int row = this.sideRowAt(mx, my);
-		if (row == Module.Category.values().length) {
-			//? if <26.2 {
-			this.minecraft.setScreen(new PartyScreen(this));
-			//?} else {
-			/*this.minecraft.gui.setScreen(new PartyScreen(this));
-			*///?}
+		if (button == 0 && this.onMenuKeyRow(mx, my)) {
+			Ui.click();
+			this.capturingMenuKey = true;
 			return true;
 		}
 
-		if (row != -2) {
-			category = row == -1 ? null : Module.Category.values()[row];
-			this.search.setValue("");
+		if (this.panel.get() > 0.05F && this.panelOpen()) {
+			if (inside(mx, my, this.contentX + 8, this.wy + 8, 14, 14)) {
+				Ui.click();
+				this.closePanel();
+			} else if (inside(mx, my, this.panelX(), this.rowsTop(), this.panelW(), this.rowsBottom() - this.rowsTop())) {
+				this.clickPanel(mx, my, button);
+			}
+
+			return true;
+		}
+
+		int chip = button == 0 ? this.chipAt(mx, my) : -1;
+		if (chip >= 0) {
+			Ui.click();
+			switch (chip) {
+				case 0 -> {
+					favoritesOnly = false;
+					enabledOnly = false;
+				}
+				case 1 -> favoritesOnly = !favoritesOnly;
+				case 2 -> enabledOnly = !enabledOnly;
+				default -> sortMode = (sortMode + 1) % 3;
+			}
+
 			this.cardScrollTarget = 0.0;
 			this.refresh();
 			return true;
 		}
 
-		if (button == 0 && this.onSortButton(mx, my)) {
-			sortMode = (sortMode + 1) % 3;
-			this.cardScrollTarget = 0.0;
-			this.refresh();
-			return true;
-		}
-
-		if (button == 0 && this.onFavoritesButton(mx, my)) {
-			favoritesOnly = !favoritesOnly;
-			this.cardScrollTarget = 0.0;
-			this.refresh();
-			return true;
+		for (int view = 0; view < 2; view++) {
+			if (button == 0 && inside(mx, my, this.viewX(view), this.chipY(), 16, CHIP_H)) {
+				Ui.click();
+				Modules.GUI_THEME.cardStyle.set(view);
+				ConfigManager.save();
+				this.cardScrollTarget = 0.0;
+				return true;
+			}
 		}
 
 		Module module = this.cardAt(mx, my);
@@ -711,16 +810,14 @@ public class SettingsScreen extends Screen {
 			if (button == 0 && this.onCardStar(module, mx, my)) {
 				Modules.GUI_THEME.toggleFavorite(module);
 				this.refresh();
-				return true;
-			}
-
-			boolean tiles = Modules.GUI_THEME.cardStyle.is(1);
-			if (button == 0 && (tiles ? this.tileButton(this.visible.indexOf(module), mx, my) == 2 : this.onCardSwitch(module, mx, my))) {
+			} else if (button == 1 || button == 0 && this.onCardSwitch(module, mx, my)) {
+				// Prawy przycisk włącza/wyłącza z każdego miejsca kafelka, jak w OneClient.
 				module.toggle();
 			} else {
 				this.buildPanel(module);
 			}
 
+			Ui.click();
 			return true;
 		}
 
@@ -730,21 +827,12 @@ public class SettingsScreen extends Screen {
 	private void clickPanel(double mx, double my, int button) {
 		int px = this.panelX();
 		int w = this.panelW();
-		// Przycisk "wstecz" w nagłówku panelu.
-		if (inside(mx, my, px + 6, this.panelTop() + 7, 14, 14)) {
-			this.closePanel();
-			return;
-		}
-
-		if (my < this.rowsTop() || my >= this.rowsBottom()) {
-			return;
-		}
-
 		int base = this.rowsTop() - Math.round(this.panelScroll.get());
 		for (Control control : this.controls) {
 			int cy = base + control.y;
-			if (inside(mx, my, px + 6, cy, w - 12, control.height())) {
-				control.click(mx, my, button, px + 6, cy, w - 12);
+			if (inside(mx, my, px, cy, w, control.outerHeight())) {
+				int pad = control.card() ? CARD_PAD : 0;
+				control.click(mx, my, button, px + pad, cy + pad, w - 2 * pad);
 				return;
 			}
 		}
@@ -774,11 +862,11 @@ public class SettingsScreen extends Screen {
 
 	// --- paski przewijania ---
 
-	/** Geometria paska: x, góra, dół, wysokość treści, przewinięcie (dla listy modułów albo panelu ustawień). */
+	/** Geometria paska: x, góra, dół, wysokość treści (dla listy modułów albo strony modułu). */
 	private int[] bar(int which) {
 		return which == BAR_PANEL
-			? new int[] {this.panelX() + this.panelW() - 5, this.rowsTop(), this.rowsBottom(), this.panelContentH}
-			: new int[] {this.contentX + this.contentW - 5, this.cardsTop(), this.cardsBottom(), this.cardsContentH()};
+			? new int[] {this.contentX + this.contentW - 6, this.rowsTop(), this.rowsBottom(), this.panelContentH}
+			: new int[] {this.contentX + this.contentW - 6, this.cardsTop(), this.cardsBottom(), this.cardsContentH()};
 	}
 
 	private boolean grabBar(double mx, double my, int which) {
@@ -830,15 +918,15 @@ public class SettingsScreen extends Screen {
 			return true;
 		}
 
-		if (this.panel.get() > 0.5F && this.panelOpen() && this.insideCenter(mouseX, mouseY)) {
+		if (this.panel.get() > 0.5F && this.panelOpen() && this.insideContent(mouseX, mouseY)) {
 			int max = Math.max(0, this.panelContentH - (this.rowsBottom() - this.rowsTop()));
-			this.panelScrollTarget = Math.max(0.0, Math.min(max, this.panelScrollTarget - verticalAmount * ROW));
+			this.panelScrollTarget = Math.max(0.0, Math.min(max, this.panelScrollTarget - verticalAmount * (ROW + 8)));
 			return true;
 		}
 
-		if (this.insideCenter(mouseX, mouseY)) {
+		if (this.insideContent(mouseX, mouseY)) {
 			int max = Math.max(0, this.cardsContentH() - (this.cardsBottom() - this.cardsTop()));
-			this.cardScrollTarget = Math.max(0.0, Math.min(max, this.cardScrollTarget - verticalAmount * (this.cardH() + CARD_GAP) / 2.0));
+			this.cardScrollTarget = Math.max(0.0, Math.min(max, this.cardScrollTarget - verticalAmount * (this.cardH() + GRID_GAP) / 2.0));
 			return true;
 		}
 
@@ -901,7 +989,6 @@ public class SettingsScreen extends Screen {
 				Notifications.push("Menu AIO PvP", clear ? "Klawisz usunięty (zostaje Mod Menu)" : Lang.t("Klawisz: ") + ModuleKeys.menuKeyName(), Theme.ACCENT);
 			}
 
-			this.menuKey.setMessage(this.menuKeyLabel());
 			return true;
 		}
 
@@ -934,30 +1021,7 @@ public class SettingsScreen extends Screen {
 	/*public void extractBackground(GuiGraphics context, int mouseX, int mouseY, float deltaTicks) {
 		super.extractBackground(context, mouseX, mouseY, deltaTicks);
 	*///?}
-		context.fill(0, 0, this.width, this.height, 0x38000000);
-	}
-
-	/** Panel jak w Shine: granatowe półprzezroczyste szkło, kwadratowe rogi, cienka chłodna ramka. */
-	private static void glassPanel(GuiGraphics context, int x, int y, int w, int h, int r) {
-		Draw.shadow(context, x, y, w, h, r, 4);
-		Draw.card(context, x, y, w, h, r, Theme.BASE, Theme.BORDER_STRONG);
-	}
-
-	/** Układ menu z GUI Theme (wyłączony moduł = klasyczny). */
-	private static int layoutSetting() {
-		return Modules.GUI_THEME.layout.get();
-	}
-
-	/** Szerokość głównego panelu w pływającym układzie: moduły plus podgląd. */
-	private int mainW() {
-		return this.contentW + (this.rightW > 0 ? GAP + this.rightW : 0);
-	}
-
-	/** Szary przycisk/karta z ramką: wskazany jaśniejszy, aktywny z lawendową ramką. */
-	private static void frameButton(GuiGraphics context, int x, int y, int w, int h, boolean active, float hover) {
-		// Ten sam kształt co FlatButton (rogi 4 px, projekt z Figmy), żeby wszystkie przyciski paska wyglądały jednakowo.
-		Draw.roundExact(context, x, y, w, h, 4, Theme.mix(Theme.CARD, Theme.CARD_HOVER, active ? 1.0F : hover));
-		Draw.outlineExact(context, x, y, w, h, 4, active ? Theme.BORDER_ACTIVE : Theme.mix(Theme.BORDER, Theme.BORDER_STRONG, hover));
+		context.fill(0, 0, this.width, this.height, 0x50000000);
 	}
 
 	@Override
@@ -971,41 +1035,34 @@ public class SettingsScreen extends Screen {
 		this.panelScroll.to((float) this.panelScrollTarget);
 		this.panel.to(this.panelOpen());
 
-		if (layoutSetting() != this.layout || Lang.english() != this.english) {
-			this.rebuildWidgets();
+		if (Lang.english() != this.english || Modules.GUI_THEME.menuScale.get() != this.scaleSetting) {
+			// Nowa skala menu zmienia wirtualne wymiary ekranu (MenuScale): pełne przeliczenie jak przy zmianie okna.
+			com.mojang.blaze3d.platform.Window window = this.minecraft.getWindow();
+			this.resize(window.getGuiScaledWidth(), window.getGuiScaledHeight());
+			return;
 		}
 
+		this.mouseX = mouseX;
+		this.mouseY = mouseY;
 		this.hoveredCard = this.dropdown == null ? this.cardAt(mouseX, mouseY) : null;
-		this.tileMx = mouseX;
-		this.tileMy = mouseY;
-		glassPanel(context, this.sideX, this.sideY, this.sideW, this.sideH, this.panelR);
-		if (this.floating) {
-			// Moduły i podgląd w jednym panelu, rozdzielone cienką linią; nad nim pigułka wyszukiwarki.
-			glassPanel(context, this.contentX, this.wy, this.mainW(), this.wh, this.panelR);
-			if (this.rightW > 0) {
-				context.fill(this.rightX - GAP / 2, this.wy + 8, this.rightX - GAP / 2 + 1, this.wy + this.wh - 8, Theme.DIVIDER);
-			}
 
-			if (this.search.visible) {
-				boolean focused = this.getFocused() == this.search;
-				Draw.shadow(context, this.contentX, this.searchY, this.mainW(), SEARCH_H, SEARCH_H / 2, 3);
-				Draw.round(context, this.contentX, this.searchY, this.mainW(), SEARCH_H, SEARCH_H / 2, Theme.INSET);
-				Draw.outline(context, this.contentX, this.searchY, this.mainW(), SEARCH_H, SEARCH_H / 2, focused ? Theme.BORDER_ACTIVE : Theme.BORDER_STRONG);
-			}
-		} else {
-			glassPanel(context, this.contentX, this.wy, this.contentW, this.wh, this.panelR);
-			if (this.rightW > 0) {
-				glassPanel(context, this.rightX, this.wy, this.rightW, this.wh, this.panelR);
-			}
-		}
+		// Okno: jedno kryjące tło, pasek boczny odrobinę ciemniejszy i oddzielony linią.
+		Draw.shadow(context, this.wx, this.wy, this.ww, this.wh, 8, 6);
+		Draw.card(context, this.wx, this.wy, this.ww, this.wh, 8, Theme.BASE, Theme.BORDER);
+		Draw.round(context, this.wx + 1, this.wy + 1, this.sideW - 1, this.wh - 2, 7, Theme.alpha(0xFF000000, 0x30));
+		context.fill(this.contentX, this.wy + 1, this.contentX + 1, this.wy + this.wh - 1, Theme.DIVIDER);
 
 		this.renderSidebar(context, mouseX, mouseY);
-		this.renderCenter(context, mouseX, mouseY);
-		if (this.rightW > 0) {
-			this.renderRight(context);
+		boolean page = this.panel.get() > 0.5F && this.panelModule != null;
+		this.search.visible = !page;
+		this.defaultsButton.visible = page;
+		if (page) {
+			this.renderPage(context, mouseX, mouseY);
+		} else {
+			this.renderGrid(context, mouseX, mouseY);
 		}
 
-		this.renderPanel(context, mouseX, mouseY);
+		this.renderClose(context, mouseX, mouseY);
 		this.layoutPanelWidgets();
 
 		//? if <26.1.2 {
@@ -1022,75 +1079,132 @@ public class SettingsScreen extends Screen {
 
 	private void renderSidebar(GuiGraphics context, int mouseX, int mouseY) {
 		Font font = this.font;
-		int x = this.sideX + 6;
-		int w = this.sideW - 12;
-		// Nagłówek jak "Active preset" w Shine: co to jest i ile jest włączone.
-		long enabled = Modules.ALL.stream().filter(Module::on).count();
-		Draw.text(context, font, Draw.fit(font, "Aktywne funkcje", w - 2), x + 2, this.sideY + 9, Theme.TEXT_2);
-		Draw.text(context, font, enabled + Lang.t(" z ") + Modules.ALL.size(), x + 2, this.sideY + 21, Theme.TEXT);
+		// Logo: nazwa moda w kolorze akcentu, dwa razy większa (ostra, bo skala całkowita).
+		context.pose().pushMatrix();
+		context.pose().translate(this.wx + 12, this.wy + 12);
+		context.pose().scale(2.0F, 2.0F);
+		Draw.text(context, font, "AIO PVP", 0, 0, Theme.ACCENT);
+		context.pose().popMatrix();
 
-		Module.Category[] categories = Module.Category.values();
 		boolean searching = !query.isBlank();
-		int activeRow = searching ? -1 : category == null ? 0 : category.ordinal() + 1;
 		int pitch = this.sidePitch();
-		int hovered = this.sideRowAt(mouseX, mouseY);
-		for (int row = 0; row <= categories.length + 1; row++) {
-			if (row == categories.length + 1) {
-				this.renderPartyRow(context, x, w, this.sideRowY(row), pitch - 2, hovered == categories.length);
+		int hovered = this.sideAt(mouseX, mouseY);
+		int x = this.wx + 6;
+		int w = this.sideW - 12;
+		for (int i = 0; i < this.side.size(); i++) {
+			SideEntry entry = this.side.get(i);
+			int y = this.sideY(i);
+			if (entry.header) {
+				Draw.text(context, font, Draw.fit(font, entry.label.toUpperCase(Locale.ROOT), w - 4), x + 4, y + this.headerH() - 10, Theme.TEXT_4);
 				continue;
 			}
 
-			Module.Category entry = row == 0 ? null : categories[row - 1];
-			int y = this.sideRowY(row);
+			boolean active = entry.action == null && !searching && !this.panelOpen() && entry.category == category
+				|| entry.icon == Draw.Icon.GEAR && this.panelModule == Modules.GUI_THEME && this.panelOpen();
 			int h = pitch - 2;
-			boolean active = row == activeRow;
-			int color = entry == null ? Theme.ACCENT : Theme.category(entry);
-			frameButton(context, x, y, w, h, active, hovered == row - 1 ? 1.0F : 0.0F);
-			Draw.Icon icon = entry == null ? Draw.Icon.ALL : Draw.Icon.of(entry);
+			if (active) {
+				Draw.roundExact(context, x, y, w, h, 4, Theme.ACCENT);
+			} else if (hovered == i) {
+				Draw.roundExact(context, x, y, w, h, 4, Theme.SURFACE_2);
+			}
+
 			int textY = y + (h - 8) / 2;
-			Draw.icon(context, icon, x + 9, textY - 1, active ? color : Theme.mix(color, Theme.TEXT_3, 0.35F));
-			String name = entry == null ? Lang.t("Wszystkie") : entry.label;
-			// "› " tylko gdy się mieści; przy wąskim pasku aktywność widać po tle, ramce i pasku.
-			String label = active && font.width("› " + name) <= w - 28 ? "› " + name : name;
-			Draw.text(context, font, Draw.fit(font, label, w - 28), x + 23, textY, active ? Theme.TEXT : Theme.TEXT_2);
+			int color = active ? 0xFFFFFFFF : entry.category != null ? Theme.mix(Theme.category(entry.category), Theme.TEXT_2, 0.35F) : Theme.TEXT_2;
+			if (entry.icon == Draw.Icon.SHARE) {
+				PartyIcon.draw(context, x + 6, textY - 1);
+			} else {
+				Draw.icon(context, entry.icon, x + 6, textY - 1, active ? 0xFFFFFFFF : color);
+			}
+
+			Draw.text(context, font, Draw.fit(font, entry.label, w - 26), x + 21, textY, active ? 0xFFFFFFFF : hovered == i ? Theme.TEXT : Theme.TEXT_2);
+		}
+
+		// Stopka: klawisz otwierający menu (klik i naciśnij klawisz).
+		int fy = this.wy + this.wh - 28;
+		context.fill(x, fy - 6, x + w, fy - 5, Theme.DIVIDER);
+		boolean keyHover = this.onMenuKeyRow(mouseX, mouseY);
+		Draw.roundExact(context, x, fy, w, 20, 4, this.capturingMenuKey ? Theme.alpha(Theme.ACCENT, 0x30) : keyHover ? Theme.SURFACE_2 : Theme.SURFACE);
+		String key = this.capturingMenuKey ? Lang.t("Naciśnij…") : Lang.t("Menu: ") + ModuleKeys.menuKeyName();
+		Draw.text(context, font, Draw.fit(font, key, w - 12), x + 6, fy + 6, this.capturingMenuKey ? Theme.ACCENT : Theme.TEXT_2);
+		if (keyHover && !this.capturingMenuKey) {
+			Tip.offer(Lang.t("Klawisz otwierający to menu (ten sam co w Opcje -> Sterowanie). Kliknij i naciśnij klawisz albo boczny/środkowy przycisk myszy, Backspace usuwa."));
 		}
 	}
 
-	private void renderCenter(GuiGraphics context, int mouseX, int mouseY) {
-		Font font = this.font;
-		int hx = this.contentX + 9;
-		String heading = !query.isBlank() ? "Wyniki wyszukiwania" : category == null ? "Wszystkie funkcje" : category.label;
-		Draw.text(context, font, heading, hx, this.wy + 9, Theme.TEXT);
-		String hint = !query.isBlank() ? this.visible.size() + Lang.t(" pasujących funkcji") : categoryHint(category);
-		Draw.text(context, font, Draw.fit(font, hint, this.sortBtnX() - hx - 8), hx, this.wy + 21, Theme.TEXT_3);
-		this.renderHeaderControls(context);
-
-		// Zamknięcie.
-		int cx = this.contentX + this.contentW - 22;
-		boolean closeHover = inside(mouseX, mouseY, cx, this.wy + 8, 16, 16);
-		if (closeHover) {
-			context.fill(cx, this.wy + 8, cx + 16, this.wy + 24, Theme.SURFACE_HOVER);
+	private void renderClose(GuiGraphics context, int mouseX, int mouseY) {
+		int cx = this.closeX();
+		boolean hover = inside(mouseX, mouseY, cx, this.wy + 7, 16, 16);
+		if (hover) {
+			Draw.roundExact(context, cx, this.wy + 7, 16, 16, 4, Theme.SURFACE_HOVER);
 		}
 
-		Draw.icon(context, Draw.Icon.CLOSE, cx + 4, this.wy + 12, closeHover ? Theme.TEXT : Theme.TEXT_3);
-		context.fill(this.contentX + 1, this.wy + 34, this.contentX + this.contentW - 1, this.wy + 35, Theme.DIVIDER);
+		Draw.icon(context, Draw.Icon.CLOSE, cx + 4, this.wy + 11, hover ? Theme.TEXT : Theme.TEXT_3);
+	}
 
-		// Pole wyszukiwania: czarne, z cienką jasną ramką, na całą szerokość (w pływającym układzie jest nad panelem).
-		if (!this.floating) {
-			int sx = this.contentX + 8;
-			int sw = this.contentW - 16;
-			boolean focused = this.getFocused() == this.search;
-			Draw.round(context, sx, this.wy + 40, sw, 20, 4, Theme.INSET);
-			Draw.outline(context, sx, this.wy + 40, sw, 20, 4, focused ? Theme.BORDER_ACTIVE : Theme.BORDER_STRONG);
+	/** Lista modułów: tytuł i wyszukiwarka u góry, pod nimi pigułki filtrów i przełącznik widoku, niżej kafelki. */
+	private void renderGrid(GuiGraphics context, int mouseX, int mouseY) {
+		Font font = this.font;
+		String heading = !query.isBlank() ? Lang.t("Wyniki wyszukiwania") : categoryTitle(category);
+		int tx = this.contentX + 12;
+		Draw.text(context, font, Draw.fit(font, heading, this.searchX() - tx - 30), tx, this.wy + 11, Theme.TEXT);
+		String count = String.valueOf(this.visible.size());
+		int countX = tx + Math.min(font.width(heading), this.searchX() - tx - 30) + 6;
+		Draw.roundExact(context, countX - 1, this.wy + 9, font.width(count) + 8, 12, 4, Theme.SURFACE_2);
+		Draw.text(context, font, count, countX + 3, this.wy + 11, Theme.TEXT_3);
+
+		// Wyszukiwarka: ciemne pole z lupą, akcent po kliknięciu.
+		int sx = this.searchX();
+		boolean focused = this.getFocused() == this.search;
+		Draw.roundExact(context, sx, this.wy + 7, this.searchW(), 16, 4, Theme.INSET);
+		Draw.outlineExact(context, sx, this.wy + 7, this.searchW(), 16, 4, focused ? Theme.ACCENT : Theme.BORDER);
+		Draw.icon(context, Draw.Icon.SEARCH, sx + 5, this.wy + 11, focused ? Theme.TEXT_2 : Theme.TEXT_4);
+		context.fill(this.contentX + 1, this.wy + TOP_H, this.contentX + this.contentW - 1, this.wy + TOP_H + 1, Theme.DIVIDER);
+
+		// Pigułki filtrów i sortowania.
+		for (int i = 0; i < this.chipCount(); i++) {
+			int x = this.chipX(i);
+			int w = this.chipW(i);
+			boolean active = this.chipActive(i);
+			boolean hover = inside(mouseX, mouseY, x, this.chipY(), w, CHIP_H);
+			Draw.roundExact(context, x, this.chipY(), w, CHIP_H, 4, active ? Theme.ACCENT : hover ? Theme.SURFACE_HOVER : Theme.SURFACE_2);
+			String label = i < CHIPS.length ? Lang.t(CHIPS[i]) : sortLabel();
+			int lx = x + 6;
+			if (i == 1) {
+				StarIcon.draw(context, lx, this.chipY() + 3, favoritesOnly, active ? 0xFFFFFFFF : 0xFFFFD25E);
+				lx += 10;
+			}
+
+			Draw.text(context, font, label, lx, this.chipY() + 3, active ? 0xFFFFFFFF : Theme.TEXT_2);
+		}
+
+		// Widok: siatka albo lista.
+		for (int view = 0; view < 2; view++) {
+			int vx = this.viewX(view);
+			boolean active = this.listView() == (view == 1);
+			boolean hover = inside(mouseX, mouseY, vx, this.chipY(), 16, CHIP_H);
+			Draw.roundExact(context, vx, this.chipY(), 16, CHIP_H, 4, active ? Theme.SURFACE_3 : hover ? Theme.SURFACE_2 : 0);
+			int color = active ? Theme.TEXT : Theme.TEXT_3;
+			if (view == 0) {
+				for (int cell = 0; cell < 4; cell++) {
+					int cx = vx + 4 + cell % 2 * 5;
+					int cy = this.chipY() + 3 + cell / 2 * 5;
+					context.fill(cx, cy, cx + 3, cy + 3, color);
+				}
+			} else {
+				for (int line = 0; line < 3; line++) {
+					context.fill(vx + 4, this.chipY() + 3 + line * 3, vx + 12, this.chipY() + 4 + line * 3, color);
+				}
+			}
+
+			if (hover) {
+				Tip.offer(Lang.t(view == 0 ? "Widok: siatka" : "Widok: lista"));
+			}
 		}
 
 		if (this.visible.isEmpty()) {
-			String empty = Lang.t("Nic nie pasuje do \"") + query.trim() + "\"";
-			//? if <26.1.2 {
-			context.drawCenteredString(font, Draw.fit(font, empty, this.contentW - 20), this.contentX + this.contentW / 2, this.cardsTop() + 24, Theme.TEXT_3);
-			//?} else {
-			/*context.centeredText(font, Draw.fit(font, empty, this.contentW - 20), this.contentX + this.contentW / 2, this.cardsTop() + 24, Theme.TEXT_3);
-			*///?}
+			String empty = !query.isBlank() ? Lang.t("Nic nie pasuje do \"") + query.trim() + "\"" : Lang.t("Brak funkcji w tym widoku.");
+			empty = Draw.fit(font, empty, this.contentW - 20);
+			Draw.text(context, font, empty, this.contentX + (this.contentW - font.width(empty)) / 2, this.cardsTop() + 24, Theme.TEXT_3);
 			return;
 		}
 
@@ -1104,81 +1218,37 @@ public class SettingsScreen extends Screen {
 				continue;
 			}
 
-			this.renderCard(context, module, x, y, w, module == this.hoveredCard);
+			if (this.listView()) {
+				this.renderRow(context, module, x, y, w, module == this.hoveredCard);
+			} else {
+				this.renderTile(context, module, x, y, w, module == this.hoveredCard);
+			}
 		}
 
 		context.disableScissor();
-		this.renderScrollbar(context, this.contentX + this.contentW - 5, this.cardsTop(), this.cardsBottom(), this.cardsContentH(), this.cardScroll.get());
-	}
-
-	/** Karta modułu z Figmy: ikona, nazwa, opis; przełącznik w prawym dolnym rogu. */
-	private void renderCard(GuiGraphics context, Module module, int x, int y, int w, boolean hovered) {
-		if (Modules.GUI_THEME.cardStyle.is(1)) {
-			this.renderTile(context, module, x, y, w, hovered);
-			return;
-		}
-
-		Font font = this.font;
-		float hover = this.cardHover.computeIfAbsent(module, m -> new Anim(0.0F, 16.0F)).to(hovered);
-		float on = this.cardSwitch.computeIfAbsent(module, m -> new Anim(m.on() ? 1.0F : 0.0F, 16.0F)).to(module.on());
-		// Rogi 4 px jak przyciski (projekt w Figmie, komponent "Karta modułu").
-		Draw.round(context, x, y, w, CARD_H, 4, Theme.mix(Theme.CARD, Theme.CARD_HOVER, hover));
-		Draw.outline(context, x, y, w, CARD_H, 4, Theme.mix(Theme.BORDER, Theme.BORDER_ACTIVE, hover));
-		//? if <26.1.2 {
-		context.renderItem(Previews.icon(module), x + 10, y + (CARD_H - 16) / 2);
-		//?} else {
-		/*context.item(Previews.icon(module), x + 10, y + (CARD_H - 16) / 2);
-		*///?}
-
-		int textX = x + 34;
-		Draw.text(context, font, Draw.fit(font, module.name, w - 34 - 24), textX, y + 12, Theme.mix(Theme.TEXT_2, Theme.TEXT, Math.max(on, hover)));
-		String description = Draw.fit(font, module.description, w - 34 - 34);
-		Draw.textScaled(context, font, module.description, textX, y + 27, w - 34 - 34, Theme.TEXT_3);
-		if (hovered && !description.equals(module.description) && this.rightW == 0) {
-			Tip.offer(module.description);
-		}
-
-		Draw.toggle(context, x + w - 28, y + 26, on);
-		this.drawCardStar(context, module, x + w - 13, y + 5);
-	}
-
-	private int tileMx;
-	private int tileMy;
-	/** Szerokość pola z małym przełącznikiem po prawej stronie paska kafelka (klik tu włącza/wyłącza, reszta kafelka otwiera ustawienia). */
-	private static final int TILE_SWITCH_W = 30;
-	private static final int TILE_BAR_H = 22;
-
-	/** Część kafelka pod kursorem: 2 = przełącznik na pasku, 0 = reszta (otwiera ustawienia). */
-	private int tileButton(int index, double mx, double my) {
-		int x = this.cardX(index);
-		int y = this.cardY(index);
-		int w = this.cardW();
-		int by = y + TILE_H - TILE_BAR_H;
-		return my >= by && my < y + TILE_H && mx >= x + w - TILE_SWITCH_W && mx < x + w ? 2 : 0;
+		this.renderScrollbar(context, this.contentX + this.contentW - 6, this.cardsTop(), this.cardsBottom(), this.cardsContentH(), this.cardScroll.get());
 	}
 
 	/**
-	 * Kafelek w stylu OneConfig: szary prostokąt z dużą ikoną, a na dole pasek w kolorze akcentu z nazwą i małym przełącznikiem.
-	 * Wyłączony moduł ma szary pasek. Opis pokazuje się po najechaniu.
+	 * Kafelek jak w OneClient: ciemna karta z dużą ikoną na środku i paskiem z nazwą na dole. Pasek ma kolor akcentu,
+	 * gdy funkcja jest włączona. Klik w pasek albo prawym przyciskiem włącza/wyłącza, klik w kartę otwiera ustawienia.
 	 */
 	private void renderTile(GuiGraphics context, Module module, int x, int y, int w, boolean hovered) {
-		//? if <26.1.2 {
 		Font font = this.font;
-		//?} else {
-		/*var font = this.font;
-		*///?}
+		int h = this.cardH();
 		float hover = this.cardHover.computeIfAbsent(module, m -> new Anim(0.0F, 16.0F)).to(hovered);
 		float on = this.cardSwitch.computeIfAbsent(module, m -> new Anim(m.on() ? 1.0F : 0.0F, 16.0F)).to(module.on());
-		int bar = TILE_BAR_H;
-		Draw.round(context, x, y, w, TILE_H, 4, Theme.mix(Theme.CARD, Theme.CARD_HOVER, hover));
-		// Pasek na dole: zaokrąglone tylko dolne rogi (prostokąt przykrywa górne).
-		int barColor = Theme.mix(Theme.mix(Theme.SURFACE_3, Theme.CARD_HOVER, 0.5F), Theme.ACCENT, on);
-		Draw.round(context, x, y + TILE_H - bar, w, bar, 4, barColor);
-		context.fill(x, y + TILE_H - bar, x + w, y + TILE_H - bar + 6, barColor);
-		Draw.outline(context, x, y, w, TILE_H, 4, Theme.mix(Theme.BORDER, Theme.BORDER_ACTIVE, hover));
-		// Duża ikona (2x) w prawej części górnego pola.
+		int bar = 18;
+		Draw.roundExact(context, x, y, w, h, 6, Theme.mix(Theme.CARD, Theme.CARD_HOVER, hover));
+		int barColor = Theme.mix(Theme.SURFACE_3, Theme.ACCENT, on);
+		Draw.roundExact(context, x, y + h - bar, w, bar, 6, barColor);
+		context.fill(x, y + h - bar, x + w, y + h - bar + 6, barColor);
+		Draw.outlineExact(context, x, y, w, h, 6, Theme.mix(Theme.BORDER, Theme.BORDER_STRONG, hover));
+
+		// Duża ikona na środku karty (2x, ostra przy całkowitej skali).
+		int iconY = y + (h - bar - 32) / 2;
 		context.pose().pushMatrix();
-		context.pose().translate(x + w - 52, y + 8);
+		context.pose().translate(x + (w - 32) / 2.0F, iconY);
 		context.pose().scale(2.0F, 2.0F);
 		//? if <26.1.2 {
 		context.renderItem(Previews.icon(module), 0, 0);
@@ -1186,141 +1256,51 @@ public class SettingsScreen extends Screen {
 		/*context.item(Previews.icon(module), 0, 0);
 		*///?}
 		context.pose().popMatrix();
-		Draw.text(context, font, Draw.fit(font, module.name, w - 20 - TILE_SWITCH_W), x + 10, y + TILE_H - bar + 7, 0xFFFFFFFF);
-		// Mały przełącznik na pasku: ciemny tor, żeby było go widać na kolorowym tle; kółko po prawej = włączony.
-		int sx = x + w - 28;
-		int sy = y + TILE_H - bar + 6;
-		Draw.round(context, sx, sy, 20, 10, 5, Theme.alpha(0xFF000000, 0x70));
-		Draw.round(context, sx + 1 + Math.round(10 * on), sy + 1, 8, 8, 4, Theme.mix(0xFF9AA0AC, 0xFFFFFFFF, on));
-		String description = module.description;
-		if (hovered && this.rightW == 0) {
-			Tip.offer(description);
+
+		String name = Draw.fit(font, module.name, w - 10);
+		Draw.text(context, font, name, x + (w - font.width(name)) / 2, y + h - bar + 5, Theme.mix(Theme.TEXT_2, 0xFFFFFFFF, Math.max(on, hover)));
+		if (Modules.GUI_THEME.isFavorite(module) || hovered) {
+			this.drawCardStar(context, module, x + 5, y + 5);
 		}
-		this.drawCardStar(context, module, x + w - 13, y + 5);
+
+		if (hovered) {
+			Tip.offer(module.description);
+		}
 	}
 
-	// --- sortowanie i ulubione ---
-
-	private int starBtnX() {
-		return this.contentX + this.contentW - 48;
-	}
-
-	private int sortBtnW() {
-		return 64;
-	}
-
-	private int sortBtnX() {
-		return this.starBtnX() - 6 - this.sortBtnW();
-	}
-
-	private int controlsY() {
-		return this.wy + 17;
-	}
-
-	private static String sortLabel() {
-		return Lang.t(sortMode == 1 ? "A-Z" : sortMode == 2 ? "Najnowsze" : "Domyślnie");
-	}
-
-	private boolean onSortButton(double mx, double my) {
-		return this.panel.get() <= 0.05F && inside(mx, my, this.sortBtnX(), this.controlsY(), this.sortBtnW(), 14);
-	}
-
-	private boolean onFavoritesButton(double mx, double my) {
-		return this.panel.get() <= 0.05F && inside(mx, my, this.starBtnX(), this.controlsY(), 20, 14);
-	}
-
-	/** Przycisk sortowania (zmienia tryb po kliknięciu) i gwiazdka "tylko ulubione" po prawej stronie podtytułu. */
-	private void renderHeaderControls(GuiGraphics context) {
-		//? if <26.1.2 {
+	/** Wiersz listy: ikona, nazwa z opisem i przełącznik po prawej. */
+	private void renderRow(GuiGraphics context, Module module, int x, int y, int w, boolean hovered) {
 		Font font = this.font;
+		float hover = this.cardHover.computeIfAbsent(module, m -> new Anim(0.0F, 16.0F)).to(hovered);
+		float on = this.cardSwitch.computeIfAbsent(module, m -> new Anim(m.on() ? 1.0F : 0.0F, 16.0F)).to(module.on());
+		Draw.roundExact(context, x, y, w, LIST_H, 5, Theme.mix(Theme.CARD, Theme.CARD_HOVER, hover));
+		Draw.outlineExact(context, x, y, w, LIST_H, 5, Theme.mix(Theme.BORDER, Theme.BORDER_STRONG, hover));
+		//? if <26.1.2 {
+		context.renderItem(Previews.icon(module), x + 22, y + (LIST_H - 16) / 2);
 		//?} else {
-		/*var font = this.font;
+		/*context.item(Previews.icon(module), x + 22, y + (LIST_H - 16) / 2);
 		*///?}
-		int y = this.controlsY();
-		boolean sortHot = this.onSortButton(this.tileMx, this.tileMy);
-		Draw.round(context, this.sortBtnX(), y, this.sortBtnW(), 14, 4, sortHot ? Theme.SURFACE_HOVER : Theme.INSET);
-		Draw.outline(context, this.sortBtnX(), y, this.sortBtnW(), 14, 4, sortHot ? Theme.BORDER_ACTIVE : Theme.BORDER_STRONG);
-		String label = sortLabel();
-		Draw.text(context, font, label, this.sortBtnX() + (this.sortBtnW() - font.width(label)) / 2, y + 3, Theme.TEXT_2);
-		boolean starHot = this.onFavoritesButton(this.tileMx, this.tileMy);
-		Draw.round(context, this.starBtnX(), y, 20, 14, 4, favoritesOnly ? Theme.alpha(0xFFFFD25E, 0x30) : starHot ? Theme.SURFACE_HOVER : Theme.INSET);
-		Draw.outline(context, this.starBtnX(), y, 20, 14, 4, favoritesOnly ? 0xFFFFD25E : starHot ? Theme.BORDER_ACTIVE : Theme.BORDER_STRONG);
-		StarIcon.draw(context, this.starBtnX() + 6, y + 3, favoritesOnly, favoritesOnly ? 0xFFFFD25E : Theme.TEXT_3);
-		if (sortHot) {
-			Tip.offer(Lang.t("Sortowanie listy: domyślne, alfabetycznie albo najnowsze. Ulubione zawsze na górze."));
-		} else if (starHot) {
-			Tip.offer(Lang.t("Pokaż tylko ulubione funkcje."));
+		int textX = x + 46;
+		int textW = w - 46 - 44;
+		Draw.text(context, font, Draw.fit(font, module.name, textW), textX, y + 6, Theme.mix(Theme.TEXT_2, Theme.TEXT, Math.max(on, hover)));
+		String description = Draw.fit(font, Lang.t(module.description), textW);
+		Draw.text(context, font, description, textX, y + 17, Theme.TEXT_3);
+		if (hovered && !description.equals(Lang.t(module.description))) {
+			Tip.offer(module.description);
 		}
-	}
 
-	private boolean onCardStar(Module module, double mx, double my) {
-		int i = this.visible.indexOf(module);
-		return inside(mx, my, this.cardX(i) + this.cardW() - 17, this.cardY(i) + 2, 15, 14);
+		Draw.toggle(context, x + w - 30, y + 10, on);
+		this.drawCardStar(context, module, x + 5, y + (LIST_H - 9) / 2);
 	}
 
 	private void drawCardStar(GuiGraphics context, Module module, int x, int y) {
 		boolean favorite = Modules.GUI_THEME.isFavorite(module);
-		boolean hot = inside(this.tileMx, this.tileMy, x - 2, y - 2, 15, 15);
+		boolean hot = inside(this.mouseX, this.mouseY, x - 2, y - 2, 15, 15);
 		int color = favorite ? 0xFFFFD25E : hot ? Theme.TEXT_2 : Theme.alpha(Theme.TEXT_3, 0xA0);
 		StarIcon.draw(context, x, y, favorite, color);
-	}
-
-	/** Osobny przycisk "Party" pod kategoriami: konfetti z pikseli, od razu otwiera menu party. */
-	private void renderPartyRow(GuiGraphics context, int x, int w, int y, int h, boolean hovered) {
-		//? if <26.1.2 {
-		Font font = this.font;
-		//?} else {
-		/*var font = this.font;
-		*///?}
-		frameButton(context, x, y, w, h, false, hovered ? 1.0F : 0.0F);
-		int textY = y + (h - 8) / 2;
-		PartyIcon.draw(context, x + 8, textY - 1);
-		Draw.text(context, font, "Party (beta)", x + 23, textY, hovered ? Theme.TEXT : Theme.TEXT_2);
-	}
-
-	/** Prawy panel: duży podgląd z podpisem na dole, pod nim krótkie informacje. */
-	private void renderRight(GuiGraphics context) {
-		Font font = this.font;
-		Module module = this.hoveredCard != null ? this.hoveredCard : this.panelOpen() ? this.panelModule : null;
-		int x = this.rightX + 6;
-		int w = this.rightW - 12;
-		int infoH = 4 * 12 + 6;
-		int boxH = this.wh - 12 - infoH;
-		int by = this.wy + 6;
-		context.fill(x, by, x + w, by + boxH, Theme.INSET);
-		if (module == null) {
-			// Bez najechania nie pokazujemy ostatniego modułu, tylko podpowiedź.
-			String hint = Draw.fit(font, "Najedź na moduł", w - 10);
-			Draw.text(context, font, hint, x + (w - font.width(hint)) / 2, by + boxH / 2 - 4, Theme.TEXT_4);
-			Draw.outline(context, x, by, w, boxH, 0, Theme.BORDER_STRONG);
-			return;
+		if (hot) {
+			Tip.offer(Lang.t(favorite ? "Usuń z ulubionych" : "Dodaj do ulubionych"));
 		}
-
-		context.enableScissor(x + 1, by + 1, x + w - 1, by + boxH - 1);
-		Previews.draw(context, this.minecraft, module, x, by, w, boxH - 34);
-		context.disableScissor();
-		// Podpis na dole podglądu, na ciemnym przejściu.
-		int capY = by + boxH - 34;
-		context.fillGradient(x + 1, capY - 12, x + w - 1, by + boxH - 1, 0x00000000, 0xE0000000);
-		int accent = Theme.category(module.category);
-		Draw.text(context, font, Draw.fit(font, module.name, w - 10), x + 5, capY, Theme.TEXT);
-		Draw.text(context, font, module.category.label, x + 5, capY + 10, accent);
-		Draw.textScaled(context, font, module.description, x + 5, capY + 20, w - 10, Theme.TEXT_3);
-		Draw.outline(context, x, by, w, boxH, 0, Theme.BORDER_STRONG);
-
-		// Informacje u dołu, jak "Workspace / Enabled" w Shine.
-		int infoTop = by + boxH + 8;
-		long settings = module.settings.stream().filter(setting -> !setting.hidden).count();
-		this.infoRow(context, x + 1, infoTop, w - 2, "Kategoria", module.category.label, Theme.TEXT_2);
-		this.infoRow(context, x + 1, infoTop + 12, w - 2, "Stan", module.on() ? "Włączona" : "Wyłączona", module.on() ? Theme.SUCCESS : Theme.TEXT_4);
-		this.infoRow(context, x + 1, infoTop + 24, w - 2, "Skrót", ModuleKeys.name(module.key), module.key < 0 ? Theme.TEXT_4 : Theme.TEXT_2);
-		this.infoRow(context, x + 1, infoTop + 36, w - 2, "Ustawienia", String.valueOf(settings), Theme.TEXT_2);
-	}
-
-	private void infoRow(GuiGraphics context, int x, int y, int w, String label, String value, int color) {
-		Draw.text(context, this.font, label, x, y, Theme.TEXT_3);
-		String shown = Draw.fit(this.font, value, w / 2);
-		Draw.text(context, this.font, shown, x + w - this.font.width(shown), y, color);
 	}
 
 	private void renderScrollbar(GuiGraphics context, int x, int top, int bottom, int content, float scroll) {
@@ -1336,104 +1316,90 @@ public class SettingsScreen extends Screen {
 		Draw.roundExact(context, x, barY, 3, barH, 1, this.draggingBar != 0 ? Theme.alpha(Theme.TEXT_2, 0xD0) : Theme.alpha(Theme.TEXT_3, 0x90));
 	}
 
-	private void renderPanel(GuiGraphics context, int mouseX, int mouseY) {
-		float t = this.panel.get();
-		if (t <= 0.01F || this.panelModule == null) {
-			return;
-		}
-
+	/** Strona modułu: wstecz, ikona i nazwa u góry, podgląd (dla elementów HUD i wyglądu), niżej karty ustawień. */
+	private void renderPage(GuiGraphics context, int mouseX, int mouseY) {
 		Font font = this.font;
 		Module module = this.panelModule;
-		int clipX1 = this.contentX + 1;
-		int clipX2 = this.contentX + this.contentW - 1;
-		// Przyciemnienie kafelków pod panelem.
-		Draw.round(context, this.contentX, this.wy, this.contentW, this.wh, this.panelR, Theme.alpha(0xFF08090B, Math.round(0xB0 * t)));
-		int px = this.panelX();
-		int pw = this.panelW();
-		int top = this.panelTop();
-		int ph = this.panelBottom() - top;
-		context.enableScissor(clipX1, this.wy + 1, clipX2, this.wy + this.wh - 1);
-		Draw.card(context, px, top, pw, ph, 4, Theme.GLASS_STRONG, Theme.BORDER_STRONG);
-
-		// Nagłówek: wstecz, ikona, nazwa.
-		boolean backHover = inside(mouseX, mouseY, px + 6, top + 7, 14, 14);
+		boolean backHover = inside(mouseX, mouseY, this.contentX + 8, this.wy + 8, 14, 14);
 		if (backHover) {
-			Draw.round(context, px + 6, top + 7, 14, 14, 3, Theme.SURFACE_HOVER);
+			Draw.roundExact(context, this.contentX + 8, this.wy + 8, 14, 14, 4, Theme.SURFACE_HOVER);
 		}
 
-		Draw.icon(context, Draw.Icon.BACK, px + 8, top + 10, backHover ? Theme.TEXT : Theme.TEXT_3);
+		Draw.icon(context, Draw.Icon.BACK, this.contentX + 11, this.wy + 11, backHover ? Theme.TEXT : Theme.TEXT_3);
 		//? if <26.1.2 {
-		context.renderItem(Previews.icon(module), px + 24, top + 6);
+		context.renderItem(Previews.icon(module), this.contentX + 26, this.wy + 7);
 		//?} else {
-		/*context.item(Previews.icon(module), px + 24, top + 6);
+		/*context.item(Previews.icon(module), this.contentX + 26, this.wy + 7);
 		*///?}
-		Draw.text(context, font, Draw.fit(font, module.name, pw - 60), px + 44, top + 7, Theme.TEXT);
-		Draw.text(context, font, module.category.label, px + 44, top + 17, Theme.alpha(Theme.category(module.category), 0xC8));
-		context.fill(px + 1, top + 29, px + pw - 1, top + 30, Theme.DIVIDER);
+		int titleW = this.defaultsButton.getX() - (this.contentX + 46) - 8;
+		String name = Draw.fit(font, module.name, titleW);
+		Draw.text(context, font, name, this.contentX + 46, this.wy + 7, Theme.TEXT);
+		String sub = module == Modules.GUI_THEME ? Lang.t("Personalizacja") : module.category.label;
+		Draw.text(context, font, Draw.fit(font, sub, titleW), this.contentX + 46, this.wy + 17,
+			module == Modules.GUI_THEME ? Theme.TEXT_3 : Theme.alpha(Theme.category(module.category), 0xD0));
+		context.fill(this.contentX + 1, this.wy + TOP_H, this.contentX + this.contentW - 1, this.wy + TOP_H + 1, Theme.DIVIDER);
 
-		// Podgląd w panelu tylko wtedy, gdy nie ma prawego panelu.
+		int px = this.panelX();
+		int pw = this.panelW();
 		int preview = this.previewH();
 		if (preview > 0) {
-			int bx = px + 8;
-			int by = top + 36;
-			int bw = pw - 16;
-			Draw.round(context, bx, by, bw, preview, 4, 0x70000000);
-			Draw.outline(context, bx, by, bw, preview, 4, Theme.BORDER);
-			context.enableScissor(bx + 1, by + 1, bx + bw - 1, by + preview - 1);
-			Previews.draw(context, this.minecraft, module, bx, by, bw, preview);
+			int by = this.wy + TOP_H + 8;
+			Draw.roundExact(context, px, by, pw, preview, 6, Theme.INSET);
+			Draw.outlineExact(context, px, by, pw, preview, 6, Theme.BORDER);
+			context.enableScissor(px + 1, by + 1, px + pw - 1, by + preview - 1);
+			Previews.draw(context, this.minecraft, module, px, by, pw, preview);
 			context.disableScissor();
 		}
 
-		// Wiersze ustawień.
 		int rowsTop = this.rowsTop();
 		int rowsBottom = this.rowsBottom();
 		int base = rowsTop - Math.round(this.panelScroll.get());
-		context.enableScissor(px + 1, rowsTop, px + pw - 1, rowsBottom);
+		context.enableScissor(this.contentX + 1, rowsTop, this.contentX + this.contentW - 1, rowsBottom);
 		for (Control control : this.controls) {
 			int cy = base + control.y;
-			if (cy + control.height() < rowsTop || cy > rowsBottom) {
+			int outer = control.outerHeight();
+			if (cy + outer < rowsTop || cy > rowsBottom) {
 				continue;
 			}
 
-			boolean hover = this.dropdown == null && this.capturing == null && inside(mouseX, mouseY, px + 6, cy, pw - 12, control.height())
+			boolean hover = this.dropdown == null && this.capturing == null && inside(mouseX, mouseY, px, cy, pw, outer - (control.card() ? CARD_GAP : 0))
 				&& mouseY >= rowsTop && mouseY < rowsBottom;
-			control.render(context, px + 6, cy, pw - 12, hover, mouseX, mouseY);
-		}
-
-		context.disableScissor();
-		this.renderScrollbar(context, px + pw - 5, rowsTop, rowsBottom, this.panelContentH, this.panelScroll.get());
-		context.fill(px + 1, rowsBottom + 2, px + pw - 1, rowsBottom + 3, Theme.DIVIDER);
-		context.disableScissor();
-	}
-
-	/** Widgety panelu (pola tekstowe, przycisk domyślnych) jadą razem z panelem i chowają się poza listą. */
-	private void layoutPanelWidgets() {
-		boolean shown = this.panelModule != null && this.panel.get() > 0.02F;
-		int px = this.panelX();
-		int pw = this.panelW();
-		this.defaultsButton.visible = shown && this.panel.get() > 0.9F;
-		this.defaultsButton.setX(px + 8);
-		this.defaultsButton.setY(this.rowsBottom() + 5);
-		this.defaultsButton.setWidth(pw - 16);
-		int base = this.rowsTop() - Math.round(this.panelScroll.get());
-		for (Control control : this.controls) {
-			if (control instanceof TextControl text) {
-				int fy = base + control.y + 15;
-				text.field.setX(px + 14);
-				text.field.setY(fy + 3);
-				text.field.setWidth(pw - 28);
-				text.field.visible = shown && this.panel.get() > 0.9F && fy >= this.rowsTop() && fy + 16 <= this.rowsBottom();
-			} else if (control instanceof BindControl bind) {
-				int fy = base + control.y + 4;
-				bind.field.setX(px + 6 + BindControl.KEY_W + 10);
-				bind.field.setY(fy + 5);
-				bind.field.setWidth(pw - 12 - BindControl.KEY_W - 10 - 26);
-				bind.field.visible = shown && this.panel.get() > 0.9F && fy >= this.rowsTop() && fy + 18 <= this.rowsBottom();
+			if (control.card()) {
+				// Każde ustawienie w swojej karcie, jak w OneClient.
+				int ch = outer - CARD_GAP;
+				Draw.roundExact(context, px, cy, pw, ch, 5, hover ? Theme.CARD_HOVER : Theme.CARD);
+				Draw.outlineExact(context, px, cy, pw, ch, 5, hover ? Theme.BORDER_STRONG : Theme.BORDER);
+				control.render(context, px + CARD_PAD, cy + CARD_PAD, pw - 2 * CARD_PAD, hover, mouseX, mouseY);
+			} else {
+				control.render(context, px, cy, pw, hover, mouseX, mouseY);
 			}
 		}
 
-		// Wyszukiwarka chowa się pod panelem ustawień, żeby nie dało się w nią kliknąć przez panel.
-		this.search.visible = this.panel.get() < 0.05F;
+		context.disableScissor();
+		this.renderScrollbar(context, this.contentX + this.contentW - 6, rowsTop, rowsBottom, this.panelContentH, this.panelScroll.get());
+	}
+
+	/** Pola tekstowe na stronie modułu jadą razem z listą i chowają się poza nią. */
+	private void layoutPanelWidgets() {
+		boolean shown = this.panelModule != null && this.panel.get() > 0.9F;
+		int px = this.panelX() + CARD_PAD;
+		int pw = this.panelW() - 2 * CARD_PAD;
+		int base = this.rowsTop() - Math.round(this.panelScroll.get()) + CARD_PAD;
+		for (Control control : this.controls) {
+			if (control instanceof TextControl text) {
+				int fy = base + control.y + 15;
+				text.field.setX(px + 8);
+				text.field.setY(fy + 3);
+				text.field.setWidth(pw - 16);
+				text.field.visible = shown && fy >= this.rowsTop() && fy + 16 <= this.rowsBottom();
+			} else if (control instanceof BindControl bind) {
+				int fy = base + control.y + 4;
+				bind.field.setX(px + BindControl.KEY_W + 10);
+				bind.field.setY(fy + 5);
+				bind.field.setWidth(pw - BindControl.KEY_W - 10 - 26);
+				bind.field.visible = shown && fy >= this.rowsTop() && fy + 18 <= this.rowsBottom();
+			}
+		}
 	}
 
 	@Override
@@ -1456,6 +1422,16 @@ public class SettingsScreen extends Screen {
 			return ROW;
 		}
 
+		/** Ustawienie w swojej karcie (nagłówki, notki i przyciski akcji są bez karty). */
+		boolean card() {
+			return true;
+		}
+
+		/** Miejsce na stronie: wiersz z marginesem karty i odstępem do następnej. */
+		int outerHeight() {
+			return this.card() ? this.height() + 2 * CARD_PAD + CARD_GAP : this.height();
+		}
+
 		abstract void render(GuiGraphics context, int x, int y, int w, boolean hover, int mouseX, int mouseY);
 
 		void click(double mx, double my, int button, int x, int y, int w) {
@@ -1467,16 +1443,13 @@ public class SettingsScreen extends Screen {
 		}
 
 		void row(GuiGraphics context, int x, int y, int w, boolean hover, Component label) {
-			if (hover) {
-				Draw.round(context, x, y + 1, w, ROW - 2, 4, Theme.SURFACE_2);
-			}
-
+			// Tło i podświetlenie daje karta wiersza (renderPage), tu tylko nazwa ustawienia.
 			int maxLabel = w - this.controlW(w) - 14;
 			String plain = label.getString();
 			if (SettingsScreen.this.font.width(plain) <= maxLabel) {
-				context.drawString(SettingsScreen.this.font, label, x + 6, y + 6, Theme.TEXT_2, false);
+				context.drawString(SettingsScreen.this.font, label, x + 6, y + 6, Theme.TEXT, false);
 			} else {
-				Draw.text(context, SettingsScreen.this.font, Draw.fit(SettingsScreen.this.font, plain, maxLabel), x + 6, y + 6, Theme.TEXT_2);
+				Draw.text(context, SettingsScreen.this.font, Draw.fit(SettingsScreen.this.font, plain, maxLabel), x + 6, y + 6, Theme.TEXT);
 				if (hover) {
 					Tip.offer(plain);
 				}
@@ -1485,6 +1458,11 @@ public class SettingsScreen extends Screen {
 	}
 
 	private final class HeaderControl extends Control {
+		@Override
+		boolean card() {
+			return false;
+		}
+
 		private final String title;
 
 		HeaderControl(String title) {
@@ -1504,6 +1482,11 @@ public class SettingsScreen extends Screen {
 	}
 
 	private final class NoteControl extends Control {
+		@Override
+		boolean card() {
+			return false;
+		}
+
 		private final String text;
 
 		NoteControl(String text) {
@@ -1958,6 +1941,11 @@ public class SettingsScreen extends Screen {
 
 	/** Przycisk na całą szerokość panelu (np. otwarcie edytora celownika). */
 	private final class ActionControl extends Control {
+		@Override
+		boolean card() {
+			return false;
+		}
+
 		private final String label;
 		private final Runnable action;
 		private final Anim hover = new Anim(0.0F, 18.0F);
