@@ -63,7 +63,7 @@ No other mod in the list above is incompatible with AIO PvP.
 
 Press Right Shift to open the menu. You can change this key in Options > Controls or in the menu under Personalization > Settings.
 
-The menu is one window in the style of OneClient. The sidebar on the left has three sections: Features (All, HUD, Combat, Visuals, Items, Misc), Tools (Party, Waypoints, HUD Editor) and Personalization (Profiles, Settings). The top bar shows the page title and the search field, which finds features by name, description or setting.
+The menu is one window. The sidebar on the left has three sections: Features (All, HUD, Combat, Visuals, Items, Misc), Tools (Party, Waypoints, HUD Editor) and Personalization (Profiles, Settings). The top bar shows the page title and the search field, which finds features by name, description or setting.
 
 Features show as tiles or as a list (switch at the right of the filter chips). Click a tile to open its settings; click its name bar or right-click it to turn it on or off. The chips filter by favorites or enabled features and change the sort order. Click the star on a tile to add it to your favorites; favorites always come first.
 

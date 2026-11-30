@@ -10,7 +10,7 @@ import pl.kerf.project.AioPvp;
 import pl.kerf.project.module.Modules;
 
 /**
- * Gładka czcionka menu (Poppins, jak w OneClient): gdy otwarte jest menu moda, domyślna czcionka gry podmienia się
+ * Gładka czcionka menu (Poppins): gdy otwarte jest menu moda, domyślna czcionka gry podmienia się
  * na Poppins (FontMixin), więc każdy napis w menu, także w polach tekstowych, jest cienki i gładki. Na czas rysowania
  * HUD-u podmiana jest wstrzymana (HudFontMixin): HUD zostaje pikselowy. Tytuły i opisy mają osobne rozmiary.
  */

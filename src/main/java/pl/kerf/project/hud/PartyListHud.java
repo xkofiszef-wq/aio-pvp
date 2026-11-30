@@ -15,7 +15,7 @@ import pl.kerf.project.module.Modules;
 import pl.kerf.project.module.Party;
 
 /**
- * Lista party na ekranie, jak w OneClient: główka i nick każdego członka (bez ikon głosu). Leader ma złoty nick,
+ * Lista party na ekranie: główka i nick każdego członka (bez ikon głosu). Leader ma złoty nick,
  * a osoby offline są przyciemnione. Bez party element znika; w edytorze HUD pokazuje przykładową listę.
  */
 public final class PartyListHud extends HudModule {

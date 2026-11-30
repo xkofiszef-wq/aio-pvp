@@ -35,7 +35,7 @@ import pl.kerf.project.module.Module;
 import pl.kerf.project.module.Modules;
 
 /**
- * Główne menu moda w stylu OneClient: jedno okno z paskiem sekcji po lewej (kategorie, narzędzia, ustawienia),
+ * Główne menu moda: jedno okno z paskiem sekcji po lewej (kategorie, narzędzia, ustawienia),
  * górnym paskiem (tytuł, wyszukiwarka, zamknięcie), pigułkami filtrów i siatką kafelków albo listą modułów.
  * Ustawienia modułu otwierają się jako osobna strona w tym samym oknie, każde ustawienie w swojej karcie.
  */
@@ -181,7 +181,7 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 	@Override
 	protected void init() {
 		// Jedno okno na ok. 92% ekranu; w większym oknie gry rośnie razem ze skalą menu (MenuScale).
-		// Proporcje jak w OneClient: ok. 72% szerokości i 66% wysokości ekranu, w małym oknie prawie cały ekran.
+		// Proporcje: ok. 72% szerokości i 66% wysokości ekranu, w małym oknie prawie cały ekran.
 		this.ww = Math.min(this.width - 12, Math.max(380, Math.round(this.width * 0.72F)));
 		this.wh = Math.min(this.height - 12, Math.max(220, Math.round(this.height * 0.66F)));
 		this.wx = (this.width - this.ww) / 2;
@@ -221,7 +221,7 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 		}
 	}
 
-	/** Sekcje paska bocznego jak w OneClient: funkcje (kategorie), narzędzia i personalizacja. */
+	/** Sekcje paska bocznego: funkcje (kategorie), narzędzia i personalizacja. */
 	private void buildSide() {
 		this.side.clear();
 		this.side.add(new SideEntry(Lang.t("Funkcje"), null, null, null, true));
@@ -345,7 +345,7 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 			return 1;
 		}
 
-		// Kafelki min. 84 px szerokości, jak w OneClient: na szerokim oknie 6 w rzędzie.
+		// Kafelki min. 84 px szerokości: na szerokim oknie 6 w rzędzie.
 		return Math.max(1, (this.contentW - 20 + GRID_GAP) / (84 + GRID_GAP));
 	}
 
@@ -896,7 +896,7 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 				Modules.GUI_THEME.toggleFavorite(module);
 				this.refresh();
 			} else if (button == 1 || button == 0 && this.onCardSwitch(module, mx, my)) {
-				// Prawy przycisk włącza/wyłącza z każdego miejsca kafelka, jak w OneClient.
+				// Prawy przycisk włącza/wyłącza z każdego miejsca kafelka.
 				module.toggle();
 			} else {
 				this.buildPanel(module);
@@ -1200,7 +1200,7 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 		this.renderSidebar(context, mouseX, mouseY);
 		boolean page = this.embedded == null && this.panel.get() > 0.5F && this.panelModule != null;
 		this.search.visible = this.embedded == null;
-		// Zmiana strony: treść wjeżdża z 10 px niżej, a tło okna nad nią znika (jak w OneClient).
+		// Zmiana strony: treść wjeżdża z 10 px niżej, a tło okna nad nią znika.
 		float t = Anim.ease(this.pageAnim.to(1.0F));
 		context.pose().pushMatrix();
 		context.pose().translate(0.0F, Math.round((1.0F - t) * 10.0F));
@@ -1282,7 +1282,7 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 			Draw.text(context, font, Draw.fit(font, entry.label, w - 26), x + 21, textY, active ? 0xFFFFFFFF : hovered == i ? Theme.TEXT : Theme.TEXT_2);
 		}
 
-		// Stopka jak w OneClient: twoja główka, nick i wersja gry.
+		// Stopka: twoja główka, nick i wersja gry.
 		int fy = this.wy + this.wh - 28;
 		context.fill(x, fy - 6, x + w, fy - 5, Theme.DIVIDER);
 		java.util.UUID id = this.minecraft.getUser().getProfileId();
@@ -1432,7 +1432,7 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 		this.renderScrollbar(context, this.contentX + this.contentW - 6, this.cardsTop(), this.cardsBottom(), this.cardsContentH(), this.cardScroll.get());
 	}
 
-	/** Wyszukiwarka w górnym pasku: ciemne pole z lupą, ramka w kolorze akcentu po kliknięciu (jak w OneClient). */
+	/** Wyszukiwarka w górnym pasku: ciemne pole z lupą, ramka w kolorze akcentu po kliknięciu. */
 	private void drawSearch(GuiGraphics context) {
 		int sx = this.searchX();
 		boolean focused = this.getFocused() == this.search;
@@ -1442,7 +1442,7 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 	}
 
 	/**
-	 * Kafelek jak w OneClient: ciemna karta z dużą ikoną na środku i paskiem z nazwą na dole. Pasek ma kolor akcentu,
+	 * Kafelek: ciemna karta z dużą ikoną na środku i paskiem z nazwą na dole. Pasek ma kolor akcentu,
 	 * gdy funkcja jest włączona. Klik w pasek albo prawym przyciskiem włącza/wyłącza, klik w kartę otwiera ustawienia.
 	 */
 	private void renderTile(GuiGraphics context, Module module, int x, int y, int w, boolean hovered) {
@@ -1581,7 +1581,7 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 			boolean hover = this.dropdown == null && this.capturing == null && inside(mouseX, mouseY, px, cy, pw, outer - (control.card() ? CARD_GAP : 0))
 				&& mouseY >= rowsTop && mouseY < rowsBottom;
 			if (control.card()) {
-				// Każde ustawienie w swojej karcie, jak w OneClient.
+				// Każde ustawienie w swojej karcie.
 				int ch = outer - CARD_GAP;
 				Draw.roundExact(context, px, cy, pw, ch, 5, hover ? Theme.CARD_HOVER : Theme.CARD);
 				Draw.outlineExact(context, px, cy, pw, ch, 5, hover ? Theme.BORDER_STRONG : Theme.BORDER);

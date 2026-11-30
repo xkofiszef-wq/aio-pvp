@@ -155,7 +155,7 @@ public class AioPvp implements ClientModInitializer {
 
 		// Odtwarzacz zostaje na ekranie przy czacie, ekwipunku i innych oknach w grze: rysuje się na wierzchu okna
 		// (okno przyciemnia zwykły HUD) i ma klikalne przyciski, bo kursor jest wtedy wolny. Tylko nad oknami samej gry
-		// i ekwipunkami: menu innych modów (OneConfig, Mod Menu, ustawienia Sodium) i własne okna moda go nie dostają,
+		// i ekwipunkami: menu innych modów (Mod Menu, ustawienia Sodium) i własne okna moda go nie dostają,
 		// bo zasłaniałby ich przyciski i zjadał kliknięcia.
 		ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
 			boolean gameScreen = screen.getClass().getName().startsWith("net.minecraft.") || screen instanceof ChatScreen

@@ -14,7 +14,7 @@ import pl.kerf.project.gui.theme.Theme;
 import pl.kerf.project.gui.theme.Tip;
 
 /**
- * Profile (jak w OneClient): karta "Nowy profil" i karty zapisanych profili, aktywny z ramką w kolorze akcentu.
+ * Profile: karta "Nowy profil" i karty zapisanych profili, aktywny z ramką w kolorze akcentu.
  * Zaznaczony profil można wczytać, przemianować, udostępnić kodem (kopiuje się do schowka) albo usunąć;
  * kod od kogoś wklejasz przyciskiem "Importuj kod". Otwiera się jako strona w oknie menu.
  */

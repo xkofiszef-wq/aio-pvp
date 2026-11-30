@@ -28,7 +28,7 @@ import pl.kerf.project.module.Modules;
 import pl.kerf.project.module.RiskyModule;
 
 /**
- * Profile jak w OneClient: zapisane zestawy wszystkich ustawień moda (włączone funkcje, ich ustawienia, skróty
+ * Profile: zapisane zestawy wszystkich ustawień moda (włączone funkcje, ich ustawienia, skróty
  * i pozycje HUD-u). Aktywny profil zapisuje się sam przy każdej zmianie; przełączenie najpierw zapisuje bieżący stan.
  * Profil da się udostępnić kodem (tylko różnice względem ustawień domyślnych, skompresowane): bez żadnego serwera,
  * kopiujesz tekst, druga osoba go wkleja. Dane świata (waypointy, party, notatki) i język nie są częścią profilu.
