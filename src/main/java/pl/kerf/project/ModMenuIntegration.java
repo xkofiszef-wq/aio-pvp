@@ -8,6 +8,6 @@ import pl.kerf.project.gui.SettingsScreen;
 public class ModMenuIntegration implements ModMenuApi {
 	@Override
 	public ConfigScreenFactory<?> getModConfigScreenFactory() {
-		return SettingsScreen::new;
+		return pl.kerf.project.gui.PanelScreen::open;
 	}
 }

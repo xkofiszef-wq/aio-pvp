@@ -391,6 +391,27 @@ public class AioPvpClientTest implements FabricClientGameTest {
 		context.setScreen(() -> new SettingsScreen(null));
 		context.waitTicks(3);
 		context.takeScreenshot("01h_menu_big");
+		// Motyw "Panel": własny ekran menu (siatka kafelków, strona funkcji z suwakami i wyborem trybu).
+		int themeBefore = context.computeOnClient(client -> Modules.GUI_THEME.theme.get());
+		context.runOnClient(client -> Modules.GUI_THEME.theme.set(pl.kerf.project.gui.PanelScreen.THEME));
+		context.setScreen(() -> new pl.kerf.project.gui.PanelScreen(null));
+		context.waitTicks(3);
+		context.takeScreenshot("01p_panel_grid");
+		context.setScreen(() -> {
+			pl.kerf.project.gui.PanelScreen.pending = Modules.MOTION_BLUR;
+			return new pl.kerf.project.gui.PanelScreen(null);
+		});
+		context.waitTicks(3);
+		context.takeScreenshot("01q_panel_page");
+		context.setScreen(() -> {
+			pl.kerf.project.gui.PanelScreen.pending = Modules.HIT_COLOR;
+			return new pl.kerf.project.gui.PanelScreen(null);
+		});
+		context.waitTicks(3);
+		context.takeScreenshot("01r_panel_page_modes");
+		context.runOnClient(client -> Modules.GUI_THEME.theme.set(themeBefore));
+		context.setScreen(() -> new SettingsScreen(null));
+		context.waitTicks(3);
 		context.runOnClient(client -> Modules.GUI_THEME.cardStyle.set(1));
 		context.waitTicks(2);
 		context.takeScreenshot("01i_menu_big_list");

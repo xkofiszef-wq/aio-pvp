@@ -89,10 +89,10 @@ public final class ModuleKeys {
 		while (openMenu != null && openMenu.consumeClick()) {
 			//? if <26.2 {
 			if (client.screen == null) {
-				client.setScreen(new SettingsScreen(null));
+				client.setScreen(PanelScreen.open(null));
 			//?} else {
 			/*if (client.gui.screen() == null) {
-				client.gui.setScreen(new SettingsScreen(null));
+				client.gui.setScreen(PanelScreen.open(null));
 			*///?}
 			}
 		}

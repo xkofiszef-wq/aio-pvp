@@ -44,7 +44,7 @@ public final class Theme {
 	 * CARD_HOVER, INSET, BORDER, BORDER_STRONG, BORDER_ACTIVE, DIVIDER, ACCENT. Teksty i kolory kategorii zostają,
 	 * więc każdy motyw ma tę samą czytelność. Pierwszy to domyślny (granat), zgodny z plikiem Figmy.
 	 */
-	public static final String[] THEME_NAMES = {"Granat", "Grafit", "Północ (czarny)", "Las", "Wino", "Ocean", "Zachód", "Redstone", "Szron", "Akryl"};
+	public static final String[] THEME_NAMES = {"Granat", "Grafit", "Północ (czarny)", "Las", "Wino", "Ocean", "Zachód", "Redstone", "Szron", "Akryl", "Panel"};
 	private static final int[][] THEMES = {
 		{0xB40C1020, 0xE80E1222, 0xF4121728, 0xD8282B34, 0xE233363F, 0xD0040508, 0x40707896, 0x90808AA8, 0xE0B4B0E8, 0x30707896, 0xFF8C8CF0},
 		{0xB4121316, 0xE8151619, 0xF418191D, 0xD82A2B2F, 0xE2353639, 0xD0050506, 0x40808084, 0x90A0A0A8, 0xE0D0D0D8, 0x30808084, 0xFFC8C8D0},
@@ -58,7 +58,9 @@ public final class Theme {
 		// Szron: matowe szkło, półprzezroczyste karty, cienka biała ramka, jedna niebieska barwa akcentu.
 		{0xC411171C, 0xE011171C, 0xF21A2229, 0x59232D32, 0x80232D32, 0xB2151C22, 0x26FFFFFF, 0x40FFFFFF, 0xB0FFFFFF, 0x1AFFFFFF, 0xFF2B4BFF},
 		// Akryl: półprzezroczyste okno nad rozmytym światem, karty jeszcze lżejsze, niebieski akcent.
-		{0x7E0E131C, 0xC00E131C, 0xF0161C26, 0x4A1C2330, 0x78242C3A, 0x8C06080C, 0x22FFFFFF, 0x3AFFFFFF, 0xB0FFFFFF, 0x16FFFFFF, 0xFF3352FF}
+		{0x7E0E131C, 0xC00E131C, 0xF0161C26, 0x4A1C2330, 0x78242C3A, 0x8C06080C, 0x22FFFFFF, 0x3AFFFFFF, 0xB0FFFFFF, 0x16FFFFFF, 0xFF3352FF},
+		// Panel: płaskie kryjące okno z grafitu, jaśniejsze kafelki, turkusowy akcent; ma własny układ menu (PanelScreen).
+		{0xF6202124, 0xFA202124, 0xFC26272B, 0xFF2B2C30, 0xFF36383D, 0xFF141518, 0xFF34363B, 0xFF4A4D54, 0xFF1EA6E0, 0xFF2E3034, 0xFF1EA6E0}
 	};
 
 	private Theme() {

@@ -1175,6 +1175,16 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 	//?} else {
 	/*public void extractRenderState(GuiGraphics context, int mouseX, int mouseY, float deltaTicks) {
 	*///?}
+		// Motyw "Panel" ma własny ekran; klasyczne okno zostaje tylko jako edytor otwarty z niego (np. bindy).
+		if (Modules.GUI_THEME.theme.get() == PanelScreen.THEME && !(this.parent instanceof PanelScreen)) {
+			//? if <26.2 {
+			this.minecraft.setScreen(new PanelScreen(this.parent));
+			//?} else {
+			/*this.minecraft.gui.setScreen(new PanelScreen(this.parent));
+			*///?}
+			return;
+		}
+
 		this.cardScroll.to((float) this.cardScrollTarget);
 		this.panelScroll.to((float) this.panelScrollTarget);
 		this.panel.to(this.panelOpen());
