@@ -19,6 +19,15 @@ public final class MenuFont {
 	private static final FontDescription[] UI = variants("ui");
 	private static final FontDescription[] TITLE = variants("ui_title");
 	private static final FontDescription[] SMALL = variants("ui_small");
+	/** Tekstury z literami Poppins (FontTextureMixin): GlyphRenderStateMixin rysuje je z wygładzaniem. */
+	public static final java.util.Set<Object> SMOOTH_TEXTURES = java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
+	//? if <26.3 {
+	public static final String FILTER_MODE = "com/mojang/blaze3d/textures/FilterMode";
+	public static final String GPU_SAMPLER = "com/mojang/blaze3d/textures/GpuSampler";
+	//?} else {
+	/*public static final String FILTER_MODE = "com/mojang/renderpearl/api/textures/FilterMode";
+	public static final String GPU_SAMPLER = "com/mojang/renderpearl/api/textures/GpuSampler";
+	*///?}
 	/** Większe od zera: teraz rysuje się HUD (albo inna rzecz spoza menu), czcionka zostaje pikselowa. */
 	public static int suspended;
 

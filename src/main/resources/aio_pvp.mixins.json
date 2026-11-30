@@ -3,6 +3,8 @@
     "package": "pl.kerf.project.mixin",
     "compatibilityLevel": "JAVA_${java}",
     "client": [
+        "FontTextureMixin",
+        "GlyphRenderStateMixin",
         "CameraMixin",
         "ChatHudMixin",
         "ClientConnectionMixin",
