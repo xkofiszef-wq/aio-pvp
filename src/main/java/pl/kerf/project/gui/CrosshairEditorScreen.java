@@ -26,7 +26,7 @@ import pl.kerf.project.render.CustomCrosshairRenderer;
  * Edytor celownika (część Crosshair Indicator): dwa rysunki pikselowe, "bez celu" i "na celu",
  * w dowolnych kolorach, z podglądem obu w prawdziwym rozmiarze.
  */
-public class CrosshairEditorScreen extends Screen {
+public class CrosshairEditorScreen extends Screen implements MenuScale.Scaled {
 	private static final int N = PixelGrid.SIZE;
 	private static final int TOOL_PENCIL = 0;
 	private static final int TOOL_ERASER = 1;

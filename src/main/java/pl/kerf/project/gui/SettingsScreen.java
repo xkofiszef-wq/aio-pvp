@@ -42,12 +42,13 @@ import pl.kerf.project.module.Modules;
 public class SettingsScreen extends Screen implements MenuScale.Scaled {
 	private static final int ROW = 20;
 	/** Wiersz ustawienia w karcie: margines w środku karty i odstęp między kartami. */
-	private static final int CARD_PAD = 4;
+	private static final int CARD_PAD = 3;
 	private static final int CARD_GAP = 4;
 	private static final int TOP_H = 30;
 	private static final int CHIP_H = 14;
 	private static final int LIST_H = 30;
 	private static final int GRID_GAP = 8;
+	private static final int TILE_BAR = 15;
 
 	/** Zapamiętane między otwarciami: kategoria (null = wszystkie), otwarta strona modułu, wyszukiwanie i filtry. */
 	private static Module.Category category;
@@ -350,8 +351,8 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 			return 1;
 		}
 
-		// Kafelki min. 96 px szerokości, jak w OneClient: na szerokim oknie 4-5 w rzędzie.
-		return Math.max(1, (this.contentW - 20 + GRID_GAP) / (96 + GRID_GAP));
+		// Kafelki min. 84 px szerokości, jak w OneClient: na szerokim oknie 6 w rzędzie.
+		return Math.max(1, (this.contentW - 20 + GRID_GAP) / (84 + GRID_GAP));
 	}
 
 	private int cardW() {
@@ -360,7 +361,7 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 	}
 
 	private int cardH() {
-		return this.listView() ? LIST_H : Math.max(66, Math.min(86, this.cardW() * 3 / 4));
+		return this.listView() ? LIST_H : Math.max(58, Math.min(72, this.cardW() * 7 / 10));
 	}
 
 	private int cardX(int index) {
@@ -402,7 +403,7 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 			return inside(mx, my, x + w - 34, y + 6, 30, 18);
 		}
 
-		return my >= y + this.cardH() - 18;
+		return my >= y + this.cardH() - TILE_BAR;
 	}
 
 	private boolean onCardStar(Module module, double mx, double my) {
@@ -1236,11 +1237,7 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 	private void renderSidebar(GuiGraphics context, int mouseX, int mouseY) {
 		Font font = this.font;
 		// Logo: nazwa moda w kolorze akcentu, dwa razy większa (ostra, bo skala całkowita).
-		context.pose().pushMatrix();
-		context.pose().translate(this.wx + 12, this.wy + 12);
-		context.pose().scale(2.0F, 2.0F);
-		Draw.text(context, font, "AIO PVP", 0, 0, Theme.ACCENT);
-		context.pose().popMatrix();
+		context.drawString(font, MenuFont.title("AIO PVP"), this.wx + 12, this.wy + 13, Theme.ACCENT, false);
 
 		boolean searching = !query.isBlank();
 		int pitch = this.sidePitch();
@@ -1347,9 +1344,10 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 		Font font = this.font;
 		String heading = !query.isBlank() ? Lang.t("Wyniki wyszukiwania") : categoryTitle(category);
 		int tx = this.contentX + 12;
-		Draw.text(context, font, Draw.fit(font, heading, this.searchX() - tx - 30), tx, this.wy + 11, Theme.TEXT);
+		var headingText = MenuFont.title(Draw.fit(font, heading, this.searchX() - tx - 60));
+		context.drawString(font, headingText, tx, this.wy + 10, Theme.TEXT, false);
 		String count = String.valueOf(this.visible.size());
-		int countX = tx + Math.min(font.width(heading), this.searchX() - tx - 30) + 6;
+		int countX = tx + font.width(headingText) + 8;
 		Draw.roundExact(context, countX - 1, this.wy + 9, font.width(count) + 8, 12, 4, Theme.SURFACE_2);
 		Draw.text(context, font, count, countX + 3, this.wy + 11, Theme.TEXT_3);
 
@@ -1439,17 +1437,17 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 		int h = this.cardH();
 		float hover = this.cardHover.computeIfAbsent(module, m -> new Anim(0.0F, 16.0F)).to(hovered);
 		float on = this.cardSwitch.computeIfAbsent(module, m -> new Anim(m.on() ? 1.0F : 0.0F, 16.0F)).to(module.on());
-		int bar = 18;
+		int bar = TILE_BAR;
 		Draw.roundExact(context, x, y, w, h, 6, Theme.mix(Theme.CARD, Theme.CARD_HOVER, hover));
 		int barColor = Theme.mix(Theme.SURFACE_3, Theme.ACCENT, on);
 		Draw.roundExact(context, x, y + h - bar, w, bar, 6, barColor);
 		context.fill(x, y + h - bar, x + w, y + h - bar + 6, barColor);
 		Draw.outlineExact(context, x, y, w, h, 6, Theme.mix(Theme.BORDER, Theme.BORDER_STRONG, hover));
 
-		// Duża ikona na środku karty (2x, ostra przy całkowitej skali).
+		// Ikona na środku karty: 2x i całe piksele (26.x nie rysuje przedmiotów przy skali ułamkowej).
 		int iconY = y + (h - bar - 32) / 2;
 		context.pose().pushMatrix();
-		context.pose().translate(x + (w - 32) / 2.0F, iconY);
+		context.pose().translate(x + (w - 32) / 2, iconY);
 		context.pose().scale(2.0F, 2.0F);
 		//? if <26.1.2 {
 		context.renderItem(Previews.icon(module), 0, 0);
@@ -1459,7 +1457,7 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 		context.pose().popMatrix();
 
 		String name = Draw.fit(font, module.name, w - 10);
-		Draw.text(context, font, name, x + (w - font.width(name)) / 2, y + h - bar + 5, Theme.mix(Theme.TEXT_2, 0xFFFFFFFF, Math.max(on, hover)));
+		Draw.text(context, font, name, x + (w - font.width(name)) / 2, y + h - bar + 4, Theme.mix(Theme.TEXT_2, 0xFFFFFFFF, Math.max(on, hover)));
 		if (Modules.GUI_THEME.isFavorite(module) || hovered) {
 			this.drawCardStar(context, module, x + 5, y + 5);
 		}
@@ -1534,7 +1532,7 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 		*///?}
 		int titleW = this.defaultsButton.getX() - (this.contentX + 46) - 8;
 		String name = Draw.fit(font, module.name, titleW);
-		Draw.text(context, font, name, this.contentX + 46, this.wy + 7, Theme.TEXT);
+		context.drawString(font, MenuFont.title(name), this.contentX + 46, this.wy + 5, Theme.TEXT, false);
 		String sub = module == Modules.GUI_THEME ? Lang.t("Personalizacja") : module.category.label;
 		Draw.text(context, font, Draw.fit(font, sub, titleW), this.contentX + 46, this.wy + 17,
 			module == Modules.GUI_THEME ? Theme.TEXT_3 : Theme.alpha(Theme.category(module.category), 0xD0));
@@ -1672,13 +1670,12 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 
 		@Override
 		int height() {
-			return 18;
+			return 20;
 		}
 
 		@Override
 		void render(GuiGraphics context, int x, int y, int w, boolean hover, int mouseX, int mouseY) {
-			Draw.text(context, SettingsScreen.this.font, Lang.t(this.title).toUpperCase(Locale.ROOT), x + 6, y + 6, Theme.TEXT_4);
-			context.fill(x + 12 + SettingsScreen.this.font.width(Lang.t(this.title).toUpperCase(Locale.ROOT)), y + 12, x + w - 6, y + 13, Theme.DIVIDER);
+			context.drawString(SettingsScreen.this.font, MenuFont.title(Lang.t(this.title)), x + 2, y + 7, Theme.TEXT, false);
 		}
 	}
 

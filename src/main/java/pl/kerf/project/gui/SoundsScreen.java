@@ -25,7 +25,7 @@ import pl.kerf.project.module.Modules;
 import pl.kerf.project.module.Sounds;
 
 /** Lista wszystkich dźwięków Minecrafta z wyszukiwarką i suwakiem głośności (0-200%) przy każdym. Prawy przycisk resetuje wiersz. */
-public class SoundsScreen extends Screen {
+public class SoundsScreen extends Screen implements MenuScale.Scaled {
 	private static final int ROW = 26;
 	private static final int SLIDER_W = 110;
 	private final Screen parent;

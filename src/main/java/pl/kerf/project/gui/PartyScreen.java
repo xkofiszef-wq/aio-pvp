@@ -40,7 +40,7 @@ import pl.kerf.project.module.PartyShots;
  * Notatki: wspólne notatki party z formatowaniem i zadaniami do odhaczania; notatkę można przypiąć na ekran.
  * Screeny: screeny wysłane przez party (hosting catbox.moe) z podglądem; swój wysyłasz przyciskiem na dole.
  */
-public class PartyScreen extends Screen {
+public class PartyScreen extends Screen implements MenuScale.Scaled {
 	private static final int ROW = 40;
 	private static final int HEAD = 28;
 	private static final int NOTE_ROW = 30;

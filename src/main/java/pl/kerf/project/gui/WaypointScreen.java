@@ -29,7 +29,7 @@ import pl.kerf.project.module.Waypoints;
  * Menu waypointów: formularz (nazwa, współrzędne, kolor z wybieraka, opcjonalna ikona) i lista z usuwaniem.
  * Współrzędne wpisują się same z twojej pozycji; zmieniasz je tylko, gdy chcesz punkt gdzie indziej.
  */
-public class WaypointScreen extends Screen {
+public class WaypointScreen extends Screen implements MenuScale.Scaled {
 	private static final int ROW = 22;
 	private static final int LEFT_W = 150;
 	private static final int PICKER = 70;

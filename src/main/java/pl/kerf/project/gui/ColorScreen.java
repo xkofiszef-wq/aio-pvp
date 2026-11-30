@@ -21,7 +21,7 @@ import pl.kerf.project.module.Module;
  * Wybór koloru: kwadrat nasycenie/jasność, po którym jeździsz kursorem, pasek odcienia, pasek krycia
  * (gdy ustawienie je ma), pole hex i gotowe kolory. Obok podgląd funkcji, którą kolor zmienia.
  */
-public class ColorScreen extends Screen {
+public class ColorScreen extends Screen implements MenuScale.Scaled {
 	private static final int[] PRESETS = {
 		0xFF0000, 0xFF8000, 0xFFFF00, 0x00FF00, 0x00FFFF, 0x0050FF, 0x8000FF, 0xFF55FF, 0xFFFFFF, 0x000000
 	};

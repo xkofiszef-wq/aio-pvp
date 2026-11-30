@@ -52,7 +52,9 @@
         "ResultsMixin",
         "CompiledSectionMeshMixin",
         "ScreenScaleMixin",
-        "MouseScaleMixin"
+        "MouseScaleMixin",
+        "FontMixin",
+        "HudFontMixin"
     ],
     "injectors": {
         "defaultRequire": 1
