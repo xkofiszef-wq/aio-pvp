@@ -87,7 +87,6 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 	/** Wiersz Command Keys czekający na klawisz bindu. */
 	private BindControl capturingBind;
 	private SliderControl draggingSlider;
-	private FlatButton defaultsButton;
 
 	// Widgety.
 	private EditBox search;
@@ -200,21 +199,16 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 		this.search.setHint(Component.literal(Lang.t("Szukaj funkcji…")).withColor(Theme.TEXT_4 & 0xFFFFFF));
 		this.search.setValue(query);
 		this.search.setResponder(text -> {
+			if (!text.isBlank() && this.panelOpen()) {
+				this.closePanel();
+			}
+
 			query = text;
 			this.cardScrollTarget = 0.0;
 			this.refresh();
 		});
 		this.addRenderableWidget(this.search);
 
-		Component defaults = Component.literal(Lang.t("Przywróć domyślne"));
-		int dw = this.font.width(defaults) + 16;
-		this.defaultsButton = this.addRenderableWidget(FlatButton.builder(defaults, button -> {
-			if (this.panelModule != null) {
-				this.panelModule.reset();
-				Notifications.push(this.panelModule.name, "Przywrócono domyślne ustawienia", Theme.ACCENT);
-				this.buildPanel(this.panelModule);
-			}
-		}).dimensions(this.contentX + this.contentW - 26 - dw, this.wy + 7, dw, 16).style(FlatButton.Style.SECONDARY).build());
 
 		this.refresh();
 		if (openModule != null) {
@@ -505,7 +499,7 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 			pitch = (room - headers * header) / Math.max(1, rows);
 		}
 
-		return new int[] {Math.max(11, Math.min(18, pitch)), header};
+		return new int[] {Math.max(11, Math.min(21, pitch)), header};
 	}
 
 	private int sideY(int index) {
@@ -560,7 +554,7 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 	}
 
 	private int previewH() {
-		return this.panelModule != null && this.panelModule.preview ? Math.max(48, Math.min(84, this.wh / 4)) : 0;
+		return this.panelModule != null && this.panelModule.preview ? Math.max(48, Math.min(66, this.wh / 5)) : 0;
 	}
 
 	private int rowsTop() {
@@ -706,6 +700,12 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 
 		if (module == Modules.GUI_THEME) {
 			this.controls.add(new ActionControl("Resetuj wszystkie ustawienia", this::resetAll));
+		} else {
+			this.controls.add(new ActionControl("Przywróć domyślne", () -> {
+				module.reset();
+				Notifications.push(module.name, "Przywrócono domyślne ustawienia", Theme.ACCENT);
+				this.buildPanel(module);
+			}));
 		}
 
 		int y = 0;
@@ -1166,7 +1166,7 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 	/*public void extractBackground(GuiGraphics context, int mouseX, int mouseY, float deltaTicks) {
 		super.extractBackground(context, mouseX, mouseY, deltaTicks);
 	*///?}
-		context.fill(0, 0, this.width, this.height, 0x50000000);
+		context.fill(0, 0, this.width, this.height, 0x18000000);
 	}
 
 	@Override
@@ -1199,8 +1199,7 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 
 		this.renderSidebar(context, mouseX, mouseY);
 		boolean page = this.embedded == null && this.panel.get() > 0.5F && this.panelModule != null;
-		this.search.visible = this.embedded == null && !page;
-		this.defaultsButton.visible = page;
+		this.search.visible = this.embedded == null;
 		// Zmiana strony: treść wjeżdża z 10 px niżej, a tło okna nad nią znika (jak w OneClient).
 		float t = Anim.ease(this.pageAnim.to(1.0F));
 		context.pose().pushMatrix();
@@ -1237,7 +1236,17 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 	private void renderSidebar(GuiGraphics context, int mouseX, int mouseY) {
 		Font font = this.font;
 		// Logo: nazwa moda w kolorze akcentu, dwa razy większa (ostra, bo skala całkowita).
-		context.drawString(font, MenuFont.title("AIO PVP"), this.wx + 12, this.wy + 13, Theme.ACCENT, false);
+		context.pose().pushMatrix();
+		context.pose().translate(this.wx + 14, this.wy + 12);
+		context.pose().scale(1.25F, 1.25F);
+		int lx = 0;
+		for (char letter : "AIO PVP".toCharArray()) {
+			var glyph = MenuFont.title(String.valueOf(letter));
+			context.drawString(font, glyph, lx, 0, Theme.ACCENT, false);
+			lx += font.width(glyph) + 1;
+		}
+
+		context.pose().popMatrix();
 
 		boolean searching = !query.isBlank();
 		int pitch = this.sidePitch();
@@ -1351,12 +1360,7 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 		Draw.roundExact(context, countX - 1, this.wy + 9, font.width(count) + 8, 12, 4, Theme.SURFACE_2);
 		Draw.text(context, font, count, countX + 3, this.wy + 11, Theme.TEXT_3);
 
-		// Wyszukiwarka: ciemne pole z lupą, akcent po kliknięciu.
-		int sx = this.searchX();
-		boolean focused = this.getFocused() == this.search;
-		Draw.roundExact(context, sx, this.wy + 7, this.searchW(), 16, 4, Theme.INSET);
-		Draw.outlineExact(context, sx, this.wy + 7, this.searchW(), 16, 4, focused ? Theme.ACCENT : Theme.BORDER);
-		Draw.icon(context, Draw.Icon.SEARCH, sx + 5, this.wy + 11, focused ? Theme.TEXT_2 : Theme.TEXT_4);
+		this.drawSearch(context);
 		context.fill(this.contentX + 1, this.wy + TOP_H, this.contentX + this.contentW - 1, this.wy + TOP_H + 1, Theme.DIVIDER);
 
 		// Pigułki filtrów i sortowania.
@@ -1426,6 +1430,15 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 
 		context.disableScissor();
 		this.renderScrollbar(context, this.contentX + this.contentW - 6, this.cardsTop(), this.cardsBottom(), this.cardsContentH(), this.cardScroll.get());
+	}
+
+	/** Wyszukiwarka w górnym pasku: ciemne pole z lupą, ramka w kolorze akcentu po kliknięciu (jak w OneClient). */
+	private void drawSearch(GuiGraphics context) {
+		int sx = this.searchX();
+		boolean focused = this.getFocused() == this.search;
+		Draw.roundExact(context, sx, this.wy + 7, this.searchW(), 16, 4, Theme.INSET);
+		Draw.outlineExact(context, sx, this.wy + 7, this.searchW(), 16, 4, focused ? Theme.ACCENT : Theme.BORDER);
+		Draw.icon(context, Draw.Icon.SEARCH, sx + 5, this.wy + 11, focused ? Theme.TEXT_2 : Theme.TEXT_4);
 	}
 
 	/**
@@ -1530,12 +1543,16 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 		//?} else {
 		/*context.item(Previews.icon(module), this.contentX + 26, this.wy + 7);
 		*///?}
-		int titleW = this.defaultsButton.getX() - (this.contentX + 46) - 8;
-		String name = Draw.fit(font, module.name, titleW);
-		context.drawString(font, MenuFont.title(name), this.contentX + 46, this.wy + 5, Theme.TEXT, false);
 		String sub = module == Modules.GUI_THEME ? Lang.t("Personalizacja") : module.category.label;
-		Draw.text(context, font, Draw.fit(font, sub, titleW), this.contentX + 46, this.wy + 17,
-			module == Modules.GUI_THEME ? Theme.TEXT_3 : Theme.alpha(Theme.category(module.category), 0xD0));
+		int chipW = font.width(sub) + 10;
+		int titleW = this.searchX() - (this.contentX + 46) - chipW - 16;
+		var title = MenuFont.title(Draw.fit(font, module.name, titleW));
+		context.drawString(font, title, this.contentX + 46, this.wy + 10, Theme.TEXT, false);
+		int chipX = this.contentX + 46 + font.width(title) + 8;
+		int chipColor = module == Modules.GUI_THEME ? Theme.TEXT_3 : Theme.category(module.category);
+		Draw.roundExact(context, chipX, this.wy + 9, chipW, 13, 4, Theme.alpha(chipColor, 0x30));
+		Draw.text(context, font, sub, chipX + 5, this.wy + 12, chipColor);
+		this.drawSearch(context);
 		context.fill(this.contentX + 1, this.wy + TOP_H, this.contentX + this.contentW - 1, this.wy + TOP_H + 1, Theme.DIVIDER);
 
 		int px = this.panelX();
