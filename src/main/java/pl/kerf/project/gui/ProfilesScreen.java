@@ -260,7 +260,7 @@ public class ProfilesScreen extends Screen implements MenuScale.Scaled {
 		Tip.render(context, mouseX, mouseY);
 	}
 
-	/** Karta "Nowy profil": plus w kółku jak w OneClient. */
+	/** Karta "Nowy profil": plus w kółku. */
 	private void newCard(GuiGraphics context, int x, int y, boolean hover) {
 		Draw.roundExact(context, x, y, CARD_W, CARD_H, 6, hover ? Theme.CARD_HOVER : Theme.CARD);
 		Draw.outlineExact(context, x, y, CARD_W, CARD_H, 6, hover ? Theme.BORDER_STRONG : Theme.BORDER);

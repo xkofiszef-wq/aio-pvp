@@ -55,7 +55,7 @@ public final class Theme {
 		{0xB41C140C, 0xE81F160E, 0xF4261C12, 0xD8342C24, 0xE23E362E, 0xD0080604, 0x40968670, 0x90A89A80, 0xE0E8D4B0, 0x30968670, 0xFFE6A04E},
 		// Redstone: grafit z czerwienią redstone jako jedynym akcentem, prawie kryjące panele.
 		{0xF00F1318, 0xF80F1318, 0xFC141A21, 0xFF161B22, 0xFF1D242C, 0xFF0B0E12, 0xFF27303A, 0xFF333D48, 0xFFD9452E, 0xFF27303A, 0xFFD9452E},
-		// Szron: matowe szkło w stylu OneConfig, półprzezroczyste karty, cienka biała ramka, jedna niebieska barwa akcentu.
+		// Szron: matowe szkło, półprzezroczyste karty, cienka biała ramka, jedna niebieska barwa akcentu.
 		{0xC411171C, 0xE011171C, 0xF21A2229, 0x59232D32, 0x80232D32, 0xB2151C22, 0x26FFFFFF, 0x40FFFFFF, 0xB0FFFFFF, 0x1AFFFFFF, 0xFF2B4BFF},
 		// Akryl: półprzezroczyste okno nad rozmytym światem, karty jeszcze lżejsze, niebieski akcent.
 		{0x7E0E131C, 0xC00E131C, 0xF0161C26, 0x4A1C2330, 0x78242C3A, 0x8C06080C, 0x22FFFFFF, 0x3AFFFFFF, 0xB0FFFFFF, 0x16FFFFFF, 0xFF3352FF}
