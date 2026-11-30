@@ -12,6 +12,6 @@ import pl.kerf.project.gui.MenuFont;
 public class FontMixin {
 	@ModifyVariable(method = "getGlyphSource", at = @At("HEAD"), argsOnly = true)
 	private FontDescription aio$menuFont(FontDescription font) {
-		return FontDescription.DEFAULT.equals(font) && MenuFont.active() ? MenuFont.UI : font;
+		return FontDescription.DEFAULT.equals(font) && MenuFont.active() ? MenuFont.ui() : font;
 	}
 }

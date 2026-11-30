@@ -15,9 +15,10 @@ import pl.kerf.project.module.Modules;
  * HUD-u podmiana jest wstrzymana (HudFontMixin): HUD zostaje pikselowy. Tytuły i opisy mają osobne rozmiary.
  */
 public final class MenuFont {
-	public static final FontDescription UI = font("ui");
-	public static final FontDescription TITLE = font("ui_title");
-	public static final FontDescription SMALL = font("ui_small");
+	/** Warianty dla skali ekranu 1..8: glif ma tyle pikseli, ile ekran, więc litery są ostre, a nie poszarpane. */
+	private static final FontDescription[] UI = variants("ui");
+	private static final FontDescription[] TITLE = variants("ui_title");
+	private static final FontDescription[] SMALL = variants("ui_small");
 	/** Większe od zera: teraz rysuje się HUD (albo inna rzecz spoza menu), czcionka zostaje pikselowa. */
 	public static int suspended;
 
@@ -26,6 +27,28 @@ public final class MenuFont {
 
 	private static FontDescription font(String name) {
 		return new FontDescription.Resource(Identifier.fromNamespaceAndPath(AioPvp.MOD_ID, name));
+	}
+
+	private static FontDescription[] variants(String name) {
+		FontDescription[] fonts = new FontDescription[8];
+		for (int i = 0; i < fonts.length; i++) {
+			fonts[i] = font(name + "_" + (i + 1));
+		}
+
+		return fonts;
+	}
+
+	/** Czcionka dopasowana do tego, ile pikseli ekranu ma teraz jeden piksel menu. */
+	private static FontDescription pick(FontDescription[] fonts) {
+		// Skala ekranu menu, a nie ta z chwili rysowania: pomiary szerokości przy układaniu i rysowanie dają ten sam wynik.
+		Screen screen = current();
+		float factor = screen == null ? 1.0F : MenuScale.factor(screen);
+		int scale = Math.round((float) Minecraft.getInstance().getWindow().getGuiScale() * factor);
+		return fonts[Math.max(1, Math.min(fonts.length, scale)) - 1];
+	}
+
+	public static FontDescription ui() {
+		return pick(UI);
 	}
 
 	public static boolean active() {
@@ -42,12 +65,12 @@ public final class MenuFont {
 
 	/** Duży tytuł strony (np. nazwa modułu), z pikselową czcionką gdy gładka jest wyłączona. */
 	public static MutableComponent title(String text) {
-		return styled(text, TITLE);
+		return styled(text, pick(TITLE));
 	}
 
 	/** Mały szary opis pod nazwą ustawienia. */
 	public static MutableComponent small(String text) {
-		return styled(text, SMALL);
+		return styled(text, pick(SMALL));
 	}
 
 	private static MutableComponent styled(String text, FontDescription font) {

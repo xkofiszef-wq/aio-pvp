@@ -550,7 +550,7 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 
 	private int panelX() {
 		// Strona wjeżdża z prawej o kilka pikseli: krótki, spokojny ruch zamiast przesuwania całego panelu.
-		return this.contentX + 10 + Math.round((1.0F - Anim.ease(this.panel.get())) * 14.0F);
+		return this.contentX + 10 + Math.round((1.0F - this.panel.get()) * 14.0F);
 	}
 
 	private int previewH() {
@@ -1175,7 +1175,6 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 	//?} else {
 	/*public void extractRenderState(GuiGraphics context, int mouseX, int mouseY, float deltaTicks) {
 	*///?}
-		Anim.frame();
 		this.cardScroll.to((float) this.cardScrollTarget);
 		this.panelScroll.to((float) this.panelScrollTarget);
 		this.panel.to(this.panelOpen());
@@ -1201,9 +1200,9 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 		boolean page = this.embedded == null && this.panel.get() > 0.5F && this.panelModule != null;
 		this.search.visible = this.embedded == null;
 		// Zmiana strony: treść wjeżdża z 10 px niżej, a tło okna nad nią znika.
-		float t = Anim.ease(this.pageAnim.to(1.0F));
+		float t = Math.min(1.0F, this.pageAnim.to(1.0F));
 		context.pose().pushMatrix();
-		context.pose().translate(0.0F, Math.round((1.0F - t) * 10.0F));
+		context.pose().translate(0.0F, Anim.snap((1.0F - t) * 10.0F, Anim.pixels()));
 		if (this.embedded != null) {
 			this.renderEmbedded(context, mouseX, mouseY, deltaTicks);
 		} else if (page) {
@@ -1413,6 +1412,8 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 
 		int w = this.cardW();
 		context.enableScissor(this.contentX + 1, this.cardsTop() - 2, this.contentX + this.contentW - 1, this.cardsBottom());
+		context.pose().pushMatrix();
+		context.pose().translate(0.0F, Anim.subpixel(this.cardScroll.get(), Anim.pixels()));
 		for (int i = 0; i < this.visible.size(); i++) {
 			Module module = this.visible.get(i);
 			int x = this.cardX(i);
@@ -1428,6 +1429,7 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 			}
 		}
 
+		context.pose().popMatrix();
 		context.disableScissor();
 		this.renderScrollbar(context, this.contentX + this.contentW - 6, this.cardsTop(), this.cardsBottom(), this.cardsContentH(), this.cardScroll.get());
 	}
@@ -1571,6 +1573,8 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 		int rowsBottom = this.rowsBottom();
 		int base = rowsTop - Math.round(this.panelScroll.get());
 		context.enableScissor(this.contentX + 1, rowsTop, this.contentX + this.contentW - 1, rowsBottom);
+		context.pose().pushMatrix();
+		context.pose().translate(0.0F, Anim.subpixel(this.panelScroll.get(), Anim.pixels()));
 		for (Control control : this.controls) {
 			int cy = base + control.y;
 			int outer = control.outerHeight();
@@ -1591,6 +1595,7 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 			}
 		}
 
+		context.pose().popMatrix();
 		context.disableScissor();
 		this.renderScrollbar(context, this.contentX + this.contentW - 6, rowsTop, rowsBottom, this.panelContentH, this.panelScroll.get());
 	}
@@ -1977,7 +1982,7 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 
 		void renderList(GuiGraphics context, int mouseX, int mouseY) {
 			Font font = SettingsScreen.this.font;
-			float t = Anim.ease(SettingsScreen.this.dropdownAnim.to(1.0F));
+			float t = Math.min(1.0F, SettingsScreen.this.dropdownAnim.to(1.0F));
 			int h = this.setting.options.length * 16 + 6;
 			int ly = this.listY();
 			int shown = Math.max(1, Math.round(h * t));

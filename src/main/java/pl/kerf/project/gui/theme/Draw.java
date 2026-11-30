@@ -178,7 +178,7 @@ public final class Draw {
 		int knob = 8 * s;
 		shape(context, px, py, w, h, h / 2, 0, Theme.mix(0xFF1A1D26, Theme.alpha(Theme.ACCENT, 0xE6), t));
 		shape(context, px, py, w, h, h / 2, s, Theme.mix(Theme.BORDER_STRONG, Theme.ACCENT, t));
-		int kx = px + s + Math.round((w - knob - 2 * s) * Anim.ease(t));
+		int kx = px + s + Math.round((w - knob - 2 * s) * Math.min(1.0F, Math.max(0.0F, t)));
 		shape(context, kx, py + s, knob, knob, knob / 2, 0, Theme.mix(0xFF8C92A0, 0xFFF0F1F5, t));
 		matrices.popMatrix();
 	}
