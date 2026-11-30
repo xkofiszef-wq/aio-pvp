@@ -97,6 +97,7 @@ public class PartyScreen extends Screen {
 
 	@Override
 	protected void init() {
+		this.inviteField = null;
 		this.seenVersion = this.party().version();
 		// Jako strona menu: cała szerokość strony, bez "Gotowe" (wstecz jest w górnym pasku menu).
 		boolean page = Ui.embedded(this, this.parent);
@@ -155,16 +156,22 @@ public class PartyScreen extends Screen {
 
 	// ---------- członkowie ----------
 
+	/** Pole nicku do zaproszenia (tło rysuje render(), bo pole jest bez ramki). */
+	private EditBox inviteField;
+
 	private void initMembers() {
 		Minecraft client = Minecraft.getInstance();
 		int inner = this.rightX + 8;
 		int content = this.rightW - 16;
 		int y = this.top + 20;
 		if (this.party().canInvite(client)) {
-			EditBox field = new EditBox(this.font, inner, y, content, 18, Component.literal(Lang.t("Nick gracza")));
+			// Pole bez vanillowej ramki: tło w stylu menu rysuje render().
+			EditBox field = new EditBox(this.font, inner + 5, y + 5, content - 10, 10, Component.literal(Lang.t("Nick gracza")));
+			field.setBordered(false);
 			field.setMaxLength(16);
 			field.setValue(this.inviteName);
-			field.setHint(Component.literal(Lang.t("Nick gracza")));
+			field.setHint(Component.literal(Lang.t("Nick gracza")).withColor(Theme.TEXT_4 & 0xFFFFFF));
+			this.inviteField = field;
 			field.setResponder(text -> this.inviteName = text);
 			this.addRenderableWidget(field);
 			this.addRenderableWidget(FlatButton.builder(Component.literal(Lang.t("Zaproś")), button -> {
@@ -1025,6 +1032,11 @@ public class PartyScreen extends Screen {
 	/*public void extractRenderState(GuiGraphics context, int mouseX, int mouseY, float deltaTicks) {
 	*///?}
 		Minecraft client = Minecraft.getInstance();
+		if (this.inviteField != null && tab == 0) {
+			EditBox field = this.inviteField;
+			Ui.field(context, field.getX() - 5, field.getY() - 5, field.getWidth() + 10, 18, this.getFocused() == field, false);
+		}
+
 		if (client.player == null) {
 			context.drawString(this.font, Lang.t("Wejdź na serwer albo do świata, żeby używać party."), this.leftX + 8, this.top + 8, Theme.TEXT_3, false);
 		} else switch (tab) {
