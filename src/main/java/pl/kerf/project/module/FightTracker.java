@@ -343,6 +343,17 @@ public final class FightTracker {
 			opponentName, outcome, ticks - startTick, attempts, landed, taken, damage, bestCombo,
 			landed == 0 ? 0.0 : distanceSum / landed, totems, armorLost, opponentSkin
 		));
+		// Raport zawsze trafia do historii (/fightreport); wiadomość na czacie da się wyłączyć.
+		if (Modules.FIGHT_REPORT.chat.on()) {
+			sendChatMessage(client, outcome);
+		}
+
+		if (Modules.FIGHT_REPORT.sound.on()) {
+			client.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.0F));
+		}
+	}
+
+	private static void sendChatMessage(Minecraft client, Outcome outcome) {
 		String command = "/" + COMMAND;
 		//? if <26.1.2 {
 		client.gui.getChat().addMessage(
@@ -361,8 +372,5 @@ public final class FightTracker {
 					.withClickEvent(new ClickEvent.RunCommand(command))
 					.withHoverEvent(new HoverEvent.ShowText(Component.literal(Lang.t("Kliknij albo wpisz, żeby otworzyć kartę walki"))))))
 		);
-		if (Modules.FIGHT_REPORT.sound.on()) {
-			client.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.0F));
-		}
 	}
 }

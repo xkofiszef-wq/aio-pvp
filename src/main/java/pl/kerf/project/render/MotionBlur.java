@@ -101,6 +101,11 @@ public final class MotionBlur {
 	private static Vec3 prevCamera;
 	private static int prevWidth;
 	private static int prevHeight;
+	/** Wygładzony czas klatki (s): smuga liczona jak przy stałym czasie naświetlania 1/60 s, niezależnie od FPS. */
+	private static float frameSeconds = 1.0F / 60.0F;
+	private static long lastFrameNanos;
+	/** Mnożnik smugi przy wysokim FPS ma górny limit: przy 1000 FPS ruch między klatkami jest prawie zerowy i szumi. */
+	private static final float MAX_SHUTTER_SCALE = 16.0F;
 	/** VulkanMod podmienia cały renderer i własnych przebiegów rysowania nie obsługuje: wtedy efekt się nie włącza. */
 	private static final boolean UNSUPPORTED = net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("vulkanmod");
 
@@ -157,7 +162,18 @@ public final class MotionBlur {
 		/*float zeroToOne = device.getDeviceInfo().isZZeroToOne() ? 1.0F : 0.0F;
 		*///?}
 		VIEW_PROJ.invert(INVERSE);
+		// Naturalny blur: ruch między klatkami przeliczony na naświetlanie 1/60 s. Przy 60 FPS bez zmian, przy 600 FPS
+		// smuga 10x dłuższa niż sam ruch z jednej klatki, więc rozmycie wygląda tak samo przy każdym FPS.
+		long now = System.nanoTime();
+		if (lastFrameNanos != 0L) {
+			float dt = Math.max(1.0E-4F, Math.min(0.1F, (now - lastFrameNanos) / 1.0E9F));
+			frameSeconds += (dt - frameSeconds) * 0.1F;
+		}
+
+		lastFrameNanos = now;
+		float shutterScale = Math.max(1.0F, Math.min(MAX_SHUTTER_SCALE, (1.0F / 60.0F) / frameSeconds));
 		float strength = (float) (Modules.MOTION_BLUR.strength.get() / 100.0);
+		strength *= shutterScale;
 		ByteBuffer data = MemoryUtil.memAlloc(UBO_SIZE);
 		try {
 			// get() przewija bufor na początek: bez tego do karty poszłoby 0 bajtów.

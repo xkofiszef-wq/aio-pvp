@@ -1217,6 +1217,12 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 			context.fill(this.contentX + 1, this.wy + TOP_H + 1, this.contentX + this.contentW - 1, this.wy + this.wh - 1, Theme.alpha(Theme.BASE, fade));
 		}
 
+		// Pole wyszukiwania stoi w miejscu: jego tekst (EditBox) rysuje super.render() bez przesunięcia strony, więc ramka
+		// też musi być poza animacją, inaczej podczas zmiany strony rozjeżdżały się o kilka pikseli.
+		if (this.embedded == null) {
+			this.drawSearch(context);
+		}
+
 		this.renderClose(context, mouseX, mouseY);
 		this.layoutPanelWidgets();
 
@@ -1359,7 +1365,6 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 		Draw.roundExact(context, countX - 1, this.wy + 9, font.width(count) + 8, 12, 4, Theme.SURFACE_2);
 		Draw.text(context, font, count, countX + 3, this.wy + 11, Theme.TEXT_3);
 
-		this.drawSearch(context);
 		context.fill(this.contentX + 1, this.wy + TOP_H, this.contentX + this.contentW - 1, this.wy + TOP_H + 1, Theme.DIVIDER);
 
 		// Pigułki filtrów i sortowania.
@@ -1554,7 +1559,6 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 		int chipColor = module == Modules.GUI_THEME ? Theme.TEXT_3 : Theme.category(module.category);
 		Draw.roundExact(context, chipX, this.wy + 9, chipW, 13, 4, Theme.alpha(chipColor, 0x30));
 		Draw.text(context, font, sub, chipX + 5, this.wy + 12, chipColor);
-		this.drawSearch(context);
 		context.fill(this.contentX + 1, this.wy + TOP_H, this.contentX + this.contentW - 1, this.wy + TOP_H + 1, Theme.DIVIDER);
 
 		int px = this.panelX();

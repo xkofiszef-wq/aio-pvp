@@ -305,6 +305,7 @@
   "Linia oczu i kierunek patrzenia": "Eye line and look direction",
   "Grubość linii": "Line width",
   "Własne hitboxy F3+B: kolor celu, graczy i mobów osobno.": "Custom F3+B hitboxes: separate colors for target, players and mobs.",
+  "Wiadomość na czacie": "Chat message",
   "Dźwięk po walce": "Sound after a fight",
   "Po walce z graczem wiadomość na czacie z dźwiękiem; /fightreport otwiera kartę ze statystykami.": "After a fight with a player: chat message with a sound; /fightreport opens a stats card.",
   "Kolor trafienia": "Hit color",

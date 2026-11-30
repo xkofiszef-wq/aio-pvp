@@ -45,6 +45,23 @@ public class LabelCommandsMixin {
 		return Modules.NAMETAGS.on() && Modules.NAMETAGS.whiteText.on() ? 0xFFFFFFFF : color;
 	}
 
+	/**
+	 * Biały tekst ma być biały wszędzie: vanilla przyciemnia nick według światła w miejscu gracza (w cieniu ściany czy
+	 * pod drzewem robi się szary). Przy białym tekście nick dostaje pełną jasność.
+	 */
+	//? if <26.1.2 {
+	@ModifyArg(method = "add", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/SubmitNodeStorage$NameTagSubmit;<init>(Lorg/joml/Matrix4f;FFLnet/minecraft/network/chat/Component;IIID)V"), index = 4)
+	//?}
+	//? if >=26.2 {
+	/*@ModifyArg(method = "submitNameTag", at = @At(value = "INVOKE", target = SUBMIT_INIT), index = 4)
+	*///?}
+	//? if =26.1.2 {
+	/*@ModifyArg(method = "add", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/SubmitNodeStorage$NameTagSubmit;<init>(Lorg/joml/Matrix4fc;FFLnet/minecraft/network/chat/Component;IIID)V"), index = 4)
+	*///?}
+	private int aio$fullBright(int light) {
+		return Modules.NAMETAGS.on() && Modules.NAMETAGS.whiteText.on() && !HealthLabel.submitting ? 0xF000F0 : light;
+	}
+
 	//? if <26.1.2 {
 	@ModifyArg(method = "add", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/SubmitNodeStorage$NameTagSubmit;<init>(Lorg/joml/Matrix4f;FFLnet/minecraft/network/chat/Component;IIID)V"), index = 6)
 	//?}

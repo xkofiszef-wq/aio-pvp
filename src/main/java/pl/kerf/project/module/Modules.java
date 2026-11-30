@@ -269,6 +269,7 @@ public final class Modules {
 
 	/** Podsumowanie walki: liczenie w {@link FightTracker}, karta pod komendą /fightreport. */
 	public static final class FightReport extends Module {
+		public final Setting.Bool chat = this.add(new Setting.Bool("chat", "Wiadomość na czacie", true));
 		public final Setting.Bool sound = this.add(new Setting.Bool("sound", "Dźwięk po walce", true));
 
 		FightReport() {
