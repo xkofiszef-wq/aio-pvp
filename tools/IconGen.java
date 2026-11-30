@@ -48,7 +48,6 @@ public final class IconGen {
 		icons.put("tool_check", x -> { thick(9); path(p -> { p.moveTo(12, 34); p.lineTo(26, 48); p.lineTo(52, 18); }); });
 		icons.put("tool_back", x -> { thick(7); line(52, 32, 12, 32); path(p -> { p.moveTo(28, 14); p.lineTo(10, 32); p.lineTo(28, 50); }); });
 		icons.put("tool_search", x -> { thick(7); circle(27, 27, 16); line(39, 39, 54, 54); });
-		icons.put("keystrokes", x -> { box(23, 8, 18, 16, 3); box(4, 28, 18, 16, 3); box(23, 28, 18, 16, 3); box(42, 28, 18, 16, 3); line(10, 54, 54, 54); });
 		icons.put("combo", x -> { path(p -> { p.moveTo(10, 46); p.lineTo(22, 22); p.lineTo(34, 46); p.closePath(); }); path(p -> { p.moveTo(30, 40); p.lineTo(42, 16); p.lineTo(54, 40); p.closePath(); }); });
 		icons.put("speedometer", x -> { arc(32, 40, 24, 0, 180); line(32, 40, 46, 22); dot(32, 40, 4); line(10, 52, 54, 52); });
 		icons.put("server_address", x -> { box(10, 8, 44, 18, 4); box(10, 34, 44, 18, 4); dot(20, 17, 3); dot(20, 43, 3); line(30, 17, 44, 17); line(30, 43, 44, 43); });

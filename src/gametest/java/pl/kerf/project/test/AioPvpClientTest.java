@@ -397,6 +397,17 @@ public class AioPvpClientTest implements FabricClientGameTest {
 		context.setScreen(() -> new pl.kerf.project.gui.PanelScreen(null));
 		context.waitTicks(3);
 		context.takeScreenshot("01p_panel_grid");
+		// Panel z akrylem: szklane okno i karty nad rozmytym światem.
+		context.runOnClient(client -> {
+			Modules.GUI_THEME.panelAcrylic.set(true);
+			Modules.GUI_THEME.sync();
+		});
+		context.waitTicks(2);
+		context.takeScreenshot("01p2_panel_acrylic");
+		context.runOnClient(client -> {
+			Modules.GUI_THEME.panelAcrylic.set(false);
+			Modules.GUI_THEME.sync();
+		});
 		context.setScreen(() -> {
 			pl.kerf.project.gui.PanelScreen.pending = Modules.MOTION_BLUR;
 			return new pl.kerf.project.gui.PanelScreen(null);

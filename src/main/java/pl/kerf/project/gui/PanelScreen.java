@@ -306,6 +306,11 @@ public class PanelScreen extends Screen implements MenuScale.Scaled {
 
 		this.scroll.to((float) this.scrollTarget);
 		Font font = this.font;
+		// Okno też lewituje nad grą: szeroki, miękki cień pod spodem.
+		for (int i = 10; i >= 1; i--) {
+			Draw.roundExact(context, this.wx - i, this.wy + 4 - i, this.ww + 2 * i, this.wh + 2 * i, 4 + i, 0x10000000);
+		}
+
 		// Okno: jednolite płaskie tło, ciemniejszy pasek tytułu, cienka ramka.
 		context.fill(this.wx, this.wy, this.wx + this.ww, this.wy + this.wh, Theme.BASE);
 		context.fill(this.wx, this.wy, this.wx + this.ww, this.wy + HEAD_H, Theme.INSET);
@@ -339,7 +344,7 @@ public class PanelScreen extends Screen implements MenuScale.Scaled {
 		for (int i = 0; i < tabs.length; i++) {
 			boolean active = i == 0 ? !this.settingsTab : i == 1 && this.settingsTab;
 			boolean hover = Ui.inside(mouseX, mouseY, x, this.tabY(), 72, TAB_H);
-			context.fill(x, this.tabY(), x + 72, this.tabY() + TAB_H, active ? Theme.ACCENT : hover ? Theme.CARD_HOVER : Theme.CARD);
+			button(context, x, this.tabY(), 72, TAB_H, active ? Theme.ACCENT : hover ? Theme.CARD_HOVER : Theme.CARD);
 			String label = Lang.t(tabs[i]);
 			context.drawString(this.font, label, x + (72 - this.font.width(label)) / 2, this.tabY() + 4, active ? 0xFFFFFFFF : Theme.TEXT_2, false);
 			x += 74;
@@ -347,8 +352,7 @@ public class PanelScreen extends Screen implements MenuScale.Scaled {
 
 		int sx = this.searchX();
 		boolean focused = this.getFocused() == this.search;
-		context.fill(sx, this.tabY(), sx + this.searchW(), this.tabY() + TAB_H, Theme.INSET);
-		outline(context, sx, this.tabY(), this.searchW(), TAB_H, focused ? Theme.ACCENT : Theme.BORDER);
+		button(context, sx, this.tabY(), this.searchW(), TAB_H, Theme.INSET, focused ? Theme.ACCENT : Theme.BORDER);
 		icon(context, "tool_search", sx + 4, this.tabY() + 4, 8, focused ? Theme.TEXT_2 : Theme.TEXT_4);
 	}
 
@@ -382,7 +386,8 @@ public class PanelScreen extends Screen implements MenuScale.Scaled {
 	private void renderSidebar(GuiGraphics context, int mouseX, int mouseY) {
 		int x = this.wx + 6;
 		// Filtr na własnej karcie, która "unosi się" nad oknem: cień pod spodem i obwódka.
-		floating(context, x - 2, this.bodyY() - 4, SIDE_W - 2, this.bodyBottom() - this.bodyY() + 8, Theme.CARD, Theme.BORDER);
+		// Karta kończy się nad stopką (razem z cieniem), żeby nie wchodzić na przycisk HUD Editor.
+		floating(context, x - 2, this.bodyY() - 4, SIDE_W - 2, this.bodyBottom() - this.bodyY() - 1, Theme.CARD, Theme.BORDER, 0.0F);
 		String filter = Lang.t("Filtr");
 		context.drawString(this.font, filter, x + (SIDE_W - 6 - this.font.width(filter)) / 2, this.bodyY() + 1, Theme.TEXT_3, false);
 		List<SideEntry> list = this.sideEntries();
@@ -436,11 +441,16 @@ public class PanelScreen extends Screen implements MenuScale.Scaled {
 		this.renderScrollbar(context, x0 + this.mainW() - 3, top, bottom);
 	}
 
+	private static final java.util.Map<Module, Anim> LIFT = new java.util.HashMap<>();
+
 	private void renderTile(GuiGraphics context, Module module, int x, int y, int w, int mouseX, int mouseY, boolean inList) {
 		boolean hover = inList && Ui.inside(mouseX, mouseY, x, y, w, TILE_H);
 		// Kafelek unosi się nad oknem (cień i obwódka); pod kursorem jaśniejszy, z obwódką w kolorze kategorii.
 		int accent = Theme.category(module.category);
-		floating(context, x, y, w, TILE_H, hover ? Theme.CARD_HOVER : Theme.CARD, hover ? Theme.alpha(accent, 0xC0) : Theme.BORDER);
+		float lift = LIFT.computeIfAbsent(module, m -> new Anim(0.0F, 16.0F)).to(hover);
+		// Pod kursorem kafelek płynnie podnosi się o 2 px, a jego cień rośnie.
+		y -= Math.round(lift * 2.0F);
+		floating(context, x, y, w, TILE_H, Theme.mix(Theme.CARD, Theme.CARD_HOVER, lift), hover ? Theme.alpha(accent, 0xC0) : Theme.BORDER, lift);
 
 		String name = Draw.fit(this.font, module.name, w - 8);
 		context.drawString(this.font, name, x + (w - this.font.width(name)) / 2, y + 6, Theme.TEXT, false);
@@ -504,7 +514,7 @@ public class PanelScreen extends Screen implements MenuScale.Scaled {
 			}
 			case ACTION -> {
 				int bw = font.width(label) + 20;
-				context.fill(x, y + 2, x + bw, y + 16, hover ? Theme.ACCENT : Theme.CARD);
+				button(context, x, y + 2, bw, 14, hover ? Theme.ACCENT : Theme.CARD);
 				context.drawString(font, label, x + 10, y + 5, hover ? 0xFFFFFFFF : Theme.TEXT, false);
 			}
 			case KEY -> {
@@ -512,7 +522,7 @@ public class PanelScreen extends Screen implements MenuScale.Scaled {
 				boolean capturing = this.capturing == row.module;
 				String key = capturing ? Lang.t("Wciśnij klawisz...") : ModuleKeys.name(row.module.key);
 				int bw = Math.max(60, font.width(key) + 16);
-				context.fill(x + w - bw, y + 2, x + w, y + 16, capturing ? Theme.alpha(Theme.ACCENT, 0x50) : hover ? Theme.CARD_HOVER : Theme.CARD);
+				button(context, x + w - bw, y + 2, bw, 14, capturing ? Theme.alpha(Theme.ACCENT, 0x50) : hover ? Theme.CARD_HOVER : Theme.CARD);
 				context.drawString(font, key, x + w - bw + (bw - font.width(key)) / 2, y + 5, capturing ? Theme.TEXT : Theme.TEXT_2, false);
 			}
 			case BOOL -> {
@@ -565,7 +575,7 @@ public class PanelScreen extends Screen implements MenuScale.Scaled {
 				int bw = Math.min(150, w / 2);
 				int bx = x + w - bw;
 				boolean editing = this.editing == row;
-				context.fill(bx, y + 2, x + w, y + 16, Theme.INSET);
+				button(context, bx, y + 2, x + w - bx, 14, Theme.INSET);
 				outline(context, bx, y + 2, bw, 14, editing ? Theme.ACCENT : Theme.BORDER);
 				if (editing) {
 					this.editor.setX(bx + 4);
@@ -584,7 +594,7 @@ public class PanelScreen extends Screen implements MenuScale.Scaled {
 		context.fill(this.wx + 1, fy - 3, this.wx + this.ww - 1, fy - 2, Theme.DIVIDER);
 		int x = this.wx + 6;
 		boolean hudHover = Ui.inside(mouseX, mouseY, x, fy, SIDE_W - 6, 16);
-		context.fill(x, fy, x + SIDE_W - 6, fy + 16, hudHover ? Theme.CARD_HOVER : Theme.CARD);
+		button(context, x, fy, SIDE_W - 6, 16, hudHover ? Theme.CARD_HOVER : Theme.CARD);
 		String hud = Lang.t("Edytor HUD");
 		context.drawString(this.font, hud, x + (SIDE_W - 6 - this.font.width(hud)) / 2, fy + 4, Theme.TEXT, false);
 		if (shown == null) {
@@ -596,7 +606,7 @@ public class PanelScreen extends Screen implements MenuScale.Scaled {
 		// Reset i duży przełącznik funkcji (zielony nie: akcent gdy włączona, czerwony gdy wyłączona).
 		int rx = this.mainX() + this.mainW() / 2 - 100;
 		boolean resetHover = Ui.inside(mouseX, mouseY, rx, fy, 90, 16);
-		context.fill(rx, fy, rx + 90, fy + 16, resetHover ? Theme.CARD_HOVER : Theme.CARD);
+		button(context, rx, fy, 90, 16, resetHover ? Theme.CARD_HOVER : Theme.CARD);
 		String reset = Lang.t("Przywróć domyślne");
 		context.drawString(this.font, Draw.fit(this.font, reset, 84), rx + (90 - Math.min(84, this.font.width(reset))) / 2, fy + 4, Theme.TEXT, false);
 		if (shown != Modules.GUI_THEME) {
@@ -604,7 +614,7 @@ public class PanelScreen extends Screen implements MenuScale.Scaled {
 			boolean on = shown.on();
 			boolean hover = Ui.inside(mouseX, mouseY, ex, fy, 110, 16);
 			int fill = on ? Theme.ACCENT : Theme.DANGER;
-			context.fill(ex, fy, ex + 110, fy + 16, hover ? Theme.mix(fill, 0xFFFFFFFF, 0.15F) : fill);
+			button(context, ex, fy, 110, 16, hover ? Theme.mix(fill, 0xFFFFFFFF, 0.15F) : fill);
 			String state = Lang.t(on ? "Włączona" : "Wyłączona");
 			context.drawString(this.font, state, ex + (110 - this.font.width(state)) / 2, fy + 4, 0xFFFFFFFF, false);
 		}
@@ -633,13 +643,42 @@ public class PanelScreen extends Screen implements MenuScale.Scaled {
 	}
 
 	/**
-	 * Karta, która unosi się nad oknem: miękki cień przesunięty w dół (dwie warstwy), wypełnienie i obwódka.
+	 * Karta, która unosi się nad oknem: zaokrąglone rogi, miękki cień z kilku warstw przesunięty w dół i obwódka.
+	 * lift (0..1) podnosi kartę: cień robi się większy i dalszy, jak pod kursorem.
 	 */
-	private static void floating(GuiGraphics context, int x, int y, int w, int h, int fill, int border) {
-		context.fill(x + 1, y + 3, x + w + 1, y + h + 3, 0x30000000);
-		context.fill(x, y + 2, x + w, y + h + 2, 0x48000000);
-		context.fill(x, y, x + w, y + h, fill);
-		outline(context, x, y, w, h, border);
+	private static void floating(GuiGraphics context, int x, int y, int w, int h, int fill, int border, float lift) {
+		int spread = 4 + Math.round(lift * 3.0F);
+		int drop = 3 + Math.round(lift * 3.0F);
+		// Szklana (półprzezroczysta) karta: cień prześwituje przez nią, więc słabszy.
+		int shadow = (fill >>> 24) >= 0xC0 ? 0x1C000000 : 0x05000000;
+		for (int i = spread; i >= 1; i--) {
+			Draw.roundExact(context, x - i, y + drop - i, w + 2 * i, h + 2 * i, 3 + i, shadow);
+		}
+
+		Draw.roundExact(context, x + 1, y + 1, w - 2, h - 2, 2, fill);
+		ring(context, x, y, w, h, border);
+	}
+
+	/** Sama zaokrąglona ramka (bez wypełnienia pod spodem), więc szklany środek karty zostaje przezroczysty. */
+	private static void ring(GuiGraphics context, int x, int y, int w, int h, int color) {
+		context.fill(x + 2, y, x + w - 2, y + 1, color);
+		context.fill(x + 2, y + h - 1, x + w - 2, y + h, color);
+		context.fill(x, y + 2, x + 1, y + h - 2, color);
+		context.fill(x + w - 1, y + 2, x + w, y + h - 2, color);
+		context.fill(x + 1, y + 1, x + 2, y + 2, color);
+		context.fill(x + w - 2, y + 1, x + w - 1, y + 2, color);
+		context.fill(x + 1, y + h - 2, x + 2, y + h - 1, color);
+		context.fill(x + w - 2, y + h - 2, x + w - 1, y + h - 1, color);
+	}
+
+	/** Przycisk, zakładka albo pole: zaokrąglone, z obwódką (pełny akcent bez jaśniejszej krawędzi). */
+	private static void button(GuiGraphics context, int x, int y, int w, int h, int fill) {
+		button(context, x, y, w, h, fill, fill == Theme.ACCENT ? fill : Theme.BORDER);
+	}
+
+	private static void button(GuiGraphics context, int x, int y, int w, int h, int fill, int border) {
+		Draw.roundExact(context, x + 1, y + 1, w - 2, h - 2, 2, fill);
+		ring(context, x, y, w, h, border);
 	}
 
 	/** Przełącznik: tor z gałką; włączony = akcent z białym ptaszkiem, wyłączony = szary z krzyżykiem. */

@@ -99,7 +99,6 @@ public final class Modules {
 		// Biały, gdy stoper chodzi; szary na pauzie.
 		(client, editing) -> Component.literal(pl.kerf.project.hud.Stopwatch.text()).withColor(pl.kerf.project.hud.Stopwatch.running() ? 0xFFFFFF : 0xA0A0A0)
 	);
-	public static final pl.kerf.project.hud.KeystrokesHud KEYSTROKES = new pl.kerf.project.hud.KeystrokesHud();
 	/** Stan sprintu/skradania jak w klientach PvP; znika, gdy nic nie jest aktywne (w edytorze pokazuje przykład). */
 	public static final InfoHud SPRINT_STATUS = new InfoHud(
 		"sprint_status", "Sprint/Sneak Status", "Napis [Sprint (Toggled)] / [Sneak], przydatne z Toggle Sprint.", 0.5F, 0.0F, 0.5F, 0.0F, 0.0F, 46.0F,
@@ -185,7 +184,7 @@ public final class Modules {
 	public static final GuiTheme GUI_THEME = new GuiTheme();
 
 	public static final List<Module> ALL = List.of(
-		ARMOR_HUD, ITEM_PREVIEW, POTION_STATUS, KEY_OVERLAY, KEYSTROKES, COMBO, SPEEDOMETER, SERVER_ADDRESS, STOPWATCH, ELYTRA_PITCH, BOW_PITCH,
+		ARMOR_HUD, ITEM_PREVIEW, POTION_STATUS, KEY_OVERLAY, COMBO, SPEEDOMETER, SERVER_ADDRESS, STOPWATCH, ELYTRA_PITCH, BOW_PITCH,
 		COORDINATES, FPS, PING, CPS, REACH, DAY, CLOCK, SPRINT_STATUS, LAG_DETECTOR, COMPASS, MEDIA, PARTY_VOTE, NOTES, PARTY_LIST, HUD_TWEAKER, SATURATION, LOCATOR_BAR,
 		CROSSHAIR, HITBOXES, HIT_COLOR, HEALTH, FIGHT_REPORT, DAMAGE_TINT, INSTANT_HIT, DAMAGE_CALC, COOLDOWN_FIX,
 		LOW_FIRE, NO_POTION_PARTICLES, NO_EXPLOSION_PARTICLES, HIDE, WORLD_COLOR, FOG, TIME_WEATHER, LIGHT_OVERLAY, TNT_TIMER, INVENTORY_BLUR, FULLBRIGHT, BLOCK_OUTLINE, NAMETAGS, OWN_NAME, NO_CAMERA_SHAKE, MOTION_BLUR, CLEAR_VIEW, FREELOOK,
@@ -194,11 +193,11 @@ public final class Modules {
 	);
 
 	public static final List<HudModule> HUD = List.of(
-		ARMOR_HUD, ITEM_PREVIEW, POTION_STATUS, ELYTRA_PITCH, BOW_PITCH, COORDINATES, FPS, PING, CPS, REACH, DAY, CLOCK, SPRINT_STATUS, LAG_DETECTOR, COMPASS, MEDIA, KEY_OVERLAY, KEYSTROKES, COMBO, SPEEDOMETER, SERVER_ADDRESS, STOPWATCH, PARTY_VOTE, NOTES, PARTY_LIST
+		ARMOR_HUD, ITEM_PREVIEW, POTION_STATUS, ELYTRA_PITCH, BOW_PITCH, COORDINATES, FPS, PING, CPS, REACH, DAY, CLOCK, SPRINT_STATUS, LAG_DETECTOR, COMPASS, MEDIA, KEY_OVERLAY, COMBO, SPEEDOMETER, SERVER_ADDRESS, STOPWATCH, PARTY_VOTE, NOTES, PARTY_LIST
 	);
 
 	/** Kolejność dodawania modułów od najstarszego (tylko te dodane w nowszych wersjach); reszta ma rangę 0. Służy do sortowania "najnowsze". */
-	private static final List<String> ADDED_ORDER = List.of("waypoints", "markers", "party", "sounds", "optimization", "locator_bar", "reach_display", "party_notes", "motion_blur", "party_list", "keystrokes", "combo", "speedometer", "server_address", "stopwatch", "hide", "world_color", "fog", "time_weather", "light_overlay", "damage_tint", "item_look", "tnt_timer", "inventory_blur", "entity_distance", "auto_reconnect");
+	private static final List<String> ADDED_ORDER = List.of("waypoints", "markers", "party", "sounds", "optimization", "locator_bar", "reach_display", "party_notes", "motion_blur", "party_list", "combo", "speedometer", "server_address", "stopwatch", "hide", "world_color", "fog", "time_weather", "light_overlay", "damage_tint", "item_look", "tnt_timer", "inventory_blur", "entity_distance", "auto_reconnect");
 
 	public static int addedRank(Module module) {
 		return ADDED_ORDER.indexOf(module.id) + 1;
@@ -614,6 +613,7 @@ public final class Modules {
 		/** Skala menu moda niezależna od skali GUI gry: Auto dobiera większe menu na dużym ekranie, liczba = piksele okna na piksel menu. */
 		public final Setting.Mode menuScale = this.add(new Setting.Mode("menu_scale", "Skala menu", 0, "Auto", "1", "2", "3", "4", "5", "6"));
 		/** Gładka czcionka Poppins w menu moda; wyłączona = pikselowa czcionka Minecrafta. */
+		public final Setting.Bool panelAcrylic = this.add(new Setting.Bool("panel_acrylic", "Akryl w motywie Panel", false));
 		public final Setting.Bool smoothFont = this.add(new Setting.Bool("smooth_font", "Gładka czcionka", true));
 		/** Na własne ryzyko: moduły z szarej strefy (Freelook, Instant Hit) zostają włączone po restarcie gry. Włącza się tylko przez okno z ostrzeżeniem. */
 		public final Setting.Bool rememberRisky = this.add(new Setting.Bool("remember_risky", "Zapamiętuj ryzykowne moduły", false));
@@ -643,7 +643,7 @@ public final class Modules {
 
 		/** Wołane co tick: zmiana w ustawieniach od razu widać w otwartym menu. */
 		public void sync() {
-			pl.kerf.project.gui.theme.Theme.apply(this.theme.get(), this.customAccent.on() ? this.accent.argb() : null, this.menuOpacity.f() / 100.0F);
+			pl.kerf.project.gui.theme.Theme.apply(this.theme.get() == 10 && this.panelAcrylic.on() ? pl.kerf.project.gui.theme.Theme.PANEL_ACRYLIC : this.theme.get(), this.customAccent.on() ? this.accent.argb() : null, this.menuOpacity.f() / 100.0F);
 		}
 	}
 
