@@ -98,7 +98,9 @@ public class PartyScreen extends Screen {
 	@Override
 	protected void init() {
 		this.seenVersion = this.party().version();
-		int total = Math.min(this.width - 12, 460);
+		// Jako strona menu: cała szerokość strony, bez "Gotowe" (wstecz jest w górnym pasku menu).
+		boolean page = Ui.embedded(this, this.parent);
+		int total = page ? this.width - 20 : Math.min(this.width - 12, 460);
 		int x0 = (this.width - total) / 2;
 		this.top = Ui.PAD + TAB_H + 6;
 		this.leftW = total * (tab == 0 ? 56 : 46) / 100;
@@ -117,10 +119,13 @@ public class PartyScreen extends Screen {
 			tx += w + 4;
 		}
 
-		this.addRenderableWidget(FlatButton.builder(CommonComponents.GUI_DONE, button -> this.onClose()).dimensions(x0 + total - 60, Ui.PAD, 60, TAB_H).build());
+		if (!page) {
+			this.addRenderableWidget(FlatButton.builder(CommonComponents.GUI_DONE, button -> this.onClose()).dimensions(x0 + total - 60, Ui.PAD, 60, TAB_H).build());
+		}
+
 		int logsW = this.font.width(Lang.t("Logi")) + 16;
 		this.addRenderableWidget(FlatButton.builder(Component.literal(Lang.t("Logi")), button -> pl.kerf.project.ModLog.openFolder())
-			.dimensions(x0 + total - 64 - logsW, Ui.PAD, logsW, TAB_H).tooltip(tip("Otwiera folder z plikiem aio-pvp.log. Wyślij go, gdy coś w party nie działa.")).build());
+			.dimensions(x0 + total - (page ? 0 : 64) - logsW, Ui.PAD, logsW, TAB_H).tooltip(tip("Otwiera folder z plikiem aio-pvp.log. Wyślij go, gdy coś w party nie działa.")).build());
 		if (Minecraft.getInstance().player == null) {
 			// Menu otwarte z menu głównego (Mod Menu): bez świata nie ma party.
 			return;

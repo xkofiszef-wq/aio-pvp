@@ -26,7 +26,7 @@ import pl.kerf.project.module.Sounds;
 
 /** Lista wszystkich dźwięków Minecrafta z wyszukiwarką i suwakiem głośności (0-200%) przy każdym. Prawy przycisk resetuje wiersz. */
 public class SoundsScreen extends Screen {
-	private static final int ROW = 20;
+	private static final int ROW = 26;
 	private static final int SLIDER_W = 110;
 	private final Screen parent;
 	private final List<String> all = new ArrayList<>();
@@ -55,24 +55,34 @@ public class SoundsScreen extends Screen {
 
 	@Override
 	protected void init() {
-		this.panelW = Math.min(this.width - 12, 380);
+		// Jako strona menu: cała szerokość strony; samodzielnie: panel na środku ekranu.
+		boolean page = Ui.embedded(this, this.parent);
+		this.panelW = page ? this.width - 4 : Math.min(this.width - 12, 420);
 		this.left = (this.width - this.panelW) / 2;
 		int inner = this.left + 8;
-		this.search = new EditBox(this.font, inner, Ui.PAD + 22, this.panelW - 16, 18, Component.literal(Lang.t("Szukaj dźwięku...")));
-		this.search.setHint(Component.literal(Lang.t("Szukaj dźwięku...")));
+		int sw = Math.max(90, Math.min(170, (this.panelW - 16) / 2));
+		this.search = new EditBox(this.font, inner + this.panelW - 16 - sw + 16, Ui.PAD + 10, sw - 20, 10, Component.literal(Lang.t("Szukaj dźwięku...")));
+		this.search.setBordered(false);
+		this.search.setHint(Component.literal(Lang.t("Szukaj dźwięku...")).withColor(Theme.TEXT_4 & 0xFFFFFF));
 		this.search.setValue(this.query);
 		this.search.setResponder(text -> {
 			this.query = text;
 			this.filter();
 		});
 		this.addRenderableWidget(this.search);
-		this.listTop = Ui.PAD + 46;
-		this.addRenderableWidget(FlatButton.builder(CommonComponents.GUI_DONE, button -> this.onClose()).dimensions(inner, this.height - Ui.PAD - 26, this.panelW - 16, 20).build());
+		this.listTop = Ui.PAD + 32;
+		if (!page) {
+			this.addRenderableWidget(FlatButton.builder(CommonComponents.GUI_DONE, button -> this.onClose()).dimensions(inner, this.height - Ui.PAD - 26, this.panelW - 16, 20).build());
+		}
+	}
+
+	private int bottomReserve() {
+		return Ui.embedded(this, this.parent) ? 26 : 52;
 	}
 
 	private int rows() {
-		// Pod listą: tip (2 linie) i przycisk Gotowe.
-		return Math.max(1, (this.height - Ui.PAD - 26 - 26 - this.listTop) / ROW);
+		// Pod listą: wskazówka (2 linie) i (samodzielnie) przycisk Gotowe.
+		return Math.max(1, (this.height - Ui.PAD - this.bottomReserve() - this.listTop) / ROW);
 	}
 
 	@Override
@@ -83,7 +93,9 @@ public class SoundsScreen extends Screen {
 	/*public void extractBackground(GuiGraphics context, int mouseX, int mouseY, float deltaTicks) {
 		super.extractBackground(context, mouseX, mouseY, deltaTicks);
 	*///?}
-		Ui.panel(context, this.left, Ui.PAD, this.panelW, this.height - 2 * Ui.PAD);
+		if (!Ui.embedded(this, this.parent)) {
+			Ui.panel(context, this.left, Ui.PAD, this.panelW, this.height - 2 * Ui.PAD);
+		}
 	}
 
 	@Override
@@ -93,29 +105,31 @@ public class SoundsScreen extends Screen {
 	/*public void extractRenderState(GuiGraphics context, int mouseX, int mouseY, float deltaTicks) {
 	*///?}
 		int inner = this.left + 8;
-		context.drawString(this.font, this.title, inner, Ui.PAD + 8, Theme.TEXT, false);
-		String count = this.shown.size() + " / " + this.all.size() + "  (" + Modules.SOUNDS.customized() + " " + Lang.t("zmienionych") + ")";
-		context.drawString(this.font, count, inner + this.panelW - 16 - this.font.width(count), Ui.PAD + 8, 0xFFA0A4B0, false);
+		int innerW = this.panelW - 16;
+		// Nagłówek: licznik po lewej, wyszukiwarka po prawej (jak w menu).
+		String count = this.shown.size() + " / " + this.all.size() + "  -  " + Modules.SOUNDS.customized() + " " + Lang.t("zmienionych");
+		int sw = this.search.getWidth() + 20;
+		context.drawString(this.font, Ui.ellipsis(this.font, count, innerW - sw - 10), inner, Ui.PAD + 11, Theme.TEXT_3, false);
+		Ui.field(context, this.search.getX() - 16, Ui.PAD + 6, sw, 16, this.getFocused() == this.search, true);
 		this.scroll = Math.max(0, Math.min(this.scroll, Math.max(0, this.shown.size() - this.rows())));
+		int hovered = this.rowAt(mouseX, mouseY);
 		for (int i = 0; i < this.rows() && i + this.scroll < this.shown.size(); i++) {
 			String id = this.shown.get(i + this.scroll);
 			int ry = this.listTop + i * ROW;
 			int percent = Modules.SOUNDS.percent(id);
-			context.fill(inner, ry, inner + this.panelW - 16, ry + ROW - 2, percent == 100 ? Theme.SURFACE : 0x30FFFFFF);
-			context.drawString(this.font, Ui.ellipsis(this.font, id, this.panelW - 16 - SLIDER_W - 50), inner + 4, ry + 5, percent == 100 ? Theme.TEXT : Theme.ACCENT, false);
-			int sx = this.sliderX();
-			context.fill(sx, ry + 8, sx + SLIDER_W, ry + 10, 0xFF3A3E4A);
-			int knob = sx + Math.round(SLIDER_W * percent / (float) Sounds.MAX_PERCENT);
-			context.fill(sx, ry + 8, knob, ry + 10, Theme.ACCENT);
-			context.fill(knob - 2, ry + 5, knob + 2, ry + 13, 0xFFF2F4F8);
+			Ui.card(context, inner, ry, innerW, ROW - 4, hovered == i + this.scroll);
+			context.drawString(this.font, Ui.ellipsis(this.font, id, innerW - SLIDER_W - 60), inner + 8, ry + 7, percent == 100 ? Theme.TEXT : Theme.ACCENT, false);
+			Ui.slider(context, this.sliderX(), ry + 9, SLIDER_W, percent / (float) Sounds.MAX_PERCENT, Theme.ACCENT);
 			String label = percent + "%";
-			context.drawString(this.font, label, inner + this.panelW - 16 - 4 - this.font.width(label), ry + 5, Theme.TEXT, false);
+			context.drawString(this.font, label, inner + innerW - 8 - this.font.width(label), ry + 7, percent == 100 ? Theme.TEXT_2 : Theme.TEXT, false);
 		}
 
-		// Tip pod listą.
-		int tipY = this.height - Ui.PAD - 26 - 22;
-		context.drawString(this.font, Lang.t("Nie wiesz, jak nazywa się dźwięk? Włącz napisy: Opcje, Ułatwienia dostępu,"), inner, tipY, 0xFFA0A4B0, false);
-		context.drawString(this.font, Lang.t("Pokaż napisy. Pojawią się w prawym dolnym rogu i podpowiedzą nazwę."), inner, tipY + 10, 0xFFA0A4B0, false);
+		// Wskazówka pod listą.
+		int tipY = this.height - Ui.PAD - this.bottomReserve() + 4;
+		for (String line : Ui.wrap(this.font, Lang.t("Nie wiesz, jak nazywa się dźwięk? Włącz napisy: Opcje, Ułatwienia dostępu, Pokaż napisy. Pojawią się w prawym dolnym rogu i podpowiedzą nazwę."), innerW, 2)) {
+			context.drawString(this.font, line, inner, tipY, Theme.TEXT_3, false);
+			tipY += 10;
+		}
 		//? if <26.1.2 {
 		super.render(context, mouseX, mouseY, deltaTicks);
 		//?} else {
@@ -124,7 +138,7 @@ public class SoundsScreen extends Screen {
 	}
 
 	private int sliderX() {
-		return this.left + this.panelW - 8 - 4 - 34 - SLIDER_W;
+		return this.left + this.panelW - 8 - 8 - 34 - SLIDER_W;
 	}
 
 	private int rowAt(double mx, double my) {

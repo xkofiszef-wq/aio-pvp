@@ -705,5 +705,9 @@
   "Aktywny profil: zmiany ustawień zapisują się w nim same.": "Active profile: setting changes are saved into it automatically.",
   "Kliknij, żeby zaznaczyć; dwuklik wczytuje profil.": "Click to select; double-click loads the profile.",
   "To nie jest kod profilu AIO PvP.": "This is not an AIO PvP profile code.",
-  "Kod jest uszkodzony albo niepełny.": "The code is damaged or incomplete."
+  "Kod jest uszkodzony albo niepełny.": "The code is damaged or incomplete.",
+  "Nie wiesz, jak nazywa się dźwięk? Włącz napisy: Opcje, Ułatwienia dostępu, Pokaż napisy. Pojawią się w prawym dolnym rogu i podpowiedzą nazwę.": "Not sure what a sound is called? Turn on subtitles: Options, Accessibility, Show Subtitles. They appear in the bottom right corner and hint at the name.",
+  "Edycja waypointa": "Editing waypoint",
+  "Nowy waypoint": "New waypoint",
+  "Waypointy w tym świecie": "Waypoints in this world"
 }

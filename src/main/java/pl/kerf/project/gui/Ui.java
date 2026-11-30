@@ -17,6 +17,67 @@ public final class Ui {
 	private Ui() {
 	}
 
+	/**
+	 * Strona menu rysuje tło osadzonego ekranu: vanillowe tło (rozmycie, przyciemnienie) jest wtedy pomijane
+	 * (ScreenScaleMixin), a panele ekranu rysują się jako karty w stylu menu.
+	 */
+	public static boolean childBackground;
+
+	/** Ekran jest stroną w oknie menu (SettingsScreen): bez własnego panelu i przycisku "Gotowe", wstecz daje menu. */
+	public static boolean embedded(net.minecraft.client.gui.screens.Screen self, net.minecraft.client.gui.screens.Screen parent) {
+		return parent instanceof SettingsScreen host && host.embeds(self);
+	}
+
+	/** Pole tekstowe w stylu menu: ciemne tło, ramka w kolorze akcentu, gdy jest aktywne, opcjonalna lupa. */
+	public static void field(GuiGraphics context, int x, int y, int w, int h, boolean focused, boolean searchIcon) {
+		Draw.roundExact(context, x, y, w, h, 4, Theme.INSET);
+		Draw.outlineExact(context, x, y, w, h, 4, focused ? Theme.ACCENT : Theme.BORDER);
+		if (searchIcon) {
+			Draw.icon(context, Draw.Icon.SEARCH, x + 5, y + (h - 9) / 2, focused ? Theme.TEXT_2 : Theme.TEXT_4);
+		}
+	}
+
+	/** Karta wiersza w stylu menu (jak ustawienia modułu): zaokrąglona, jaśniejsza pod kursorem. */
+	public static void card(GuiGraphics context, int x, int y, int w, int h, boolean hover) {
+		Draw.roundExact(context, x, y, w, h, 5, hover ? Theme.CARD_HOVER : Theme.CARD);
+		Draw.outlineExact(context, x, y, w, h, 5, hover ? Theme.BORDER_STRONG : Theme.BORDER);
+	}
+
+	/** Suwak w stylu menu: tor, wypełnienie akcentem i biała gałka. */
+	public static void slider(GuiGraphics context, int x, int y, int w, float fraction, int color) {
+		Draw.roundExact(context, x, y, w, 4, 2, Theme.SURFACE_3);
+		int filled = Math.round(w * Math.max(0.0F, Math.min(1.0F, fraction)));
+		Draw.roundExact(context, x, y, Math.max(4, filled), 4, 2, color);
+		Draw.roundExact(context, x + filled - 4, y - 2, 8, 8, 4, 0xFFF2F4F8);
+	}
+
+	/** Tekst łamany na linie o danej szerokości (najwyżej maxLines, ostatnia skrócona wielokropkiem). */
+	public static java.util.List<String> wrap(Font font, String text, int width, int maxLines) {
+		java.util.List<String> lines = new java.util.ArrayList<>();
+		StringBuilder line = new StringBuilder();
+		for (String word : text.split(" ")) {
+			String next = line.isEmpty() ? word : line + " " + word;
+			if (font.width(next) <= width || line.isEmpty()) {
+				line = new StringBuilder(next);
+			} else {
+				lines.add(line.toString());
+				line = new StringBuilder(word);
+			}
+		}
+
+		if (!line.isEmpty()) {
+			lines.add(line.toString());
+		}
+
+		if (lines.size() > maxLines) {
+			java.util.List<String> cut = new java.util.ArrayList<>(lines.subList(0, maxLines));
+			cut.set(maxLines - 1, ellipsis(font, cut.get(maxLines - 1) + " " + lines.get(maxLines), width));
+			return cut;
+		}
+
+		return lines;
+	}
+
 	/** Powrót z ekranu: osadzony w oknie menu zamyka tylko swoją stronę, samodzielny wraca do poprzedniego ekranu. */
 	public static void back(net.minecraft.client.gui.screens.Screen self, net.minecraft.client.gui.screens.Screen parent) {
 		if (parent instanceof SettingsScreen host && host.embeds(self)) {
@@ -33,6 +94,11 @@ public final class Ui {
 
 	/** Okno pomocnicze: mocniej kryjące niż menu, bo bywa nad światem bez rozmycia (edytor HUD). */
 	public static void panel(GuiGraphics context, int x, int y, int w, int h) {
+		if (childBackground) {
+			card(context, x, y, w, h, false);
+			return;
+		}
+
 		Draw.shadow(context, x, y, w, h, PANEL_R, 4);
 		Draw.card(context, x, y, w, h, PANEL_R, Theme.GLASS_STRONG, Theme.BORDER_STRONG);
 	}

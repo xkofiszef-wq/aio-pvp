@@ -73,7 +73,9 @@ public class WaypointScreen extends Screen {
 
 	@Override
 	protected void init() {
-		this.panelW = Math.min(this.width - 12, 340);
+		this.fields.clear();
+		// Jako strona menu: cała szerokość strony bez własnego panelu i przycisku "Gotowe".
+		this.panelW = Ui.embedded(this, this.parent) ? this.width - 4 : Math.min(this.width - 12, 340);
 		this.left = (this.width - this.panelW) / 2;
 		int inner = this.left + 8;
 		int content = this.panelW - 16;
@@ -122,11 +124,21 @@ public class WaypointScreen extends Screen {
 		this.addRenderableWidget(this.picker.hexField(this.font, hexX, top, Math.max(50, inner + content - hexX)));
 		this.pickerRecentX = hexX;
 		this.pickerRecentY = top + 28;
-		this.addRenderableWidget(FlatButton.builder(CommonComponents.GUI_DONE, button -> this.onClose()).dimensions(inner, this.height - Ui.PAD - 28, content, 20).build());
+		if (!Ui.embedded(this, this.parent)) {
+			this.addRenderableWidget(FlatButton.builder(CommonComponents.GUI_DONE, button -> this.onClose()).dimensions(inner, this.height - Ui.PAD - 28, content, 20).build());
+		}
 	}
 
+	/** Pola formularza z ich prostokątem: tło w stylu menu rysuje się pod polem bez vanillowej ramki. */
+	private record Field(EditBox box, int x, int y, int w) {
+	}
+
+	private final List<Field> fields = new java.util.ArrayList<>();
+
 	private void field(int fx, int fy, int fw, String hint, String value, int max, String regex, Consumer<String> setter) {
-		EditBox field = new EditBox(this.font, fx, fy, fw, 18, Component.literal(hint));
+		EditBox field = new EditBox(this.font, fx + 5, fy + 5, fw - 10, 10, Component.literal(hint));
+		field.setBordered(false);
+		this.fields.add(new Field(field, fx, fy, fw));
 		field.setMaxLength(max);
 		//? if <26.1.2 {
 		if (regex != null) {
@@ -135,7 +147,7 @@ public class WaypointScreen extends Screen {
 
 		//?}
 		field.setValue(value);
-		field.setHint(Component.literal(hint));
+		field.setHint(Component.literal(hint).withColor(Theme.TEXT_4 & 0xFFFFFF));
 		//? if <26.1.2 {
 		field.setResponder(setter);
 		//?} else {
@@ -211,7 +223,8 @@ public class WaypointScreen extends Screen {
 	}
 
 	private int visibleRows() {
-		return Math.max(1, (this.height - Ui.PAD - 34 - this.listTop()) / ROW);
+		int bottom = Ui.embedded(this, this.parent) ? 8 : 34;
+		return Math.max(1, (this.height - Ui.PAD - bottom - this.listTop()) / ROW);
 	}
 
 	@Override
@@ -222,7 +235,9 @@ public class WaypointScreen extends Screen {
 	/*public void extractBackground(GuiGraphics context, int mouseX, int mouseY, float deltaTicks) {
 		super.extractBackground(context, mouseX, mouseY, deltaTicks);
 	*///?}
-		Ui.panel(context, this.left, Ui.PAD, this.panelW, this.height - 2 * Ui.PAD);
+		if (!Ui.embedded(this, this.parent)) {
+			Ui.panel(context, this.left, Ui.PAD, this.panelW, this.height - 2 * Ui.PAD);
+		}
 	}
 
 	@Override
@@ -232,7 +247,14 @@ public class WaypointScreen extends Screen {
 	/*public void extractRenderState(GuiGraphics context, int mouseX, int mouseY, float deltaTicks) {
 	*///?}
 		int inner = this.left + 8;
-		context.drawString(this.font, this.title, inner, Ui.PAD + 8, Theme.TEXT, false);
+		// Formularz w jednej karcie, pola z tłem w stylu menu.
+		String formTitle = this.editing != null ? Lang.t("Edycja waypointa") : Lang.t("Nowy waypoint");
+		context.drawString(this.font, formTitle.toUpperCase(java.util.Locale.ROOT), inner, Ui.PAD + 8, Theme.TEXT_4, false);
+		Ui.card(context, inner - 4, Ui.PAD + 18, this.panelW - 8, this.formBottom - Ui.PAD - 18 - 2, false);
+		for (Field field : this.fields) {
+			Ui.field(context, field.x, field.y, field.w, 18, this.getFocused() == field.box, false);
+		}
+
 		this.picker.render(context);
 		this.picker.renderRecent(context, this.pickerRecentX, this.pickerRecentY);
 		this.drawIcon(context, this.useIcon ? this.icon : "", inner + LEFT_W - 18, Ui.PAD + 22 + 44 + 22 + 2);
@@ -240,6 +262,7 @@ public class WaypointScreen extends Screen {
 
 		List<Waypoints.Point> list = Modules.WAYPOINTS.here(this.minecraft);
 		int top = this.listTop();
+		context.drawString(this.font, (Lang.t("Waypointy w tym świecie") + " (" + list.size() + ")").toUpperCase(java.util.Locale.ROOT), inner, top - 12, Theme.TEXT_4, false);
 		if (list.isEmpty()) {
 			context.drawString(this.font, Lang.t("Brak waypointów w tym świecie."), inner, top + 4, Theme.TEXT, false);
 		}
@@ -248,7 +271,8 @@ public class WaypointScreen extends Screen {
 		for (int i = 0; i < this.visibleRows() && i + this.scroll < list.size(); i++) {
 			Waypoints.Point point = list.get(i + this.scroll);
 			int ry = top + i * ROW;
-			context.fill(inner, ry, inner + this.panelW - 16, ry + ROW - 2, point.equals(this.editing) ? Theme.SURFACE_HOVER : Theme.SURFACE);
+			boolean rowHover = Ui.inside(mouseX, mouseY, inner, ry, this.panelW - 16, ROW - 2);
+			Ui.card(context, inner, ry, this.panelW - 16, ROW - 2, rowHover || point.equals(this.editing));
 			if (point.icon().isEmpty()) {
 				context.fill(inner + 4, ry + 4, inner + 18, ry + 16, point.color());
 			} else {
@@ -298,8 +322,8 @@ public class WaypointScreen extends Screen {
 	/** active = przycisk włączony (np. punkt udostępniony): wypełnienie w kolorze akcentu. */
 	private void iconButton(GuiGraphics context, int mouseX, int mouseY, int bx, int ry, Draw.Icon icon, boolean danger, boolean enabled, boolean active) {
 		boolean hover = enabled && Ui.inside(mouseX, mouseY, bx, ry + 1, 18, ROW - 4);
-		int fill = active ? Theme.mix(Theme.ACCENT, 0xFF000000, hover ? 0.1F : 0.3F) : hover ? (danger ? Theme.DANGER : Theme.SURFACE_3) : Theme.SURFACE_HOVER;
-		context.fill(bx, ry + 1, bx + 18, ry + ROW - 3, fill);
+		int fill = active ? Theme.mix(Theme.ACCENT, 0xFF000000, hover ? 0.1F : 0.3F) : hover ? (danger ? Theme.DANGER : Theme.SURFACE_3) : Theme.SURFACE_2;
+		Draw.roundExact(context, bx, ry + 2, 18, ROW - 6, 4, fill);
 		Draw.icon(context, icon, bx + 5, ry + 5, enabled ? Theme.TEXT : Theme.TEXT_4);
 	}
 

@@ -35,6 +35,18 @@ public class ScreenScaleMixin {
 		return MenuScale.scaled((Screen) (Object) this, height);
 	}
 
+	/** Tło ekranu osadzonego w menu: bez vanillowego rozmycia i przyciemnienia (Ui.childBackground). */
+	//? if <26.1.2 {
+	@Inject(method = "renderBackground", at = @At("HEAD"), cancellable = true)
+	//?} else {
+	/*@Inject(method = "extractBackground", at = @At("HEAD"), cancellable = true)
+	*///?}
+	private void aio$childBackground(GuiGraphics context, int mouseX, int mouseY, float delta, CallbackInfo info) {
+		if (pl.kerf.project.gui.Ui.childBackground) {
+			info.cancel();
+		}
+	}
+
 	//? if <26.1.2 {
 	@Inject(method = "renderWithTooltipAndSubtitles", at = @At("HEAD"))
 	//?} else {

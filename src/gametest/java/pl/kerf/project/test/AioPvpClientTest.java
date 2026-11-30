@@ -618,6 +618,21 @@ public class AioPvpClientTest implements FabricClientGameTest {
 		context.takeScreenshot("04_module_tweaker");
 		context.setScreen(() -> new ColorScreen(null, Modules.HITBOXES.playerColor));
 		context.takeScreenshot("05_color");
+		context.setScreen(() -> {
+			SettingsScreen.select(null);
+			return new SettingsScreen(null);
+		});
+		context.waitTicks(2);
+		context.runOnClient(client -> {
+			//? if <26.2 {
+			SettingsScreen menu = (SettingsScreen) client.screen;
+			//?} else {
+			/*SettingsScreen menu = (SettingsScreen) client.gui.screen();
+			*///?}
+			menu.openPageForTest(pl.kerf.project.gui.CrosshairEditorScreen::new);
+		});
+		context.waitTicks(3);
+		context.takeScreenshot("05e_crosshair_page");
 		context.setScreen(() -> new ColorScreen(null, Modules.HIT_COLOR.color));
 		context.takeScreenshot("05b_hit_color_picker");
 
@@ -751,6 +766,21 @@ public class AioPvpClientTest implements FabricClientGameTest {
 			context.setScreen(() -> new pl.kerf.project.gui.WaypointScreen(null));
 			context.waitTicks(3);
 			context.takeScreenshot("06g3_waypoint_menu");
+			context.setScreen(() -> {
+				SettingsScreen.select(null);
+				return new SettingsScreen(null);
+			});
+			context.waitTicks(2);
+			context.runOnClient(client -> {
+				//? if <26.2 {
+				SettingsScreen menu = (SettingsScreen) client.screen;
+				//?} else {
+				/*SettingsScreen menu = (SettingsScreen) client.gui.screen();
+				*///?}
+				menu.openPageForTest(pl.kerf.project.gui.WaypointScreen::new);
+			});
+			context.waitTicks(3);
+			context.takeScreenshot("06g3b_waypoint_page");
 			context.setScreen(() -> new pl.kerf.project.gui.WaypointIconScreen(null, plus, value -> {}));
 			context.waitTicks(3);
 			context.takeScreenshot("06g4_waypoint_icon_editor");
@@ -849,6 +879,21 @@ public class AioPvpClientTest implements FabricClientGameTest {
 			context.setScreen(() -> new pl.kerf.project.gui.PartyScreen(null, 0, false));
 			context.waitTicks(3);
 			context.takeScreenshot("06p2_party_members");
+			context.setScreen(() -> {
+				SettingsScreen.select(null);
+				return new SettingsScreen(null);
+			});
+			context.waitTicks(2);
+			context.runOnClient(client -> {
+				//? if <26.2 {
+				SettingsScreen menu = (SettingsScreen) client.screen;
+				//?} else {
+				/*SettingsScreen menu = (SettingsScreen) client.gui.screen();
+				*///?}
+				menu.openPageForTest(pl.kerf.project.gui.PartyScreen::new);
+			});
+			context.waitTicks(3);
+			context.takeScreenshot("06p2b_party_page");
 			context.setScreen(() -> new pl.kerf.project.gui.PartyScreen(null, 1, false));
 			context.waitTicks(3);
 			context.takeScreenshot("06p3_party_notes");

@@ -1311,6 +1311,18 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 		context.enableScissor(this.contentX + 1, ey, this.contentX + this.contentW - 1, ey + this.embedH());
 		context.pose().pushMatrix();
 		context.pose().translate(this.contentX, ey);
+		// Panele strony (bez vanillowego tła ekranu) jako karty w stylu menu.
+		Ui.childBackground = true;
+		try {
+			//? if <26.1.2 {
+			this.embedded.renderBackground(context, mouseX - this.contentX, mouseY - ey, deltaTicks);
+			//?} else {
+			/*this.embedded.extractBackground(context, mouseX - this.contentX, mouseY - ey, deltaTicks);
+			*///?}
+		} finally {
+			Ui.childBackground = false;
+		}
+
 		//? if <26.1.2 {
 		this.embedded.render(context, mouseX - this.contentX, mouseY - ey, deltaTicks);
 		//?} else {
