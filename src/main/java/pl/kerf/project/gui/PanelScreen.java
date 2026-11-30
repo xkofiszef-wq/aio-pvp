@@ -381,6 +381,8 @@ public class PanelScreen extends Screen implements MenuScale.Scaled {
 
 	private void renderSidebar(GuiGraphics context, int mouseX, int mouseY) {
 		int x = this.wx + 6;
+		// Filtr na własnej karcie, która "unosi się" nad oknem: cień pod spodem i obwódka.
+		floating(context, x - 2, this.bodyY() - 4, SIDE_W - 2, this.bodyBottom() - this.bodyY() + 8, Theme.CARD, Theme.BORDER);
 		String filter = Lang.t("Filtr");
 		context.drawString(this.font, filter, x + (SIDE_W - 6 - this.font.width(filter)) / 2, this.bodyY() + 1, Theme.TEXT_3, false);
 		List<SideEntry> list = this.sideEntries();
@@ -401,7 +403,7 @@ public class PanelScreen extends Screen implements MenuScale.Scaled {
 			}
 
 			int color = active ? 0xFFFFFFFF : Theme.TEXT_2;
-			icon(context, entry.icon, x + 4, y + 3, 8, color);
+			icon(context, entry.icon, x + 4, y + 3, 8, active ? 0xFFFFFFFF : entry.category != null ? Theme.category(entry.category) : Theme.TEXT_2);
 			context.drawString(this.font, Lang.t(entry.label), x + 16, y + 3, color, false);
 		}
 	}
@@ -436,14 +438,13 @@ public class PanelScreen extends Screen implements MenuScale.Scaled {
 
 	private void renderTile(GuiGraphics context, Module module, int x, int y, int w, int mouseX, int mouseY, boolean inList) {
 		boolean hover = inList && Ui.inside(mouseX, mouseY, x, y, w, TILE_H);
-		context.fill(x, y, x + w, y + TILE_H, hover ? Theme.CARD_HOVER : Theme.CARD);
-		if (hover) {
-			outline(context, x, y, w, TILE_H, Theme.BORDER_STRONG);
-		}
+		// Kafelek unosi się nad oknem (cień i obwódka); pod kursorem jaśniejszy, z obwódką w kolorze kategorii.
+		int accent = Theme.category(module.category);
+		floating(context, x, y, w, TILE_H, hover ? Theme.CARD_HOVER : Theme.CARD, hover ? Theme.alpha(accent, 0xC0) : Theme.BORDER);
 
 		String name = Draw.fit(this.font, module.name, w - 8);
 		context.drawString(this.font, name, x + (w - this.font.width(name)) / 2, y + 6, Theme.TEXT, false);
-		icon(context, module.id, x + (w - 22) / 2, y + 19, 22, module.on() ? Theme.TEXT : Theme.TEXT_2);
+		icon(context, module.id, x + (w - 22) / 2, y + 19, 22, module.on() ? accent : Theme.mix(accent, Theme.TEXT_4, 0.6F));
 		switchAt(context, x + (w - 22) / 2, y + TILE_H - 15, module.on());
 
 		boolean favorite = Modules.GUI_THEME.isFavorite(module);
@@ -629,6 +630,16 @@ public class PanelScreen extends Screen implements MenuScale.Scaled {
 		context.fill(x, y + h - 1, x + w, y + h, color);
 		context.fill(x, y + 1, x + 1, y + h - 1, color);
 		context.fill(x + w - 1, y + 1, x + w, y + h - 1, color);
+	}
+
+	/**
+	 * Karta, która unosi się nad oknem: miękki cień przesunięty w dół (dwie warstwy), wypełnienie i obwódka.
+	 */
+	private static void floating(GuiGraphics context, int x, int y, int w, int h, int fill, int border) {
+		context.fill(x + 1, y + 3, x + w + 1, y + h + 3, 0x30000000);
+		context.fill(x, y + 2, x + w, y + h + 2, 0x48000000);
+		context.fill(x, y, x + w, y + h, fill);
+		outline(context, x, y, w, h, border);
 	}
 
 	/** Przełącznik: tor z gałką; włączony = akcent z białym ptaszkiem, wyłączony = szary z krzyżykiem. */

@@ -56,6 +56,8 @@ public final class ModuleKeys {
 		noSignGui = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.aio_pvp.no_sign_gui", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, category));
 		pl.kerf.project.module.Waypoints.key = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.aio_pvp.add_waypoint", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, category));
 		pl.kerf.project.module.Waypoints.menuKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.aio_pvp.waypoint_menu", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, category));
+		pl.kerf.project.hud.Stopwatch.startKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.aio_pvp.stopwatch", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, category));
+		pl.kerf.project.hud.Stopwatch.resetKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.aio_pvp.stopwatch_reset", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, category));
 		pl.kerf.project.module.Markers.key = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.aio_pvp.ping_marker", InputConstants.Type.MOUSE, GLFW.GLFW_MOUSE_BUTTON_MIDDLE, category));
 		pl.kerf.project.module.Party.menuKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.aio_pvp.party_menu", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, category));
 		pl.kerf.project.module.Party.yesKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.aio_pvp.party_vote_yes", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_Y, category));
@@ -67,6 +69,8 @@ public final class ModuleKeys {
 		noSignGui = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.aio_pvp.no_sign_gui", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, category));
 		pl.kerf.project.module.Waypoints.key = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.aio_pvp.add_waypoint", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, category));
 		pl.kerf.project.module.Waypoints.menuKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.aio_pvp.waypoint_menu", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, category));
+		pl.kerf.project.hud.Stopwatch.startKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.aio_pvp.stopwatch", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, category));
+		pl.kerf.project.hud.Stopwatch.resetKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.aio_pvp.stopwatch_reset", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, category));
 		pl.kerf.project.module.Markers.key = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.aio_pvp.ping_marker", InputConstants.Type.MOUSE, GLFW.GLFW_MOUSE_BUTTON_MIDDLE, category));
 		pl.kerf.project.module.Party.menuKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.aio_pvp.party_menu", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, category));
 		pl.kerf.project.module.Party.yesKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.aio_pvp.party_vote_yes", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_Y, category));
@@ -86,6 +90,8 @@ public final class ModuleKeys {
 	}
 
 	public static void tick(Minecraft client) {
+		pl.kerf.project.hud.Stopwatch.tick();
+		pl.kerf.project.module.AutoReconnects.tick(client);
 		while (openMenu != null && openMenu.consumeClick()) {
 			//? if <26.2 {
 			if (client.screen == null) {

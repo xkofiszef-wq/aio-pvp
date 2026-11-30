@@ -19,6 +19,11 @@ public class EntityRenderManagerMixin {
 	//?} else {
 	/*private <E extends Entity> void aio$cull(E entity, Frustum frustum, double x, double y, double z, float partialTicks, CallbackInfoReturnable<Boolean> cir) {
 	*///?}
+		if (Modules.HIDE.hidden(entity) || Modules.ENTITY_DISTANCE.tooFar(entity)) {
+			cir.setReturnValue(false);
+			return;
+		}
+
 		if (Modules.OPTIMIZATION.active(Modules.OPTIMIZATION.entityCulling) && EntityCulling.hidden(entity)) {
 			cir.setReturnValue(false);
 		}

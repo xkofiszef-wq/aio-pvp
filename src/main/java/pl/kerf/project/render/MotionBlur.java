@@ -85,8 +85,8 @@ public final class MotionBlur {
 		.withColorTargetState(com.mojang.renderpearl.api.pipeline.ColorTargetState.DEFAULT)
 		*///?}
 		.build();
-	/** 2 macierze 4x4 i 2 wektory vec4 w układzie std140. */
-	private static final int UBO_SIZE = 64 + 64 + 16 + 16;
+	/** 2 macierze 4x4 i 3 wektory vec4 w układzie std140. */
+	private static final int UBO_SIZE = 64 + 64 + 16 + 16 + 16;
 	/** Najdłuższa smuga: 6% szerokości ekranu. */
 	private static final float MAX_LENGTH = 0.06F;
 	/** Większy skok kamery to teleport albo zmiana świata: wtedy bez rozmycia w tej klatce. */
@@ -114,7 +114,9 @@ public final class MotionBlur {
 
 	/** Wołane zaraz po narysowaniu świata; modelView to sam obrót kamery, a świat jest rysowany względem jej pozycji. */
 	public static void apply(Matrix4fc modelView, Matrix4fc projection, Vec3 camera) {
-		if (!Modules.MOTION_BLUR.on() || UNSUPPORTED) {
+		boolean blur = Modules.MOTION_BLUR.on();
+		boolean grade = Modules.WORLD_COLOR.on();
+		if (!blur && !grade || UNSUPPORTED) {
 			prevCamera = null;
 			return;
 		}
@@ -127,8 +129,10 @@ public final class MotionBlur {
 		int width = target.width;
 		int height = target.height;
 		projection.mul(modelView, VIEW_PROJ);
-		boolean fresh = prevCamera == null || width != prevWidth || height != prevHeight || camera.distanceToSqr(prevCamera) > TELEPORT * TELEPORT;		if (!fresh) {
-			draw(target, width, height, camera);
+		boolean fresh = prevCamera == null || width != prevWidth || height != prevHeight || camera.distanceToSqr(prevCamera) > TELEPORT * TELEPORT;
+		// Sam World Color (bez blura albo w klatce po teleporcie) idzie tym samym przebiegiem z zerową smugą.
+		if (!fresh || grade) {
+			draw(target, width, height, camera, blur && !fresh);
 		}
 
 		PREV_VIEW_PROJ.set(VIEW_PROJ);
@@ -137,7 +141,7 @@ public final class MotionBlur {
 		prevHeight = height;
 	}
 
-	private static void draw(RenderTarget target, int width, int height, Vec3 camera) {
+	private static void draw(RenderTarget target, int width, int height, Vec3 camera, boolean blur) {
 		GpuDevice device = RenderSystem.getDevice();
 		if (copy == null || copy.getWidth(0) != width || copy.getHeight(0) != height) {
 			release();
@@ -173,15 +177,17 @@ public final class MotionBlur {
 		lastFrameNanos = now;
 		float shutterScale = Math.max(1.0F, Math.min(MAX_SHUTTER_SCALE, (1.0F / 60.0F) / frameSeconds));
 		float strength = (float) (Modules.MOTION_BLUR.strength.get() / 100.0);
-		strength *= shutterScale;
+		strength = blur ? strength * shutterScale : 0.0F;
+		Vec3 delta = blur ? camera.subtract(prevCamera) : Vec3.ZERO;
 		ByteBuffer data = MemoryUtil.memAlloc(UBO_SIZE);
 		try {
 			// get() przewija bufor na początek: bez tego do karty poszłoby 0 bajtów.
 			ByteBuffer filled = Std140Builder.intoBuffer(data)
 				.putMat4f(INVERSE)
 				.putMat4f(PREV_VIEW_PROJ)
-				.putVec4((float) (camera.x - prevCamera.x), (float) (camera.y - prevCamera.y), (float) (camera.z - prevCamera.z), zeroToOne)
+				.putVec4((float) delta.x, (float) delta.y, (float) delta.z, zeroToOne)
 				.putVec4(strength, MAX_LENGTH, 1.0F / width, 1.0F / height)
+				.putVec4(Modules.WORLD_COLOR.on() ? (float) (Modules.WORLD_COLOR.saturation.get() / 100.0) : 1.0F, 0.0F, 0.0F, 0.0F)
 				.get();
 			CommandEncoder encoder = device.createCommandEncoder();
 			encoder.writeToBuffer(info.slice(), filled);

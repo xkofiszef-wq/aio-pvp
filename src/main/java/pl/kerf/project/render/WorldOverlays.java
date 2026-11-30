@@ -32,7 +32,7 @@ public final class WorldOverlays {
 
 	/** Wywoływane raz na klatkę, zanim renderer świata zbierze gizmo. */
 	public static void submit(Minecraft client) {
-		if (client.level == null || client.player == null || !(Modules.BLOCK_OUTLINE.on() || Modules.WAYPOINTS.on() || Modules.MARKERS.on() && Modules.MARKERS.beacon.on())) {
+		if (client.level == null || client.player == null || !(Modules.BLOCK_OUTLINE.on() || Modules.WAYPOINTS.on() || Modules.MARKERS.on() && Modules.MARKERS.beacon.on() || Modules.LIGHT_OVERLAY.on() || Modules.TNT_TIMER.on())) {
 			return;
 		}
 
@@ -47,6 +47,14 @@ public final class WorldOverlays {
 
 			if (Modules.WAYPOINTS.on()) {
 				Modules.WAYPOINTS.submit(client);
+			}
+
+			if (Modules.LIGHT_OVERLAY.on()) {
+				LightOverlay.submit(client);
+			}
+
+			if (Modules.TNT_TIMER.on()) {
+				submitTntTimers(client);
 			}
 
 			if (Modules.MARKERS.on() && Modules.MARKERS.beacon.on()) {
@@ -121,6 +129,18 @@ public final class WorldOverlays {
 				Gizmos.cuboid(new AABB(box.minX, eye - 0.01, box.minZ, box.maxX, eye + 0.01, box.maxZ), GizmoStyle.stroke(0xFFFF0000));
 				Vec3 eyePos = entity.getPosition(tickProgress).add(0.0, entity.getEyeHeight(), 0.0);
 				Gizmos.arrow(eyePos, eyePos.add(entity.getViewVector(tickProgress).scale(2.0)), 0xFF0000FF);
+			}
+		}
+	}
+
+	/** Czas do wybuchu nad każdym podpalonym TNT: zielony, potem żółty, ostatnia sekunda czerwona. */
+	private static void submitTntTimers(Minecraft client) {
+		for (Entity entity : client.level.entitiesForRendering()) {
+			if (entity instanceof net.minecraft.world.entity.item.PrimedTnt tnt) {
+				float seconds = tnt.getFuse() / 20.0F;
+				String text = Modules.TNT_TIMER.decimals.on() ? String.format(java.util.Locale.ROOT, "%.1f", seconds) : String.valueOf((int) Math.ceil(seconds));
+				int color = seconds > 2.0F ? 0xFF55FF55 : seconds > 1.0F ? 0xFFFFFF55 : 0xFFFF5555;
+				Gizmos.billboardTextOverMob(tnt, 0, text, color, 0.4F);
 			}
 		}
 	}

@@ -74,6 +74,32 @@ public final class Modules {
 		(client, editing) -> Component.literal(LocalTime.now().format(Modules.CLOCK_12H.is(1) ? CLOCK_FORMAT_12 : CLOCK_FORMAT))
 	);
 	public static final Setting.Mode CLOCK_12H = CLOCK.add(new Setting.Mode("format", "Format godziny", 0, "24h", "12h (AM/PM)"));
+	/** Combo Counter: trafienia z rzędu bez otrzymania ciosu (liczy FightTracker); znika po 3 s bez trafienia. */
+	public static final InfoHud COMBO = new InfoHud(
+		"combo", "Combo Counter", "Ile trafień z rzędu zadałeś bez otrzymania ciosu.", 1.0F, 0.0F, 1.0F, 0.0F, -4.0F, 120.0F,
+		(client, editing) -> {
+			int combo = FightTracker.combo();
+			return combo > 0 || editing ? Component.literal((editing && combo == 0 ? 3 : combo) + " Combo") : null;
+		}
+	);
+	/** Prędkość pozioma z ruchu między tickami (bloki na sekundę). */
+	public static final InfoHud SPEEDOMETER = new InfoHud(
+		"speedometer", "Speedometer", "Twoja prędkość w blokach na sekundę.", 1.0F, 0.0F, 1.0F, 0.0F, -4.0F, 138.0F,
+		(client, editing) -> Component.literal(String.format(java.util.Locale.ROOT, "%.2f m/s", Math.hypot(client.player.getX() - client.player.xo, client.player.getZ() - client.player.zo) * 20.0))
+	);
+	public static final InfoHud SERVER_ADDRESS = new InfoHud(
+		"server_address", "Server Address", "Adres serwera, na którym grasz.", 1.0F, 0.0F, 1.0F, 0.0F, -4.0F, 156.0F,
+		(client, editing) -> {
+			var server = client.getCurrentServer();
+			return Component.literal(server != null ? server.ip : Lang.t("Singleplayer"));
+		}
+	);
+	public static final InfoHud STOPWATCH = new InfoHud(
+		"stopwatch", "Stopwatch", "Stoper: start/stop i reset klawiszami ze Sterowania.", 1.0F, 0.0F, 1.0F, 0.0F, -4.0F, 174.0F,
+		// Biały, gdy stoper chodzi; szary na pauzie.
+		(client, editing) -> Component.literal(pl.kerf.project.hud.Stopwatch.text()).withColor(pl.kerf.project.hud.Stopwatch.running() ? 0xFFFFFF : 0xA0A0A0)
+	);
+	public static final pl.kerf.project.hud.KeystrokesHud KEYSTROKES = new pl.kerf.project.hud.KeystrokesHud();
 	/** Stan sprintu/skradania jak w klientach PvP; znika, gdy nic nie jest aktywne (w edytorze pokazuje przykład). */
 	public static final InfoHud SPRINT_STATUS = new InfoHud(
 		"sprint_status", "Sprint/Sneak Status", "Napis [Sprint (Toggled)] / [Sneak], przydatne z Toggle Sprint.", 0.5F, 0.0F, 0.5F, 0.0F, 0.0F, 46.0F,
@@ -96,6 +122,7 @@ public final class Modules {
 	public static final HitColor HIT_COLOR = new HitColor();
 	public static final Health HEALTH = new Health();
 	public static final FightReport FIGHT_REPORT = new FightReport();
+	public static final PvpLook.DamageTint DAMAGE_TINT = new PvpLook.DamageTint();
 	public static final InstantHit INSTANT_HIT = new InstantHit();
 	public static final DamageCalc DAMAGE_CALC = new DamageCalc();
 	/** Serwer resetuje ładowanie ataku przy każdym machnięciu ręką, klient nie (MC-218570); to wyrównuje wskaźnik. */
@@ -109,6 +136,13 @@ public final class Modules {
 	public static final Module NO_EXPLOSION_PARTICLES = new Module(
 		"no_explosion_particles", "No Explosion Particles", "Ukrywa cząsteczki eksplozji (m.in. crystal PvP).", Category.VISUALS, false
 	);
+	public static final Hide HIDE = new Hide();
+	public static final WorldLook.WorldColor WORLD_COLOR = new WorldLook.WorldColor();
+	public static final WorldLook.Fog FOG = new WorldLook.Fog();
+	public static final WorldLook.TimeWeather TIME_WEATHER = new WorldLook.TimeWeather();
+	public static final WorldLook.LightOverlay LIGHT_OVERLAY = new WorldLook.LightOverlay();
+	public static final Tools.TntTimer TNT_TIMER = new Tools.TntTimer();
+	public static final Tools.InventoryBlur INVENTORY_BLUR = new Tools.InventoryBlur();
 	public static final Fullbright FULLBRIGHT = new Fullbright();
 	public static final BlockOutline BLOCK_OUTLINE = new BlockOutline();
 	public static final Nametags NAMETAGS = new Nametags();
@@ -128,6 +162,7 @@ public final class Modules {
 	public static final Totem TOTEM = new Totem();
 	public static final BoatView BOAT_VIEW = new BoatView();
 	public static final FastXp FAST_XP = new FastXp();
+	public static final PvpLook.ItemLook ITEM_LOOK = new PvpLook.ItemLook();
 	public static final InvisibleHand INVISIBLE_HAND = new InvisibleHand();
 	public static final OldAnimations OLD_ANIMATIONS = new OldAnimations();
 
@@ -143,25 +178,27 @@ public final class Modules {
 	public static final pl.kerf.project.hud.NotesHud NOTES = new pl.kerf.project.hud.NotesHud();
 	public static final pl.kerf.project.hud.PartyListHud PARTY_LIST = new pl.kerf.project.hud.PartyListHud();
 	public static final Sounds SOUNDS = new Sounds();
+	public static final Tools.EntityDistance ENTITY_DISTANCE = new Tools.EntityDistance();
+	public static final Tools.AutoReconnect AUTO_RECONNECT = new Tools.AutoReconnect();
 	public static final Optimization OPTIMIZATION = new Optimization();
 	public static final CommandKeys COMMAND_KEYS = new CommandKeys();
 	public static final GuiTheme GUI_THEME = new GuiTheme();
 
 	public static final List<Module> ALL = List.of(
-		ARMOR_HUD, ITEM_PREVIEW, POTION_STATUS, KEY_OVERLAY, ELYTRA_PITCH, BOW_PITCH,
+		ARMOR_HUD, ITEM_PREVIEW, POTION_STATUS, KEY_OVERLAY, KEYSTROKES, COMBO, SPEEDOMETER, SERVER_ADDRESS, STOPWATCH, ELYTRA_PITCH, BOW_PITCH,
 		COORDINATES, FPS, PING, CPS, REACH, DAY, CLOCK, SPRINT_STATUS, LAG_DETECTOR, COMPASS, MEDIA, PARTY_VOTE, NOTES, PARTY_LIST, HUD_TWEAKER, SATURATION, LOCATOR_BAR,
-		CROSSHAIR, HITBOXES, HIT_COLOR, HEALTH, FIGHT_REPORT, INSTANT_HIT, DAMAGE_CALC, COOLDOWN_FIX,
-		LOW_FIRE, NO_POTION_PARTICLES, NO_EXPLOSION_PARTICLES, FULLBRIGHT, BLOCK_OUTLINE, NAMETAGS, OWN_NAME, NO_CAMERA_SHAKE, MOTION_BLUR, CLEAR_VIEW, FREELOOK,
-		VIEW_MODEL, SHIELD, TOTEM, BOAT_VIEW, FAST_XP, INVISIBLE_HAND, OLD_ANIMATIONS,
-		CHAT_HISTORY, NO_SIGN_GUI, WAYPOINTS, MARKERS, PARTY, SOUNDS, OPTIMIZATION, COMMAND_KEYS, GUI_THEME
+		CROSSHAIR, HITBOXES, HIT_COLOR, HEALTH, FIGHT_REPORT, DAMAGE_TINT, INSTANT_HIT, DAMAGE_CALC, COOLDOWN_FIX,
+		LOW_FIRE, NO_POTION_PARTICLES, NO_EXPLOSION_PARTICLES, HIDE, WORLD_COLOR, FOG, TIME_WEATHER, LIGHT_OVERLAY, TNT_TIMER, INVENTORY_BLUR, FULLBRIGHT, BLOCK_OUTLINE, NAMETAGS, OWN_NAME, NO_CAMERA_SHAKE, MOTION_BLUR, CLEAR_VIEW, FREELOOK,
+		VIEW_MODEL, SHIELD, TOTEM, BOAT_VIEW, FAST_XP, ITEM_LOOK, INVISIBLE_HAND, OLD_ANIMATIONS,
+		CHAT_HISTORY, NO_SIGN_GUI, WAYPOINTS, MARKERS, PARTY, SOUNDS, ENTITY_DISTANCE, AUTO_RECONNECT, OPTIMIZATION, COMMAND_KEYS, GUI_THEME
 	);
 
 	public static final List<HudModule> HUD = List.of(
-		ARMOR_HUD, ITEM_PREVIEW, POTION_STATUS, ELYTRA_PITCH, BOW_PITCH, COORDINATES, FPS, PING, CPS, REACH, DAY, CLOCK, SPRINT_STATUS, LAG_DETECTOR, COMPASS, MEDIA, KEY_OVERLAY, PARTY_VOTE, NOTES, PARTY_LIST
+		ARMOR_HUD, ITEM_PREVIEW, POTION_STATUS, ELYTRA_PITCH, BOW_PITCH, COORDINATES, FPS, PING, CPS, REACH, DAY, CLOCK, SPRINT_STATUS, LAG_DETECTOR, COMPASS, MEDIA, KEY_OVERLAY, KEYSTROKES, COMBO, SPEEDOMETER, SERVER_ADDRESS, STOPWATCH, PARTY_VOTE, NOTES, PARTY_LIST
 	);
 
 	/** Kolejność dodawania modułów od najstarszego (tylko te dodane w nowszych wersjach); reszta ma rangę 0. Służy do sortowania "najnowsze". */
-	private static final List<String> ADDED_ORDER = List.of("waypoints", "markers", "party", "sounds", "optimization", "locator_bar", "reach_display", "party_notes", "motion_blur", "party_list");
+	private static final List<String> ADDED_ORDER = List.of("waypoints", "markers", "party", "sounds", "optimization", "locator_bar", "reach_display", "party_notes", "motion_blur", "party_list", "keystrokes", "combo", "speedometer", "server_address", "stopwatch", "hide", "world_color", "fog", "time_weather", "light_overlay", "damage_tint", "item_look", "tnt_timer", "inventory_blur", "entity_distance", "auto_reconnect");
 
 	public static int addedRank(Module module) {
 		return ADDED_ORDER.indexOf(module.id) + 1;

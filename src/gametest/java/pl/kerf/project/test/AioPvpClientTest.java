@@ -753,6 +753,37 @@ public class AioPvpClientTest implements FabricClientGameTest {
 			context.waitTick();
 			context.takeScreenshot("06f_health_below_label");
 			context.runOnClient(client -> Modules.HEALTH.position.set(0));
+			// Paczka 2: noc z Time & Weather, czarno-biały świat, krzyżyki Light Overlay, timer nad TNT i powiększony item.
+			context.runOnClient(client -> {
+				Modules.TIME_WEATHER.setEnabled(true);
+				Modules.TIME_WEATHER.hour.set(22.0);
+				Modules.WORLD_COLOR.setEnabled(true);
+				Modules.WORLD_COLOR.saturation.set(0.0);
+				Modules.LIGHT_OVERLAY.setEnabled(true);
+				Modules.TNT_TIMER.setEnabled(true);
+				Modules.ITEM_LOOK.setEnabled(true);
+				Modules.ITEM_LOOK.size.set(180.0);
+			});
+			server.runCommand("execute at @p run summon tnt ^1 ^ ^3 {fuse:200,NoGravity:1b}");
+			server.runCommand("execute at @p run summon item ^-1 ^ ^2 {Item:{id:\"minecraft:diamond_sword\",count:1}}");
+			context.waitTicks(15);
+			context.takeScreenshot("06h_batch2_world");
+			context.runOnClient(client -> {
+				Modules.WORLD_COLOR.saturation.set(140.0);
+				Modules.TIME_WEATHER.hour.set(12.0);
+			});
+			context.waitTick();
+			context.takeScreenshot("06h2_batch2_vivid_noon");
+			context.runOnClient(client -> {
+				Modules.TIME_WEATHER.setEnabled(false);
+				Modules.WORLD_COLOR.setEnabled(false);
+				Modules.LIGHT_OVERLAY.setEnabled(false);
+				Modules.TNT_TIMER.setEnabled(false);
+				Modules.ITEM_LOOK.setEnabled(false);
+				Modules.ITEM_LOOK.size.set(100.0);
+			});
+			server.runCommand("kill @e[type=tnt]");
+			server.runCommand("kill @e[type=item]");
 			// Waypoint: dodany komendą, potem odejście na bok - wiązka, nazwa i dystans mają być widoczne.
 			context.runOnClient(client -> client.player.connection.sendCommand("waypoint add Baza"));
 			context.waitTick();

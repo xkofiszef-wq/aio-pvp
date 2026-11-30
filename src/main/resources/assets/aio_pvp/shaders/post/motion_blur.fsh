@@ -12,6 +12,7 @@ layout(std140) uniform MotionBlurInfo {
     mat4 PrevViewProj;
     vec4 CameraDelta;
     vec4 Params;
+    vec4 Grade;
 };
 
 in vec2 texCoord;
@@ -28,6 +29,12 @@ float nearestDepth(vec2 uv, vec2 texel) {
     d = min(d, texture(DepthSampler, uv + vec2(0.0, texel.y)).r);
     d = min(d, texture(DepthSampler, uv - vec2(0.0, texel.y)).r);
     return d;
+}
+
+// World Color: nasycenie (0 = czarno-biały, 1 = bez zmian, 2 = podwójne).
+vec3 grade(vec3 c) {
+    float luma = dot(c, vec3(0.2126, 0.7152, 0.0722));
+    return clamp(mix(vec3(luma), c, Grade.x), 0.0, 1.0);
 }
 
 float noise(vec2 p) {
@@ -48,7 +55,7 @@ void main() {
 
     vec3 color = texture(InSampler, texCoord).rgb;
     if (before.w <= 0.0) {
-        fragColor = vec4(color, 1.0);
+        fragColor = vec4(grade(color), 1.0);
         return;
     }
 
@@ -60,7 +67,7 @@ void main() {
 
     float pixels = length(velocity / texel);
     if (pixels < 1.0) {
-        fragColor = vec4(color, 1.0);
+        fragColor = vec4(grade(color), 1.0);
         return;
     }
 
@@ -79,5 +86,5 @@ void main() {
         sum += c * c;
     }
 
-    fragColor = vec4(sqrt(sum / float(samples)), 1.0);
+    fragColor = vec4(grade(sqrt(sum / float(samples))), 1.0);
 }

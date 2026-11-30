@@ -4,6 +4,8 @@
   "key.aio_pvp.freelook": "Freelook (hold)",
   "key.aio_pvp.no_sign_gui": "Toggle No Sign GUI",
   "key.aio_pvp.add_waypoint": "Add waypoint here",
+  "key.aio_pvp.stopwatch": "Stopwatch: start or stop",
+  "key.aio_pvp.stopwatch_reset": "Stopwatch: reset",
   "key.aio_pvp.waypoint_menu": "Open waypoint menu",
   "key.aio_pvp.ping_marker": "Place marker (ping)",
   "key.aio_pvp.party_menu": "Open party menu",

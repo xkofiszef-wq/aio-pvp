@@ -73,6 +73,8 @@ public final class FightTracker {
 	private static int landed;
 	private static int taken;
 	private static int combo;
+	/** Tick ostatniego trafienia w combo (Combo Counter chowa licznik po chwili bez trafień). */
+	private static int comboTick;
 	private static int bestCombo;
 	private static int totems;
 	private static double distanceSum;
@@ -110,6 +112,11 @@ public final class FightTracker {
 		return HISTORY.isEmpty() ? null : HISTORY.get(0);
 	}
 
+	/** Bieżące combo (trafienia z rzędu bez otrzymania ciosu); 0 po 3 s bez trafienia. */
+	public static int combo() {
+		return ticks - comboTick > 60 ? 0 : combo;
+	}
+
 	public static List<Report> history() {
 		return Collections.unmodifiableList(HISTORY);
 	}
@@ -140,7 +147,7 @@ public final class FightTracker {
 	/** Nasz atak na encję (strona klienta). Czy cios "wszedł", okaże się po animacji trafienia przeciwnika. */
 	public static void attack(Minecraft client, Entity entity) {
 		LocalPlayer player = client.player;
-		if (!Modules.FIGHT_REPORT.on() || player == null || player.isSpectator() || entity == player
+		if (!Modules.FIGHT_REPORT.on() && !Modules.COMBO.on() || player == null || player.isSpectator() || entity == player
 			|| !(entity instanceof LivingEntity living) || !eligible(living)) {
 			return;
 		}
@@ -175,6 +182,7 @@ public final class FightTracker {
 
 		landed++;
 		combo++;
+		comboTick = ticks;
 		bestCombo = Math.max(bestCombo, combo);
 		distanceSum += pendingDistance;
 		pendingTick = -1;
@@ -334,6 +342,11 @@ public final class FightTracker {
 
 	private static void finish(Minecraft client, Outcome outcome) {
 		opponent = null;
+		// Tracker działa też dla samego Combo Countera: raport i wiadomość tylko z włączonym Fight Reportem.
+		if (!Modules.FIGHT_REPORT.on()) {
+			return;
+		}
+
 		// Pojedyncze przypadkowe kliknięcie w kogoś to jeszcze nie walka.
 		if (outcome == Outcome.ENDED && landed + taken < 2) {
 			return;

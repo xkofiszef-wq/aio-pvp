@@ -22,7 +22,10 @@ import javax.imageio.ImageIO;
  */
 public final class IconGen {
 	private static final int S = 64;
-	private static final float W = 5.0F;
+	private static final float W = 6.5F;
+	/** Wypełnienie zamkniętych kształtów: półprzezroczysta biel (gra koloruje ikonę kolorem kategorii, więc to jaśniejsze wnętrze). Ikony interfejsu (tool_) bez wypełnienia. */
+	private static final Color FILL = new Color(255, 255, 255, 72);
+	private static boolean fill;
 	private static Graphics2D g;
 
 	public static void main(String[] args) throws Exception {
@@ -45,6 +48,22 @@ public final class IconGen {
 		icons.put("tool_check", x -> { thick(9); path(p -> { p.moveTo(12, 34); p.lineTo(26, 48); p.lineTo(52, 18); }); });
 		icons.put("tool_back", x -> { thick(7); line(52, 32, 12, 32); path(p -> { p.moveTo(28, 14); p.lineTo(10, 32); p.lineTo(28, 50); }); });
 		icons.put("tool_search", x -> { thick(7); circle(27, 27, 16); line(39, 39, 54, 54); });
+		icons.put("keystrokes", x -> { box(23, 8, 18, 16, 3); box(4, 28, 18, 16, 3); box(23, 28, 18, 16, 3); box(42, 28, 18, 16, 3); line(10, 54, 54, 54); });
+		icons.put("combo", x -> { path(p -> { p.moveTo(10, 46); p.lineTo(22, 22); p.lineTo(34, 46); p.closePath(); }); path(p -> { p.moveTo(30, 40); p.lineTo(42, 16); p.lineTo(54, 40); p.closePath(); }); });
+		icons.put("speedometer", x -> { arc(32, 40, 24, 0, 180); line(32, 40, 46, 22); dot(32, 40, 4); line(10, 52, 54, 52); });
+		icons.put("server_address", x -> { box(10, 8, 44, 18, 4); box(10, 34, 44, 18, 4); dot(20, 17, 3); dot(20, 43, 3); line(30, 17, 44, 17); line(30, 43, 44, 43); });
+		icons.put("stopwatch", x -> { circle(32, 36, 20); line(32, 36, 32, 24); line(26, 8, 38, 8); line(32, 8, 32, 16); line(48, 18, 52, 14); });
+		icons.put("hide", x -> { path(p -> { p.moveTo(6, 32); p.quadTo(32, 8, 58, 32); p.quadTo(32, 56, 6, 32); p.closePath(); }); circle(32, 32, 8); slash(); });
+		icons.put("world_color", x -> { circle(32, 32, 24); path(p -> { p.moveTo(32, 8); p.lineTo(32, 56); }); dot(22, 24, 4); dot(22, 40, 4); });
+		icons.put("fog", x -> { line(8, 18, 48, 18); line(16, 30, 56, 30); line(8, 42, 44, 42); line(20, 54, 56, 54); });
+		icons.put("time_weather", x -> { circle(24, 24, 10); line(24, 4, 24, 8); line(4, 24, 8, 24); line(10, 10, 13, 13); box(22, 34, 36, 18, 9); });
+		icons.put("light_overlay", x -> { box(8, 8, 48, 48, 4); line(20, 20, 44, 44); line(44, 20, 20, 44); });
+		icons.put("damage_tint", x -> { box(6, 10, 52, 44, 6); path(p -> { p.moveTo(32, 44); p.curveTo(14, 32, 20, 18, 32, 26); p.curveTo(44, 18, 50, 32, 32, 44); p.closePath(); }); });
+		icons.put("item_look", x -> { path(p -> { p.moveTo(32, 8); p.lineTo(54, 20); p.lineTo(54, 44); p.lineTo(32, 56); p.lineTo(10, 44); p.lineTo(10, 20); p.closePath(); }); line(10, 20, 32, 32); line(54, 20, 32, 32); line(32, 32, 32, 56); });
+		icons.put("tnt_timer", x -> { box(10, 22, 44, 34, 3); line(10, 34, 54, 34); line(10, 44, 54, 44); line(32, 22, 32, 12); dot(36, 8, 4); });
+		icons.put("inventory_blur", x -> { box(8, 12, 48, 40, 5); box(16, 20, 14, 14, 3); box(34, 20, 14, 14, 3); line(18, 44, 46, 44); });
+		icons.put("entity_distance", x -> { person(16, 24, 8); person(46, 30, 5); line(26, 52, 58, 52); line(52, 48, 58, 52); line(52, 56, 58, 52); });
+		icons.put("auto_reconnect", x -> { arc(32, 32, 20, 30, 280); path(p -> { p.moveTo(50, 12); p.lineTo(50, 24); p.lineTo(38, 24); }); });
 		icons.put("tool_prev", x -> { thick(8); path(p -> { p.moveTo(40, 12); p.lineTo(20, 32); p.lineTo(40, 52); }); });
 		icons.put("tool_next", x -> { thick(8); path(p -> { p.moveTo(24, 12); p.lineTo(44, 32); p.lineTo(24, 52); }); });
 
@@ -124,6 +143,7 @@ public final class IconGen {
 			g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
 			g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
 			g.setColor(Color.WHITE);
+			fill = !icon.getKey().startsWith("tool_");
 			g.setStroke(new BasicStroke(W, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
 			icon.getValue().accept(g);
 			g.dispose();
@@ -147,6 +167,7 @@ public final class IconGen {
 	}
 
 	private static void box(double x, double y, double w, double h, double r) {
+		fillShape(new RoundRectangle2D.Double(x, y, w, h, r * 2, r * 2));
 		g.draw(new RoundRectangle2D.Double(x, y, w, h, r * 2, r * 2));
 	}
 
@@ -155,6 +176,7 @@ public final class IconGen {
 	}
 
 	private static void circle(double cx, double cy, double r) {
+		fillShape(new Ellipse2D.Double(cx - r, cy - r, r * 2, r * 2));
 		g.draw(new Ellipse2D.Double(cx - r, cy - r, r * 2, r * 2));
 	}
 
@@ -169,7 +191,31 @@ public final class IconGen {
 	private static void path(Consumer<Path2D> shape) {
 		GeneralPath p = new GeneralPath();
 		shape.accept(p);
+		if (closed(p)) {
+			fillShape(p);
+		}
+
 		g.draw(p);
+	}
+
+	private static void fillShape(java.awt.Shape shape) {
+		if (fill) {
+			Color old = g.getColor();
+			g.setColor(FILL);
+			g.fill(shape);
+			g.setColor(old);
+		}
+	}
+
+	/** Ścieżka zamknięta (closePath): ma wnętrze do wypełnienia; otwarte linie (strzałki, łuki) nie. */
+	private static boolean closed(Path2D p) {
+		for (java.awt.geom.PathIterator it = p.getPathIterator(null); !it.isDone(); it.next()) {
+			if (it.currentSegment(new double[6]) == java.awt.geom.PathIterator.SEG_CLOSE) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	private static void slash() {

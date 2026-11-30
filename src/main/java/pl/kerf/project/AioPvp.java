@@ -152,6 +152,7 @@ public class AioPvp implements ClientModInitializer {
 			*///?}
 		ClientLifecycleEvents.CLIENT_STOPPING.register(client -> MediaSession.stop());
 		UpdateCheck.start();
+		pl.kerf.project.module.AutoReconnects.register();
 
 		// Odtwarzacz zostaje na ekranie przy czacie, ekwipunku i innych oknach w grze: rysuje się na wierzchu okna
 		// (okno przyciemnia zwykły HUD) i ma klikalne przyciski, bo kursor jest wtedy wolny. Tylko nad oknami samej gry
@@ -230,6 +231,9 @@ public class AioPvp implements ClientModInitializer {
 		if (!pl.kerf.project.render.HudCache.capturing) {
 			Modules.MARKERS.render(context, client);
 			Modules.PARTY.renderHeads(context, client);
+			if (!editing) {
+				pl.kerf.project.render.DamageTintOverlay.render(context, client);
+			}
 		}
 
 		for (HudModule module : Modules.HUD) {

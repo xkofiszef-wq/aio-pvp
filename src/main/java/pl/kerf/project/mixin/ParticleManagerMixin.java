@@ -27,6 +27,11 @@ public class ParticleManagerMixin {
 			return;
 		}
 
+		if (Modules.HIDE.active(Modules.HIDE.lavaParticles) && (type == ParticleTypes.LAVA || type == ParticleTypes.DRIPPING_LAVA || type == ParticleTypes.FALLING_LAVA || type == ParticleTypes.LANDING_LAVA)) {
+			cir.setReturnValue(null);
+			return;
+		}
+
 		Modules.PotionParticles potions = Modules.NO_POTION_PARTICLES;
 		if (!potions.on()) {
 			return;
