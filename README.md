@@ -61,15 +61,21 @@ No other mod in the list above is incompatible with AIO PvP.
 
 ## How to use
 
-Press Right Shift to open the menu. You can change this key in Options > Controls or with the "Menu" button in the mod menu itself.
+Press Right Shift to open the menu. You can change this key in Options > Controls or in the menu under Personalization > Settings.
 
-The left bar lists the categories (HUD, Combat, Visuals, Items, Misc). Each module is a card with a switch. Click a card to open its settings, with a live preview at the top. The search field finds modules by name, description or setting.
+The menu is one window in the style of OneClient. The sidebar on the left has three sections: Features (All, HUD, Combat, Visuals, Items, Misc), Tools (Party, Waypoints, HUD Editor) and Personalization (Profiles, Settings). The top bar shows the page title and the search field, which finds features by name, description or setting.
 
-Click the star on a card to add the module to your favorites. The buttons next to the search field sort the cards and show only your favorites; favorites always come first.
+Features show as tiles or as a list (switch at the right of the filter chips). Click a tile to open its settings; click its name bar or right-click it to turn it on or off. The chips filter by favorites or enabled features and change the sort order. Click the star on a tile to add it to your favorites; favorites always come first.
+
+A feature's page shows a live preview and each setting in its own card, with "Restore defaults" at the bottom. Party, Waypoints, Sounds, the crosshair editor and the color picker open as pages in the same window; the arrow in the top bar (or Esc) goes back.
 
 Click "HUD Editor" to move HUD elements. Drag an element to place it, drag a corner to resize it, use the mouse wheel to scale it and right-click to reset it. Arrow keys move it by one pixel, G shows a grid and S toggles snapping.
 
-The Settings button at the bottom of the left bar holds the menu theme (seven presets or your own accent color), the menu layout, the language (English or Polish) and a reset of all settings.
+Settings holds the menu theme (Acrylic by default, other presets or your own accent color), the menu scale (Auto or 1-6, independent of the game's GUI scale), the smooth font (Poppins in menus; the HUD keeps the pixel font), the module view, the language (English or Polish), the menu key and a reset of all settings.
+
+### Profiles
+
+Personalization > Profiles keeps sets of all mod settings: enabled features, their settings, keybinds and HUD positions. The active profile saves your changes by itself; loading another profile first saves the current one. "Copy code" puts a short `AIO1-...` code in your clipboard that only holds what differs from the defaults; a friend pastes it with "Import code". No server is involved. Waypoints, party data, notes and your language are not part of a profile, and Freelook and Instant Hit are never turned on from someone else's code.
 
 Any module can get its own toggle key in its settings.
 
@@ -100,6 +106,7 @@ Any module can get its own toggle key in its settings.
 | Media Player | What is playing in Spotify or the browser, with play/pause and skip buttons. Windows only. |
 | HUD Tweaker | Position and scale of the title, actionbar, scoreboard, bossbar and the Tab player list, and an option to lift the hotbar off the bottom edge. |
 | Notes | Notes pinned to the screen: a "Notes" heading with the note text and its tasks below (ticked ones are crossed out). Pin a note in the party menu, Notes tab. You can write notes without a party too: those are personal (only you see them) and are saved for good; notes made while in a party are shared with it. |
+| Party List | Heads and names of your party members on screen, the leader in gold and offline members dimmed. |
 
 Armor HUD, Item Preview and Potion Status have three styles: plain, Vanilla GUI (always the original Minecraft textures) and Resourcepack GUI (textures from your resource pack).
 
