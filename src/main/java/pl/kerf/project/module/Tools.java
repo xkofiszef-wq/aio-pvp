@@ -57,6 +57,14 @@ public final class Tools {
 		}
 	}
 
+	public static final class UnfocusedFps extends Module {
+		public final Setting.Num limit = this.add(new Setting.Num("limit", "Limit FPS bez aktywnego okna", 15, 5, 60, 5, " FPS"));
+
+		UnfocusedFps() {
+			super("unfocused_fps", "Unfocused FPS Limit", "Gdy okno gry nie jest aktywne (alt-tab), FPS spadają do ustawionego limitu: mniej grzania i prądu, a granie w tle nie zjada GPU.", Category.MISC, false);
+		}
+	}
+
 	public static final class AutoReconnect extends Module {
 		public final Setting.Num delay = this.add(new Setting.Num("delay", "Odczekaj", 5, 1, 30, 1, " s"));
 

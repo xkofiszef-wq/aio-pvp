@@ -14,7 +14,7 @@ public class ShinyPotionsMixin {
 	@Inject(method = "hasFoil", at = @At("HEAD"), cancellable = true)
 	private void aio$shiny(CallbackInfoReturnable<Boolean> cir) {
 		ItemStack stack = (ItemStack) (Object) this;
-		if (Modules.ITEM_LOOK.active(Modules.ITEM_LOOK.shinyPotions)
+		if (Modules.ITEM_PHYSICS.active(Modules.ITEM_PHYSICS.shinyPotions)
 			&& (stack.is(Items.POTION) || stack.is(Items.SPLASH_POTION) || stack.is(Items.LINGERING_POTION))) {
 			cir.setReturnValue(true);
 		}

@@ -1541,8 +1541,8 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 		int barH = barHeight(view, content);
 		int barY = top + Math.round((view - barH) * scroll / (content - view));
 		// Słaby tor pokazuje, że pasek da się chwycić; przeciągany uchwyt jaśniejszy.
-		Draw.roundExact(context, x, top, 3, view, 1, Theme.alpha(Theme.TEXT_3, 0x22));
-		Draw.roundExact(context, x, barY, 3, barH, 1, this.draggingBar != 0 ? Theme.alpha(Theme.TEXT_2, 0xD0) : Theme.alpha(Theme.TEXT_3, 0x90));
+		Draw.roundExact(context, x, top, 4, view, 2, Theme.alpha(Theme.TEXT_3, 0x30));
+		Draw.roundExact(context, x, barY, 4, barH, 2, this.draggingBar != 0 ? Theme.mix(Theme.ACCENT, 0xFFFFFFFF, 0.3F) : Theme.ACCENT);
 	}
 
 	/** Strona modułu: wstecz, ikona i nazwa u góry, podgląd (dla elementów HUD i wyglądu), niżej karty ustawień. */

@@ -43,6 +43,7 @@ public class PanelScreen extends Screen implements MenuScale.Scaled {
 	private static final int ROW_H = 18;
 	private static final int SLIDER_H = 26;
 	private static final int ICON_SIZE = 64;
+	private static final int LIST_H = 30;
 
 	private static String query = "";
 	private static Module.Category category;
@@ -54,6 +55,10 @@ public class PanelScreen extends Screen implements MenuScale.Scaled {
 	private final List<Module> visible = new ArrayList<>();
 	private final List<Row> rows = new ArrayList<>();
 	private final Anim scroll = new Anim(0.0F, 18.0F);
+	private final Anim pageAnim = new Anim(1.0F, 11.0F);
+	private static final java.util.Map<String, Anim> ANIMS = new java.util.HashMap<>();
+	private boolean draggingBar;
+	private double barGrab;
 	private double scrollTarget;
 	private Module page;
 	private boolean settingsTab;
@@ -192,6 +197,7 @@ public class PanelScreen extends Screen implements MenuScale.Scaled {
 		this.settingsTab = false;
 		this.scrollTarget = 0.0;
 		this.scroll.set(0.0F);
+		this.pageAnim.set(0.0F);
 		this.buildRows();
 	}
 
@@ -200,6 +206,7 @@ public class PanelScreen extends Screen implements MenuScale.Scaled {
 		this.settingsTab = false;
 		this.scrollTarget = 0.0;
 		this.scroll.set(0.0F);
+		this.pageAnim.set(0.0F);
 		this.stopEditing();
 		this.buildRows();
 	}
@@ -278,8 +285,22 @@ public class PanelScreen extends Screen implements MenuScale.Scaled {
 			return h + 4;
 		}
 
+		if (this.listView()) {
+			return this.visible.size() * (LIST_H + 4);
+		}
+
 		int lines = (this.visible.size() + this.columns() - 1) / this.columns();
 		return lines * (TILE_H + GAP);
+	}
+
+	/** Widok modułów z ustawień (Siatka albo Lista), tak samo jak w klasycznym menu. */
+	private boolean listView() {
+		return Modules.GUI_THEME.cardStyle.is(1);
+	}
+
+	/** Płynna wartość 0..1 dla stanu (hover, włączony, aktywny): klucz tekstowy, szybkość jak w klasycznym menu. */
+	private static float anim(String key, boolean on) {
+		return ANIMS.computeIfAbsent(key, k -> new Anim(on ? 1.0F : 0.0F, 16.0F)).to(on);
 	}
 
 	private int listTop() {
@@ -322,10 +343,20 @@ public class PanelScreen extends Screen implements MenuScale.Scaled {
 		this.renderTabs(context, mouseX, mouseY);
 		this.renderSidebar(context, mouseX, mouseY);
 		Module shown = this.shownPage();
+		// Zmiana strony albo filtra: treść wjeżdża z 10 px niżej, a tło okna nad nią znika (jak w klasycznym menu).
+		float t = Math.min(1.0F, this.pageAnim.to(1.0F));
+		context.pose().pushMatrix();
+		context.pose().translate(0.0F, Anim.snap((1.0F - t) * 10.0F, Anim.pixels()));
 		if (shown != null) {
 			this.renderPage(context, shown, mouseX, mouseY);
 		} else {
 			this.renderGrid(context, mouseX, mouseY);
+		}
+
+		context.pose().popMatrix();
+		if (t < 0.99F) {
+			int fade = Math.round((Theme.BASE >>> 24) * (1.0F - t));
+			context.fill(this.mainX() - 6, this.bodyY() - 4, this.wx + this.ww - 1, this.bodyBottom() + 4, Theme.alpha(Theme.BASE, fade));
 		}
 
 		this.renderFooter(context, shown, mouseX, mouseY);
@@ -344,9 +375,11 @@ public class PanelScreen extends Screen implements MenuScale.Scaled {
 		for (int i = 0; i < tabs.length; i++) {
 			boolean active = i == 0 ? !this.settingsTab : i == 1 && this.settingsTab;
 			boolean hover = Ui.inside(mouseX, mouseY, x, this.tabY(), 72, TAB_H);
-			button(context, x, this.tabY(), 72, TAB_H, active ? Theme.ACCENT : hover ? Theme.CARD_HOVER : Theme.CARD);
+			float on = anim("tab" + i, active);
+			float over = anim("tabh" + i, hover);
+			button(context, x, this.tabY(), 72, TAB_H, Theme.mix(Theme.mix(Theme.CARD, Theme.CARD_HOVER, over), Theme.ACCENT, on));
 			String label = Lang.t(tabs[i]);
-			context.drawString(this.font, label, x + (72 - this.font.width(label)) / 2, this.tabY() + 4, active ? 0xFFFFFFFF : Theme.TEXT_2, false);
+			context.drawString(this.font, label, x + (72 - this.font.width(label)) / 2, this.tabY() + 4, Theme.mix(Theme.TEXT_2, 0xFFFFFFFF, on), false);
 			x += 74;
 		}
 
@@ -403,12 +436,18 @@ public class PanelScreen extends Screen implements MenuScale.Scaled {
 			boolean active = entry.tool == null && this.shownPage() == null && query.isEmpty()
 				&& (entry.favorites ? favoritesOnly : !favoritesOnly && category == entry.category);
 			boolean hover = Ui.inside(mouseX, mouseY, x, y, SIDE_W - 6, 14);
-			if (active || hover) {
-				context.fill(x, y, x + SIDE_W - 6, y + 14, active ? Theme.ACCENT : Theme.CARD_HOVER);
+			float on = anim("side" + i, active);
+			float over = anim("sideh" + i, hover);
+			if (over > 0.01F) {
+				context.fill(x, y, x + SIDE_W - 6, y + 14, Theme.alpha(Theme.CARD_HOVER, Math.round(0xFF * over * (1.0F - on))));
 			}
 
-			int color = active ? 0xFFFFFFFF : Theme.TEXT_2;
-			icon(context, entry.icon, x + 4, y + 3, 8, active ? 0xFFFFFFFF : entry.category != null ? Theme.category(entry.category) : Theme.TEXT_2);
+			if (on > 0.01F) {
+				context.fill(x, y, x + SIDE_W - 6, y + 14, Theme.alpha(Theme.ACCENT, Math.round(0xFF * on)));
+			}
+
+			int color = Theme.mix(Theme.TEXT_2, 0xFFFFFFFF, on);
+			icon(context, entry.icon, x + 4, y + 3, 8, Theme.mix(entry.category != null ? Theme.category(entry.category) : Theme.TEXT_2, 0xFFFFFFFF, on));
 			context.drawString(this.font, Lang.t(entry.label), x + 16, y + 3, color, false);
 		}
 	}
@@ -426,11 +465,22 @@ public class PanelScreen extends Screen implements MenuScale.Scaled {
 		int cols = this.columns();
 		int tw = this.tileW();
 		float offset = this.scroll.get();
-		context.enableScissor(x0, top, x0 + this.mainW(), bottom);
+		// Scissor szerszy niż siatka: cienie kafelków i podniesiony kafelek nie są ucinane przy krawędziach.
+		context.enableScissor(x0 - 6, top - 3, x0 + this.mainW(), bottom + 3);
 		for (int i = 0; i < this.visible.size(); i++) {
+			if (this.listView()) {
+				float ry = top + i * (LIST_H + 4) - offset;
+				if (ry + LIST_H < top - 6 || ry > bottom + 6) {
+					continue;
+				}
+
+				this.renderListRow(context, this.visible.get(i), x0, Math.round(ry), this.mainW() - 8, mouseX, mouseY, mouseY >= top && mouseY < bottom);
+				continue;
+			}
+
 			int tx = x0 + i % cols * (tw + GAP);
 			float ty = top + i / cols * (TILE_H + GAP) - offset;
-			if (ty + TILE_H < top || ty > bottom) {
+			if (ty + TILE_H < top - 6 || ty > bottom + 6) {
 				continue;
 			}
 
@@ -438,24 +488,61 @@ public class PanelScreen extends Screen implements MenuScale.Scaled {
 		}
 
 		context.disableScissor();
-		this.renderScrollbar(context, x0 + this.mainW() - 3, top, bottom);
+		this.fadeEdges(context, x0 - 6, top, x0 + this.mainW(), bottom);
+		this.renderScrollbar(context, x0 + this.mainW() - 4, top, bottom);
 	}
 
-	private static final java.util.Map<Module, Anim> LIFT = new java.util.HashMap<>();
+	/** Miękkie wygaszenie przy górnej i dolnej krawędzi, gdzie treść jest pod nimi ucięta (zamiast twardego cięcia). */
+	private void fadeEdges(GuiGraphics context, int x1, int top, int x2, int bottom) {
+		int a = Theme.BASE >>> 24;
+		int h = 8;
+		double off = this.scroll.get();
+		if (off > 1.0) {
+			context.fillGradient(x1, top, x2, top + h, Theme.alpha(Theme.BASE, a), Theme.alpha(Theme.BASE, 0));
+		}
+
+		if (off < this.maxScroll() - 1.0) {
+			context.fillGradient(x1, bottom - h, x2, bottom, Theme.alpha(Theme.BASE, 0), Theme.alpha(Theme.BASE, a));
+		}
+	}
+
+	/** Widok Lista: wiersz z gwiazdką, ikoną, nazwą z opisem i przełącznikiem. */
+	private void renderListRow(GuiGraphics context, Module module, int x, int y, int w, int mouseX, int mouseY, boolean inList) {
+		boolean hover = inList && Ui.inside(mouseX, mouseY, x, y, w, LIST_H);
+		int accent = Theme.category(module.category);
+		float lift = anim("lift:" + module.id, hover);
+		y -= Math.round(lift * 1.0F);
+		floating(context, x, y, w, LIST_H, Theme.mix(Theme.CARD, Theme.CARD_HOVER, lift), hover ? Theme.alpha(accent, 0xC0) : Theme.BORDER, lift * 0.6F);
+		boolean favorite = Modules.GUI_THEME.isFavorite(module);
+		boolean starHover = hover && Ui.inside(mouseX, mouseY, x + 5, y + (LIST_H - 12) / 2, 14, 12);
+		icon(context, "cat_favorites", x + 8, y + (LIST_H - 9) / 2, 9, favorite ? Theme.WARNING : starHover ? Theme.TEXT : Theme.TEXT_4);
+		float on = anim("sw:" + module.id, module.on());
+		icon(context, module.id, x + 26, y + (LIST_H - 16) / 2, 16, Theme.mix(Theme.mix(accent, Theme.TEXT_4, 0.6F), accent, on));
+		int textX = x + 50;
+		int textW = w - 50 - 36;
+		context.drawString(this.font, Draw.fit(this.font, module.name, textW), textX, y + 6, Theme.mix(Theme.TEXT_2, Theme.TEXT, Math.max(on, lift)), false);
+		String description = Draw.fit(this.font, Lang.t(module.description), textW);
+		context.drawString(this.font, description, textX, y + 17, Theme.TEXT_3, false);
+		if (hover && !description.equals(Lang.t(module.description))) {
+			Tip.offer(Lang.t(module.description));
+		}
+
+		switchAt(context, x + w - 28, y + (LIST_H - 10) / 2, on);
+	}
 
 	private void renderTile(GuiGraphics context, Module module, int x, int y, int w, int mouseX, int mouseY, boolean inList) {
 		boolean hover = inList && Ui.inside(mouseX, mouseY, x, y, w, TILE_H);
 		// Kafelek unosi się nad oknem (cień i obwódka); pod kursorem jaśniejszy, z obwódką w kolorze kategorii.
 		int accent = Theme.category(module.category);
-		float lift = LIFT.computeIfAbsent(module, m -> new Anim(0.0F, 16.0F)).to(hover);
+		float lift = anim("lift:" + module.id, hover);
 		// Pod kursorem kafelek płynnie podnosi się o 2 px, a jego cień rośnie.
 		y -= Math.round(lift * 2.0F);
 		floating(context, x, y, w, TILE_H, Theme.mix(Theme.CARD, Theme.CARD_HOVER, lift), hover ? Theme.alpha(accent, 0xC0) : Theme.BORDER, lift);
 
 		String name = Draw.fit(this.font, module.name, w - 8);
 		context.drawString(this.font, name, x + (w - this.font.width(name)) / 2, y + 6, Theme.TEXT, false);
-		icon(context, module.id, x + (w - 22) / 2, y + 19, 22, module.on() ? accent : Theme.mix(accent, Theme.TEXT_4, 0.6F));
-		switchAt(context, x + (w - 22) / 2, y + TILE_H - 15, module.on());
+		icon(context, module.id, x + (w - 22) / 2, y + 19, 22, Theme.mix(Theme.mix(accent, Theme.TEXT_4, 0.6F), accent, anim("sw:" + module.id, module.on())));
+		switchAt(context, x + (w - 22) / 2, y + TILE_H - 15, anim("sw:" + module.id, module.on()));
 
 		boolean favorite = Modules.GUI_THEME.isFavorite(module);
 		if (favorite || hover) {
@@ -489,7 +576,7 @@ public class PanelScreen extends Screen implements MenuScale.Scaled {
 		int bottom = this.bodyBottom();
 		float ry = top - this.scroll.get();
 		this.editor.visible = false;
-		context.enableScissor(x0, top, x0 + this.mainW(), bottom);
+		context.enableScissor(x0 - 6, top, x0 + this.mainW(), bottom);
 		for (Row row : this.rows) {
 			int h = row.height();
 			int iy = Math.round(ry);
@@ -502,7 +589,8 @@ public class PanelScreen extends Screen implements MenuScale.Scaled {
 		}
 
 		context.disableScissor();
-		this.renderScrollbar(context, x0 + this.mainW() - 3, top, bottom);
+		this.fadeEdges(context, x0 - 6, top, x0 + this.mainW(), bottom);
+		this.renderScrollbar(context, x0 + this.mainW() - 4, top, bottom);
 	}
 
 	private void renderRow(GuiGraphics context, Row row, int x, int y, int w, boolean hover, int mouseX) {
@@ -528,7 +616,7 @@ public class PanelScreen extends Screen implements MenuScale.Scaled {
 			case BOOL -> {
 				Setting.Bool bool = (Setting.Bool) row.setting;
 				String lock = bool.lockReason();
-				switchAt(context, x, y + 4, bool.on() && lock == null);
+				switchAt(context, x, y + 4, anim("b:" + System.identityHashCode(bool), bool.on() && lock == null));
 				context.drawString(font, label, x + 28, y + 5, lock != null ? Theme.TEXT_4 : Theme.TEXT, false);
 				if (lock != null && hover) {
 					Tip.offer(Lang.t(lock));
@@ -594,7 +682,7 @@ public class PanelScreen extends Screen implements MenuScale.Scaled {
 		context.fill(this.wx + 1, fy - 3, this.wx + this.ww - 1, fy - 2, Theme.DIVIDER);
 		int x = this.wx + 6;
 		boolean hudHover = Ui.inside(mouseX, mouseY, x, fy, SIDE_W - 6, 16);
-		button(context, x, fy, SIDE_W - 6, 16, hudHover ? Theme.CARD_HOVER : Theme.CARD);
+		button(context, x, fy, SIDE_W - 6, 16, Theme.mix(Theme.CARD, Theme.CARD_HOVER, anim("hud", hudHover)));
 		String hud = Lang.t("Edytor HUD");
 		context.drawString(this.font, hud, x + (SIDE_W - 6 - this.font.width(hud)) / 2, fy + 4, Theme.TEXT, false);
 		if (shown == null) {
@@ -606,7 +694,7 @@ public class PanelScreen extends Screen implements MenuScale.Scaled {
 		// Reset i duży przełącznik funkcji (zielony nie: akcent gdy włączona, czerwony gdy wyłączona).
 		int rx = this.mainX() + this.mainW() / 2 - 100;
 		boolean resetHover = Ui.inside(mouseX, mouseY, rx, fy, 90, 16);
-		button(context, rx, fy, 90, 16, resetHover ? Theme.CARD_HOVER : Theme.CARD);
+		button(context, rx, fy, 90, 16, Theme.mix(Theme.CARD, Theme.CARD_HOVER, anim("reset", resetHover)));
 		String reset = Lang.t("Przywróć domyślne");
 		context.drawString(this.font, Draw.fit(this.font, reset, 84), rx + (90 - Math.min(84, this.font.width(reset))) / 2, fy + 4, Theme.TEXT, false);
 		if (shown != Modules.GUI_THEME) {
@@ -620,6 +708,14 @@ public class PanelScreen extends Screen implements MenuScale.Scaled {
 		}
 	}
 
+	private int barX() {
+		return this.mainX() + this.mainW() - 4;
+	}
+
+	private int barThumb(int track, double max) {
+		return Math.max(18, (int) (track * track / (double) (track + max)));
+	}
+
 	private void renderScrollbar(GuiGraphics context, int x, int top, int bottom) {
 		double max = this.maxScroll();
 		if (max <= 0) {
@@ -627,10 +723,21 @@ public class PanelScreen extends Screen implements MenuScale.Scaled {
 		}
 
 		int track = bottom - top;
-		int thumb = Math.max(16, (int) (track * track / (double) (track + max)));
+		int thumb = this.barThumb(track, max);
 		int ty = top + (int) ((track - thumb) * (this.scroll.get() / max));
-		context.fill(x, top, x + 2, bottom, Theme.SURFACE_2);
-		context.fill(x, ty, x + 2, ty + thumb, Theme.ACCENT);
+		// Tor i uchwyt w kolorze akcentu, widoczne też na szkle (akryl); przeciągany uchwyt jaśniejszy.
+		Draw.roundExact(context, x, top, 4, track, 2, Theme.alpha(Theme.TEXT_3, 0x30));
+		Draw.roundExact(context, x, ty, 4, thumb, 2, this.draggingBar ? Theme.mix(Theme.ACCENT, 0xFFFFFFFF, 0.3F) : Theme.ACCENT);
+	}
+
+	private void dragBar(double my) {
+		int top = this.listTop();
+		int track = this.bodyBottom() - top;
+		double max = this.maxScroll();
+		int thumb = this.barThumb(track, max);
+		double fraction = (my - this.barGrab - top) / Math.max(1.0, track - thumb);
+		this.scrollTarget = Math.max(0.0, Math.min(max, fraction * max));
+		this.scroll.set((float) this.scrollTarget);
 	}
 
 	// --- prymitywy ---
@@ -682,11 +789,11 @@ public class PanelScreen extends Screen implements MenuScale.Scaled {
 	}
 
 	/** Przełącznik: tor z gałką; włączony = akcent z białym ptaszkiem, wyłączony = szary z krzyżykiem. */
-	private static void switchAt(GuiGraphics context, int x, int y, boolean on) {
-		Draw.roundExact(context, x, y, 22, 10, 5, on ? Theme.ACCENT : Theme.BORDER_STRONG);
-		int kx = on ? x + 12 : x;
+	private static void switchAt(GuiGraphics context, int x, int y, float on) {
+		Draw.roundExact(context, x, y, 22, 10, 5, Theme.mix(Theme.BORDER_STRONG, Theme.ACCENT, on));
+		int kx = x + Math.round(12.0F * on);
 		Draw.roundExact(context, kx, y, 10, 10, 5, 0xFFFFFFFF);
-		icon(context, on ? "tool_check" : "tool_close", kx + 2, y + 2, 6, on ? Theme.ACCENT : 0xFF6A6D74);
+		icon(context, on > 0.5F ? "tool_check" : "tool_close", kx + 2, y + 2, 6, on > 0.5F ? Theme.ACCENT : 0xFF6A6D74);
 	}
 
 	private static final java.util.Map<String, Identifier> ICONS = new java.util.HashMap<>();
@@ -727,6 +834,17 @@ public class PanelScreen extends Screen implements MenuScale.Scaled {
 			return true;
 		}
 
+		// Pasek przewijania: chwyt za uchwyt albo klik w tor przeskakuje do miejsca.
+		if (this.maxScroll() > 0 && Ui.inside(mx, my, this.barX() - 3, this.listTop(), 10, this.bodyBottom() - this.listTop())) {
+			int track = this.bodyBottom() - this.listTop();
+			int thumb = this.barThumb(track, this.maxScroll());
+			int ty = this.listTop() + (int) ((track - thumb) * (this.scroll.get() / this.maxScroll()));
+			this.barGrab = my >= ty && my < ty + thumb ? my - ty : thumb / 2.0;
+			this.draggingBar = true;
+			this.dragBar(my);
+			return true;
+		}
+
 		// Zamknij.
 		if (Ui.inside(mx, my, this.wx + this.ww - 18, this.wy + 3, 14, 14)) {
 			this.onClose();
@@ -745,6 +863,8 @@ public class PanelScreen extends Screen implements MenuScale.Scaled {
 					this.settingsTab = true;
 					this.scrollTarget = 0.0;
 					this.scroll.set(0.0F);
+		this.pageAnim.set(0.0F);
+			this.pageAnim.set(0.0F);
 					this.buildRows();
 				} else {
 					this.go(new ProfilesScreen(this));
@@ -815,6 +935,33 @@ public class PanelScreen extends Screen implements MenuScale.Scaled {
 	private boolean clickTile(double mx, double my) {
 		int top = this.listTop();
 		if (my < top || my >= this.bodyBottom()) {
+			return false;
+		}
+
+		if (this.listView()) {
+			int w = this.mainW() - 8;
+			for (int i = 0; i < this.visible.size(); i++) {
+				int y = Math.round(top + i * (LIST_H + 4) - this.scroll.get());
+				if (!Ui.inside(mx, my, this.mainX(), y, w, LIST_H)) {
+					continue;
+				}
+
+				Module module = this.visible.get(i);
+				Ui.click();
+				if (Ui.inside(mx, my, this.mainX() + 5, y + (LIST_H - 12) / 2, 14, 12)) {
+					Modules.GUI_THEME.toggleFavorite(module);
+					ConfigManager.save();
+					this.refresh();
+				} else if (Ui.inside(mx, my, this.mainX() + w - 32, y, 32, LIST_H)) {
+					module.toggle();
+					ConfigManager.save();
+				} else {
+					this.openPage(module);
+				}
+
+				return true;
+			}
+
 			return false;
 		}
 
@@ -951,6 +1098,11 @@ public class PanelScreen extends Screen implements MenuScale.Scaled {
 
 	@Override
 	public boolean mouseDragged(MouseButtonEvent click, double offsetX, double offsetY) {
+		if (this.draggingBar) {
+			this.dragBar(click.y());
+			return true;
+		}
+
 		if (this.dragging != null) {
 			this.dragTo(click.x());
 			return true;
@@ -961,6 +1113,11 @@ public class PanelScreen extends Screen implements MenuScale.Scaled {
 
 	@Override
 	public boolean mouseReleased(MouseButtonEvent click) {
+		if (this.draggingBar) {
+			this.draggingBar = false;
+			return true;
+		}
+
 		if (this.dragging != null) {
 			this.dragging = null;
 			ConfigManager.save();

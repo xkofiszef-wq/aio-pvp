@@ -58,11 +58,12 @@ public final class IconGen {
 		icons.put("time_weather", x -> { circle(24, 24, 10); line(24, 4, 24, 8); line(4, 24, 8, 24); line(10, 10, 13, 13); box(22, 34, 36, 18, 9); });
 		icons.put("light_overlay", x -> { box(8, 8, 48, 48, 4); line(20, 20, 44, 44); line(44, 20, 20, 44); });
 		icons.put("damage_tint", x -> { box(6, 10, 52, 44, 6); path(p -> { p.moveTo(32, 44); p.curveTo(14, 32, 20, 18, 32, 26); p.curveTo(44, 18, 50, 32, 32, 44); p.closePath(); }); });
-		icons.put("item_look", x -> { path(p -> { p.moveTo(32, 8); p.lineTo(54, 20); p.lineTo(54, 44); p.lineTo(32, 56); p.lineTo(10, 44); p.lineTo(10, 20); p.closePath(); }); line(10, 20, 32, 32); line(54, 20, 32, 32); line(32, 32, 32, 56); });
+		icons.put("item_physics", x -> { path(p -> { p.moveTo(32, 8); p.lineTo(54, 20); p.lineTo(54, 44); p.lineTo(32, 56); p.lineTo(10, 44); p.lineTo(10, 20); p.closePath(); }); line(10, 20, 32, 32); line(54, 20, 32, 32); line(32, 32, 32, 56); });
 		icons.put("tnt_timer", x -> { box(10, 22, 44, 34, 3); line(10, 34, 54, 34); line(10, 44, 54, 44); line(32, 22, 32, 12); dot(36, 8, 4); });
 		icons.put("inventory_blur", x -> { box(8, 12, 48, 40, 5); box(16, 20, 14, 14, 3); box(34, 20, 14, 14, 3); line(18, 44, 46, 44); });
 		icons.put("entity_distance", x -> { person(16, 24, 8); person(46, 30, 5); line(26, 52, 58, 52); line(52, 48, 58, 52); line(52, 56, 58, 52); });
 		icons.put("auto_reconnect", x -> { arc(32, 32, 20, 30, 280); path(p -> { p.moveTo(50, 12); p.lineTo(50, 24); p.lineTo(38, 24); }); });
+		icons.put("unfocused_fps", x -> { box(8, 10, 48, 34, 4); line(22, 54, 42, 54); line(32, 44, 32, 54); line(18, 18, 46, 36); });
 		icons.put("tool_prev", x -> { thick(8); path(p -> { p.moveTo(40, 12); p.lineTo(20, 32); p.lineTo(40, 52); }); });
 		icons.put("tool_next", x -> { thick(8); path(p -> { p.moveTo(24, 12); p.lineTo(44, 32); p.lineTo(24, 52); }); });
 

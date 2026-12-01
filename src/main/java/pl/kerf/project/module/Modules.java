@@ -161,7 +161,7 @@ public final class Modules {
 	public static final Totem TOTEM = new Totem();
 	public static final BoatView BOAT_VIEW = new BoatView();
 	public static final FastXp FAST_XP = new FastXp();
-	public static final PvpLook.ItemLook ITEM_LOOK = new PvpLook.ItemLook();
+	public static final PvpLook.ItemPhysics ITEM_PHYSICS = new PvpLook.ItemPhysics();
 	public static final InvisibleHand INVISIBLE_HAND = new InvisibleHand();
 	public static final OldAnimations OLD_ANIMATIONS = new OldAnimations();
 
@@ -179,6 +179,7 @@ public final class Modules {
 	public static final Sounds SOUNDS = new Sounds();
 	public static final Tools.EntityDistance ENTITY_DISTANCE = new Tools.EntityDistance();
 	public static final Tools.AutoReconnect AUTO_RECONNECT = new Tools.AutoReconnect();
+	public static final Tools.UnfocusedFps UNFOCUSED_FPS = new Tools.UnfocusedFps();
 	public static final Optimization OPTIMIZATION = new Optimization();
 	public static final CommandKeys COMMAND_KEYS = new CommandKeys();
 	public static final GuiTheme GUI_THEME = new GuiTheme();
@@ -188,8 +189,8 @@ public final class Modules {
 		COORDINATES, FPS, PING, CPS, REACH, DAY, CLOCK, SPRINT_STATUS, LAG_DETECTOR, COMPASS, MEDIA, PARTY_VOTE, NOTES, PARTY_LIST, HUD_TWEAKER, SATURATION, LOCATOR_BAR,
 		CROSSHAIR, HITBOXES, HIT_COLOR, HEALTH, FIGHT_REPORT, DAMAGE_TINT, INSTANT_HIT, DAMAGE_CALC, COOLDOWN_FIX,
 		LOW_FIRE, NO_POTION_PARTICLES, NO_EXPLOSION_PARTICLES, HIDE, WORLD_COLOR, FOG, TIME_WEATHER, LIGHT_OVERLAY, TNT_TIMER, INVENTORY_BLUR, FULLBRIGHT, BLOCK_OUTLINE, NAMETAGS, OWN_NAME, NO_CAMERA_SHAKE, MOTION_BLUR, CLEAR_VIEW, FREELOOK,
-		VIEW_MODEL, SHIELD, TOTEM, BOAT_VIEW, FAST_XP, ITEM_LOOK, INVISIBLE_HAND, OLD_ANIMATIONS,
-		CHAT_HISTORY, NO_SIGN_GUI, WAYPOINTS, MARKERS, PARTY, SOUNDS, ENTITY_DISTANCE, AUTO_RECONNECT, OPTIMIZATION, COMMAND_KEYS, GUI_THEME
+		VIEW_MODEL, SHIELD, TOTEM, BOAT_VIEW, FAST_XP, ITEM_PHYSICS, INVISIBLE_HAND, OLD_ANIMATIONS,
+		CHAT_HISTORY, NO_SIGN_GUI, WAYPOINTS, MARKERS, PARTY, SOUNDS, ENTITY_DISTANCE, AUTO_RECONNECT, UNFOCUSED_FPS, OPTIMIZATION, COMMAND_KEYS, GUI_THEME
 	);
 
 	public static final List<HudModule> HUD = List.of(
@@ -197,7 +198,7 @@ public final class Modules {
 	);
 
 	/** Kolejność dodawania modułów od najstarszego (tylko te dodane w nowszych wersjach); reszta ma rangę 0. Służy do sortowania "najnowsze". */
-	private static final List<String> ADDED_ORDER = List.of("waypoints", "markers", "party", "sounds", "optimization", "locator_bar", "reach_display", "party_notes", "motion_blur", "party_list", "combo", "speedometer", "server_address", "stopwatch", "hide", "world_color", "fog", "time_weather", "light_overlay", "damage_tint", "item_look", "tnt_timer", "inventory_blur", "entity_distance", "auto_reconnect");
+	private static final List<String> ADDED_ORDER = List.of("waypoints", "markers", "party", "sounds", "optimization", "locator_bar", "reach_display", "party_notes", "motion_blur", "party_list", "combo", "speedometer", "server_address", "stopwatch", "hide", "world_color", "fog", "time_weather", "light_overlay", "damage_tint", "item_physics", "tnt_timer", "inventory_blur", "entity_distance", "auto_reconnect", "unfocused_fps");
 
 	public static int addedRank(Module module) {
 		return ADDED_ORDER.indexOf(module.id) + 1;

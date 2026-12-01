@@ -28,17 +28,27 @@ public final class PvpLook {
 		}
 	}
 
-	public static final class ItemLook extends Module {
+	public static final class ItemPhysics extends Module {
+		public static final int MODE_VANILLA = 0;
+		public static final int MODE_STILL = 1;
+		public static final int MODE_PHYSICS = 2;
+		public static final int MODE_FLAT_2D = 3;
+		public final Setting.Mode mode = this.add(new Setting.Mode("mode", "Tryb itemów na ziemi", MODE_PHYSICS,
+			"Standard (bujają się)", "Bez bujania i obracania", "Fizyka: leżą na ziemi", "Płaskie 2D, zwrócone do gracza"));
 		public final Setting.Num size = this.add(new Setting.Num("size", "Rozmiar leżących itemów", 100, 50, 200, 5, "%"));
-		public final Setting.Bool still = this.add(new Setting.Bool("still", "Bez bujania i obracania", true));
 		public final Setting.Bool shinyPotions = this.add(new Setting.Bool("shiny_potions", "Błyszczące mikstury", true));
 
-		ItemLook() {
-			super("item_look", "Item Look", "Rozmiar leżących itemów, wyłączenie ich bujania i obracania oraz błysk na miksturach.", Category.ITEMS, false);
+		ItemPhysics() {
+			super("item_physics", "Item Physics", "Itemy leżą na ziemi zamiast się kręcić (albo są płaskie 2D), mają własny rozmiar, a mikstury błyszczą.", Category.ITEMS, false);
 		}
 
 		public boolean active(Setting.Bool option) {
 			return this.on() && option.on();
+		}
+
+		/** Czy item ma się nie bujać i nie obracać (każdy tryb poza standardowym). */
+		public boolean still() {
+			return this.on() && this.mode.get() != MODE_VANILLA;
 		}
 	}
 }

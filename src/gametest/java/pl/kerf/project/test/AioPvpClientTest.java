@@ -408,6 +408,33 @@ public class AioPvpClientTest implements FabricClientGameTest {
 			Modules.GUI_THEME.panelAcrylic.set(false);
 			Modules.GUI_THEME.sync();
 		});
+		// Widok Lista w Panelu (ustawienie "Widok modułów").
+		context.runOnClient(client -> Modules.GUI_THEME.cardStyle.set(1));
+		context.setScreen(() -> new pl.kerf.project.gui.PanelScreen(null));
+		context.waitTicks(25);
+		context.takeScreenshot("01p3_panel_list");
+		context.runOnClient(client -> Modules.GUI_THEME.cardStyle.set(0));
+		// Gładka czcionka wyłączona i włączona, potem przewijanie: napisy nie mogą migać między czcionkami.
+		context.setScreen(() -> new pl.kerf.project.gui.PanelScreen(null));
+		context.waitTicks(25);
+		context.runOnClient(client -> Modules.GUI_THEME.smoothFont.set(false));
+		context.waitTicks(4);
+		context.takeScreenshot("01p4_panel_pixel_font");
+		context.runOnClient(client -> Modules.GUI_THEME.smoothFont.set(true));
+		for (int i = 0; i < 4; i++) {
+			context.runOnClient(client -> {
+				//? if <26.2 {
+				client.screen.mouseScrolled(0.0, 0.0, 0.0, -1.0);
+				//?} else {
+				/*client.gui.screen().mouseScrolled(0.0, 0.0, 0.0, -1.0);
+				*///?}
+			});
+			context.waitTick();
+			context.takeScreenshot("01p5_panel_scroll_" + i);
+		}
+
+		context.waitTicks(20);
+		context.takeScreenshot("01p6_panel_scroll_settled");
 		context.setScreen(() -> {
 			pl.kerf.project.gui.PanelScreen.pending = Modules.MOTION_BLUR;
 			return new pl.kerf.project.gui.PanelScreen(null);
@@ -772,13 +799,20 @@ public class AioPvpClientTest implements FabricClientGameTest {
 				Modules.WORLD_COLOR.saturation.set(0.0);
 				Modules.LIGHT_OVERLAY.setEnabled(true);
 				Modules.TNT_TIMER.setEnabled(true);
-				Modules.ITEM_LOOK.setEnabled(true);
-				Modules.ITEM_LOOK.size.set(180.0);
+				Modules.ITEM_PHYSICS.setEnabled(true);
+				Modules.ITEM_PHYSICS.size.set(180.0);
+				client.player.setXRot(18.0F);
 			});
 			server.runCommand("execute at @p run summon tnt ^1 ^ ^3 {fuse:200,NoGravity:1b}");
-			server.runCommand("execute at @p run summon item ^-1 ^ ^2 {Item:{id:\"minecraft:diamond_sword\",count:1}}");
+			// Itemy tuż przed graczem i bez opóźnienia podniesienia (gracz w kreatywnym i tak je zbierał albo stały poza kadrem).
+			server.runCommand("execute at @p run summon item ^-0.9 ^-0.3 ^2.4 {NoGravity:1b,Item:{id:\"minecraft:diamond_sword\",count:1},PickupDelay:32767s,Age:-32768s}");
+			server.runCommand("execute at @p run summon item ^0.9 ^-0.3 ^2.4 {NoGravity:1b,Item:{id:\"minecraft:oak_log\",count:3},PickupDelay:32767s,Age:-32768s}");
 			context.waitTicks(15);
 			context.takeScreenshot("06h_batch2_world");
+			context.runOnClient(client -> Modules.ITEM_PHYSICS.mode.set(pl.kerf.project.module.PvpLook.ItemPhysics.MODE_FLAT_2D));
+			context.waitTicks(3);
+			context.takeScreenshot("06h1_item_flat_2d");
+			context.runOnClient(client -> Modules.ITEM_PHYSICS.mode.set(pl.kerf.project.module.PvpLook.ItemPhysics.MODE_PHYSICS));
 			context.runOnClient(client -> {
 				Modules.WORLD_COLOR.saturation.set(140.0);
 				Modules.TIME_WEATHER.hour.set(12.0);
@@ -790,8 +824,9 @@ public class AioPvpClientTest implements FabricClientGameTest {
 				Modules.WORLD_COLOR.setEnabled(false);
 				Modules.LIGHT_OVERLAY.setEnabled(false);
 				Modules.TNT_TIMER.setEnabled(false);
-				Modules.ITEM_LOOK.setEnabled(false);
-				Modules.ITEM_LOOK.size.set(100.0);
+				Modules.ITEM_PHYSICS.setEnabled(false);
+				Modules.ITEM_PHYSICS.size.set(100.0);
+				client.player.setXRot(5.0F);
 			});
 			server.runCommand("kill @e[type=tnt]");
 			server.runCommand("kill @e[type=item]");

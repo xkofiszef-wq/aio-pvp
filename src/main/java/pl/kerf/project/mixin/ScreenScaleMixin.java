@@ -53,6 +53,8 @@ public class ScreenScaleMixin {
 	/*@Inject(method = "extractRenderStateWithTooltipAndSubtitles", at = @At("HEAD"))
 	*///?}
 	private void aio$scaleUp(GuiGraphics context, int mouseX, int mouseY, float delta, CallbackInfo info) {
+		// HUD jest już narysowany: zerujemy licznik "czcionka HUD", żeby ewentualny wyciek nie zamieniał napisów menu na pikselowe.
+		pl.kerf.project.gui.MenuFont.suspended = 0;
 		float factor = MenuScale.factor((Screen) (Object) this);
 		MenuScale.drawing = factor;
 		context.pose().pushMatrix();

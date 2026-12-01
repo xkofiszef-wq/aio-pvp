@@ -92,6 +92,22 @@ public final class Previews {
 		*///?}
 		icon(Modules.FREELOOK, Items.ENDER_EYE);
 		icon(Modules.DAMAGE_CALC, Items.NETHERITE_SWORD);
+		icon(Modules.COMBO, Items.IRON_SWORD);
+		icon(Modules.SPEEDOMETER, Items.SUGAR);
+		icon(Modules.SERVER_ADDRESS, Items.LEAD);
+		icon(Modules.STOPWATCH, Items.BELL);
+		icon(Modules.HIDE, Items.GLASS);
+		icon(Modules.WORLD_COLOR, Items.AMETHYST_SHARD);
+		icon(Modules.FOG, Items.SNOWBALL);
+		icon(Modules.TIME_WEATHER, Items.WATER_BUCKET);
+		icon(Modules.LIGHT_OVERLAY, Items.TORCH);
+		icon(Modules.DAMAGE_TINT, Items.BEETROOT);
+		icon(Modules.ITEM_PHYSICS, Items.ITEM_FRAME);
+		icon(Modules.TNT_TIMER, Items.TNT);
+		icon(Modules.INVENTORY_BLUR, Items.BARREL);
+		icon(Modules.ENTITY_DISTANCE, Items.COMPARATOR);
+		icon(Modules.AUTO_RECONNECT, Items.LEVER);
+		icon(Modules.UNFOCUSED_FPS, Items.REPEATER);
 		//? if <26.2 {
 		icon(Modules.GUI_THEME, Items.CYAN_DYE);
 		//?}
