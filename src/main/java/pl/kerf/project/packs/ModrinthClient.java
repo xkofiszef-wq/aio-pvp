@@ -56,7 +56,12 @@ public final class ModrinthClient {
 		}
 	}
 
-	public record Hit(String id, String title, String author, String description, long downloads, Kind kind) {
+	/** iconUrl może być null (projekt bez ikony); color to kolor projektu z Modrinth albo 0. */
+	public record Hit(String id, String title, String author, String description, long downloads, Kind kind, String iconUrl, int color) {
+	}
+
+	/** Ikona gotowa do tekstury: ARGB, size x size. */
+	public record Icon(String id, int size, int[] argb) {
 	}
 
 	private ModrinthClient() {
@@ -77,7 +82,9 @@ public final class ModrinthClient {
 				for (JsonElement element : root.getAsJsonArray("hits")) {
 					JsonObject o = element.getAsJsonObject();
 					hits.add(new Hit(o.get("project_id").getAsString(), o.get("title").getAsString(), o.get("author").getAsString(),
-						o.get("description").getAsString(), o.get("downloads").getAsLong(), kind));
+						o.get("description").getAsString(), o.get("downloads").getAsLong(), kind,
+						o.has("icon_url") && !o.get("icon_url").isJsonNull() ? o.get("icon_url").getAsString() : null,
+						o.has("color") && !o.get("color").isJsonNull() ? o.get("color").getAsInt() | 0xFF000000 : 0));
 				}
 
 				return hits;
@@ -168,6 +175,43 @@ public final class ModrinthClient {
 			} catch (IOException | InterruptedException | java.security.NoSuchAlgorithmException | RuntimeException e) {
 				AioPvp.LOGGER.warn("Pobieranie z Modrinth nie powiodło się: {}", hit.title(), e);
 				throw new java.util.concurrent.CompletionException(e);
+			}
+		}, POOL);
+	}
+
+	/** Pobiera ikonę projektu i skaluje ją do size x size (tylko z cdn.modrinth.com, najwyżej 2 MB); null, gdy się nie da (np. webp). */
+	public static CompletableFuture<Icon> icon(Hit hit, int size) {
+		return CompletableFuture.supplyAsync(() -> {
+			try {
+				if (hit.iconUrl() == null) {
+					return null;
+				}
+
+				URI uri = URI.create(hit.iconUrl());
+				if (!"https".equals(uri.getScheme()) || !"cdn.modrinth.com".equals(uri.getHost())) {
+					return null;
+				}
+
+				HttpRequest request = HttpRequest.newBuilder(uri).header("User-Agent", AGENT).timeout(Duration.ofSeconds(15)).build();
+				HttpResponse<byte[]> response = HTTP.send(request, HttpResponse.BodyHandlers.ofByteArray());
+				if (response.statusCode() != 200 || response.body().length > 2 * 1024 * 1024) {
+					return null;
+				}
+
+				java.awt.image.BufferedImage source = javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(response.body()));
+				if (source == null) {
+					return null;
+				}
+
+				java.awt.image.BufferedImage scaled = new java.awt.image.BufferedImage(size, size, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+				java.awt.Graphics2D g = scaled.createGraphics();
+				g.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+				g.setRenderingHint(java.awt.RenderingHints.KEY_RENDERING, java.awt.RenderingHints.VALUE_RENDER_QUALITY);
+				g.drawImage(source, 0, 0, size, size, null);
+				g.dispose();
+				return new Icon(hit.id(), size, scaled.getRGB(0, 0, size, size, null, 0, size));
+			} catch (IOException | InterruptedException | RuntimeException e) {
+				return null;
 			}
 		}, POOL);
 	}

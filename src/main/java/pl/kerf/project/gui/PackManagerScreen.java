@@ -38,6 +38,8 @@ import pl.kerf.project.packs.ModrinthClient;
 public class PackManagerScreen extends Screen implements MenuScale.Scaled {
 	private static final int PAD = 10;
 	private static final int ROW_H = 34;
+	/** Wiersz wyniku z Modrinth: ikona projektu 32 px, tytuł, opis i autor z pobraniami. */
+	private static final int HIT_H = 46;
 	private static final int TAB_RESOURCE = 0;
 	private static final int TAB_SHADERS = 1;
 	private static final int TAB_MODRINTH = 2;
@@ -68,6 +70,9 @@ public class PackManagerScreen extends Screen implements MenuScale.Scaled {
 	private volatile String searchError = "";
 	private final Map<String, String> installState = new HashMap<>();
 	private volatile boolean reloadPacks;
+	private final Map<String, net.minecraft.resources.Identifier> icons = new HashMap<>();
+	private final java.util.Set<String> iconRequested = new java.util.HashSet<>();
+	private final java.util.concurrent.ConcurrentLinkedQueue<ModrinthClient.Icon> iconsReady = new java.util.concurrent.ConcurrentLinkedQueue<>();
 
 	public PackManagerScreen(Screen parent) {
 		super(Component.literal(Lang.t("Pack Manager")));
@@ -175,6 +180,10 @@ public class PackManagerScreen extends Screen implements MenuScale.Scaled {
 	}
 
 	// --- geometria ---
+
+	private int rowH() {
+		return this.tab == TAB_MODRINTH ? HIT_H : ROW_H;
+	}
 
 	private int listTop() {
 		return this.tab == TAB_MODRINTH ? 58 : 34;
@@ -298,7 +307,7 @@ public class PackManagerScreen extends Screen implements MenuScale.Scaled {
 		int w = this.width - 2 * PAD - 8;
 		boolean enabled = this.order.contains(row.id());
 		boolean hover = inside(this.mouseX, this.mouseY, x, y, w, ROW_H - 4) && this.mouseY >= this.listTop() && this.mouseY < this.listBottom();
-		float t = this.toggles.computeIfAbsent(row.id(), id -> new Anim(enabled ? 1.0F : 0.0F, 16.0F)).to(enabled);
+		float t = this.toggles.computeIfAbsent(row.id(), id -> new Anim(enabled ? 1.0F : 0.0F, 32.0F)).to(enabled);
 		Ui.card(context, x, y, w, ROW_H - 4, hover);
 		ModuleIcons.draw(context, "tool_packs", x + 8, y + (ROW_H - 4 - 16) / 2, Theme.mix(Theme.TEXT_3, Theme.ACCENT, t));
 		int right = x + w - 8 - 20;
@@ -369,29 +378,100 @@ public class PackManagerScreen extends Screen implements MenuScale.Scaled {
 			return;
 		}
 
+		this.registerIcons();
 		for (ModrinthClient.Hit hit : this.hits) {
-			if (y + ROW_H >= top && y < bottom) {
+			if (y + HIT_H >= top && y < bottom) {
 				int w = this.width - 2 * PAD - 8;
-				boolean hover = inside(this.mouseX, this.mouseY, PAD, y, w, ROW_H - 4) && this.mouseY >= top && this.mouseY < bottom;
-				Ui.card(context, PAD, y, w, ROW_H - 4, hover);
+				int h = HIT_H - 4;
+				boolean hover = inside(this.mouseX, this.mouseY, PAD, y, w, h) && this.mouseY >= top && this.mouseY < bottom;
+				Ui.card(context, PAD, y, w, h, hover);
+				this.drawProjectIcon(context, hit, PAD + 8, y + (h - 32) / 2);
 				String state = this.installState.getOrDefault(hit.id(), "");
 				String label = Lang.t(state.equals("...") ? "Pobieranie…" : state.equals("ok") ? "Pobrano" : state.equals("err") ? "Błąd, spróbuj ponownie" : "Pobierz");
 				int bw = this.font.width(label) + 14;
 				int bx = PAD + w - 8 - bw;
 				boolean ok = state.equals("ok");
-				boolean btnHover = hover && inside(this.mouseX, this.mouseY, bx, y + 6, bw, 18);
-				Draw.roundExact(context, bx, y + 6, bw, 18, 4, ok ? Theme.alpha(Theme.SUCCESS, 0x50) : btnHover ? Theme.mix(Theme.ACCENT, 0xFFFFFFFF, 0.15F) : Theme.ACCENT);
-				Draw.text(context, this.font, label, bx + 7, y + 11, 0xFFFFFFFF);
-				int textW = bx - (PAD + 12) - 8;
-				String title = hit.title() + "  " + Lang.t("autor: ") + hit.author() + "  " + hit.downloads() + " " + Lang.t("pobrań");
-				Draw.text(context, this.font, Draw.fit(this.font, title, textW), PAD + 12, y + 6, Theme.TEXT);
-				Draw.text(context, this.font, Draw.fit(this.font, hit.description(), textW), PAD + 12, y + 17, Theme.TEXT_3);
+				boolean btnHover = hover && inside(this.mouseX, this.mouseY, bx, y + (h - 18) / 2, bw, 18);
+				Draw.roundExact(context, bx, y + (h - 18) / 2, bw, 18, 4, ok ? Theme.alpha(Theme.SUCCESS, 0x50) : btnHover ? Theme.mix(Theme.ACCENT, 0xFFFFFFFF, 0.15F) : Theme.ACCENT);
+				Draw.text(context, this.font, label, bx + 7, y + (h - 8) / 2, 0xFFFFFFFF);
+				int tx = PAD + 8 + 32 + 10;
+				int textW = bx - tx - 10;
+				Draw.text(context, this.font, Draw.fit(this.font, hit.title(), textW), tx, y + 5, Theme.TEXT);
+				Draw.text(context, this.font, Draw.fit(this.font, hit.description(), textW), tx, y + 16, Theme.TEXT_3);
+				Draw.text(context, this.font, Draw.fit(this.font, Lang.t("autor: ") + hit.author() + "  -  " + compact(hit.downloads()) + " " + Lang.t("pobrań"), textW), tx, y + 27, Theme.TEXT_4);
 			}
 
-			y += ROW_H;
+			y += HIT_H;
 		}
 	}
 
+	/** Liczba pobrań skrócona: 18252794 -> 18.3M. */
+	private static String compact(long value) {
+		if (value >= 1_000_000) {
+			return String.format(Locale.ROOT, "%.1fM", value / 1_000_000.0);
+		}
+
+		return value >= 1_000 ? String.format(Locale.ROOT, "%.1fK", value / 1_000.0) : String.valueOf(value);
+	}
+
+	/** Ikona projektu z Modrinth (pobierana w tle) albo, gdy jej nie ma, plakietka w kolorze projektu z pierwszą literą. */
+	private void drawProjectIcon(GuiGraphics context, ModrinthClient.Hit hit, int x, int y) {
+		net.minecraft.resources.Identifier texture = this.icons.get(hit.id());
+		if (texture == null) {
+			this.requestIcon(hit);
+			int color = hit.color() != 0 ? hit.color() : Theme.ACCENT;
+			Draw.roundExact(context, x, y, 32, 32, 6, Theme.alpha(color, 0xB0));
+			String letter = hit.title().isBlank() ? "?" : hit.title().substring(0, 1).toUpperCase(Locale.ROOT);
+			Draw.text(context, this.font, letter, x + (32 - this.font.width(letter)) / 2, y + 12, 0xFFFFFFFF);
+			return;
+		}
+
+		int pixels = 32 * this.iconScale();
+		context.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, texture, x, y, 0.0F, 0.0F, 32, 32, pixels, pixels, pixels, pixels);
+		Draw.outlineExact(context, x, y, 32, 32, 6, Theme.BORDER);
+	}
+
+	private int iconScale() {
+		return Math.max(1, Math.round((float) this.minecraft.getWindow().getGuiScale() * MenuScale.drawing));
+	}
+
+	private void requestIcon(ModrinthClient.Hit hit) {
+		if (hit.iconUrl() != null && this.iconRequested.add(hit.id())) {
+			ModrinthClient.icon(hit, 32 * this.iconScale()).thenAccept(icon -> {
+				if (icon != null) {
+					this.iconsReady.add(icon);
+				}
+			});
+		}
+	}
+
+	/** Zamienia pobrane ikony na tekstury w wątku gry (po kilka na klatkę). */
+	private void registerIcons() {
+		for (int i = 0; i < 3; i++) {
+			ModrinthClient.Icon icon = this.iconsReady.poll();
+			if (icon == null) {
+				return;
+			}
+
+			com.mojang.blaze3d.platform.NativeImage image = new com.mojang.blaze3d.platform.NativeImage(icon.size(), icon.size(), false);
+			for (int py = 0; py < icon.size(); py++) {
+				for (int px = 0; px < icon.size(); px++) {
+					image.setPixel(px, py, icon.argb()[py * icon.size() + px]);
+				}
+			}
+
+			net.minecraft.resources.Identifier id = net.minecraft.resources.Identifier.fromNamespaceAndPath(pl.kerf.project.AioPvp.MOD_ID, "modrinth/" + Integer.toHexString(icon.id().hashCode()) + "_" + System.nanoTime());
+			this.minecraft.getTextureManager().register(id, new net.minecraft.client.renderer.texture.DynamicTexture(() -> "AIO PvP Modrinth icon", image));
+			this.icons.put(icon.id(), id);
+		}
+	}
+
+	@Override
+	public void removed() {
+		this.icons.values().forEach(id -> this.minecraft.getTextureManager().release(id));
+		this.icons.clear();
+		super.removed();
+	}
 	private void renderFooter(GuiGraphics context, int mouseX, int mouseY) {
 		int by = this.height - 26;
 		context.fill(PAD, by - 6, this.width - PAD, by - 5, Theme.DIVIDER);
@@ -478,12 +558,12 @@ public class PackManagerScreen extends Screen implements MenuScale.Scaled {
 			return false;
 		}
 
-		int index = (int) Math.floor((my - this.listTop() + this.scroll.get() - (this.tab == TAB_SHADERS && !IrisBridge.present() ? 14 : 0)) / ROW_H);
+		int index = (int) Math.floor((my - this.listTop() + this.scroll.get() - (this.tab == TAB_SHADERS && !IrisBridge.present() ? 14 : 0)) / this.rowH());
 		if (index < 0 || index >= this.count()) {
 			return false;
 		}
 
-		int rowY = this.listTop() - Math.round(this.scroll.get()) + index * ROW_H + (this.tab == TAB_SHADERS && !IrisBridge.present() ? 14 : 0);
+		int rowY = this.listTop() - Math.round(this.scroll.get()) + index * this.rowH() + (this.tab == TAB_SHADERS && !IrisBridge.present() ? 14 : 0);
 		switch (this.tab) {
 			case TAB_RESOURCE -> this.clickPack(mx, my, index, rowY);
 			case TAB_SHADERS -> this.clickShader(index);
@@ -575,7 +655,7 @@ public class PackManagerScreen extends Screen implements MenuScale.Scaled {
 		int w = this.width - 2 * PAD - 8;
 		String label = Lang.t(state.equals("err") ? "Błąd, spróbuj ponownie" : "Pobierz");
 		int bw = this.font.width(label) + 14;
-		if (inside(mx, my, PAD + w - 8 - bw, rowY + 6, bw, 18)) {
+		if (inside(mx, my, PAD + w - 8 - bw, rowY + (HIT_H - 4 - 18) / 2, bw, 18)) {
 			Ui.click();
 			this.install(hit);
 		}
@@ -583,8 +663,8 @@ public class PackManagerScreen extends Screen implements MenuScale.Scaled {
 
 	@Override
 	public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
-		int max = Math.max(0, this.count() * ROW_H - (this.listBottom() - this.listTop()));
-		this.scrollTarget = Math.max(0.0, Math.min(max, this.scrollTarget - verticalAmount * ROW_H));
+		int max = Math.max(0, this.count() * this.rowH() - (this.listBottom() - this.listTop()));
+		this.scrollTarget = Math.max(0.0, Math.min(max, this.scrollTarget - verticalAmount * this.rowH()));
 		return true;
 	}
 
