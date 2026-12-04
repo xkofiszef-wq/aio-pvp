@@ -97,6 +97,7 @@ public final class Modules {
 	public static final Health HEALTH = new Health();
 	public static final FightReport FIGHT_REPORT = new FightReport();
 	public static final InstantHit INSTANT_HIT = new InstantHit();
+	public static final BlockClicker BLOCK_CLICKER = new BlockClicker();
 	public static final DamageCalc DAMAGE_CALC = new DamageCalc();
 	/** Serwer resetuje ładowanie ataku przy każdym machnięciu ręką, klient nie (MC-218570); to wyrównuje wskaźnik. */
 	public static final Module COOLDOWN_FIX = new Module(
@@ -136,6 +137,9 @@ public final class Modules {
 	public static final Module NO_SIGN_GUI = new Module(
 		"no_sign_gui", "No Sign GUI", "Postawiona tabliczka nie otwiera okna edycji. Skrót też w Sterowaniu.", Category.MISC, false
 	);
+	public static final InventorySearch INVENTORY_SEARCH = new InventorySearch();
+	public static final ShulkerPreview SHULKER_PREVIEW = new ShulkerPreview();
+	public static final AutoReconnect AUTO_RECONNECT = new AutoReconnect();
 	public static final Waypoints WAYPOINTS = new Waypoints();
 	public static final Markers MARKERS = new Markers();
 	public static final Party PARTY = new Party();
@@ -150,10 +154,10 @@ public final class Modules {
 	public static final List<Module> ALL = List.of(
 		ARMOR_HUD, ITEM_PREVIEW, POTION_STATUS, KEY_OVERLAY, ELYTRA_PITCH, BOW_PITCH,
 		COORDINATES, FPS, PING, CPS, REACH, DAY, CLOCK, SPRINT_STATUS, LAG_DETECTOR, COMPASS, MEDIA, PARTY_VOTE, NOTES, PARTY_LIST, HUD_TWEAKER, SATURATION, LOCATOR_BAR,
-		CROSSHAIR, HITBOXES, HIT_COLOR, HEALTH, FIGHT_REPORT, INSTANT_HIT, DAMAGE_CALC, COOLDOWN_FIX,
+		CROSSHAIR, HITBOXES, HIT_COLOR, HEALTH, FIGHT_REPORT, INSTANT_HIT, BLOCK_CLICKER, DAMAGE_CALC, COOLDOWN_FIX,
 		LOW_FIRE, NO_POTION_PARTICLES, NO_EXPLOSION_PARTICLES, FULLBRIGHT, BLOCK_OUTLINE, NAMETAGS, OWN_NAME, NO_CAMERA_SHAKE, MOTION_BLUR, CLEAR_VIEW, FREELOOK,
 		VIEW_MODEL, SHIELD, TOTEM, BOAT_VIEW, FAST_XP, INVISIBLE_HAND, OLD_ANIMATIONS,
-		CHAT_HISTORY, NO_SIGN_GUI, WAYPOINTS, MARKERS, PARTY, SOUNDS, OPTIMIZATION, COMMAND_KEYS, GUI_THEME
+		CHAT_HISTORY, NO_SIGN_GUI, INVENTORY_SEARCH, SHULKER_PREVIEW, AUTO_RECONNECT, WAYPOINTS, MARKERS, PARTY, SOUNDS, OPTIMIZATION, COMMAND_KEYS, GUI_THEME
 	);
 
 	public static final List<HudModule> HUD = List.of(
@@ -161,7 +165,7 @@ public final class Modules {
 	);
 
 	/** Kolejność dodawania modułów od najstarszego (tylko te dodane w nowszych wersjach); reszta ma rangę 0. Służy do sortowania "najnowsze". */
-	private static final List<String> ADDED_ORDER = List.of("waypoints", "markers", "party", "sounds", "optimization", "locator_bar", "reach_display", "party_notes", "motion_blur", "party_list");
+	private static final List<String> ADDED_ORDER = List.of("waypoints", "markers", "party", "sounds", "optimization", "locator_bar", "reach_display", "party_notes", "motion_blur", "party_list", "inventory_search", "shulker_preview", "auto_reconnect", "auto_clicker");
 
 	public static int addedRank(Module module) {
 		return ADDED_ORDER.indexOf(module.id) + 1;
@@ -439,6 +443,36 @@ public final class Modules {
 
 		BoatView() {
 			super("boat_view", "Boat Item View", "Przedmioty w rękach (np. mapa) widoczne podczas wiosłowania.", Category.ITEMS, false);
+		}
+	}
+
+	/** Pole wyszukiwania nad ekwipunkiem i skrzynkami: pasujące sloty świecą, reszta jest przyciemniona. */
+	public static final class InventorySearch extends Module {
+		public final Setting.Bool dimOthers = this.add(new Setting.Bool("dim_others", "Przyciemniaj pozostałe sloty", true));
+		public final Setting.Bool searchInside = this.add(new Setting.Bool("search_inside", "Szukaj też w shulkerach", true));
+
+		InventorySearch() {
+			super("inventory_search", "Inventory Search", "Pole wyszukiwania nad ekwipunkiem, skrzynkami i innymi oknami: pasujące przedmioty są podświetlone.", Category.ITEMS, true);
+			this.preview = false;
+		}
+	}
+
+	/** Podgląd zawartości shulkera po najechaniu na niego w ekwipunku albo skrzyni. */
+	public static final class ShulkerPreview extends Module {
+		ShulkerPreview() {
+			super("shulker_preview", "Shulker Preview", "Najedź na shulker box w ekwipunku albo skrzyni, a zobaczysz jego zawartość w siatce 9x3.", Category.ITEMS, true);
+			this.preview = false;
+		}
+	}
+
+	/** Po wyrzuceniu z serwera (timeout, restart) liczy w dół i łączy się ponownie. */
+	public static final class AutoReconnect extends Module {
+		public final Setting.Num delay = this.add(new Setting.Num("delay", "Opóźnienie", 5.0, 1.0, 60.0, 1.0, " s"));
+		public final Setting.Num attempts = this.add(new Setting.Num("attempts", "Maks. prób pod rząd", 5.0, 1.0, 30.0, 1.0, ""));
+
+		AutoReconnect() {
+			super("auto_reconnect", "Auto Reconnect", "Po rozłączeniu z serwerem odlicza i łączy się z nim ponownie. Esc albo kliknięcie anuluje.", Category.MISC, false);
+			this.preview = false;
 		}
 	}
 

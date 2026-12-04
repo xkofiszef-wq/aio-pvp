@@ -306,6 +306,7 @@ public class AioPvpClientTest implements FabricClientGameTest {
 	//?}
 	@Override
 	public void runTest(ClientGameTestContext context) {
+		SettingsScreen.instantOpen = true;
 		//? if <26.1.2 {
 		if (System.getenv("AIO_MAKE_SAVE") != null) {
 			makeSave(context);
@@ -376,6 +377,9 @@ public class AioPvpClientTest implements FabricClientGameTest {
 
 		context.setScreen(() -> new SettingsScreen(null));
 		context.takeScreenshot("01_menu_hud");
+		context.setScreen(() -> new pl.kerf.project.gui.PresetScreen(null));
+		context.waitTicks(3);
+		context.takeScreenshot("01n_preset_choice");
 		// Duże okno (1920x1080) ze skalą GUI 2: skala menu Auto powiększa menu do 3, lista i strona modułu.
 		int guiScaleBefore = context.computeOnClient(client -> client.options.guiScale().get());
 		context.getInput().resizeWindow(1920, 1080);

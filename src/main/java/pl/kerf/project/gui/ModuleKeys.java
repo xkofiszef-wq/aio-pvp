@@ -57,6 +57,7 @@ public final class ModuleKeys {
 		pl.kerf.project.module.Waypoints.key = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.aio_pvp.add_waypoint", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, category));
 		pl.kerf.project.module.Waypoints.menuKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.aio_pvp.waypoint_menu", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, category));
 		pl.kerf.project.module.Markers.key = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.aio_pvp.ping_marker", InputConstants.Type.MOUSE, GLFW.GLFW_MOUSE_BUTTON_MIDDLE, category));
+		pl.kerf.project.module.Markers.deleteKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.aio_pvp.delete_marker", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_DELETE, category));
 		pl.kerf.project.module.Party.menuKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.aio_pvp.party_menu", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, category));
 		pl.kerf.project.module.Party.yesKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.aio_pvp.party_vote_yes", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_Y, category));
 		pl.kerf.project.module.Party.noKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.aio_pvp.party_vote_no", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_N, category));
@@ -68,6 +69,7 @@ public final class ModuleKeys {
 		pl.kerf.project.module.Waypoints.key = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.aio_pvp.add_waypoint", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, category));
 		pl.kerf.project.module.Waypoints.menuKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.aio_pvp.waypoint_menu", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, category));
 		pl.kerf.project.module.Markers.key = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.aio_pvp.ping_marker", InputConstants.Type.MOUSE, GLFW.GLFW_MOUSE_BUTTON_MIDDLE, category));
+		pl.kerf.project.module.Markers.deleteKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.aio_pvp.delete_marker", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_DELETE, category));
 		pl.kerf.project.module.Party.menuKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.aio_pvp.party_menu", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, category));
 		pl.kerf.project.module.Party.yesKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.aio_pvp.party_vote_yes", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_Y, category));
 		pl.kerf.project.module.Party.noKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.aio_pvp.party_vote_no", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_N, category));
@@ -79,6 +81,7 @@ public final class ModuleKeys {
 		pl.kerf.project.module.Waypoints.key = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.aio_pvp.add_waypoint", InputConstants.Type.KEYBOARD, InputConstants.UNKNOWN.getValue(), category));
 		pl.kerf.project.module.Waypoints.menuKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.aio_pvp.waypoint_menu", InputConstants.Type.KEYBOARD, InputConstants.UNKNOWN.getValue(), category));
 		pl.kerf.project.module.Markers.key = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.aio_pvp.ping_marker", InputConstants.Type.MOUSE, InputConstants.MOUSE_BUTTON_MIDDLE, category));
+		pl.kerf.project.module.Markers.deleteKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.aio_pvp.delete_marker", InputConstants.Type.KEYBOARD, InputConstants.KEY_DELETE, category));
 		pl.kerf.project.module.Party.menuKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.aio_pvp.party_menu", InputConstants.Type.KEYBOARD, InputConstants.UNKNOWN.getValue(), category));
 		pl.kerf.project.module.Party.yesKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.aio_pvp.party_vote_yes", InputConstants.Type.KEYBOARD, InputConstants.KEY_Y, category));
 		pl.kerf.project.module.Party.noKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.aio_pvp.party_vote_no", InputConstants.Type.KEYBOARD, InputConstants.KEY_N, category));

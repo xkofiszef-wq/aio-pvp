@@ -51,12 +51,14 @@ import pl.kerf.project.render.WorldOverlays;
 public class AioPvp implements ClientModInitializer {
 	public static final String MOD_ID = "aio_pvp";
 	public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
+	private static boolean presetShown;
 
 	@Override
 	public void onInitializeClient() {
 		ConfigManager.load();
 		Modules.GUI_THEME.sync();
 		ModuleKeys.register();
+		pl.kerf.project.screen.ScreenExtras.register();
 
 		HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(MOD_ID, "hud"), AioPvp::renderHud);
 
@@ -68,6 +70,7 @@ public class AioPvp implements ClientModInitializer {
 			FightTracker.tick(client);
 			LagDetectorHud.tick(client);
 			Modules.FREELOOK.tick(client);
+			Modules.BLOCK_CLICKER.tick(client);
 			Modules.WAYPOINTS.tick(client);
 			Modules.MARKERS.tick(client);
 			Modules.PARTY.tick(client);
@@ -142,6 +145,18 @@ public class AioPvp implements ClientModInitializer {
 			/*if (Minecraft.getInstance().gui.screen() == null) {
 			*///?}
 				Notifications.render(context);
+			}
+		});
+		ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
+			// Pierwsze uruchomienie: na ekranie tytułowym wybór presetu (nie w teście automatycznym).
+			if (ConfigManager.firstRun && !presetShown && screen instanceof net.minecraft.client.gui.screens.TitleScreen
+				&& !net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("aio_pvp_test")) {
+				presetShown = true;
+				//? if <26.2 {
+				client.execute(() -> client.setScreen(new pl.kerf.project.gui.PresetScreen(screen)));
+				//?} else {
+				/*client.execute(() -> client.gui.setScreen(new pl.kerf.project.gui.PresetScreen(screen)));
+				*///?}
 			}
 		});
 		ScreenEvents.AFTER_INIT.register((client, screen, width, height) ->
@@ -229,6 +244,7 @@ public class AioPvp implements ClientModInitializer {
 		// Przy HUD Caching znaczniki i głowy rysują się osobno co klatkę (HudCache), nie w zapamiętanej teksturze.
 		if (!pl.kerf.project.render.HudCache.capturing) {
 			Modules.MARKERS.render(context, client);
+			Modules.WAYPOINTS.render(context, client);
 			Modules.PARTY.renderHeads(context, client);
 		}
 

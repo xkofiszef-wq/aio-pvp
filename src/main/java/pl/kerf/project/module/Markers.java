@@ -56,6 +56,8 @@ import pl.kerf.project.config.Setting;
 public final class Markers extends Module {
 	/** Klawisz stawiania markera (Opcje -> Sterowanie, domyślnie środkowy przycisk myszy). */
 	public static KeyMapping key;
+	/** Klawisz usuwania markera, na który patrzysz (domyślnie Delete): działa tylko u ciebie, także na markerach od party. */
+	public static KeyMapping deleteKey;
 	private static final int MAX_PER_OWNER = 3;
 
 	public final Setting.Num scale = this.add(new Setting.Num("scale", "Skala", 1.0, 0.5, 4.0, 0.1, "x"));
@@ -67,6 +69,9 @@ public final class Markers extends Module {
 	//?} else {
 	/*public final Setting.Bool animate = this.add(new Setting.Bool("animate", "Animuj marker", true));
 	*///?}
+	public final Setting.Bool edgePin = this.add(new Setting.Bool("edge_pin", "Przypinaj do krawędzi ekranu", true));
+	public final Setting.Bool placeSound = this.add(new Setting.Bool("place_sound", "Dźwięk stawiania markera", true));
+	public final Setting.Num soundVolume = this.add(new Setting.Num("sound_volume", "Głośność dźwięku markera", 0.8, 0.0, 1.0, 0.1, ""));
 	public final Setting.Color color = this.add(new Setting.Color("color", "Kolor markera", 0xFF5EC8FF, false));
 	public final Setting.Bool showBlock = this.add(new Setting.Bool("show_block", "Pokaż blok obok markera", true));
 	public final Setting.Mode showOwner = this.add(new Setting.Mode("show_owner", "Pokaż autora", 0, "Zawsze", "Po najechaniu", "Nigdy"));
@@ -122,6 +127,7 @@ public final class Markers extends Module {
 			// Siódme pole (opcjonalne) to UUID encji, do której marker jest przyczepiony.
 			UUID uuid = p.length > 6 && !p[6].equals("-") ? UUID.fromString(p[6]) : null;
 			this.addMarker(new Marker(owner, pos, p[4], p[5], uuid, System.currentTimeMillis()));
+			this.ding(Minecraft.getInstance(), pos, p[4], false);
 			return true;
 		} catch (IllegalArgumentException e) {
 			return false;
@@ -169,8 +175,68 @@ public final class Markers extends Module {
 			}
 		}
 
+		while (deleteKey != null && deleteKey.consumeClick()) {
+			//? if <26.2 {
+			if (this.on() && client.screen == null) {
+			//?} else {
+			/*if (this.on() && client.gui.screen() == null) {
+			*///?}
+				this.removeAimed(client);
+			}
+		}
+
 		long now = System.currentTimeMillis();
 		this.markers.removeIf(marker -> now - marker.born > this.duration.i() * 1000L);
+	}
+
+	/** Usuwa marker najbliżej środka ekranu (w stożku ok. 7 stopni); tylko lokalnie, nic nie idzie do party. */
+	private void removeAimed(Minecraft client) {
+		String dim = client.level.dimension().identifier().getPath();
+		float tickProgress = client.getDeltaTracker().getGameTimeDeltaPartialTick(false);
+		Vec3 eye = client.player.getEyePosition(tickProgress);
+		Vec3 look = client.player.getViewVector(tickProgress);
+		Marker best = null;
+		double bestCos = Math.cos(Math.toRadians(7.0));
+		for (Marker marker : this.markers) {
+			Vec3 to = marker.pos.subtract(eye);
+			if (marker.dim.equals(dim) && to.lengthSqr() > 1.0E-6) {
+				double cos = to.normalize().dot(look);
+				if (cos > bestCos) {
+					bestCos = cos;
+					best = marker;
+				}
+			}
+		}
+
+		if (best != null) {
+			this.markers.remove(best);
+			this.playSound(client, client.player.getEyePosition(), 0.7F);
+		}
+	}
+
+	/** Dźwięk stawiania: własny marker brzmi zwyczajnie, cudzy dochodzi ze strony markera (najwyżej 6 bloków od ciebie, żeby było go słychać). */
+	private void ding(Minecraft client, Vec3 pos, String dim, boolean own) {
+		if (!this.placeSound.on() || client.level == null || client.player == null || !client.level.dimension().identifier().getPath().equals(dim)) {
+			return;
+		}
+
+		float volume = this.soundVolume.f();
+		var sound = net.minecraft.sounds.SoundEvents.NOTE_BLOCK_BELL.value();
+		if (own) {
+			client.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(sound, 1.4F, volume));
+			return;
+		}
+
+		Vec3 eye = client.player.getEyePosition();
+		Vec3 dir = pos.subtract(eye);
+		double dist = dir.length();
+		Vec3 at = dist < 1.0E-3 ? eye : eye.add(dir.scale(Math.min(dist, 6.0) / dist));
+		client.level.playLocalSound(at.x, at.y, at.z, sound, net.minecraft.sounds.SoundSource.PLAYERS, volume, 1.4F, false);
+	}
+
+	private void playSound(Minecraft client, Vec3 pos, float volume) {
+		var sound = net.minecraft.sounds.SoundEvents.NOTE_BLOCK_BELL.value();
+		client.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(sound, 0.7F, volume * this.soundVolume.f()));
 	}
 
 	private void ping(Minecraft client) {
@@ -199,6 +265,7 @@ public final class Markers extends Module {
 			marker.entity = target;
 			marker.seen = true;
 			this.addMarker(marker);
+			this.ding(client, pos, dim, true);
 			Modules.PARTY.broadcast(String.format(Locale.ROOT, "m %.1f %.1f %.1f %s %s %s", pos.x, pos.y, pos.z, dim, type, target.getUUID()));
 			return;
 		}
@@ -215,6 +282,7 @@ public final class Markers extends Module {
 		// Znacznik tuż nad trafioną ścianą, żeby nie wchodził w blok.
 		Vec3 pos = blockHit.getLocation().add(Vec3.atLowerCornerOf(blockHit.getDirection().getUnitVec3i()).scale(0.3));
 		this.addMarker(new Marker(me, pos, dim, blockId, null, now));
+		this.ding(client, pos, dim, true);
 		Modules.PARTY.broadcast(String.format(Locale.ROOT, "m %.1f %.1f %.1f %s %s -", pos.x, pos.y, pos.z, dim, blockId));
 	}
 
@@ -318,9 +386,20 @@ public final class Markers extends Module {
 		return new double[] {sw / 2.0 + d.dot(right) / z / tanX * sw / 2.0, sh / 2.0 - d.dot(up) / z / tanY * sh / 2.0, d.length()};
 	}
 
-	/** Rysuje znaczniki na HUD-zie: pozycja świata jest rzutowana na ekran, a ikona bloku i napisy rysują się zwykłym DrawContext. */
+	/** Jak ping w grach: ile ticków trwa płynne pojawianie się napisu. */
+	private final java.util.Map<Marker, Float> labelFades = new java.util.IdentityHashMap<>();
+
+	private record Shown(Marker marker, double distance, double x, double y, double dirX, double dirY, float arrow) {
+	}
+
+	/**
+	 * Marker w stylu waypointów: kolorowa plakietka z ikoną bloku (albo literą celu), która maleje i blednie z dystansem.
+	 * Poza ekranem albo za plecami przypina się do krawędzi ze strzałką i dystansem; napisy (autor, blok, dystans,
+	 * współrzędne) pokazują się płynnie według ustawień, gdy celujesz w marker.
+	 */
 	public void render(GuiGraphics context, Minecraft client) {
 		if (!this.on() || client.player == null || client.level == null || this.markers.isEmpty()) {
+			this.labelFades.clear();
 			return;
 		}
 
@@ -346,6 +425,8 @@ public final class Markers extends Module {
 		String dim = client.level.dimension().identifier().getPath();
 		float tickProgress = client.getDeltaTracker().getGameTimeDeltaPartialTick(false);
 		this.markers.removeIf(marker -> !follow(client, marker, tickProgress));
+		boolean pin = this.edgePin.on();
+		List<Shown> shown = new ArrayList<>();
 		for (Marker marker : this.markers) {
 			if (!marker.dim.equals(dim)) {
 				continue;
@@ -353,91 +434,176 @@ public final class Markers extends Module {
 
 			Vec3 d = marker.pos.subtract(eye);
 			double z = d.dot(forward);
-			if (z < 0.05) {
-				continue;
-			}
+			double dx = d.dot(right);
+			double dy = d.dot(up);
+			double x = z > 0.05 ? sw / 2.0 + dx / z / tanX * sw / 2.0 : Double.NaN;
+			double y = z > 0.05 ? sh / 2.0 - dy / z / tanY * sh / 2.0 : Double.NaN;
+			int margin = pin ? 28 : 10;
+			int marginBottom = pin ? 66 : 10;
+			boolean inside = z > 0.05 && x >= margin && x <= sw - margin && y >= margin && y <= sh - marginBottom;
+			if (inside) {
+				shown.add(new Shown(marker, d.length(), x, y, 0.0, 0.0, 0.0F));
+			} else if (pin) {
+				// Kierunek do punktu na ekranie liczy się z bocznych składowych, więc działa też, gdy punkt jest za plecami.
+				double ex = dx;
+				double ey = -dy;
+				double len = Math.hypot(ex, ey);
+				if (len < 1.0E-6) {
+					ex = 0.0;
+					ey = 1.0;
+					len = 1.0;
+				}
 
-			double x = sw / 2.0 + d.dot(right) / z / tanX * sw / 2.0;
-			double y = sh / 2.0 - d.dot(up) / z / tanY * sh / 2.0;
-			if (x < -60 || x > sw + 60 || y < -60 || y > sh + 60) {
-				continue;
+				ex /= len;
+				ey /= len;
+				double halfW = sw / 2.0 - 28;
+				double halfH = sh / 2.0 - (ey > 0.0 ? 66 : 28);
+				double reachX = Math.abs(ex) < 1.0E-6 ? Double.MAX_VALUE : halfW / Math.abs(ex);
+				double reachY = Math.abs(ey) < 1.0E-6 ? Double.MAX_VALUE : halfH / Math.abs(ey);
+				double reach = Math.min(reachX, reachY);
+				double px = sw / 2.0 + ex * reach;
+				double py = sh / 2.0 + ey * reach;
+				float past = z > 0.05 ? (float) Math.hypot(x - px, y - py) : 12.0F;
+				shown.add(new Shown(marker, d.length(), px, py, ex, ey, Math.max(0.0F, Math.min(1.0F, past / 12.0F))));
 			}
-
-			this.draw(context, client, marker, (float) x, (float) y, d.length(), Math.hypot(x - sw / 2.0, y - sh / 2.0) < 16.0 * this.scale.f());
 		}
+
+		shown.sort(java.util.Comparator.comparingDouble(Shown::distance).reversed());
+		float fadeStep = client.getDeltaTracker().getRealtimeDeltaTicks() / 3.0F;
+		java.util.Map<Marker, Float> fades = new java.util.IdentityHashMap<>();
+		for (Shown s : shown) {
+			double far = Math.max(0.0, Math.min(1.0, (s.distance() - 16.0) / 384.0));
+			int size = Math.max(9, Math.round((float) (16.0 * this.scale.f() * (1.0 - 0.35 * far))));
+			double half = size / 2.0;
+			float alpha = s.distance() < 5.0 ? Math.max(0.25F, (float) s.distance() / 5.0F) : 1.0F;
+			// Napis dopiero po najechaniu celownikiem na plakietkę, nie od razu z bliska.
+			boolean aimed = s.arrow() <= 0.0F && Math.abs(s.x() - sw / 2.0) <= half + 14 && Math.abs(s.y() - sh / 2.0) <= half + 14;
+			float labelFade = this.labelFades.getOrDefault(s.marker(), 0.0F);
+			labelFade = aimed ? Math.min(1.0F, labelFade + fadeStep) : Math.max(0.0F, labelFade - fadeStep);
+			if (labelFade > 0.0F) {
+				fades.put(s.marker(), labelFade);
+			}
+
+			int bob = this.animate.on() && s.arrow() <= 0.0F ? (int) Math.round(Math.sin(System.currentTimeMillis() / 250.0) * 2.0) : 0;
+			int x0 = (int) Math.round(s.x() - half);
+			int y0 = (int) Math.round(s.y() - half) + bob;
+			this.drawBadge(context, client, s.marker(), x0, y0, size, alpha);
+			if (s.arrow() > 0.0F) {
+				drawArrow(context, s, size, alpha * s.arrow(), this.color.argb());
+				String text = Math.round(s.distance()) + "m";
+				int a = Math.round(255 * alpha * s.arrow());
+				context.drawString(client.font, text, (int) Math.round(s.x() - client.font.width(text) / 2.0), (int) Math.round(s.y() + half + 3), a << 24 | 0xFFFFFF, true);
+			}
+
+			if (labelFade > 0.0F) {
+				this.drawLabel(context, client, s.marker(), s.distance(), s.x(), s.y() + half + 3 + bob, alpha * labelFade);
+			}
+		}
+
+		this.labelFades.clear();
+		this.labelFades.putAll(fades);
 	}
 
 	private static boolean shown(Setting.Mode mode, boolean hover) {
 		return mode.is(0) || mode.is(1) && hover;
 	}
 
-	private void draw(GuiGraphics context, Minecraft client, Marker marker, float x, float y, double distance, boolean hover) {
-		Font font = client.font;
-		int bob = this.animate.on() ? (int) Math.round(Math.sin(System.currentTimeMillis() / 250.0) * 2.0) : 0;
-		context.pose().pushMatrix();
-		context.pose().translate(x, y + bob);
-		context.pose().scale(this.scale.f(), this.scale.f());
-		int argb = this.color.argb();
-		// Romb jak w Lunarze: rząd po rzędzie.
-		for (int i = -5; i <= 5; i++) {
-			int half = 5 - Math.abs(i);
-			context.fill(-half, i, half + 1, i + 1, argb);
-		}
-
-		// Opis i ikona: dla bloku jego nazwa i item, dla encji nazwa typu i jajko spawnu (jeśli takie istnieje).
-		String description;
-		ItemStack stack;
+	/** Ikona bloku (albo jajko spawnu encji) i nazwa celu markera. */
+	private static ItemStack stackOf(Marker marker) {
 		if (marker.uuid != null) {
 			Identifier typeId = Identifier.tryParse(marker.kind);
-			description = typeId == null ? "" : BuiltInRegistries.ENTITY_TYPE.getValue(typeId).getDescription().getString();
-			stack = typeId == null ? ItemStack.EMPTY : new ItemStack(BuiltInRegistries.ITEM.getValue(Identifier.fromNamespaceAndPath(typeId.getNamespace(), typeId.getPath() + "_spawn_egg")));
-		} else {
-			Identifier blockId = Identifier.tryParse(marker.kind);
-			Block block = blockId == null ? net.minecraft.world.level.block.Blocks.AIR : BuiltInRegistries.BLOCK.getValue(blockId);
-			description = block.getName().getString();
-			stack = new ItemStack(block);
+			return typeId == null ? ItemStack.EMPTY : new ItemStack(BuiltInRegistries.ITEM.getValue(Identifier.fromNamespaceAndPath(typeId.getNamespace(), typeId.getPath() + "_spawn_egg")));
 		}
 
-		int line = -14;
-		if (shown(this.showCoordinates, hover)) {
-			String coords = String.format(Locale.ROOT, "(%.1f, %.1f, %.1f)", marker.pos.x, marker.pos.y, marker.pos.z);
-			line -= 10;
-			context.drawString(font, coords, -font.width(coords) / 2, line, 0xFFFFFFFF, true);
+		Identifier blockId = Identifier.tryParse(marker.kind);
+		return new ItemStack(blockId == null ? net.minecraft.world.level.block.Blocks.AIR : BuiltInRegistries.BLOCK.getValue(blockId));
+	}
+
+	private static String descriptionOf(Marker marker) {
+		Identifier id = Identifier.tryParse(marker.kind);
+		if (id == null) {
+			return "";
 		}
 
-		String info = (shown(this.showDescription, hover) ? description + " " : "")
-			+ (shown(this.showDistance, hover) ? String.format(Locale.ROOT, "(%.1fm)", distance) : "");
+		return marker.uuid != null ? BuiltInRegistries.ENTITY_TYPE.getValue(id).getDescription().getString() : BuiltInRegistries.BLOCK.getValue(id).getName().getString();
+	}
+
+	private void drawBadge(GuiGraphics context, Minecraft client, Marker marker, int x, int y, int size, float alpha) {
+		int radius = Math.max(3, size / 4);
+		int argb = this.color.argb();
+		pl.kerf.project.gui.theme.Draw.roundExact(context, x - 1, y - 1, size + 2, size + 2, radius + 1, Math.round(alpha * 140) << 24);
+		pl.kerf.project.gui.theme.Draw.roundExact(context, x, y, size, size, radius, Math.round(alpha * 242) << 24 | argb & 0xFFFFFF);
+		ItemStack stack = stackOf(marker);
 		//? if <26.1.2 {
 		boolean icon = this.showBlock.on() && !stack.isEmpty() && !stack.is(Items.AIR);
 		//?} else {
 		/*boolean icon = this.showBlock.on() && !stack.isEmpty();
 		*///?}
-		if (!info.isBlank() || icon) {
-			line -= 12;
-			int width = font.width(info) + (icon ? 14 : 0);
-			int left = -width / 2;
-			if (icon) {
-				context.pose().pushMatrix();
-				context.pose().translate(left, line - 1);
-				context.pose().scale(0.75F, 0.75F);
-				//? if <26.1.2 {
-				context.renderItem(stack, 0, 0);
-				//?} else {
-				/*context.item(stack, 0, 0);
-				*///?}
-				context.pose().popMatrix();
-				left += 14;
-			}
-
-			context.drawString(font, info, left, line, 0xFFFFFFFF, true);
+		if (icon) {
+			float k = (size - 3.0F) / 16.0F;
+			context.pose().pushMatrix();
+			context.pose().translate(x + 1.5F, y + 1.5F);
+			context.pose().scale(k, k);
+			//? if <26.1.2 {
+			context.renderItem(stack, 0, 0);
+			//?} else {
+			/*context.item(stack, 0, 0);
+			*///?}
+			context.pose().popMatrix();
+			return;
 		}
 
-		if (shown(this.showOwner, hover)) {
-			String owner = marker.owner + this.ownerSuffix.get();
-			line -= 11;
-			context.drawString(font, owner, -font.width(owner) / 2, line, 0xFFFFFFFF, true);
+		String letter = descriptionOf(marker).isBlank() ? "!" : descriptionOf(marker).substring(0, 1).toUpperCase(Locale.ROOT);
+		boolean light = 0.299 * (argb >> 16 & 0xFF) + 0.587 * (argb >> 8 & 0xFF) + 0.114 * (argb & 0xFF) > 150.0;
+		context.drawString(client.font, letter, x + (size - client.font.width(letter)) / 2 + 1, y + (size - 8) / 2 + 1, (Math.round(alpha * 255) << 24) | (light ? 0x101010 : 0xFFFFFF), false);
+	}
+
+	private static void drawArrow(GuiGraphics context, Shown s, int size, float alpha, int color) {
+		double offset = size / 2.0 + 7.0;
+		context.pose().pushMatrix();
+		context.pose().translate((float) (s.x() + s.dirX() * offset), (float) (s.y() + s.dirY() * offset));
+		context.pose().rotate((float) Math.atan2(s.dirX(), -s.dirY()));
+		int argb = Math.round(alpha * 255) << 24 | color & 0xFFFFFF;
+		for (int row = 0; row < 5; row++) {
+			context.fill(-row, -4 + row, row + 1, -3 + row, argb);
 		}
 
 		context.pose().popMatrix();
+	}
+
+	/** Panel pod plakietką: autor, nazwa bloku z dystansem i współrzędne, każde według swojego ustawienia. */
+	private void drawLabel(GuiGraphics context, Minecraft client, Marker marker, double distance, double cx, double top, float alpha) {
+		Font font = client.font;
+		List<String> lines = new ArrayList<>();
+		if (shown(this.showOwner, true)) {
+			lines.add(marker.owner + this.ownerSuffix.get());
+		}
+
+		String info = (shown(this.showDescription, true) ? descriptionOf(marker) + " " : "") + (shown(this.showDistance, true) ? String.format(Locale.ROOT, "(%.1fm)", distance) : "");
+		if (!info.isBlank()) {
+			lines.add(info.strip());
+		}
+
+		if (shown(this.showCoordinates, true)) {
+			lines.add(String.format(Locale.ROOT, "(%.1f, %.1f, %.1f)", marker.pos.x, marker.pos.y, marker.pos.z));
+		}
+
+		if (lines.isEmpty()) {
+			return;
+		}
+
+		int w = 10;
+		for (String line : lines) {
+			w = Math.max(w, font.width(line) + 10);
+		}
+
+		int h = 6 + lines.size() * 10;
+		int x = (int) Math.round(cx - w / 2.0);
+		int y = (int) Math.round(top);
+		pl.kerf.project.gui.theme.Draw.roundExact(context, x, y, w, h, 4, Math.round(alpha * 150) << 24);
+		int a = Math.round(255 * alpha);
+		for (int i = 0; i < lines.size(); i++) {
+			context.drawString(font, lines.get(i), x + (w - font.width(lines.get(i))) / 2, y + 3 + i * 10, a << 24 | (i == 0 ? 0xFFFFFF : 0xBBBBBB), false);
+		}
 	}
 }

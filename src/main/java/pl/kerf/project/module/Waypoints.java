@@ -28,7 +28,6 @@ import net.minecraft.gizmos.GizmoStyle;
 import net.minecraft.world.phys.Vec3;
 *///?}
 import net.minecraft.gizmos.Gizmos;
-import net.minecraft.gizmos.TextGizmo;
 //? if <26.1.2 {
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.phys.Vec3;
@@ -48,16 +47,15 @@ public final class Waypoints extends Module {
 	/** Klawisze (Opcje -> Sterowanie, domyślnie nieprzypisane); ustawiane przy rejestracji klawiszy. */
 	public static KeyMapping key;
 	public static KeyMapping menuKey;
-	/** Napis dalej niż tyle bloków jest przesuwany na promień do punktu, żeby zawsze mieścił się w polu widzenia. */
-	private static final double LABEL_MAX_DISTANCE = 24.0;
 	private static final double BEAM_HEIGHT = 320.0;
 	/** Dalej niż tyle bloków (w poziomie) wiązka jest przysuwana do kamery; mniej niż najmniejsze dalekie cięcie (2 chunki x 16 x 4). */
 	private static final double BEAM_MAX_DISTANCE = 96.0;
-	/** Szerokość ikony jako ułamek odległości od kamery: stały rozmiar na ekranie. */
-	private static final double ICON_WIDTH_PER_BLOCK = 0.15;
 
 	public final Setting.Color color = this.add(new Setting.Color("color", "Kolor punktów", 0xFF55FFFF, false));
-	public final Setting.Num labelSize = this.add(new Setting.Num("label_size", "Rozmiar napisu", 1.0, 0.5, 5.0, 0.1, "x"));
+	public final Setting.Num markerSize = this.add(new Setting.Num("marker_size", "Rozmiar znacznika", 1.0, 0.5, 2.0, 0.1, "x"));
+	public final Setting.Num maxDistance = this.add(new Setting.Num("max_distance", "Maksymalny dystans (0 = bez limitu)", 0.0, 0.0, 2000.0, 50.0, " bl"));
+	public final Setting.Bool edgePin = this.add(new Setting.Bool("edge_pin", "Przypinaj do krawędzi ekranu", true));
+	public final Setting.Bool showBeam = this.add(new Setting.Bool("show_beam", "Wiązka (beacon)", true));
 	public final Setting.Num beamWidth = this.add(new Setting.Num("beam_width", "Grubość wiązki", 0.0, 0.0, 1.5, 0.05, " bl"));
 	public final Setting.Num opacity = this.add(new Setting.Num("opacity", "Przezroczystość waypointów", 100.0, 10.0, 100.0, 5.0, "%"));
 	public final Setting.Bool alwaysNames = this.add(new Setting.Bool("always_names", "Zawsze pokazuj nazwy", false));
@@ -439,10 +437,61 @@ public final class Waypoints extends Module {
 	}
 
 	/**
-	 * Rysowane razem z podświetleniem bloku, w zakresie gizmo otwartym przez {@link pl.kerf.project.render.WorldOverlays}.
-	 * Zawsze widać wiązkę (i ikonę, jeśli punkt ją ma); nazwa z dystansem pojawia się, gdy patrzysz na wiązkę.
+	 * Wiązki w świecie, rysowane razem z podświetleniem bloku w zakresie gizmo otwartym przez
+	 * {@link pl.kerf.project.render.WorldOverlays}. Znacznik, ikona i napis rysują się na HUD-zie ({@link #render}).
 	 */
 	public void submit(Minecraft client) {
+		if (!this.showBeam.on()) {
+			return;
+		}
+
+		//? if <26.2 {
+		net.minecraft.client.Camera camera = client.gameRenderer.getMainCamera();
+		//?} else {
+		/*net.minecraft.client.Camera camera = client.gameRenderer.mainCamera();
+		*///?}
+		Vec3 eye = camera.position();
+		float opacity = this.opacity.f() / 100.0F;
+		for (Point point : this.here(client)) {
+			if (point.hidden() || this.tooFar(eye, point)) {
+				continue;
+			}
+
+			Vec3 base = new Vec3(point.x() + 0.5, point.y(), point.z() + 0.5);
+			this.beam(eye, base, base.add(0.0, BEAM_HEIGHT, 0.0), fade(point.color(), opacity));
+		}
+	}
+
+	private boolean tooFar(Vec3 eye, Point point) {
+		int max = this.maxDistance.i();
+		return max > 0 && eye.distanceTo(new Vec3(point.x() + 0.5, point.y(), point.z() + 0.5)) > max;
+	}
+
+	// ---------- znaczniki na HUD-zie ----------
+
+	private static final int MARKER = 16;
+	private static final int PIN_MARGIN = 28;
+	private static final int PIN_MARGIN_BOTTOM = 66;
+	private static final int ARROW_FADE_PIXELS = 12;
+	private static final int LABEL_NEAR_BLOCKS = 8;
+	private static final int AIM_RADIUS = 14;
+	/** Płynność pojawiania się nazwy, osobno dla każdego punktu. */
+	private final java.util.Map<String, Float> labelFades = new java.util.HashMap<>();
+
+	private record Shown(Point point, double distance, double x, double y, double dirX, double dirY, float arrow) {
+	}
+
+	/**
+	 * Znacznik jak w EMUtils: kolorowa plakietka z pierwszą literą nazwy (albo własną ikoną), która maleje i blednie z dystansem.
+	 * Punkt poza ekranem albo za plecami przypina się do krawędzi ze strzałką i dystansem; nazwa i dystans pokazują się płynnie,
+	 * gdy jesteś blisko albo celujesz w znacznik.
+	 */
+	public void render(net.minecraft.client.gui.GuiGraphics context, Minecraft client) {
+		if (!this.on() || client.player == null || client.level == null) {
+			this.labelFades.clear();
+			return;
+		}
+
 		//? if <26.2 {
 		net.minecraft.client.Camera camera = client.gameRenderer.getMainCamera();
 		//?} else {
@@ -452,116 +501,194 @@ public final class Waypoints extends Module {
 		Vec3 forward = new Vec3(camera.forwardVector());
 		Vec3 right = new Vec3(camera.leftVector()).scale(-1.0);
 		Vec3 up = new Vec3(camera.upVector());
-		float opacity = this.opacity.f() / 100.0F;
-		double lookFlat = Math.sqrt(forward.x * forward.x + forward.z * forward.z);
+		int sw = context.guiWidth();
+		int sh = context.guiHeight();
+		//? if <26.1.2 {
+		double fov = ((pl.kerf.project.mixin.GameRendererInvoker) client.gameRenderer).aio$getFov(camera, client.getDeltaTracker().getGameTimeDeltaPartialTick(false), true);
+		//?} else {
+		/*double fov = camera.getFov();
+		*///?}
+		double tanY = Math.tan(Math.toRadians(fov) / 2.0);
+		double tanX = tanY * sw / sh;
+		boolean pin = this.edgePin.on();
+		List<Shown> shown = new ArrayList<>();
 		for (Point point : this.here(client)) {
-			if (point.hidden()) {
+			if (point.hidden() || this.tooFar(eye, point)) {
 				continue;
 			}
 
-			int argb = fade(point.color(), opacity);
-			Vec3 base = new Vec3(point.x() + 0.5, point.y(), point.z() + 0.5);
-			Vec3 beamTop = base.add(0.0, BEAM_HEIGHT, 0.0);
-			boolean hasIcon = !point.icon().isEmpty();
-			double dx = base.x - eye.x;
-			double dz = base.z - eye.z;
-			double flat = Math.sqrt(dx * dx + dz * dz);
-			// Patrzysz na wiązkę, gdy kierunek spojrzenia (w poziomie) mija ją o mniej niż ~2,5 stopnia albo o pół bloku z bliska.
-			boolean hover = flat < 0.5 || lookFlat > 1.0E-4
-				&& Math.acos(Math.max(-1.0, Math.min(1.0, (dx * forward.x + dz * forward.z) / (flat * lookFlat)))) < Math.max(Math.toRadians(2.5), Math.atan(0.5 / flat));
-			if (!hasIcon && !hover && !this.alwaysNames.on()) {
-				this.beam(eye, base, beamTop, argb);
-				continue;
-			}
-
-			// Ikona wisi nad punktem; nazwa bez ikony pojawia się na wiązce dokładnie tam, gdzie patrzysz.
-			Vec3 anchor = base.add(0.0, 1.5, 0.0);
-			if (!hasIcon && lookFlat > 1.0E-4) {
-				double lookY = eye.y + forward.y / lookFlat * flat;
-				anchor = new Vec3(base.x, Math.max(base.y + 0.5, Math.min(base.y + BEAM_HEIGHT, lookY)), base.z);
-			}
-
-			double distance = eye.distanceTo(anchor);
-			Vec3 at = distance > LABEL_MAX_DISTANCE ? eye.add(anchor.subtract(eye).scale(LABEL_MAX_DISTANCE / distance)) : anchor;
-			double shown = Math.max(eye.distanceTo(at), 2.0);
-			// Rozmiar rośnie z odległością od kamery, więc na ekranie zostaje taki sam.
-			float scale = (float) (TextGizmo.Style.DEFAULT_SCALE * this.labelSize.f() * shown / 3.0);
-			// Jednostka napisu: 1 piksel czcionki = scale / 16 bloku; tekst rysuje się od punktu w dół.
-			double unit = scale / 16.0;
-			double pad = 2.0 * unit;
-			boolean labelShown = hover || this.alwaysNames.on();
-			if (!hasIcon) {
-				this.beam(eye, base, beamTop, argb);
-			} else {
-				// Wiązka przerywa się tam, gdzie wisi ikona (i napis pod nią), żeby nie przecinała rysunku.
-				// Rozmiary ikony i napisu policzone w odległości napisu przeliczamy na odległość samego punktu.
-				double iconW = ICON_WIDTH_PER_BLOCK * shown * this.labelSize.f();
-				double back = Math.max(distance, 2.0) / shown;
-				double low = anchor.y - ((labelShown ? 9.0 * unit + 3.0 * pad : pad)) * back;
-				double high = anchor.y + (3.0 * pad + iconW + 0.04 * shown) * back;
-				if (low > base.y) {
-					this.beam(eye, base, new Vec3(base.x, low, base.z), argb);
+			Vec3 d = new Vec3(point.x() + 0.5, point.y() + 1.6, point.z() + 0.5).subtract(eye);
+			double z = d.dot(forward);
+			double dx = d.dot(right);
+			double dy = d.dot(up);
+			double x = z > 0.05 ? sw / 2.0 + dx / z / tanX * sw / 2.0 : Double.NaN;
+			double y = z > 0.05 ? sh / 2.0 - dy / z / tanY * sh / 2.0 : Double.NaN;
+			int margin = pin ? PIN_MARGIN : 10;
+			int marginBottom = pin ? PIN_MARGIN_BOTTOM : 10;
+			boolean inside = z > 0.05 && x >= margin && x <= sw - margin && y >= margin && y <= sh - marginBottom;
+			if (inside) {
+				shown.add(new Shown(point, d.length(), x, y, 0.0, 0.0, 0.0F));
+			} else if (pin) {
+				// Kierunek do punktu na ekranie liczy się z bocznych składowych, więc działa też, gdy punkt jest za plecami.
+				double ex = dx;
+				double ey = -dy;
+				double len = Math.hypot(ex, ey);
+				if (len < 1.0E-6) {
+					ex = 0.0;
+					ey = 1.0;
+					len = 1.0;
 				}
 
-				if (high < beamTop.y) {
-					this.beam(eye, new Vec3(base.x, high, base.z), beamTop, argb);
-				}
-			}
-
-			if (labelShown) {
-				String text = point.name() + " " + Math.round(eye.distanceTo(base)) + "m";
-				double textW = client.font.width(text) * unit;
-				double textH = 9.0 * unit;
-				if (this.labelBackground.on()) {
-					// Tło lekko za tekstem (dalej od kamery), żeby nie przykrywało liter. Kolejność wierzchołków decyduje o stronie, z której kwadrat widać.
-					Vec3 c = at.add(forward.scale(0.02 * shown));
-					Vec3 tl = c.add(right.scale(-textW / 2.0 - pad)).add(up.scale(pad));
-					Vec3 tr = c.add(right.scale(textW / 2.0 + pad)).add(up.scale(pad));
-					Vec3 br = tr.subtract(up.scale(textH + 2.0 * pad));
-					Vec3 bl = tl.subtract(up.scale(textH + 2.0 * pad));
-					Gizmos.rect(tl, bl, br, tr, GizmoStyle.fill(fade(this.labelBackgroundColor.argb(), opacity))).setAlwaysOnTop();
-				}
-
-				// Alfa 254 zamiast 255: tekst trafia do tej samej warstwy co półprzezroczyste tło i rysuje się po nim.
-				int textColor = Math.min(argb >>> 24, 254) << 24 | argb & 0xFFFFFF;
-				//? if <26.1.2 {
-				Gizmos.billboardText(text, at, TextGizmo.Style.forColorAndCentered(textColor).withScale(scale)).setAlwaysOnTop();
-				//?} else {
-				/*Gizmos.billboardText(text, at, TextGizmo.Style.forColor(textColor).withScale(scale)).setAlwaysOnTop();
-				*///?}
-			}
-
-			if (hasIcon) {
-				double iconW = ICON_WIDTH_PER_BLOCK * shown * this.labelSize.f();
-				Vec3 center = at.add(up.scale(pad * 2.0 + iconW / 2.0 + 0.02 * shown));
-				drawIcon(PixelGrid.decode(point.icon()), center, right, up, iconW / PixelGrid.SIZE, opacity);
+				ex /= len;
+				ey /= len;
+				double halfW = sw / 2.0 - PIN_MARGIN;
+				double halfH = sh / 2.0 - (ey > 0.0 ? PIN_MARGIN_BOTTOM : PIN_MARGIN);
+				double reachX = Math.abs(ex) < 1.0E-6 ? Double.MAX_VALUE : halfW / Math.abs(ex);
+				double reachY = Math.abs(ey) < 1.0E-6 ? Double.MAX_VALUE : halfH / Math.abs(ey);
+				double reach = Math.min(reachX, reachY);
+				double px = sw / 2.0 + ex * reach;
+				double py = sh / 2.0 + ey * reach;
+				float past = z > 0.05 ? (float) Math.hypot(x - px, y - py) : ARROW_FADE_PIXELS;
+				shown.add(new Shown(point, d.length(), px, py, ex, ey, Math.max(0.0F, Math.min(1.0F, past / ARROW_FADE_PIXELS))));
 			}
 		}
+
+		// Dalekie najpierw, żeby bliski znacznik rysował się nad dalekim.
+		shown.sort(java.util.Comparator.comparingDouble(Shown::distance).reversed());
+		float opacity = this.opacity.f() / 100.0F;
+		float fadeStep = client.getDeltaTracker().getRealtimeDeltaTicks() / 3.0F;
+		java.util.Map<String, Float> fades = new java.util.HashMap<>();
+		for (Shown s : shown) {
+			Point point = s.point();
+			float alpha = opacity * distanceFade(s.distance());
+			double far = Math.max(0.0, Math.min(1.0, (s.distance() - 16.0) / 384.0));
+			int size = Math.max(9, Math.round((float) (MARKER * this.markerSize.f() * (1.0 - 0.35 * far))));
+			String id = point.world() + "|" + point.dim() + "|" + point.name();
+			double half = size / 2.0;
+			boolean aimed = s.arrow() <= 0.0F && (s.distance() <= LABEL_NEAR_BLOCKS
+				|| Math.abs(s.x() - sw / 2.0) <= half + AIM_RADIUS && Math.abs(s.y() - sh / 2.0) <= half + AIM_RADIUS);
+			float labelFade = this.labelFades.getOrDefault(id, 0.0F);
+			boolean wanted = aimed || this.alwaysNames.on() && s.arrow() <= 0.0F;
+			labelFade = wanted ? Math.min(1.0F, labelFade + fadeStep) : Math.max(0.0F, labelFade - fadeStep);
+			if (labelFade > 0.0F) {
+				fades.put(id, labelFade);
+			}
+
+			if (alpha <= 0.0F) {
+				continue;
+			}
+
+			int x0 = (int) Math.round(s.x() - half);
+			int y0 = (int) Math.round(s.y() - half);
+			this.drawBadge(context, client.font, point, x0, y0, size, alpha);
+			int meters = (int) Math.round(s.distance());
+			if (s.arrow() > 0.0F) {
+				drawArrow(context, s, size, alpha * s.arrow(), point.color());
+				String text = meters + "m";
+				int a = Math.round(255 * alpha * s.arrow());
+				context.drawString(client.font, text, (int) Math.round(s.x() - client.font.width(text) / 2.0), (int) Math.round(s.y() + half + 3), a << 24 | 0xFFFFFF, true);
+			}
+
+			if (labelFade > 0.0F) {
+				this.drawLabel(context, client.font, point, meters, s.x(), s.y() + half + 3, alpha * labelFade);
+			}
+		}
+
+		this.labelFades.clear();
+		this.labelFades.putAll(fades);
+	}
+
+	/** Blisko siebie znacznik słabnie (nie zasłania tego, co robisz), a przy limicie dystansu znika. */
+	private float distanceFade(double distance) {
+		float fade = distance < 5.0 ? Math.max(0.25F, (float) distance / 5.0F) : 1.0F;
+		int max = this.maxDistance.i();
+		if (max > 0) {
+			double start = max * 0.8;
+			if (distance > start) {
+				fade *= (float) Math.max(0.0, (max - distance) / (max - start));
+			}
+		}
+
+		return fade;
+	}
+
+	private void drawBadge(net.minecraft.client.gui.GuiGraphics context, net.minecraft.client.gui.Font font, Point point, int x, int y, int size, float alpha) {
+		int radius = Math.max(3, size / 4);
+		pl.kerf.project.gui.theme.Draw.roundExact(context, x - 1, y - 1, size + 2, size + 2, radius + 1, withAlpha(0x000000, alpha * 0.55F));
+		pl.kerf.project.gui.theme.Draw.roundExact(context, x, y, size, size, radius, withAlpha(point.color(), alpha * 0.95F));
+		boolean light = luminance(point.color()) > 150.0;
+		int glyph = withAlpha(light ? 0x101010 : 0xFFFFFF, alpha);
+		if (!point.icon().isEmpty()) {
+			int[] grid = PixelGrid.decode(point.icon());
+			int n = PixelGrid.SIZE;
+			float k = (size - 4.0F) / n;
+			context.pose().pushMatrix();
+			context.pose().translate(x + 2, y + 2);
+			context.pose().scale(k, k);
+			for (int i = 0; i < grid.length; i++) {
+				if (grid[i] >>> 24 != 0) {
+					context.fill(i % n, i / n, i % n + 1, i / n + 1, fade(grid[i], alpha));
+				}
+			}
+
+			context.pose().popMatrix();
+			return;
+		}
+
+		if (point.name().regionMatches(true, 0, "Death", 0, 5)) {
+			int pad = Math.max(3, size / 4);
+			for (int i = 0; i < size - 2 * pad; i++) {
+				context.fill(x + pad + i, y + pad + i, x + pad + i + 1, y + pad + i + 1, glyph);
+				context.fill(x + size - pad - 1 - i, y + pad + i, x + size - pad - i, y + pad + i + 1, glyph);
+			}
+
+			return;
+		}
+
+		String initial = point.name().isBlank() ? "•" : point.name().substring(0, point.name().offsetByCodePoints(0, 1)).toUpperCase(java.util.Locale.ROOT);
+		context.drawString(font, initial, x + (size - font.width(initial)) / 2 + 1, y + (size - 8) / 2 + 1, glyph, false);
+	}
+
+	private static void drawArrow(net.minecraft.client.gui.GuiGraphics context, Shown s, int size, float alpha, int color) {
+		double offset = size / 2.0 + 7.0;
+		context.pose().pushMatrix();
+		context.pose().translate((float) (s.x() + s.dirX() * offset), (float) (s.y() + s.dirY() * offset));
+		context.pose().rotate((float) Math.atan2(s.dirX(), -s.dirY()));
+		int argb = withAlpha(color, alpha);
+		for (int row = 0; row < 5; row++) {
+			context.fill(-row, -4 + row, row + 1, -3 + row, argb);
+		}
+
+		context.pose().popMatrix();
+	}
+
+	private void drawLabel(net.minecraft.client.gui.GuiGraphics context, net.minecraft.client.gui.Font font, Point point, int meters, double cx, double top, float alpha) {
+		String title = point.fromParty() ? point.name() + " (" + point.sharedBy() + ")" : point.name();
+		String lore = meters + "m";
+		int w = Math.max(font.width(title), font.width(lore)) + 10;
+		int x = (int) Math.round(cx - w / 2.0);
+		int y = (int) Math.round(top);
+		if (this.labelBackground.on()) {
+			pl.kerf.project.gui.theme.Draw.roundExact(context, x, y, w, 24, 4, fade(this.labelBackgroundColor.argb(), alpha));
+		}
+
+		int a = Math.round(255 * alpha);
+		context.drawString(font, title, x + (w - font.width(title)) / 2, y + 3, a << 24 | 0xFFFFFF, false);
+		context.drawString(font, lore, x + (w - font.width(lore)) / 2, y + 13, a << 24 | 0xBBBBBB, false);
+	}
+
+	private static int withAlpha(int rgb, float alpha) {
+		return Math.max(0, Math.min(255, Math.round(alpha * 255))) << 24 | rgb & 0xFFFFFF;
+	}
+
+	private static double luminance(int rgb) {
+		return 0.299 * (rgb >> 16 & 0xFF) + 0.587 * (rgb >> 8 & 0xFF) + 0.114 * (rgb & 0xFF);
 	}
 
 	/** Mnoży kanał alfa koloru przez przezroczystość 0..1. */
 	private static int fade(int argb, float opacity) {
 		return Math.round((argb >>> 24) * opacity) << 24 | argb & 0xFFFFFF;
 	}
-
-	/** Ikona jako płaskie kolorowe kwadraty zwrócone do kamery; pusty piksel nic nie rysuje. */
-	private static void drawIcon(int[] grid, Vec3 center, Vec3 right, Vec3 up, double cell, float opacity) {
-		int n = PixelGrid.SIZE;
-		for (int i = 0; i < grid.length; i++) {
-			if (grid[i] >>> 24 == 0) {
-				continue;
-			}
-
-			double x0 = (i % n - n / 2.0) * cell;
-			double y0 = (n / 2.0 - i / n) * cell;
-			Vec3 a = center.add(right.scale(x0)).add(up.scale(y0));
-			Vec3 b = a.add(right.scale(cell));
-			Vec3 c = b.subtract(up.scale(cell));
-			Vec3 d = a.subtract(up.scale(cell));
-			Gizmos.rect(a, d, c, b, GizmoStyle.fill(fade(grid[i], opacity))).setAlwaysOnTop();
-		}
-	}
-
 	private boolean ready(Minecraft client, FabricClientCommandSource source) {
 		if (!this.on()) {
 			this.say(source, Lang.t("Włącz moduł Waypoints w menu moda."));
