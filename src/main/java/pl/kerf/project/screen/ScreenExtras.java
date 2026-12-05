@@ -88,7 +88,11 @@ public final class ScreenExtras {
 			box.setHint(Component.literal(Lang.t("Szukaj przedmiotów…")).withColor(Theme.TEXT_4 & 0xFFFFFF));
 			box.setValue(query);
 			box.setResponder(text -> query = text);
+			//? if <26.1.2 {
 			Screens.getButtons(screen).add(box);
+			//?} else {
+			/*Screens.getWidgets(screen).add(box);
+			*///?}
 			SEARCH.put(screen, box);
 		}
 
@@ -105,7 +109,12 @@ public final class ScreenExtras {
 			});
 		}
 
-		ScreenEvents.afterRender(screen).register((current, context, mouseX, mouseY, delta) -> {
+		//? if <26.1.2 {
+		ScreenEvents.afterRender(screen).register(
+		//?} else {
+		/*ScreenEvents.afterExtract(screen).register(
+		*///?}
+			(current, context, mouseX, mouseY, delta) -> {
 			if (search != null && !query.isBlank()) {
 				highlight(context, screen, accessor);
 			}
@@ -167,9 +176,14 @@ public final class ScreenExtras {
 	}
 
 	private static boolean altDown() {
+		//? if <26.3 {
 		var window = Minecraft.getInstance().getWindow();
 		return com.mojang.blaze3d.platform.InputConstants.isKeyDown(window, com.mojang.blaze3d.platform.InputConstants.KEY_LALT)
 			|| com.mojang.blaze3d.platform.InputConstants.isKeyDown(window, com.mojang.blaze3d.platform.InputConstants.KEY_RALT);
+		//?} else {
+		/*return com.mojang.blaze3d.platform.InputConstants.isKeyDown(com.mojang.blaze3d.platform.InputConstants.KEY_LALT)
+			|| com.mojang.blaze3d.platform.InputConstants.isKeyDown(com.mojang.blaze3d.platform.InputConstants.KEY_RALT);
+		*///?}
 	}
 
 	private static boolean isShulker(ItemStack stack) {
@@ -204,8 +218,13 @@ public final class ScreenExtras {
 			context.fill(sx, sy, sx + 17, sy + 17, 0x40FFFFFF);
 			ItemStack item = items.get(i);
 			if (!item.isEmpty()) {
+				//? if <26.1.2 {
 				context.renderItem(item, sx + 1, sy + 1);
 				context.renderItemDecorations(client.font, item, sx + 1, sy + 1);
+				//?} else {
+				/*context.item(item, sx + 1, sy + 1);
+				context.itemDecorations(client.font, item, sx + 1, sy + 1);
+				*///?}
 			}
 		}
 	}
@@ -231,14 +250,28 @@ public final class ScreenExtras {
 			cancelled[0] = true;
 			return true;
 		});
-		ScreenEvents.afterRender(screen).register((current, context, mouseX, mouseY, delta) -> {
+		//? if <26.1.2 {
+		ScreenEvents.afterRender(screen).register(
+		//?} else {
+		/*ScreenEvents.afterExtract(screen).register(
+		*///?}
+			(current, context, mouseX, mouseY, delta) -> {
 			String text = cancelled[0] ? Lang.t("Auto Reconnect anulowany.")
 				: Lang.t("Łączę ponownie za ") + Math.max(0, (at - System.currentTimeMillis() + 999) / 1000) + " s ("
 					+ (attempts + 1) + "/" + Modules.AUTO_RECONNECT.attempts.i() + Lang.t("), Esc albo klik anuluje");
+			//? if <26.1.2 {
 			context.drawCenteredString(client.font, text, context.guiWidth() / 2, 12, cancelled[0] ? 0xFFFF8080 : 0xFFA0F0A0);
+			//?} else {
+			/*context.centeredText(client.font, text, context.guiWidth() / 2, 12, cancelled[0] ? 0xFFFF8080 : 0xFFA0F0A0);
+			*///?}
 		});
 		ScreenEvents.afterTick(screen).register(current -> {
-			if (!cancelled[0] && System.currentTimeMillis() >= at && client.screen == current) {
+			//? if <26.2 {
+			boolean showing = client.screen == current;
+			//?} else {
+			/*boolean showing = client.gui.screen() == current;
+			*///?}
+			if (!cancelled[0] && System.currentTimeMillis() >= at && showing) {
 				cancelled[0] = true;
 				attempts++;
 				ConnectScreen.startConnecting(new JoinMultiplayerScreen(new TitleScreen()), client, ServerAddress.parseString(server.ip), server, false, null);
