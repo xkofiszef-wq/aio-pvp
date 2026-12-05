@@ -323,14 +323,14 @@ public class WaypointScreen extends Screen implements MenuScale.Scaled {
 			String info = point.x() + " " + point.y() + " " + point.z() + "  " + Math.round(distance) + "m" + (point.fromParty() ? "  " + Lang.t("od ") + point.sharedBy() : "");
 			context.drawString(this.font, Ui.ellipsis(this.font, info, textW), inner + 30, ry + 14, point.hidden() ? Theme.TEXT_4 : Theme.TEXT_3, false);
 			int bx = inner + this.listW - this.buttonsWidth();
-			this.iconButton(context, mouseX, mouseY, bx, ry, point.hidden() ? Draw.Icon.EYE_OFF : Draw.Icon.EYE, false, true);
+			this.iconButton(context, mouseX, mouseY, bx, ry, point.hidden() ? "tool_eye_off" : "tool_eye", false, true);
 			bx += 20;
 			if (Modules.PARTY.inParty()) {
-				this.iconButton(context, mouseX, mouseY, bx, ry, Draw.Icon.SHARE, false, true, Modules.WAYPOINTS.isShared(point));
+				this.iconButton(context, mouseX, mouseY, bx, ry, "tool_share", false, true, Modules.WAYPOINTS.isShared(point));
 				bx += 20;
 			}
 
-			this.iconButton(context, mouseX, mouseY, bx, ry, Draw.Icon.TRASH, true, true);
+			this.iconButton(context, mouseX, mouseY, bx, ry, "tool_trash", true, true);
 		}
 
 		//? if <26.1.2 {
@@ -346,16 +346,16 @@ public class WaypointScreen extends Screen implements MenuScale.Scaled {
 	}
 
 	/** Mały przycisk z ikoną 9x9 na końcu wiersza; danger = czerwony po najechaniu (usuwanie). */
-	private void iconButton(GuiGraphics context, int mouseX, int mouseY, int bx, int ry, Draw.Icon icon, boolean danger, boolean enabled) {
+	private void iconButton(GuiGraphics context, int mouseX, int mouseY, int bx, int ry, String icon, boolean danger, boolean enabled) {
 		this.iconButton(context, mouseX, mouseY, bx, ry, icon, danger, enabled, false);
 	}
 
 	/** active = przycisk włączony (np. punkt udostępniony): wypełnienie w kolorze akcentu. */
-	private void iconButton(GuiGraphics context, int mouseX, int mouseY, int bx, int ry, Draw.Icon icon, boolean danger, boolean enabled, boolean active) {
+	private void iconButton(GuiGraphics context, int mouseX, int mouseY, int bx, int ry, String icon, boolean danger, boolean enabled, boolean active) {
 		boolean hover = enabled && Ui.inside(mouseX, mouseY, bx, ry + 1, 18, ROW - 4);
 		int fill = active ? Theme.mix(Theme.ACCENT, 0xFF000000, hover ? 0.1F : 0.3F) : hover ? (danger ? Theme.DANGER : Theme.SURFACE_3) : Theme.SURFACE_2;
 		Draw.roundExact(context, bx, ry + 2, 18, ROW - 6, 4, fill);
-		Draw.icon(context, icon, bx + 5, ry + 5, enabled ? Theme.TEXT : Theme.TEXT_4);
+		ModuleIcons.drawSized(context, ModuleIcons.texture(icon), bx + 3, ry + 3, 12, enabled ? Theme.TEXT : Theme.TEXT_4);
 	}
 
 	/** Ikona 15x15 w skali 1:1 (bez ikony nic nie rysuje). */
