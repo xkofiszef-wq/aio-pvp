@@ -619,6 +619,8 @@ public final class Modules {
 		public final Setting.Mode menuScale = this.add(new Setting.Mode("menu_scale", "Skala menu", 0, "Auto", "1", "2", "3", "4", "5", "6"));
 		/** Gładka czcionka Poppins w menu moda (jak w OneClient); wyłączona = pikselowa czcionka Minecrafta. */
 		public final Setting.Bool smoothFont = this.add(new Setting.Bool("smooth_font", "Gładka czcionka", true));
+		/** Gładka czcionka (Poppins) także w elementach HUD moda; wyłączona = pikselowa czcionka Minecrafta. */
+		public final Setting.Bool smoothHudFont = this.add(new Setting.Bool("smooth_hud_font", "Gładka czcionka HUD", true));
 		/** Na własne ryzyko: moduły z szarej strefy (Freelook, Instant Hit) zostają włączone po restarcie gry. Włącza się tylko przez okno z ostrzeżeniem. */
 		public final Setting.Bool rememberRisky = this.add(new Setting.Bool("remember_risky", "Zapamiętuj ryzykowne moduły", false));
 

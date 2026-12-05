@@ -1,5 +1,6 @@
 package pl.kerf.project.module;
 
+import pl.kerf.project.gui.MenuFont;
 import com.google.gson.JsonObject;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
@@ -76,6 +77,15 @@ public abstract class HudModule extends Module {
 
 	/** Jak wyżej, z ograniczeniem powiększenia (małe kafelki pokazują element w naturalnym rozmiarze). */
 	public void renderPreview(GuiGraphics context, Minecraft client, int x, int y, int width, int height, float maxScale) {
+		MenuFont.hud++;
+		try {
+			this.previewInner(context, client, x, y, width, height, maxScale);
+		} finally {
+			MenuFont.hud--;
+		}
+	}
+
+	private void previewInner(GuiGraphics context, Minecraft client, int x, int y, int width, int height, float maxScale) {
 		int w = this.width(client, true);
 		int h = this.height(client, true);
 		int m = this.margin();
@@ -95,6 +105,15 @@ public abstract class HudModule extends Module {
 	protected abstract void draw(GuiGraphics context, Minecraft client, DeltaTracker tickCounter, boolean editing);
 
 	public void render(GuiGraphics context, Minecraft client, DeltaTracker tickCounter, boolean editing) {
+		MenuFont.hud++;
+		try {
+			this.renderInner(context, client, tickCounter, editing);
+		} finally {
+			MenuFont.hud--;
+		}
+	}
+
+	private void renderInner(GuiGraphics context, Minecraft client, DeltaTracker tickCounter, boolean editing) {
 		int w = this.width(client, editing);
 		int h = this.height(client, editing);
 		this.boundsW = w * this.scale;

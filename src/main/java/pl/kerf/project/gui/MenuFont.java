@@ -18,6 +18,10 @@ public final class MenuFont {
 	public static final FontDescription UI = font("ui");
 	public static final FontDescription TITLE = font("ui_title");
 	public static final FontDescription SMALL = font("ui_small");
+	/** Czcionka elementów HUD moda (FPS, CPS, zbroja...) przy opcji "Gładka czcionka HUD". */
+	public static final FontDescription HUD = font("hud");
+	/** Większe od zera: teraz rysuje się element HUD moda. */
+	public static int hud;
 	/** Większe od zera: teraz rysuje się HUD (albo inna rzecz spoza menu), czcionka zostaje pikselowa. */
 	public static int suspended;
 
@@ -26,6 +30,11 @@ public final class MenuFont {
 
 	private static FontDescription font(String name) {
 		return new FontDescription.Resource(Identifier.fromNamespaceAndPath(AioPvp.MOD_ID, name));
+	}
+
+	/** Czy domyślna czcionka ma być teraz zastąpiona gładką czcionką HUD (tylko elementy HUD moda). */
+	public static boolean hudActive() {
+		return hud > 0 && Modules.GUI_THEME.smoothHudFont.on();
 	}
 
 	public static boolean active() {
