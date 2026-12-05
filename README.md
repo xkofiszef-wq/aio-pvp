@@ -135,7 +135,7 @@ Armor HUD, Item Preview and Potion Status have three styles: plain, Vanilla GUI 
 | No Potion Particles, No Explosion Particles | Hides those particles. |
 | Name in 3rd Person | Your own name above your head in third person. |
 | No Camera Shake | Turns off view bobbing for the camera but keeps the hand swing. |
-| No Jump Delay | Hold space to jump again the moment you land, with no pause between jumps. |
+| No Jump Delay (risky) | Hold space to jump again the moment you land, with no pause between jumps. Banned on some servers, so it needs the warning window and stays on until the game restarts, like Instant Hit. |
 | Motion Blur | Blurs the picture along the camera's motion, per pixel (from the depth buffer and the previous frame), with a strength slider. Your hand and the held item stay sharp. Only camera motion counts: a player walking past a still camera is not blurred. Off with VulkanMod. |
 | Freelook | Look around your player while holding a key, like Perspective Mod. See the note below. |
 

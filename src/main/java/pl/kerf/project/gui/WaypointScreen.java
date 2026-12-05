@@ -96,7 +96,9 @@ public class WaypointScreen extends Screen implements MenuScale.Scaled {
 		int top = Ui.PAD + 22;
 		// Dwie kolumny: lista z wyszukiwarką po lewej, karta formularza po prawej.
 		this.formX = inner + content - FORM_W;
-		this.listW = Math.max(120, this.formX - 8 - inner);
+		// W bardzo wąskim oknie lista dostaje minimum 64 i zasłania mniej niż wcześniej; nazwy w wierszach się skracają.
+		this.listW = Math.max(64, this.formX - 8 - inner);
+		this.formX = Math.max(this.formX, inner + this.listW + 8);
 		this.field(inner, top, this.listW, Lang.t("Szukaj"), this.query, 32, null, value -> {
 			this.query = value;
 			this.scroll = 0;
@@ -311,7 +313,7 @@ public class WaypointScreen extends Screen implements MenuScale.Scaled {
 			}
 
 			double distance = Math.sqrt(this.minecraft.player.distanceToSqr(point.x() + 0.5, point.y(), point.z() + 0.5));
-			int textW = this.listW - 30 - this.buttonsWidth() - 4;
+			int textW = Math.max(8, this.listW - 30 - this.buttonsWidth() - 4);
 			String tag = point.fromParty() ? " " + Lang.t("(party)") : "";
 			String name = Ui.ellipsis(this.font, point.name(), textW - this.font.width(tag));
 			int nameColor = point.hidden() ? Theme.TEXT_4 : point.color();

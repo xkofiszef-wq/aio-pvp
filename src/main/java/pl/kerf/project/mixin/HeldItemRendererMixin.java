@@ -238,7 +238,8 @@ public class HeldItemRendererMixin {
 			//?} else {
 			/*boolean right = aio$arm(player, hand) == HumanoidArm.RIGHT;
 			*///?}
-			float cx = right ? -0.625F : 0.625F;
+			// Vanilla (Transformation.apply) neguje x dla lewej ręki, więc JSON +10 (lewa) i -10 (prawa) dają ten sam pivot x = -10/16.
+			float cx = -0.625F;
 			float cy = right ? 0.125F : 0.0F;
 			float scale = transform.scale.f();
 			if (shield) {

@@ -113,8 +113,9 @@ public final class Modules {
 	public static final Fullbright FULLBRIGHT = new Fullbright();
 	public static final BlockOutline BLOCK_OUTLINE = new BlockOutline();
 	public static final Nametags NAMETAGS = new Nametags();
-	public static final Module NO_JUMP_DELAY = new Module(
-		"no_jump_delay", "No Jump Delay", "Trzymasz spację = skaczesz od razu po każdym lądowaniu, bez 10-tickowej przerwy vanilla.", Category.MISC, false
+	public static final RiskyModule NO_JUMP_DELAY = new RiskyModule(
+		"no_jump_delay", "No Jump Delay", "Trzymasz spację = skaczesz od razu po każdym lądowaniu, bez przerwy vanilla. Na części serwerów zabronione: blokuje się do restartu gry.",
+		Category.MISC, "Ten moduł usuwa przerwę między skokami, gdy trzymasz spację."
 	);
 	public static final Module OWN_NAME = new Module(
 		"own_name", "Name in 3rd Person", "Twój nick nad głową w widoku z trzeciej osoby.", Category.VISUALS, false
