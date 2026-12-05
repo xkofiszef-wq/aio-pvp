@@ -42,8 +42,8 @@ public final class Modules {
 		"elytra_pitch", "Elytra Pitch", "Kąt lotu podczas używania elytry.", 14.0F, player -> player.isFallFlying()
 	);
 	public static final PitchHud BOW_PITCH = new PitchHud(
-		"bow_pitch", "Bow Pitch", "Kąt celowania podczas naciągania łuku lub kuszy.", 26.0F,
-		player -> player.isUsingItem() && (player.getUseItem().is(Items.BOW) || player.getUseItem().is(Items.CROSSBOW))
+		"bow_pitch", "Bow Pitch", "Kąt celowania po wzięciu łuku lub kuszy do ręki.", 26.0F,
+		player -> player.getMainHandItem().is(Items.BOW) || player.getMainHandItem().is(Items.CROSSBOW) || player.getOffhandItem().is(Items.BOW) || player.getOffhandItem().is(Items.CROSSBOW)
 	);
 	public static final CoordinatesHud COORDINATES = new CoordinatesHud();
 	public static final InfoHud FPS = new InfoHud(
@@ -113,6 +113,9 @@ public final class Modules {
 	public static final Fullbright FULLBRIGHT = new Fullbright();
 	public static final BlockOutline BLOCK_OUTLINE = new BlockOutline();
 	public static final Nametags NAMETAGS = new Nametags();
+	public static final Module NO_JUMP_DELAY = new Module(
+		"no_jump_delay", "No Jump Delay", "Trzymasz spację = skaczesz od razu po każdym lądowaniu, bez 10-tickowej przerwy vanilla.", Category.MISC, false
+	);
 	public static final Module OWN_NAME = new Module(
 		"own_name", "Name in 3rd Person", "Twój nick nad głową w widoku z trzeciej osoby.", Category.VISUALS, false
 	);
@@ -155,7 +158,7 @@ public final class Modules {
 		ARMOR_HUD, ITEM_PREVIEW, POTION_STATUS, KEY_OVERLAY, ELYTRA_PITCH, BOW_PITCH,
 		COORDINATES, FPS, PING, CPS, REACH, DAY, CLOCK, SPRINT_STATUS, LAG_DETECTOR, COMPASS, MEDIA, PARTY_VOTE, NOTES, PARTY_LIST, HUD_TWEAKER, SATURATION, LOCATOR_BAR,
 		CROSSHAIR, HITBOXES, HIT_COLOR, HEALTH, FIGHT_REPORT, INSTANT_HIT, BLOCK_CLICKER, DAMAGE_CALC, COOLDOWN_FIX,
-		LOW_FIRE, NO_POTION_PARTICLES, NO_EXPLOSION_PARTICLES, FULLBRIGHT, BLOCK_OUTLINE, NAMETAGS, OWN_NAME, NO_CAMERA_SHAKE, MOTION_BLUR, CLEAR_VIEW, FREELOOK,
+		LOW_FIRE, NO_POTION_PARTICLES, NO_EXPLOSION_PARTICLES, FULLBRIGHT, BLOCK_OUTLINE, NAMETAGS, OWN_NAME, NO_JUMP_DELAY, NO_CAMERA_SHAKE, MOTION_BLUR, CLEAR_VIEW, FREELOOK,
 		VIEW_MODEL, SHIELD, TOTEM, BOAT_VIEW, FAST_XP, INVISIBLE_HAND, OLD_ANIMATIONS,
 		CHAT_HISTORY, NO_SIGN_GUI, INVENTORY_SEARCH, SHULKER_PREVIEW, AUTO_RECONNECT, WAYPOINTS, MARKERS, PARTY, SOUNDS, OPTIMIZATION, COMMAND_KEYS, GUI_THEME
 	);
@@ -350,6 +353,11 @@ public final class Modules {
 		Fullbright() {
 			super("fullbright", "Fullbright", "Regulowana jasność ponad limit vanilla.", Category.VISUALS, false);
 		}
+
+		/** Minimalne światło otoczenia: przy zerowym świetle gamma niczego nie rozjaśni, więc były czarne plamy w jaskiniach. */
+		public float ambientFloor() {
+			return 0.05F * (float) Math.min(1.0, Math.max(0.0, (this.brightness.get() - 100.0) / 200.0));
+		}
 	}
 
 	public static final class BlockOutline extends Module {
@@ -408,7 +416,7 @@ public final class Modules {
 		public final Setting.Bool animFix = this.add(new Setting.Bool("anim_fix", "Fix animacji", true));
 		/** Tarcza realnie blokuje dopiero po 5 tickach; animacja bloku pokazuje się dopiero wtedy, nie przy tapnięciu. */
 		public final Setting.Bool delayFix = this.add(new Setting.Bool("delay_fix", "Blok po 5 tickach", false));
-		public final Setting.Bool position = this.add(new Setting.Bool("position", "Pozycja i skala", false));
+		public final Setting.Bool position = this.add(new Setting.Bool("position", "Pozycja i skala", true));
 		public final HandTransform transform = new HandTransform(this, "", "");
 
 		public boolean animFix() {

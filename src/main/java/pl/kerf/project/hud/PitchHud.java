@@ -13,6 +13,7 @@ import pl.kerf.project.module.HudModule;
 public final class PitchHud extends HudModule {
 	public final Setting.Color color = this.add(new Setting.Color("color", "Kolor tekstu", 0xFFFFFFFF, false));
 	public final Setting.Bool label = this.add(new Setting.Bool("label", "Etykieta \"Pitch\"", true));
+	public final Setting.Bool always = this.add(new Setting.Bool("always", "Zawsze widoczny", false));
 	private final Predicate<LocalPlayer> active;
 	/** Tekst z bieżącej klatki (liczony w width(), rysowany w draw()). */
 	private String current = "";
@@ -30,7 +31,7 @@ public final class PitchHud extends HudModule {
 	}
 
 	private boolean visible(Minecraft client, boolean editing) {
-		return editing || this.active.test(client.player);
+		return editing || this.always.on() || this.active.test(client.player);
 	}
 
 	@Override

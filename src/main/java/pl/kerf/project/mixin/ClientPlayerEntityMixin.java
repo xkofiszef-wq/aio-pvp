@@ -16,6 +16,14 @@ import pl.kerf.project.module.Modules;
 
 @Mixin(LocalPlayer.class)
 public class ClientPlayerEntityMixin {
+	/** No Jump Delay: vanilla po skoku blokuje kolejny na 10 ticków; zerujemy licznik przed każdym tickiem ruchu. */
+	@Inject(method = "aiStep", at = @At("HEAD"))
+	private void aio$noJumpDelay(CallbackInfo ci) {
+		if (Modules.NO_JUMP_DELAY.on()) {
+			((LivingEntityJumpAccessor) (Object) this).aio$setNoJumpDelay(0);
+		}
+	}
+
 	//? if <26.3 {
 	/**
 	 * Cooldown Fix (MC-218570): serwer po każdym pakiecie machnięcia ręką zeruje ładowanie ataku

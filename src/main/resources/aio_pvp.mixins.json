@@ -45,6 +45,7 @@
         "ContainerScreenAccessor",
         "ContainerContentsMixin",
         "MinecraftDelayAccessor",
+        "LivingEntityJumpAccessor",
         "MultiLineEditBoxAccessor",
         "MultilineTextFieldAccessor",
         "GuiHudCacheMixin",
