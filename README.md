@@ -143,6 +143,10 @@ Armor HUD, Item Preview and Potion Status have three styles: plain, Vanilla GUI 
 | Remove Elder Guardian Effect | Hides the Elder Guardian screen animation. Mining fatigue stays, the server applies it. |
 | Breeding Timer | Above animals in love mode, counts down the love time and the cooldown before the next breeding. The server doesn't send these timers, so it is an estimate from the moment you saw the hearts. |
 
+### Texture
+
+A "Texture" card in Visuals: Hide Foliage (grass, flowers, optionally leaves), Clear Glass (glass is invisible but still solid), Custom Fishing Line (color and thickness) and Custom Health, Hunger and XP Color (hearts, hunger icons and the XP bar in your color; vanilla poisoned, withered and frozen hearts stay).
+
 ### Survival
 
 A "Survival" card in the menu with small modules inside.

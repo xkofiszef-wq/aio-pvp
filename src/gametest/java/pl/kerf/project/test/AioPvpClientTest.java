@@ -1100,6 +1100,19 @@ public class AioPvpClientTest implements FabricClientGameTest {
 			/*context.getInput().pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE);
 			*///?}
 			context.runOnClient(client -> {
+				Modules.CUSTOM_HEALTH.setEnabled(true);
+				Modules.CUSTOM_HEALTH.color.set(0xFF3070FF);
+				Modules.CUSTOM_HUNGER.setEnabled(true);
+				Modules.CUSTOM_HUNGER.color.set(0xFFB040FF);
+				Modules.CUSTOM_XP.setEnabled(true);
+				Modules.CUSTOM_XP.color.set(0xFFFF4080);
+			});
+			context.waitTicks(3);
+			context.takeScreenshot("06w_hud_colors");
+			context.runOnClient(client -> {
+				Modules.CUSTOM_HEALTH.setEnabled(false);
+				Modules.CUSTOM_HUNGER.setEnabled(false);
+				Modules.CUSTOM_XP.setEnabled(false);
 				Modules.INVENTORY_VIEWER.setEnabled(false);
 				Modules.TOOLS_STATS.setEnabled(false);
 				Modules.DEATH_COUNTER.setEnabled(false);

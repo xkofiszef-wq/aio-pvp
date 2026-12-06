@@ -178,6 +178,9 @@ public final class Modules {
 	public static final HideFoliage HIDE_FOLIAGE = new HideFoliage();
 	public static final FishingLine FISHING_LINE = new FishingLine();
 	public static final ClearGlass CLEAR_GLASS = new ClearGlass();
+	public static final ColorModule CUSTOM_HEALTH = new ColorModule("custom_health", "Custom Health Color", "Własny kolor serc na pasku zdrowia.", 0xFFFF2020);
+	public static final ColorModule CUSTOM_HUNGER = new ColorModule("custom_hunger", "Custom Hunger Color", "Własny kolor ikon głodu.", 0xFFD9822B);
+	public static final ColorModule CUSTOM_XP = new ColorModule("custom_xp", "Custom XP Color", "Własny kolor paska doświadczenia.", 0xFF80FF20);
 
 	public static final List<Module> ALL = List.of(
 		ARMOR_HUD, ITEM_PREVIEW, POTION_STATUS, KEY_OVERLAY, ELYTRA_PITCH, BOW_PITCH,
@@ -187,7 +190,7 @@ public final class Modules {
 		VIEW_MODEL, SHIELD, TOTEM, BOAT_VIEW, FAST_XP, INVISIBLE_HAND, OLD_ANIMATIONS,
 		CHAT_HISTORY, NO_SIGN_GUI, INVENTORY_SEARCH, SHULKER_PREVIEW, AUTO_RECONNECT, WAYPOINTS, MARKERS, PARTY, SOUNDS, OPTIMIZATION, COMMAND_KEYS, GUI_THEME,
 		LOCK_ITEMS, ANTI_BREAK, SHULKER_GLOW, ANTI_AMETHYST, ELDER_GUARDIAN, ANTI_STRIP, DEATH_COUNTER, TOOLS_STATS, INVENTORY_VIEWER, BREEDING_TIMER, ZOOM,
-		HIDE_FOLIAGE, FISHING_LINE, CLEAR_GLASS
+		HIDE_FOLIAGE, FISHING_LINE, CLEAR_GLASS, CUSTOM_HEALTH, CUSTOM_HUNGER, CUSTOM_XP
 	);
 
 	public static final List<HudModule> HUD = List.of(
@@ -195,7 +198,7 @@ public final class Modules {
 	);
 
 	/** Kolejność dodawania modułów od najstarszego (tylko te dodane w nowszych wersjach); reszta ma rangę 0. Służy do sortowania "najnowsze". */
-	private static final List<String> ADDED_ORDER = List.of("waypoints", "markers", "party", "sounds", "optimization", "locator_bar", "reach_display", "party_notes", "motion_blur", "party_list", "inventory_search", "shulker_preview", "auto_reconnect", "auto_clicker", "no_jump_delay", "lock_items", "anti_break", "shulker_glow", "anti_amethyst", "elder_guardian", "anti_strip", "death_counter", "tools_stats", "inventory_viewer", "breeding_timer", "zoom", "hide_foliage", "fishing_line", "clear_glass");
+	private static final List<String> ADDED_ORDER = List.of("waypoints", "markers", "party", "sounds", "optimization", "locator_bar", "reach_display", "party_notes", "motion_blur", "party_list", "inventory_search", "shulker_preview", "auto_reconnect", "auto_clicker", "no_jump_delay", "lock_items", "anti_break", "shulker_glow", "anti_amethyst", "elder_guardian", "anti_strip", "death_counter", "tools_stats", "inventory_viewer", "breeding_timer", "zoom", "hide_foliage", "fishing_line", "clear_glass", "custom_health", "custom_hunger", "custom_xp");
 
 	public static int addedRank(Module module) {
 		return ADDED_ORDER.indexOf(module.id) + 1;

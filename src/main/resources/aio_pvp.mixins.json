@@ -63,6 +63,7 @@
         "SurvivalMixin",
         "LockDropMixin",
         "EntityGlowMixin",
+        "HudColorMixin",
         "BlockRenderShapeMixin"
     ],
     "injectors": {

@@ -31,8 +31,8 @@ public final class Groups {
 			Modules.ANTI_STRIP, Modules.DEATH_COUNTER, Modules.TOOLS_STATS, Modules.BREEDING_TIMER, Modules.INVENTORY_VIEWER));
 
 	public static final GroupModule TEXTURE = new GroupModule("group_texture", "Texture",
-		"Wygląd świata i przedmiotów: ukrywanie roślin i szkła, własna żyłka wędki",
-		List.of(Modules.HIDE_FOLIAGE, Modules.CLEAR_GLASS, Modules.FISHING_LINE));
+		"Wygląd świata i interfejsu: ukrywanie roślin i szkła, żyłka wędki, kolory serc, głodu i XP",
+		List.of(Modules.HIDE_FOLIAGE, Modules.CLEAR_GLASS, Modules.FISHING_LINE, Modules.CUSTOM_HEALTH, Modules.CUSTOM_HUNGER, Modules.CUSTOM_XP));
 
 	public static final List<GroupModule> ALL = List.of(PARTY, INFO, STATUS, HAND, CLEAN, PITCH, SURVIVAL, TEXTURE);
 

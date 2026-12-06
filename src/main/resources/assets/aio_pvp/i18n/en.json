@@ -830,7 +830,10 @@
   "Liście": "Leaves",
   "Własny kolor i grubość żyłki wędki.": "Your own color and thickness for the fishing line.",
   "Grubość": "Thickness",
-  "Wygląd świata i przedmiotów: ukrywanie roślin i szkła, własna żyłka wędki": "Look of the world and items: hiding plants and glass, your own fishing line",
+  "Wygląd świata i interfejsu: ukrywanie roślin i szkła, żyłka wędki, kolory serc, głodu i XP": "Look of the world and interface: hiding plants and glass, fishing line, heart, hunger and XP colors",
+  "Własny kolor serc na pasku zdrowia.": "Your own color for the hearts on the health bar.",
+  "Własny kolor ikon głodu.": "Your own color for the hunger icons.",
+  "Własny kolor paska doświadczenia.": "Your own color for the experience bar.",
   "Szkło jest niewidoczne, widzisz przez nie jak przez powietrze. Nadal blokuje ruch.": "Glass is invisible, you see through it like air. It still blocks movement.",
   "Także szyby (panes)": "Panes too",
   "Także kolorowe i przyciemnione szkło": "Colored and tinted glass too"
