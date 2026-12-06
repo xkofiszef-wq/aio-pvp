@@ -62,7 +62,8 @@
         "ZoomMixin",
         "SurvivalMixin",
         "LockDropMixin",
-        "EntityGlowMixin"
+        "EntityGlowMixin",
+        "BlockRenderShapeMixin"
     ],
     "injectors": {
         "defaultRequire": 1

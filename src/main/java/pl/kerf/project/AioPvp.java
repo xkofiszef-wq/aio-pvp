@@ -71,6 +71,8 @@ public class AioPvp implements ClientModInitializer {
 			LagDetectorHud.tick(client);
 			Modules.FREELOOK.tick(client);
 			Modules.ZOOM.tick(client);
+			Modules.HIDE_FOLIAGE.tick(client);
+			Modules.CLEAR_GLASS.tick(client);
 			Modules.LOCK_ITEMS.tick(client);
 			Modules.DEATH_COUNTER.tick(client);
 			Modules.BLOCK_CLICKER.tick(client);

@@ -823,5 +823,15 @@
   "Skopano: ": "Mined: ",
   "Miłość ": "Love ",
   "Odstęp ": "Cooldown ",
-  "Przydatne w survivalu: blokada przedmiotów, ochrona narzędzi i bloków, liczniki i ekwipunek na ekranie": "Handy in survival: item locking, tool and block protection, counters and your inventory on screen"
+  "Przydatne w survivalu: blokada przedmiotów, ochrona narzędzi i bloków, liczniki i ekwipunek na ekranie": "Handy in survival: item locking, tool and block protection, counters and your inventory on screen",
+  "Ukrywa trawę, kwiaty i opcjonalnie liście, żeby lepiej widzieć świat.": "Hides grass, flowers and optionally leaves so you can see the world better.",
+  "Trawa, paprocie i krzaki": "Grass, ferns and bushes",
+  "Kwiaty": "Flowers",
+  "Liście": "Leaves",
+  "Własny kolor i grubość żyłki wędki.": "Your own color and thickness for the fishing line.",
+  "Grubość": "Thickness",
+  "Wygląd świata i przedmiotów: ukrywanie roślin i szkła, własna żyłka wędki": "Look of the world and items: hiding plants and glass, your own fishing line",
+  "Szkło jest niewidoczne, widzisz przez nie jak przez powietrze. Nadal blokuje ruch.": "Glass is invisible, you see through it like air. It still blocks movement.",
+  "Także szyby (panes)": "Panes too",
+  "Także kolorowe i przyciemnione szkło": "Colored and tinted glass too"
 }

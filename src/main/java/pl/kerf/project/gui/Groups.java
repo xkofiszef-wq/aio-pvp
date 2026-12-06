@@ -30,7 +30,11 @@ public final class Groups {
 		List.of(Modules.LOCK_ITEMS, Modules.ANTI_BREAK, Modules.SHULKER_GLOW, Modules.ANTI_AMETHYST, Modules.ELDER_GUARDIAN,
 			Modules.ANTI_STRIP, Modules.DEATH_COUNTER, Modules.TOOLS_STATS, Modules.BREEDING_TIMER, Modules.INVENTORY_VIEWER));
 
-	public static final List<GroupModule> ALL = List.of(PARTY, INFO, STATUS, HAND, CLEAN, PITCH, SURVIVAL);
+	public static final GroupModule TEXTURE = new GroupModule("group_texture", "Texture",
+		"Wygląd świata i przedmiotów: ukrywanie roślin i szkła, własna żyłka wędki",
+		List.of(Modules.HIDE_FOLIAGE, Modules.CLEAR_GLASS, Modules.FISHING_LINE));
+
+	public static final List<GroupModule> ALL = List.of(PARTY, INFO, STATUS, HAND, CLEAN, PITCH, SURVIVAL, TEXTURE);
 
 	private Groups() {
 	}
