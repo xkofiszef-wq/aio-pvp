@@ -5,7 +5,7 @@
     "name": "AIO PvP",
     "description": "All-in-one PvP HUD and visual tweaks in vanilla style.",
     "authors": ["Kerfuss_"],
-    "license": "MIT",
+    "license": "PolyForm-Noncommercial-1.0.0",
     "icon": "assets/aio_pvp/icon.png",
     "environment": "client",
     "entrypoints": {

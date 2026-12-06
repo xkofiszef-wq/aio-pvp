@@ -279,4 +279,4 @@ The code in `src/` is written for 1.21.11 with Mojang names. Lines that differ b
 
 ## License
 
-MIT, see [LICENSE](LICENSE). The armor break sound comes from Durability Viewer by Guntram Blohm (MIT), see [LICENSE-DurabilityViewer.txt](src/main/resources/LICENSE-DurabilityViewer.txt).
+PolyForm Noncommercial 1.0.0, see [LICENSE](LICENSE): free for personal and other non-commercial use, no commercial use. Versions released before this change stay under MIT. The armor break sound comes from Durability Viewer by Guntram Blohm (MIT), see [LICENSE-DurabilityViewer.txt](src/main/resources/LICENSE-DurabilityViewer.txt).
