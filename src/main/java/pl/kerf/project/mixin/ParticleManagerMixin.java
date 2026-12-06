@@ -27,6 +27,11 @@ public class ParticleManagerMixin {
 			return;
 		}
 
+		if (Modules.ELDER_GUARDIAN.on() && type == ParticleTypes.ELDER_GUARDIAN) {
+			cir.setReturnValue(null);
+			return;
+		}
+
 		Modules.PotionParticles potions = Modules.NO_POTION_PARTICLES;
 		if (!potions.on()) {
 			return;

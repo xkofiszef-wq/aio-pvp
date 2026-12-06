@@ -9,6 +9,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import pl.kerf.project.module.FightTracker;
+import pl.kerf.project.module.Modules;
 
 @Mixin(ClientPacketListener.class)
 public class ClientPlayNetworkHandlerMixin {
@@ -23,7 +24,9 @@ public class ClientPlayNetworkHandlerMixin {
 			return;
 		}
 
-		if (packet.getEventId() == 35) {
+		if (packet.getEventId() == 18) {
+			Modules.BREEDING_TIMER.loveStarted(packet.getEntity(client.level));
+		} else if (packet.getEventId() == 35) {
 			FightTracker.totemPop(packet.getEntity(client.level));
 		} else if (packet.getEventId() == 3) {
 			// Status 3 = śmierć (serwer wysyła go zawsze, nawet gdy nie podaje prawdziwego HP innych graczy).

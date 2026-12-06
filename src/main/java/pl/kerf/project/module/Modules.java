@@ -155,21 +155,41 @@ public final class Modules {
 	public static final CommandKeys COMMAND_KEYS = new CommandKeys();
 	public static final GuiTheme GUI_THEME = new GuiTheme();
 
+	// Survival
+	public static final LockItems LOCK_ITEMS = new LockItems();
+	public static final AntiBreak ANTI_BREAK = new AntiBreak();
+	public static final ShulkerGlow SHULKER_GLOW = new ShulkerGlow();
+	public static final Module ANTI_AMETHYST = new Module(
+		"anti_amethyst", "Anti Amethyst Mining", "Nie pozwala zniszczyć budding amethyst (rosnącego ametystu).", Category.MISC, false
+	);
+	public static final Module ELDER_GUARDIAN = new Module(
+		"elder_guardian", "Remove Elder Guardian Effect", "Ukrywa przerażającą animację Elder Guardiana na ekranie (zmęczenie kopania zostaje, daje je serwer).", Category.VISUALS, false
+	);
+	public static final Module ANTI_STRIP = new Module(
+		"anti_strip", "Anti Strip Log", "Siekiera nie zedrze kory z kłody. Z Shiftem da się zedrzeć.", Category.MISC, false
+	);
+	public static final pl.kerf.project.hud.DeathCounterHud DEATH_COUNTER = new pl.kerf.project.hud.DeathCounterHud();
+	public static final pl.kerf.project.hud.ToolsStatsHud TOOLS_STATS = new pl.kerf.project.hud.ToolsStatsHud();
+	public static final pl.kerf.project.hud.InventoryViewerHud INVENTORY_VIEWER = new pl.kerf.project.hud.InventoryViewerHud();
+	public static final BreedingTimer BREEDING_TIMER = new BreedingTimer();
+	public static final Zoom ZOOM = new Zoom();
+
 	public static final List<Module> ALL = List.of(
 		ARMOR_HUD, ITEM_PREVIEW, POTION_STATUS, KEY_OVERLAY, ELYTRA_PITCH, BOW_PITCH,
 		COORDINATES, FPS, PING, CPS, REACH, DAY, CLOCK, SPRINT_STATUS, LAG_DETECTOR, COMPASS, MEDIA, PARTY_VOTE, NOTES, PARTY_LIST, HUD_TWEAKER, SATURATION, LOCATOR_BAR,
 		CROSSHAIR, HITBOXES, HIT_COLOR, HEALTH, FIGHT_REPORT, INSTANT_HIT, BLOCK_CLICKER, DAMAGE_CALC, COOLDOWN_FIX,
 		LOW_FIRE, NO_POTION_PARTICLES, NO_EXPLOSION_PARTICLES, FULLBRIGHT, BLOCK_OUTLINE, NAMETAGS, OWN_NAME, NO_JUMP_DELAY, NO_CAMERA_SHAKE, MOTION_BLUR, CLEAR_VIEW, FREELOOK,
 		VIEW_MODEL, SHIELD, TOTEM, BOAT_VIEW, FAST_XP, INVISIBLE_HAND, OLD_ANIMATIONS,
-		CHAT_HISTORY, NO_SIGN_GUI, INVENTORY_SEARCH, SHULKER_PREVIEW, AUTO_RECONNECT, WAYPOINTS, MARKERS, PARTY, SOUNDS, OPTIMIZATION, COMMAND_KEYS, GUI_THEME
+		CHAT_HISTORY, NO_SIGN_GUI, INVENTORY_SEARCH, SHULKER_PREVIEW, AUTO_RECONNECT, WAYPOINTS, MARKERS, PARTY, SOUNDS, OPTIMIZATION, COMMAND_KEYS, GUI_THEME,
+		LOCK_ITEMS, ANTI_BREAK, SHULKER_GLOW, ANTI_AMETHYST, ELDER_GUARDIAN, ANTI_STRIP, DEATH_COUNTER, TOOLS_STATS, INVENTORY_VIEWER, BREEDING_TIMER, ZOOM
 	);
 
 	public static final List<HudModule> HUD = List.of(
-		ARMOR_HUD, ITEM_PREVIEW, POTION_STATUS, ELYTRA_PITCH, BOW_PITCH, COORDINATES, FPS, PING, CPS, REACH, DAY, CLOCK, SPRINT_STATUS, LAG_DETECTOR, COMPASS, MEDIA, KEY_OVERLAY, PARTY_VOTE, NOTES, PARTY_LIST
+		ARMOR_HUD, ITEM_PREVIEW, POTION_STATUS, ELYTRA_PITCH, BOW_PITCH, COORDINATES, FPS, PING, CPS, REACH, DAY, CLOCK, SPRINT_STATUS, LAG_DETECTOR, COMPASS, MEDIA, KEY_OVERLAY, PARTY_VOTE, NOTES, PARTY_LIST, DEATH_COUNTER, TOOLS_STATS, INVENTORY_VIEWER
 	);
 
 	/** Kolejność dodawania modułów od najstarszego (tylko te dodane w nowszych wersjach); reszta ma rangę 0. Służy do sortowania "najnowsze". */
-	private static final List<String> ADDED_ORDER = List.of("waypoints", "markers", "party", "sounds", "optimization", "locator_bar", "reach_display", "party_notes", "motion_blur", "party_list", "inventory_search", "shulker_preview", "auto_reconnect", "auto_clicker");
+	private static final List<String> ADDED_ORDER = List.of("waypoints", "markers", "party", "sounds", "optimization", "locator_bar", "reach_display", "party_notes", "motion_blur", "party_list", "inventory_search", "shulker_preview", "auto_reconnect", "auto_clicker", "no_jump_delay", "lock_items", "anti_break", "shulker_glow", "anti_amethyst", "elder_guardian", "anti_strip", "death_counter", "tools_stats", "inventory_viewer", "breeding_timer", "zoom");
 
 	public static int addedRank(Module module) {
 		return ADDED_ORDER.indexOf(module.id) + 1;

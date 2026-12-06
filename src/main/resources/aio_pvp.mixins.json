@@ -58,7 +58,11 @@
         "ScreenScaleMixin",
         "MouseScaleMixin",
         "FontMixin",
-        "HudFontMixin"
+        "HudFontMixin",
+        "ZoomMixin",
+        "SurvivalMixin",
+        "LockDropMixin",
+        "EntityGlowMixin"
     ],
     "injectors": {
         "defaultRequire": 1

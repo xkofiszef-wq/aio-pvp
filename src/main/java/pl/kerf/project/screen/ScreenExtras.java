@@ -109,12 +109,32 @@ public final class ScreenExtras {
 			});
 		}
 
+		// Lock Items: klawisz na slocie ekwipunku zaznacza albo odznacza blokadę wyrzucania.
+		ScreenKeyboardEvents.allowKeyPress(screen).register((current, event) -> {
+			if (Modules.LOCK_ITEMS.on() && pl.kerf.project.module.LockItems.key != null && pl.kerf.project.module.LockItems.key.matches(event)
+				&& (search == null || !search.isFocused())) {
+				Slot hovered = accessor.aio$hoveredSlot();
+				if (hovered != null && Modules.LOCK_ITEMS.toggle(hovered)) {
+					return false;
+				}
+			}
+
+			return true;
+		});
 		//? if <26.1.2 {
 		ScreenEvents.afterRender(screen).register(
 		//?} else {
 		/*ScreenEvents.afterExtract(screen).register(
 		*///?}
 			(current, context, mouseX, mouseY, delta) -> {
+			if (Modules.LOCK_ITEMS.on()) {
+				for (Slot slot : screen.getMenu().slots) {
+					if (Modules.LOCK_ITEMS.locked(slot)) {
+						Draw.outlineExact(context, accessor.aio$left() + slot.x - 1, accessor.aio$top() + slot.y - 1, 18, 18, 0, Modules.LOCK_ITEMS.color.argb());
+					}
+				}
+			}
+
 			if (search != null && !query.isBlank()) {
 				highlight(context, screen, accessor);
 			}

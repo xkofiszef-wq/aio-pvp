@@ -1062,6 +1062,49 @@ public class AioPvpClientTest implements FabricClientGameTest {
 			context.waitTicks(3);
 			context.takeScreenshot("06n_sounds");
 			context.runOnClient(client -> Modules.SOUNDS.set("minecraft:entity.player.hurt", 100));
+			// Survival: ekwipunek i statystyki narzędzia na ekranie, blokada slotu, zoom bez klawisza nie rusza FOV.
+			context.setScreen(() -> null);
+			context.runOnClient(client -> {
+				Modules.INVENTORY_VIEWER.setEnabled(true);
+				Modules.TOOLS_STATS.setEnabled(true);
+				Modules.DEATH_COUNTER.setEnabled(true);
+				Modules.LOCK_ITEMS.setEnabled(true);
+				net.minecraft.world.entity.player.Inventory inventory = client.player.getInventory();
+				inventory.setItem(10, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND, 5));
+				inventory.setItem(11, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.GOLDEN_APPLE, 3));
+				net.minecraft.world.item.ItemStack pick = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND_PICKAXE);
+				pick.setDamageValue(300);
+				inventory.setItem(0, pick);
+				inventory.setSelectedSlot(0);
+				for (net.minecraft.world.inventory.Slot slot : client.player.inventoryMenu.slots) {
+					if (slot.container == inventory && slot.getContainerSlot() == 10) {
+						Modules.LOCK_ITEMS.toggle(slot);
+						if (!Modules.LOCK_ITEMS.guardClick(client.player, slot.index, true, false, false)) {
+							throw new AssertionError("Lock Items: zablokowany slot da sie wyrzucic");
+						}
+					}
+				}
+
+				if (Modules.ZOOM.apply(70.0F) != 70.0F) {
+					throw new AssertionError("Zoom: FOV zmienia sie bez zoomu");
+				}
+			});
+			context.waitTicks(5);
+			context.takeScreenshot("06v_survival_hud");
+			context.getInput().pressKey(options -> options.keyInventory);
+			context.waitTicks(5);
+			context.takeScreenshot("06v2_lock_items_inventory");
+			//? if <26.3 {
+			context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
+			//?} else {
+			/*context.getInput().pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE);
+			*///?}
+			context.runOnClient(client -> {
+				Modules.INVENTORY_VIEWER.setEnabled(false);
+				Modules.TOOLS_STATS.setEnabled(false);
+				Modules.DEATH_COUNTER.setEnabled(false);
+				Modules.LOCK_ITEMS.setEnabled(false);
+			});
 			// Na własne ryzyko: Freelook zapisuje stan włączenia tylko przy ustawieniu "Zapamiętuj ryzykowne moduły".
 			context.runOnClient(client -> {
 				Modules.GUI_THEME.rememberRisky.set(false);

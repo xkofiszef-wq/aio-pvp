@@ -61,6 +61,8 @@ public final class ModuleKeys {
 		pl.kerf.project.module.Party.menuKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.aio_pvp.party_menu", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, category));
 		pl.kerf.project.module.Party.yesKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.aio_pvp.party_vote_yes", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_Y, category));
 		pl.kerf.project.module.Party.noKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.aio_pvp.party_vote_no", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_N, category));
+		pl.kerf.project.module.Zoom.key = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.aio_pvp.zoom", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_C, category));
+		pl.kerf.project.module.LockItems.key = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.aio_pvp.lock_item", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_L, category));
 		//?}
 		//? if >=26.1.2 <26.3 {
 		/*openMenu = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.aio_pvp.open_menu", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_SHIFT, category));
@@ -73,6 +75,8 @@ public final class ModuleKeys {
 		pl.kerf.project.module.Party.menuKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.aio_pvp.party_menu", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, category));
 		pl.kerf.project.module.Party.yesKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.aio_pvp.party_vote_yes", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_Y, category));
 		pl.kerf.project.module.Party.noKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.aio_pvp.party_vote_no", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_N, category));
+		pl.kerf.project.module.Zoom.key = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.aio_pvp.zoom", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_C, category));
+		pl.kerf.project.module.LockItems.key = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.aio_pvp.lock_item", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_L, category));
 		*///?}
 		//? if >=26.3 {
 		/*openMenu = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.aio_pvp.open_menu", InputConstants.Type.KEYBOARD, InputConstants.KEY_RSHIFT, category));
@@ -85,6 +89,8 @@ public final class ModuleKeys {
 		pl.kerf.project.module.Party.menuKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.aio_pvp.party_menu", InputConstants.Type.KEYBOARD, InputConstants.UNKNOWN.getValue(), category));
 		pl.kerf.project.module.Party.yesKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.aio_pvp.party_vote_yes", InputConstants.Type.KEYBOARD, InputConstants.KEY_Y, category));
 		pl.kerf.project.module.Party.noKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.aio_pvp.party_vote_no", InputConstants.Type.KEYBOARD, InputConstants.KEY_N, category));
+		pl.kerf.project.module.Zoom.key = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.aio_pvp.zoom", InputConstants.Type.KEYBOARD, InputConstants.KEY_C, category));
+		pl.kerf.project.module.LockItems.key = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.aio_pvp.lock_item", InputConstants.Type.KEYBOARD, InputConstants.KEY_L, category));
 		*///?}
 	}
 
