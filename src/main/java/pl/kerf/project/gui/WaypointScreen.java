@@ -30,9 +30,15 @@ import pl.kerf.project.module.Waypoints;
  * Współrzędne wpisują się same z twojej pozycji; zmieniasz je tylko, gdy chcesz punkt gdzie indziej.
  */
 public class WaypointScreen extends Screen implements MenuScale.Scaled {
-	private static final int ROW = 22;
-	private static final int LEFT_W = 150;
+	private static final int ROW = 26;
+	private static final int FORM_W = 216;
+	/** Szerokość prawej kolumny karty formularza (wybierak koloru, hex, ostatnie kolory). */
+	private static final int PICK_COL = 92;
 	private static final int PICKER = 70;
+	private String query = "";
+	private int formX;
+	private int listW;
+	private int iconY;
 	private final Screen parent;
 	// Stan formularza żyje w polach, bo init() odtwarza widżety (np. po powrocie z edytora ikony).
 	private String name = "";
@@ -61,6 +67,14 @@ public class WaypointScreen extends Screen implements MenuScale.Scaled {
 	}
 
 
+	private void openIconEditor() {
+		//? if <26.2 {
+		this.minecraft.setScreen(new WaypointIconScreen(this, this.icon, value -> this.icon = value));
+		//?} else {
+		/*this.minecraft.gui.setScreen(new WaypointIconScreen(this, this.icon, value -> this.icon = value));
+		*///?}
+	}
+
 	/** Wpisuje twoją aktualną pozycję do pól X, Y, Z. */
 	private void fillPosition() {
 		Minecraft client = Minecraft.getInstance();
@@ -75,55 +89,56 @@ public class WaypointScreen extends Screen implements MenuScale.Scaled {
 	protected void init() {
 		this.fields.clear();
 		// Jako strona menu: cała szerokość strony bez własnego panelu i przycisku "Gotowe".
-		this.panelW = Ui.embedded(this, this.parent) ? this.width - 4 : Math.min(this.width - 12, 340);
+		this.panelW = Ui.embedded(this, this.parent) ? this.width - 4 : Math.min(this.width - 12, 460);
 		this.left = (this.width - this.panelW) / 2;
 		int inner = this.left + 8;
 		int content = this.panelW - 16;
 		int top = Ui.PAD + 22;
-		this.field(inner, top, LEFT_W, Lang.t("Nazwa"), this.name, 32, null, value -> this.name = value);
-		int third = (LEFT_W - 8) / 3;
-		this.field(inner, top + 22, third, "X", this.x, 8, "-?\\d*", value -> this.x = value);
-		this.field(inner + third + 4, top + 22, third, "Y", this.y, 8, "-?\\d*", value -> this.y = value);
-		this.field(inner + 2 * (third + 4), top + 22, third, "Z", this.z, 8, "-?\\d*", value -> this.z = value);
-		int row = top + 44;
+		// Dwie kolumny: lista z wyszukiwarką po lewej, karta formularza po prawej.
+		this.formX = inner + content - FORM_W;
+		// W bardzo wąskim oknie lista dostaje minimum 64 i zasłania mniej niż wcześniej; nazwy w wierszach się skracają.
+		this.listW = Math.max(64, this.formX - 8 - inner);
+		this.formX = Math.max(this.formX, inner + this.listW + 8);
+		this.field(inner, top, this.listW, Lang.t("Szukaj"), this.query, 32, null, value -> {
+			this.query = value;
+			this.scroll = 0;
+		});
+		// Karta formularza: po lewej pola i przyciski, po prawej wybierak koloru, żeby całość była niska i mieściła się na stronie menu.
+		int fx = this.formX + 8;
+		int leftW = FORM_W - 8 - PICK_COL - 8 - 8;
+		int rx = fx + leftW + 8;
+		int y = top;
+		this.field(fx, y, leftW, Lang.t("Nazwa"), this.name, 32, null, value -> this.name = value);
+		this.field(fx, y + 22, leftW, "X", this.x, 8, "-?\\d*", value -> this.x = value);
+		this.field(fx, y + 44, leftW, "Y", this.y, 8, "-?\\d*", value -> this.y = value);
+		this.field(fx, y + 66, leftW, "Z", this.z, 8, "-?\\d*", value -> this.z = value);
+		this.iconY = y + 88;
+		int toggleW = this.useIcon ? leftW - 22 : leftW;
 		this.addRenderableWidget(FlatButton.builder(Component.literal(Lang.t("Narysuj ikonę: ") + Lang.t(this.useIcon ? "Tak" : "Nie")), button -> {
 			this.useIcon = !this.useIcon;
 			if (this.useIcon && this.icon.isEmpty()) {
-				//? if <26.2 {
-				this.minecraft.setScreen(new WaypointIconScreen(this, this.icon, value -> this.icon = value));
-				//?} else {
-				/*this.minecraft.gui.setScreen(new WaypointIconScreen(this, this.icon, value -> this.icon = value));
-				*///?}
+				this.openIconEditor();
 			} else {
 				this.rebuildWidgets();
 			}
-		}).dimensions(inner, row, LEFT_W, 18).build());
-		if (this.useIcon) {
-			//? if <26.2 {
-			this.addRenderableWidget(FlatButton.builder(Component.literal(Lang.t("Edytuj ikonę")), button -> this.minecraft.setScreen(new WaypointIconScreen(this, this.icon, value -> this.icon = value)))
-			//?} else {
-			/*this.addRenderableWidget(FlatButton.builder(Component.literal(Lang.t("Edytuj ikonę")), button -> this.minecraft.gui.setScreen(new WaypointIconScreen(this, this.icon, value -> this.icon = value)))
-			*///?}
-				.dimensions(inner, row + 22, LEFT_W - 22, 18).build());
-		}
+		}).dimensions(fx, this.iconY, toggleW, 18).build());
+
+		// Wybierak koloru: kwadrat + pasek odcienia, pod nim pole hex i ostatnie kolory.
+		this.picker.layout(rx, y, PICKER);
+		this.picker.setColor(this.color);
+		this.addRenderableWidget(this.picker.hexField(this.font, rx, y + PICKER + 6, PICK_COL));
+		this.pickerRecentX = rx;
+		this.pickerRecentY = y + PICKER + 6 + 24;
 
 		// Przy edycji istniejącego punktu: "Zapisz" zmienia go, "Anuluj" wraca do dodawania nowego.
+		int saveY = y + 112;
 		String saveLabel = Lang.t(this.editing != null ? "Zapisz" : "Dodaj");
-		int saveWidth = this.editing != null ? LEFT_W - 60 : LEFT_W;
-		this.addRenderableWidget(FlatButton.builder(Component.literal(saveLabel), button -> this.add()).dimensions(inner, row + 44, saveWidth, 20).style(FlatButton.Style.PRIMARY).build());
+		int saveWidth = this.editing != null ? leftW - 52 : leftW;
+		this.addRenderableWidget(FlatButton.builder(Component.literal(saveLabel), button -> this.add()).dimensions(fx, saveY, saveWidth, 20).style(FlatButton.Style.PRIMARY).build());
 		if (this.editing != null) {
-			this.addRenderableWidget(FlatButton.builder(Component.literal(Lang.t("Anuluj")), button -> this.cancelEdit()).dimensions(inner + saveWidth + 4, row + 44, 56, 20).build());
+			this.addRenderableWidget(FlatButton.builder(Component.literal(Lang.t("Anuluj")), button -> this.cancelEdit()).dimensions(fx + saveWidth + 4, saveY, 48, 20).build());
 		}
-		this.formBottom = row + 44 + 20 + 14;
-
-		// Wybierak koloru po prawej: kwadrat + pasek odcienia, a dalej pole hex i ostatnie kolory.
-		int px = inner + LEFT_W + 14;
-		this.picker.layout(px, top, PICKER);
-		this.picker.setColor(this.color);
-		int hexX = px + PICKER + 6 + 8 + 8;
-		this.addRenderableWidget(this.picker.hexField(this.font, hexX, top, Math.max(50, inner + content - hexX)));
-		this.pickerRecentX = hexX;
-		this.pickerRecentY = top + 28;
+		this.formBottom = saveY + 20 + 16;
 		if (!Ui.embedded(this, this.parent)) {
 			this.addRenderableWidget(FlatButton.builder(CommonComponents.GUI_DONE, button -> this.onClose()).dimensions(inner, this.height - Ui.PAD - 28, content, 20).build());
 		}
@@ -218,8 +233,15 @@ public class WaypointScreen extends Screen implements MenuScale.Scaled {
 		this.rebuildWidgets();
 	}
 
+	/** Punkty tego świata po filtrze z wyszukiwarki (po fragmencie nazwy, bez rozróżniania wielkości liter). */
+	private List<Waypoints.Point> shown() {
+		List<Waypoints.Point> all = Modules.WAYPOINTS.here(this.minecraft);
+		String needle = this.query.trim().toLowerCase(java.util.Locale.ROOT);
+		return needle.isEmpty() ? all : all.stream().filter(point -> point.name().toLowerCase(java.util.Locale.ROOT).contains(needle)).toList();
+	}
+
 	private int listTop() {
-		return this.formBottom + 16;
+		return Ui.PAD + 22 + 36;
 	}
 
 	private int visibleRows() {
@@ -247,59 +269,70 @@ public class WaypointScreen extends Screen implements MenuScale.Scaled {
 	/*public void extractRenderState(GuiGraphics context, int mouseX, int mouseY, float deltaTicks) {
 	*///?}
 		int inner = this.left + 8;
-		// Formularz w jednej karcie, pola z tłem w stylu menu.
+		// Formularz w karcie po prawej, pola z tłem w stylu menu.
 		String formTitle = this.editing != null ? Lang.t("Edycja waypointa") : Lang.t("Nowy waypoint");
-		context.drawString(this.font, formTitle.toUpperCase(java.util.Locale.ROOT), inner, Ui.PAD + 8, Theme.TEXT_4, false);
-		Ui.card(context, inner - 4, Ui.PAD + 18, this.panelW - 8, this.formBottom - Ui.PAD - 18 - 2, false);
+		context.drawString(this.font, formTitle.toUpperCase(java.util.Locale.ROOT), this.formX + 4, Ui.PAD + 8, Theme.TEXT_4, false);
+		Ui.card(context, this.formX, Ui.PAD + 18, FORM_W, this.formBottom - Ui.PAD - 18 - 2, false);
 		for (Field field : this.fields) {
 			Ui.field(context, field.x, field.y, field.w, 18, this.getFocused() == field.box, false);
+			String axis = field.box.getMessage().getString();
+			if (axis.length() == 1) {
+				context.drawString(this.font, axis, field.x + field.w - 12, field.y + 5, Theme.TEXT_4, false);
+			}
 		}
 
 		this.picker.render(context);
 		this.picker.renderRecent(context, this.pickerRecentX, this.pickerRecentY);
-		this.drawIcon(context, this.useIcon ? this.icon : "", inner + LEFT_W - 18, Ui.PAD + 22 + 44 + 22 + 2);
-		context.drawString(this.font, this.message, inner, this.formBottom - 10, this.messageColor, false);
+		if (this.useIcon) {
+			int boxX = this.formX + 8 + FORM_W - 8 - PICK_COL - 8 - 8 - 20;
+			Ui.card(context, boxX, this.iconY, 20, 18, Ui.inside(mouseX, mouseY, boxX, this.iconY, 20, 18));
+			this.drawIcon(context, this.icon, boxX + 2, this.iconY + 1);
+		}
+		context.drawString(this.font, Ui.ellipsis(this.font, this.message, FORM_W - 8), this.formX + 4, this.formBottom - 10, this.messageColor, false);
 
-		List<Waypoints.Point> list = Modules.WAYPOINTS.here(this.minecraft);
+		List<Waypoints.Point> list = this.shown();
 		int top = this.listTop();
 		context.drawString(this.font, (Lang.t("Waypointy w tym świecie") + " (" + list.size() + ")").toUpperCase(java.util.Locale.ROOT), inner, top - 12, Theme.TEXT_4, false);
 		if (list.isEmpty()) {
-			context.drawString(this.font, Lang.t("Brak waypointów w tym świecie."), inner, top + 4, Theme.TEXT, false);
+			context.drawString(this.font, Lang.t(this.query.isEmpty() ? "Brak waypointów w tym świecie." : "Brak wyników."), inner, top + 4, Theme.TEXT, false);
 		}
 
 		this.scroll = Math.max(0, Math.min(this.scroll, Math.max(0, list.size() - this.visibleRows())));
 		for (int i = 0; i < this.visibleRows() && i + this.scroll < list.size(); i++) {
 			Waypoints.Point point = list.get(i + this.scroll);
 			int ry = top + i * ROW;
-			boolean rowHover = Ui.inside(mouseX, mouseY, inner, ry, this.panelW - 16, ROW - 2);
-			Ui.card(context, inner, ry, this.panelW - 16, ROW - 2, rowHover || point.equals(this.editing));
+			boolean rowHover = Ui.inside(mouseX, mouseY, inner, ry, this.listW, ROW - 2);
+			Ui.card(context, inner, ry, this.listW, ROW - 2, rowHover || point.equals(this.editing));
 			if (point.icon().isEmpty()) {
-				context.fill(inner + 4, ry + 4, inner + 18, ry + 16, point.color());
+				// Plakietka jak na HUD: kolorowe kółko z pierwszą literą nazwy.
+				Draw.roundExact(context, inner + 5, ry + 3, 18, 18, 9, point.color());
+				String initial = point.name().isEmpty() ? "?" : point.name().substring(0, 1).toUpperCase(java.util.Locale.ROOT);
+				context.drawString(this.font, initial, inner + 14 - this.font.width(initial) / 2, ry + 8, 0xFFFFFFFF, true);
 			} else {
-				this.drawIcon(context, point.icon(), inner + 2, ry + 1);
+				this.drawIcon(context, point.icon(), inner + 5, ry + 5);
 			}
 
 			double distance = Math.sqrt(this.minecraft.player.distanceToSqr(point.x() + 0.5, point.y(), point.z() + 0.5));
-			int textW = this.panelW - 16 - 24 - this.buttonsWidth() - 4;
+			int textW = Math.max(8, this.listW - 30 - this.buttonsWidth() - 4);
 			String tag = point.fromParty() ? " " + Lang.t("(party)") : "";
 			String name = Ui.ellipsis(this.font, point.name(), textW - this.font.width(tag));
 			int nameColor = point.hidden() ? Theme.TEXT_4 : point.color();
-			context.drawString(this.font, name, inner + 24, ry + 2, nameColor, false);
+			context.drawString(this.font, name, inner + 30, ry + 4, nameColor, false);
 			if (!tag.isEmpty()) {
-				context.drawString(this.font, tag, inner + 24 + this.font.width(name), ry + 2, Theme.TEXT_3, false);
+				context.drawString(this.font, tag, inner + 30 + this.font.width(name), ry + 4, Theme.TEXT_3, false);
 			}
 
 			String info = point.x() + " " + point.y() + " " + point.z() + "  " + Math.round(distance) + "m" + (point.fromParty() ? "  " + Lang.t("od ") + point.sharedBy() : "");
-			context.drawString(this.font, Ui.ellipsis(this.font, info, textW), inner + 24, ry + 11, point.hidden() ? Theme.TEXT_4 : Theme.TEXT_3, false);
-			int bx = inner + this.panelW - 16 - this.buttonsWidth();
-			this.iconButton(context, mouseX, mouseY, bx, ry, point.hidden() ? Draw.Icon.EYE_OFF : Draw.Icon.EYE, false, true);
+			context.drawString(this.font, Ui.ellipsis(this.font, info, textW), inner + 30, ry + 14, point.hidden() ? Theme.TEXT_4 : Theme.TEXT_3, false);
+			int bx = inner + this.listW - this.buttonsWidth();
+			this.iconButton(context, mouseX, mouseY, bx, ry, point.hidden() ? "tool_eye_off" : "tool_eye", false, true);
 			bx += 20;
 			if (Modules.PARTY.inParty()) {
-				this.iconButton(context, mouseX, mouseY, bx, ry, Draw.Icon.SHARE, false, true, Modules.WAYPOINTS.isShared(point));
+				this.iconButton(context, mouseX, mouseY, bx, ry, "tool_share", false, true, Modules.WAYPOINTS.isShared(point));
 				bx += 20;
 			}
 
-			this.iconButton(context, mouseX, mouseY, bx, ry, Draw.Icon.TRASH, true, true);
+			this.iconButton(context, mouseX, mouseY, bx, ry, "tool_trash", true, true);
 		}
 
 		//? if <26.1.2 {
@@ -315,16 +348,16 @@ public class WaypointScreen extends Screen implements MenuScale.Scaled {
 	}
 
 	/** Mały przycisk z ikoną 9x9 na końcu wiersza; danger = czerwony po najechaniu (usuwanie). */
-	private void iconButton(GuiGraphics context, int mouseX, int mouseY, int bx, int ry, Draw.Icon icon, boolean danger, boolean enabled) {
+	private void iconButton(GuiGraphics context, int mouseX, int mouseY, int bx, int ry, String icon, boolean danger, boolean enabled) {
 		this.iconButton(context, mouseX, mouseY, bx, ry, icon, danger, enabled, false);
 	}
 
 	/** active = przycisk włączony (np. punkt udostępniony): wypełnienie w kolorze akcentu. */
-	private void iconButton(GuiGraphics context, int mouseX, int mouseY, int bx, int ry, Draw.Icon icon, boolean danger, boolean enabled, boolean active) {
+	private void iconButton(GuiGraphics context, int mouseX, int mouseY, int bx, int ry, String icon, boolean danger, boolean enabled, boolean active) {
 		boolean hover = enabled && Ui.inside(mouseX, mouseY, bx, ry + 1, 18, ROW - 4);
 		int fill = active ? Theme.mix(Theme.ACCENT, 0xFF000000, hover ? 0.1F : 0.3F) : hover ? (danger ? Theme.DANGER : Theme.SURFACE_3) : Theme.SURFACE_2;
 		Draw.roundExact(context, bx, ry + 2, 18, ROW - 6, 4, fill);
-		Draw.icon(context, icon, bx + 5, ry + 5, enabled ? Theme.TEXT : Theme.TEXT_4);
+		ModuleIcons.drawSized(context, ModuleIcons.texture(icon), bx + 3, ry + 3, 12, enabled ? Theme.TEXT : Theme.TEXT_4);
 	}
 
 	/** Ikona 15x15 w skali 1:1 (bez ikony nic nie rysuje). */
@@ -342,6 +375,12 @@ public class WaypointScreen extends Screen implements MenuScale.Scaled {
 	@Override
 	public boolean mouseClicked(MouseButtonEvent click, boolean doubled) {
 		int inner = this.left + 8;
+		if (this.useIcon && Ui.inside(click.x(), click.y(), this.formX + 8 + FORM_W - 8 - PICK_COL - 8 - 8 - 20, this.iconY, 20, 18)) {
+			this.openIconEditor();
+			Ui.click();
+			return true;
+		}
+
 		if (this.picker.click(click.x(), click.y())) {
 			this.color = this.picker.color();
 			return true;
@@ -352,11 +391,11 @@ public class WaypointScreen extends Screen implements MenuScale.Scaled {
 			return true;
 		}
 
-		List<Waypoints.Point> list = Modules.WAYPOINTS.here(this.minecraft);
+		List<Waypoints.Point> list = this.shown();
 		for (int i = 0; i < this.visibleRows() && i + this.scroll < list.size(); i++) {
 			Waypoints.Point point = list.get(i + this.scroll);
 			int ry = this.listTop() + i * ROW + 1;
-			int bx = inner + this.panelW - 16 - this.buttonsWidth();
+			int bx = inner + this.listW - this.buttonsWidth();
 			if (Ui.inside(click.x(), click.y(), bx, ry, 18, ROW - 4)) {
 				Modules.WAYPOINTS.toggleHidden(point);
 				Ui.click();
@@ -387,7 +426,7 @@ public class WaypointScreen extends Screen implements MenuScale.Scaled {
 			}
 
 			// Klik w resztę wiersza wybiera punkt do edycji.
-			if (Ui.inside(click.x(), click.y(), inner, this.listTop() + i * ROW, this.panelW - 16 - this.buttonsWidth() - 2, ROW - 2)) {
+			if (Ui.inside(click.x(), click.y(), inner, this.listTop() + i * ROW, this.listW - this.buttonsWidth() - 2, ROW - 2)) {
 				this.startEdit(list.get(i + this.scroll));
 				return true;
 			}

@@ -50,6 +50,11 @@ public class MouseMixin {
 	@Inject(method = "onScroll", at = @At("HEAD"), cancellable = true)
 	private void aio$freelookZoom(long window, double horizontal, double vertical, CallbackInfo ci) {
 		Minecraft client = Minecraft.getInstance();
+		if (Modules.ZOOM.scroll(vertical)) {
+			ci.cancel();
+			return;
+		}
+
 		//? if <26.2 {
 		if (window == client.getWindow().handle() && client.screen == null && Modules.FREELOOK.scroll(client, vertical)) {
 		//?} else {
@@ -65,7 +70,8 @@ public class MouseMixin {
 		if (Modules.FREELOOK.active()) {
 			Modules.FREELOOK.turn(dx, dy);
 		} else {
-			original.call(player, dx, dy);
+			double zoom = Modules.ZOOM.turnFactor();
+			original.call(player, dx * zoom, dy * zoom);
 		}
 	}
 }

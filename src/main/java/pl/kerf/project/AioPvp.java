@@ -51,12 +51,14 @@ import pl.kerf.project.render.WorldOverlays;
 public class AioPvp implements ClientModInitializer {
 	public static final String MOD_ID = "aio_pvp";
 	public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
+	private static boolean presetShown;
 
 	@Override
 	public void onInitializeClient() {
 		ConfigManager.load();
 		Modules.GUI_THEME.sync();
 		ModuleKeys.register();
+		pl.kerf.project.screen.ScreenExtras.register();
 
 		HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(MOD_ID, "hud"), AioPvp::renderHud);
 
@@ -68,6 +70,12 @@ public class AioPvp implements ClientModInitializer {
 			FightTracker.tick(client);
 			LagDetectorHud.tick(client);
 			Modules.FREELOOK.tick(client);
+			Modules.ZOOM.tick(client);
+			Modules.HIDE_FOLIAGE.tick(client);
+			Modules.CLEAR_GLASS.tick(client);
+			Modules.LOCK_ITEMS.tick(client);
+			Modules.DEATH_COUNTER.tick(client);
+			Modules.BLOCK_CLICKER.tick(client);
 			Modules.WAYPOINTS.tick(client);
 			Modules.MARKERS.tick(client);
 			Modules.PARTY.tick(client);
@@ -144,6 +152,18 @@ public class AioPvp implements ClientModInitializer {
 				Notifications.render(context);
 			}
 		});
+		ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
+			// Pierwsze uruchomienie: na ekranie tytułowym wybór presetu (nie w teście automatycznym).
+			if (ConfigManager.firstRun && !presetShown && screen instanceof net.minecraft.client.gui.screens.TitleScreen
+				&& !net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("aio_pvp_test")) {
+				presetShown = true;
+				//? if <26.2 {
+				client.execute(() -> client.setScreen(new pl.kerf.project.gui.PresetScreen(screen)));
+				//?} else {
+				/*client.execute(() -> client.gui.setScreen(new pl.kerf.project.gui.PresetScreen(screen)));
+				*///?}
+			}
+		});
 		ScreenEvents.AFTER_INIT.register((client, screen, width, height) ->
 			//? if <26.1.2 {
 			ScreenEvents.afterRender(screen).register((current, context, mouseX, mouseY, delta) -> Notifications.render(context)));
@@ -152,7 +172,6 @@ public class AioPvp implements ClientModInitializer {
 			*///?}
 		ClientLifecycleEvents.CLIENT_STOPPING.register(client -> MediaSession.stop());
 		UpdateCheck.start();
-		pl.kerf.project.module.AutoReconnects.register();
 
 		// Odtwarzacz zostaje na ekranie przy czacie, ekwipunku i innych oknach w grze: rysuje się na wierzchu okna
 		// (okno przyciemnia zwykły HUD) i ma klikalne przyciski, bo kursor jest wtedy wolny. Tylko nad oknami samej gry
@@ -230,6 +249,16 @@ public class AioPvp implements ClientModInitializer {
 		// Przy HUD Caching znaczniki i głowy rysują się osobno co klatkę (HudCache), nie w zapamiętanej teksturze.
 		if (!pl.kerf.project.render.HudCache.capturing) {
 			Modules.MARKERS.render(context, client);
+			Modules.WAYPOINTS.render(context, client);
+			Modules.BREEDING_TIMER.render(context, client);
+			if (Modules.LOCK_ITEMS.on()) {
+				for (int i = 0; i < 9; i++) {
+					if (Modules.LOCK_ITEMS.locked(i, client.player.getInventory().getItem(i))) {
+						pl.kerf.project.gui.theme.Draw.outlineExact(context, context.guiWidth() / 2 - 90 + i * 20 + 1, context.guiHeight() - 20 - Modules.HUD_TWEAKER.hotbarLift(), 18, 18, 0, Modules.LOCK_ITEMS.color.argb());
+					}
+				}
+			}
+
 			Modules.PARTY.renderHeads(context, client);
 			if (!editing) {
 				pl.kerf.project.render.DamageTintOverlay.render(context, client);

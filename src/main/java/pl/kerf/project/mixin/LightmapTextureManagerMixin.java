@@ -9,6 +9,12 @@ import net.minecraft.client.renderer.LightTexture;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Slice;
+//? if >=26.1.2 {
+/*import net.minecraft.client.renderer.state.LightmapRenderState;
+import org.joml.Vector3f;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+*///?}
 import pl.kerf.project.module.Modules;
 
 //? if <26.1.2 {
@@ -30,4 +36,22 @@ public class LightmapTextureManagerMixin {
 	private Object aio$fullbright(Object gamma) {
 		return Modules.FULLBRIGHT.on() ? (Object) Double.valueOf(Modules.FULLBRIGHT.brightness.get() / 100.0) : gamma;
 	}
+
+	/** Gamma nie rozjaśni miejsc z zerowym światłem (jaskinie bez światła blokowego i nieba zostają czarne), więc podnosimy minimum światła otoczenia. */
+	//? if <26.1.2 {
+	@ModifyExpressionValue(method = "updateLightTexture", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/dimension/DimensionType;ambientLight()F", ordinal = 0))
+	private float aio$fullbrightFloor(float ambient) {
+		return Modules.FULLBRIGHT.on() ? Math.max(ambient, Modules.FULLBRIGHT.ambientFloor()) : ambient;
+	}
+	//?} else {
+	/*@Inject(method = "extract", at = @At("TAIL"))
+	private void aio$fullbrightFloor(LightmapRenderState state, float partialTicks, CallbackInfo ci) {
+		if (state.needsUpdate && Modules.FULLBRIGHT.on()) {
+			float floor = Modules.FULLBRIGHT.ambientFloor();
+			state.ambientColor = new Vector3f(
+				Math.max(state.ambientColor.x(), floor), Math.max(state.ambientColor.y(), floor), Math.max(state.ambientColor.z(), floor)
+			);
+		}
+	}
+	*///?}
 }

@@ -35,7 +35,7 @@ import pl.kerf.project.module.Module;
 import pl.kerf.project.module.Modules;
 
 /**
- * Główne menu moda: jedno okno z paskiem sekcji po lewej (kategorie, narzędzia, ustawienia),
+ * Główne menu moda w stylu OneClient: jedno okno z paskiem sekcji po lewej (kategorie, narzędzia, ustawienia),
  * górnym paskiem (tytuł, wyszukiwarka, zamknięcie), pigułkami filtrów i siatką kafelków albo listą modułów.
  * Ustawienia modułu otwierają się jako osobna strona w tym samym oknie, każde ustawienie w swojej karcie.
  */
@@ -44,11 +44,15 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 	/** Wiersz ustawienia w karcie: margines w środku karty i odstęp między kartami. */
 	private static final int CARD_PAD = 3;
 	private static final int CARD_GAP = 4;
-	private static final int TOP_H = 30;
+	/** Górny pasek: pierwszy rząd (logo, wyszukiwarka, narzędzia, zamknięcie) i drugi rząd z zakładkami kategorii. */
+	private static final int TOP_H = 50;
+	private static final int TAB_ROW_Y = 29;
+	private static final int TAB_H = 15;
+	private static final int TOOL = 18;
 	private static final int CHIP_H = 14;
 	private static final int LIST_H = 30;
+	private static final int CARD_H = 40;
 	private static final int GRID_GAP = 8;
-	private static final int TILE_BAR = 15;
 
 	/** Zapamiętane między otwarciami: kategoria (null = wszystkie), otwarta strona modułu, wyszukiwanie i filtry. */
 	private static Module.Category category;
@@ -58,6 +62,7 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 	private static int sortMode;
 	private static boolean favoritesOnly;
 	private static boolean enabledOnly;
+	private static final java.util.Set<GroupModule> expanded = new java.util.HashSet<>();
 
 	private final Screen parent;
 	private final List<Module> visible = new ArrayList<>();
@@ -67,6 +72,12 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 	private final Anim cardScroll = new Anim(0.0F, 18.0F);
 	private final Anim panelScroll = new Anim(0.0F, 18.0F);
 	private final Anim dropdownAnim = new Anim(0.0F, 20.0F);
+	/** Otwarcie okna (fade + skalowanie) oraz suwak zakładki: pozycja i szerokość aktywnej zakładki. */
+	private final Anim open = new Anim(0.0F, 12.0F);
+	private final Anim tabX = new Anim(-1.0F, 18.0F);
+	private final Anim tabW = new Anim(0.0F, 18.0F);
+	private final Map<Integer, Anim> tabHover = new HashMap<>();
+	private final Map<Integer, Anim> toolHover = new HashMap<>();
 	private double cardScrollTarget;
 	private double panelScrollTarget;
 	/** Przeciągany pasek przewijania (0 = żaden) i odstęp kursora od góry uchwytu. */
@@ -98,7 +109,6 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 	private int wy;
 	private int ww;
 	private int wh;
-	private int sideW;
 	private int contentX;
 	private int contentW;
 	/** Język i skala, z którymi zbudowano ekran (zmiana w ustawieniach przebudowuje go od razu). */
@@ -110,7 +120,7 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 	/** Przejście między stronami: treść wjeżdża kilka pikseli z dołu i wyłania się z tła okna. */
 	private final Anim pageAnim = new Anim(1.0F, 11.0F);
 
-	/** Wiersz paska bocznego: nagłówek sekcji (action == null i icon == null) albo pozycja z ikoną. */
+	/** Pozycja górnego paska: zakładka kategorii (action == null) albo przycisk narzędzia z ikoną (action != null). */
 	private record SideEntry(String label, Draw.Icon icon, Module.Category category, Runnable action, boolean header, Class<?> page) {
 		SideEntry(String label, Draw.Icon icon, Module.Category category, Runnable action, boolean header) {
 			this(label, icon, category, action, header, null);
@@ -120,7 +130,13 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 	public SettingsScreen(Screen parent) {
 		super(Component.literal(Lang.t("AIO PvP")));
 		this.parent = parent;
+		if (instantOpen) {
+			this.open.set(1.0F);
+		}
 	}
+
+	/** Do testu: zrzuty ekranu bez animacji otwarcia okna. */
+	public static boolean instantOpen;
 
 	/** Otwiera menu od razu na ustawieniach danej funkcji (null = lista wszystkich funkcji). */
 	public static void select(Module module) {
@@ -181,14 +197,13 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 	@Override
 	protected void init() {
 		// Jedno okno na ok. 92% ekranu; w większym oknie gry rośnie razem ze skalą menu (MenuScale).
-		// Proporcje: ok. 72% szerokości i 66% wysokości ekranu, w małym oknie prawie cały ekran.
+		// Proporcje jak w OneClient: ok. 72% szerokości i 66% wysokości ekranu, w małym oknie prawie cały ekran.
 		this.ww = Math.min(this.width - 12, Math.max(380, Math.round(this.width * 0.72F)));
 		this.wh = Math.min(this.height - 12, Math.max(220, Math.round(this.height * 0.66F)));
 		this.wx = (this.width - this.ww) / 2;
 		this.wy = (this.height - this.wh) / 2;
-		this.sideW = this.ww >= 520 ? 134 : 112;
-		this.contentX = this.wx + this.sideW;
-		this.contentW = this.ww - this.sideW;
+		this.contentX = this.wx;
+		this.contentW = this.ww;
 		this.english = Lang.english();
 		this.scaleSetting = Modules.GUI_THEME.menuScale.get();
 		this.buildSide();
@@ -221,16 +236,14 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 		}
 	}
 
-	/** Sekcje paska bocznego: funkcje (kategorie), narzędzia i personalizacja. */
+	/** Sekcje paska bocznego jak w OneClient: funkcje (kategorie), narzędzia i personalizacja. */
 	private void buildSide() {
 		this.side.clear();
-		this.side.add(new SideEntry(Lang.t("Funkcje"), null, null, null, true));
 		this.side.add(new SideEntry(Lang.t("Wszystkie"), Draw.Icon.ALL, null, null, false));
 		for (Module.Category entry : Module.Category.values()) {
 			this.side.add(new SideEntry(entry.label, Draw.Icon.of(entry), entry, null, false));
 		}
 
-		this.side.add(new SideEntry(Lang.t("Narzędzia"), null, null, null, true));
 		//? if <26.2 {
 		this.side.add(new SideEntry(Lang.t("Party (beta)"), Draw.Icon.SHARE, null, () -> this.embed(new PartyScreen(this)), false, PartyScreen.class));
 		this.side.add(new SideEntry(Lang.t("Waypointy"), Draw.Icon.PIN, null, () -> this.embed(new WaypointScreen(this)), false, WaypointScreen.class));
@@ -246,8 +259,9 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 			*///?}
 		}
 
-		this.side.add(new SideEntry(Lang.t("Personalizacja"), null, null, null, true));
 		this.side.add(new SideEntry(Lang.t("Profile"), Draw.Icon.PROFILE, null, () -> this.embed(new ProfilesScreen(this)), false, ProfilesScreen.class));
+		this.side.add(new SideEntry(Lang.t("Pack Manager"), Draw.Icon.PACKS, null, () -> this.embed(new PackManagerScreen(this)), false, PackManagerScreen.class));
+		this.side.add(new SideEntry(Lang.t("Galeria zrzutów"), Draw.Icon.GALLERY, null, () -> this.embed(new GalleryScreen(this)), false, GalleryScreen.class));
 		this.side.add(new SideEntry(Lang.t("Ustawienia"), Draw.Icon.GEAR, null, () -> {
 			this.closeEmbedded();
 			this.buildPanel(Modules.GUI_THEME);
@@ -272,7 +286,35 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 			default -> (a, b) -> 0;
 		};
 		this.visible.sort(Comparator.comparing((Module module) -> !Modules.GUI_THEME.isFavorite(module)).thenComparing(order));
+		if (q.isEmpty()) {
+			this.groupVisible();
+		}
 	}
+
+	/** Pokrewne funkcje zwijają się w kartę grupy na miejscu pierwszej z nich; rozwinięta grupa pokazuje swoich członków pod sobą. */
+	private void groupVisible() {
+		List<Module> grouped = new ArrayList<>();
+		java.util.Set<GroupModule> placed = new java.util.HashSet<>();
+		for (Module module : this.visible) {
+			GroupModule group = Groups.of(module);
+			if (group == null) {
+				grouped.add(module);
+			} else if (placed.add(group)) {
+				grouped.add(group);
+				if (expanded.contains(group)) {
+					for (Module member : this.visible) {
+						if (Groups.of(member) == group) {
+							grouped.add(member);
+						}
+					}
+				}
+			}
+		}
+
+		this.visible.clear();
+		this.visible.addAll(grouped);
+	}
+
 
 	/** Wyszukiwanie po nazwie, opisie i nazwach ustawień (np. "kolor" znajdzie wszystko z kolorem). */
 	private static boolean matches(Module module, String q) {
@@ -319,7 +361,7 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 	}
 
 	private int searchX() {
-		return this.closeX() - 6 - this.searchW();
+		return this.toolsX() - 6 - this.searchW();
 	}
 
 	private int closeX() {
@@ -345,8 +387,8 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 			return 1;
 		}
 
-		// Kafelki min. 84 px szerokości: na szerokim oknie 6 w rzędzie.
-		return Math.max(1, (this.contentW - 20 + GRID_GAP) / (84 + GRID_GAP));
+		// Karty min. 150 px szerokości: 2 do 4 w rzędzie zależnie od okna.
+		return Math.max(1, Math.min(4, (this.contentW - 20 + GRID_GAP) / (150 + GRID_GAP)));
 	}
 
 	private int cardW() {
@@ -355,7 +397,7 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 	}
 
 	private int cardH() {
-		return this.listView() ? LIST_H : Math.max(58, Math.min(72, this.cardW() * 7 / 10));
+		return this.listView() ? LIST_H : CARD_H;
 	}
 
 	private int cardX(int index) {
@@ -387,22 +429,17 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 		return null;
 	}
 
-	/** Klik w pasek z nazwą (kafelek) albo w przełącznik (lista) włącza/wyłącza; reszta otwiera ustawienia. */
+	/** Klik w przełącznik po prawej stronie karty włącza/wyłącza; reszta karty otwiera ustawienia. */
 	private boolean onCardSwitch(Module module, double mx, double my) {
 		int i = this.visible.indexOf(module);
-		int x = this.cardX(i);
-		int y = this.cardY(i);
-		int w = this.cardW();
-		if (this.listView()) {
-			return inside(mx, my, x + w - 34, y + 6, 30, 18);
-		}
-
-		return my >= y + this.cardH() - TILE_BAR;
+		boolean sub = query.isBlank() && !(module instanceof GroupModule) && Groups.of(module) != null && !this.listView();
+		return inside(mx, my, this.cardX(i) + this.cardW() - 34, this.cardY(i) + (this.listView() ? (this.cardH() - 18) / 2 : sub ? 12 : 3), 30, sub ? 22 : 18);
 	}
 
 	private boolean onCardStar(Module module, double mx, double my) {
 		int i = this.visible.indexOf(module);
-		return inside(mx, my, this.cardX(i) + 2, this.cardY(i) + 2, 15, 14);
+		return this.listView() ? inside(mx, my, this.cardX(i) + 2, this.cardY(i) + 2, 15, 14)
+			: inside(mx, my, this.cardX(i) + this.cardW() - 48, this.cardY(i) + 4, 15, 14);
 	}
 
 	private static boolean inside(double mx, double my, int x, int y, int w, int h) {
@@ -468,58 +505,60 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 		return this.contentX + this.contentW - 10 - (2 - index) * 18;
 	}
 
-	// --- geometria paska bocznego ---
+	// --- geometria zakładek i narzędzi w górnym pasku ---
 
-	private int sidePitch() {
-		return this.sideLayout()[0];
-	}
-
-	/** Wysokość nagłówka sekcji: niższa w małym oknie, żeby wszystkie pozycje zmieściły się nad stopką. */
-	private int headerH() {
-		return this.sideLayout()[1];
-	}
-
-	/** {wysokość pozycji, wysokość nagłówka} dopasowane do miejsca od logo do stopki. */
-	private int[] sideLayout() {
-		int rows = 0;
-		int headers = 0;
+	private int toolCount() {
+		int count = 0;
 		for (SideEntry entry : this.side) {
-			if (entry.header) {
-				headers++;
-			} else {
-				rows++;
+			if (entry.action != null) {
+				count++;
 			}
 		}
 
-		int room = this.wh - 40 - 34;
-		int header = 14;
-		int pitch = (room - headers * header) / Math.max(1, rows);
-		if (pitch < 14) {
-			header = 10;
-			pitch = (room - headers * header) / Math.max(1, rows);
-		}
-
-		return new int[] {Math.max(11, Math.min(21, pitch)), header};
+		return count;
 	}
 
-	private int sideY(int index) {
-		int pitch = this.sidePitch();
-		int y = this.wy + 40;
-		for (int i = 0; i < index; i++) {
-			y += this.side.get(i).header ? this.headerH() : pitch;
-		}
-
-		return y;
+	private int toolsX() {
+		return this.closeX() - 4 - this.toolCount() * TOOL;
 	}
 
-	private int sideAt(double mx, double my) {
-		if (mx < this.wx + 6 || mx >= this.wx + this.sideW - 6) {
-			return -1;
+	/** Prostokąt przycisku narzędzia o danym indeksie w {@link #side}: {x, y, w, h}. */
+	private int[] toolRect(int sideIndex) {
+		int rank = 0;
+		for (int i = 0; i < sideIndex; i++) {
+			if (this.side.get(i).action != null) {
+				rank++;
+			}
 		}
 
-		int pitch = this.sidePitch();
+		return new int[] {this.toolsX() + rank * TOOL, this.wy + 7, 16, 16};
+	}
+
+	/** Prostokąt zakładki kategorii o danym indeksie w {@link #side}: {x, y, w, h}. */
+	private int[] tabRect(int sideIndex) {
+		int x = this.contentX + 12;
 		for (int i = 0; i < this.side.size(); i++) {
-			if (!this.side.get(i).header && inside(mx, my, this.wx + 6, this.sideY(i), this.sideW - 12, pitch - 2)) {
+			SideEntry entry = this.side.get(i);
+			if (entry.action != null) {
+				continue;
+			}
+
+			int w = 28;
+			if (i == sideIndex) {
+				return new int[] {x, this.wy + TAB_ROW_Y + 2, w, TAB_H};
+			}
+
+			x += w + 2;
+		}
+
+		return new int[] {x, this.wy + TAB_ROW_Y + 2, 0, TAB_H};
+	}
+
+	/** Indeks wpisu w {@link #side} pod kursorem (zakładka albo narzędzie) albo -1. */
+	private int sideAt(double mx, double my) {
+		for (int i = 0; i < this.side.size(); i++) {
+			int[] r = this.side.get(i).action != null ? this.toolRect(i) : this.tabRect(i);
+			if (inside(mx, my, r[0], r[1], r[2], r[3])) {
 				return i;
 			}
 		}
@@ -550,11 +589,12 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 
 	private int panelX() {
 		// Strona wjeżdża z prawej o kilka pikseli: krótki, spokojny ruch zamiast przesuwania całego panelu.
-		return this.contentX + 10 + Math.round((1.0F - this.panel.get()) * 14.0F);
+		return this.contentX + 10 + Math.round((1.0F - Anim.ease(this.panel.get())) * 14.0F);
 	}
 
+	/** Podgląd na żywo, jak wygląda funkcja (HUD, wygląd); mniejszy niż dawniej, żeby zostawić miejsce na ustawienia. */
 	private int previewH() {
-		return this.panelModule != null && this.panelModule.preview ? Math.max(48, Math.min(66, this.wh / 5)) : 0;
+		return this.panelModule != null && this.panelModule.preview ? Math.max(40, Math.min(54, this.wh / 6)) : 0;
 	}
 
 	private int rowsTop() {
@@ -699,6 +739,13 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 		}
 
 		if (module == Modules.GUI_THEME) {
+			this.controls.add(new ActionControl("Wybierz preset", () -> {
+				//? if <26.2 {
+				this.minecraft.setScreen(new PresetScreen(this));
+				//?} else {
+				/*this.minecraft.gui.setScreen(new PresetScreen(this));
+				*///?}
+			}));
 			this.controls.add(new ActionControl("Resetuj wszystkie ustawienia", this::resetAll));
 		} else {
 			this.controls.add(new ActionControl("Przywróć domyślne", () -> {
@@ -892,11 +939,17 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 
 		Module module = this.cardAt(mx, my);
 		if (module != null) {
-			if (button == 0 && this.onCardStar(module, mx, my)) {
+			if (module instanceof GroupModule group && button == 0 && !this.onCardSwitch(module, mx, my)) {
+				if (!expanded.remove(group)) {
+					expanded.add(group);
+				}
+
+				this.refresh();
+			} else if (button == 0 && !(module instanceof GroupModule) && this.onCardStar(module, mx, my)) {
 				Modules.GUI_THEME.toggleFavorite(module);
 				this.refresh();
 			} else if (button == 1 || button == 0 && this.onCardSwitch(module, mx, my)) {
-				// Prawy przycisk włącza/wyłącza z każdego miejsca kafelka.
+				// Prawy przycisk włącza/wyłącza z każdego miejsca kafelka, jak w OneClient.
 				module.toggle();
 			} else {
 				this.buildPanel(module);
@@ -1175,6 +1228,7 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 	//?} else {
 	/*public void extractRenderState(GuiGraphics context, int mouseX, int mouseY, float deltaTicks) {
 	*///?}
+		Anim.frame();
 		// Motyw "Panel" ma własny ekran; klasyczne okno zostaje tylko jako edytor otwarty z niego (np. bindy).
 		if (Modules.GUI_THEME.theme.get() == PanelScreen.THEME && !(this.parent instanceof PanelScreen)) {
 			//? if <26.2 {
@@ -1200,19 +1254,30 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 		this.mouseY = mouseY;
 		this.hoveredCard = this.dropdown == null ? this.cardAt(mouseX, mouseY) : null;
 
-		// Okno: jedno kryjące tło, pasek boczny odrobinę ciemniejszy i oddzielony linią.
+		// Otwarcie: okno rośnie z 94% do 100% wokół środka, a pod koniec ściemnienie znika (fade).
+		float opened = Anim.ease(this.open.to(1.0F));
+		boolean opening = opened < 0.999F;
+		if (opening) {
+			float scale = 0.94F + 0.06F * opened;
+			float cx = this.wx + this.ww / 2.0F;
+			float cy = this.wy + this.wh / 2.0F;
+			context.pose().pushMatrix();
+			context.pose().translate(cx, cy);
+			context.pose().scale(scale, scale);
+			context.pose().translate(-cx, -cy);
+		}
+
+		// Okno: jedno kryjące tło; górny pasek oddzielony linią od treści.
 		Draw.shadow(context, this.wx, this.wy, this.ww, this.wh, 8, 6);
 		Draw.card(context, this.wx, this.wy, this.ww, this.wh, 8, Theme.BASE, Theme.BORDER);
-		Draw.round(context, this.wx + 1, this.wy + 1, this.sideW - 1, this.wh - 2, 7, Theme.alpha(0xFF000000, 0x30));
-		context.fill(this.contentX, this.wy + 1, this.contentX + 1, this.wy + this.wh - 1, Theme.DIVIDER);
 
-		this.renderSidebar(context, mouseX, mouseY);
+		this.renderTop(context, mouseX, mouseY);
 		boolean page = this.embedded == null && this.panel.get() > 0.5F && this.panelModule != null;
 		this.search.visible = this.embedded == null;
-		// Zmiana strony: treść wjeżdża z 10 px niżej, a tło okna nad nią znika.
-		float t = Math.min(1.0F, this.pageAnim.to(1.0F));
+		// Zmiana strony: treść wjeżdża z 10 px niżej, a tło okna nad nią znika (jak w OneClient).
+		float t = Anim.ease(this.pageAnim.to(1.0F));
 		context.pose().pushMatrix();
-		context.pose().translate(0.0F, Anim.snap((1.0F - t) * 10.0F, Anim.pixels()));
+		context.pose().translate(0.0F, Math.round((1.0F - t) * 10.0F));
 		if (this.embedded != null) {
 			this.renderEmbedded(context, mouseX, mouseY, deltaTicks);
 		} else if (page) {
@@ -1227,12 +1292,6 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 			context.fill(this.contentX + 1, this.wy + TOP_H + 1, this.contentX + this.contentW - 1, this.wy + this.wh - 1, Theme.alpha(Theme.BASE, fade));
 		}
 
-		// Pole wyszukiwania stoi w miejscu: jego tekst (EditBox) rysuje super.render() bez przesunięcia strony, więc ramka
-		// też musi być poza animacją, inaczej podczas zmiany strony rozjeżdżały się o kilka pikseli.
-		if (this.embedded == null) {
-			this.drawSearch(context);
-		}
-
 		this.renderClose(context, mouseX, mouseY);
 		this.layoutPanelWidgets();
 
@@ -1245,76 +1304,144 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 			this.dropdown.renderList(context, mouseX, mouseY);
 		}
 
+		if (opening) {
+			Draw.round(context, this.wx, this.wy, this.ww, this.wh, 8, Theme.alpha(0xFF000000, Math.round(0x70 * (1.0F - opened))));
+			context.pose().popMatrix();
+		}
+
 		Tip.render(context, mouseX, mouseY);
 	}
 
-	private void renderSidebar(GuiGraphics context, int mouseX, int mouseY) {
+	private static String iconName(Draw.Icon icon) {
+		return switch (icon) {
+			case ALL -> "tab_all";
+			case HUD -> "tab_hud";
+			case COMBAT -> "tab_combat";
+			case VISUALS -> "tab_visuals";
+			case ITEMS -> "tab_items";
+			case MISC -> "tab_misc";
+			case SHARE -> "tool_party";
+			case LAYOUT -> "tool_hud_editor";
+			case PROFILE -> "tool_profile";
+			case PIN -> "waypoints";
+			case PACKS -> "tool_packs";
+			case GALLERY -> "tool_gallery";
+			default -> "tool_settings";
+		};
+	}
+
+	/** Górny pasek: logo i licznik (lub strona modułu), narzędzia po prawej oraz zakładki kategorii z suwakiem pod aktywną. */
+	private void renderTop(GuiGraphics context, int mouseX, int mouseY) {
 		Font font = this.font;
-		// Logo: nazwa moda w kolorze akcentu, dwa razy większa (ostra, bo skala całkowita).
-		context.pose().pushMatrix();
-		context.pose().translate(this.wx + 14, this.wy + 12);
-		context.pose().scale(1.25F, 1.25F);
-		int lx = 0;
-		for (char letter : "AIO PVP".toCharArray()) {
-			var glyph = MenuFont.title(String.valueOf(letter));
-			context.drawString(font, glyph, lx, 0, Theme.ACCENT, false);
-			lx += font.width(glyph) + 1;
+		boolean pageOpen = this.embedded != null || this.panelOpen() && this.panel.get() > 0.5F;
+		if (!pageOpen) {
+			// Logo moda: planeta z pierścieniem w kolorze akcentu, zamiast napisu.
+			ModuleIcons.logo(context, this.contentX + 12, this.wy + 3, Theme.ACCENT);
+			int logoW = 24;
+
+			int active = 0;
+			int total = 0;
+			for (Module module : Modules.ALL) {
+				if (module != Modules.GUI_THEME && module != Modules.PARTY_VOTE) {
+					total++;
+					active += module.on() ? 1 : 0;
+				}
+			}
+
+			String count = active + "/" + total;
+			int countX = this.contentX + 12 + logoW + 8;
+			if (countX + font.width(count) + 8 < this.searchX() - 6) {
+				Draw.roundExact(context, countX, this.wy + 9, font.width(count) + 8, 12, 4, Theme.SURFACE_2);
+				Draw.text(context, font, count, countX + 4, this.wy + 11, Theme.TEXT_3);
+				if (inside(mouseX, mouseY, countX, this.wy + 9, font.width(count) + 8, 12)) {
+					Tip.offer(Lang.t("Aktywne funkcje"));
+				}
+			}
 		}
 
-		context.pose().popMatrix();
-
 		boolean searching = !query.isBlank();
-		int pitch = this.sidePitch();
 		int hovered = this.sideAt(mouseX, mouseY);
-		int x = this.wx + 6;
-		int w = this.sideW - 12;
 		for (int i = 0; i < this.side.size(); i++) {
 			SideEntry entry = this.side.get(i);
-			int y = this.sideY(i);
-			if (entry.header) {
-				Draw.text(context, font, Draw.fit(font, entry.label.toUpperCase(Locale.ROOT), w - 4), x + 4, y + this.headerH() - 10, Theme.TEXT_4);
+			if (entry.action == null) {
 				continue;
 			}
 
+			int[] r = this.toolRect(i);
 			boolean active = this.embedded != null ? entry.page != null && entry.page.isInstance(this.embedded)
-				: entry.action == null && !searching && !this.panelOpen() && entry.category == category
-				|| entry.icon == Draw.Icon.GEAR && this.panelModule == Modules.GUI_THEME && this.panelOpen();
-			int h = pitch - 2;
+				: entry.icon == Draw.Icon.GEAR && this.panelModule == Modules.GUI_THEME && this.panelOpen();
+			float hover = this.toolHover.computeIfAbsent(i, k -> new Anim(0.0F, 18.0F)).to(hovered == i);
 			if (active) {
-				Draw.roundExact(context, x, y, w, h, 4, Theme.ACCENT);
-			} else if (hovered == i) {
-				Draw.roundExact(context, x, y, w, h, 4, Theme.SURFACE_2);
+				Draw.roundExact(context, r[0], r[1], r[2], r[3], 4, Theme.ACCENT);
+			} else if (hover > 0.01F) {
+				Draw.roundExact(context, r[0], r[1], r[2], r[3], 4, Theme.alpha(Theme.SURFACE_HOVER, Math.round((Theme.SURFACE_HOVER >>> 24) * hover)));
 			}
 
-			int textY = y + (h - 8) / 2;
-			int color = active ? 0xFFFFFFFF : entry.category != null ? Theme.mix(Theme.category(entry.category), Theme.TEXT_2, 0.35F) : Theme.TEXT_2;
-			if (entry.icon == Draw.Icon.SHARE) {
-				PartyIcon.draw(context, x + 6, textY - 1);
-			} else {
-				Draw.icon(context, entry.icon, x + 6, textY - 1, active ? 0xFFFFFFFF : color);
-			}
+			int color = active ? 0xFFFFFFFF : Theme.mix(Theme.TEXT_3, Theme.TEXT, hover);
+			ModuleIcons.draw(context, iconName(entry.icon), r[0], r[1], color);
 
-			Draw.text(context, font, Draw.fit(font, entry.label, w - 26), x + 21, textY, active ? 0xFFFFFFFF : hovered == i ? Theme.TEXT : Theme.TEXT_2);
 		}
 
-		// Stopka: twoja główka, nick i wersja gry.
-		int fy = this.wy + this.wh - 28;
-		context.fill(x, fy - 6, x + w, fy - 5, Theme.DIVIDER);
-		java.util.UUID id = this.minecraft.getUser().getProfileId();
-		var info = this.minecraft.getConnection() != null ? this.minecraft.getConnection().getPlayerInfo(id) : null;
-		var skin = info != null ? info.getSkin() : net.minecraft.client.resources.DefaultPlayerSkin.get(id);
-		//? if <26.1.2 {
-		net.minecraft.client.gui.components.PlayerFaceRenderer.draw(context, skin, x + 4, fy + 2, 16, 0xFFFFFFFF);
-		//?} else {
-		/*net.minecraft.client.gui.components.PlayerFaceExtractor.extractRenderState(context, skin, x + 4, fy + 2, 16, 0xFFFFFFFF);
-		*///?}
-		Draw.text(context, font, Draw.fit(font, this.minecraft.getUser().getName(), w - 30), x + 26, fy + 1, Theme.TEXT);
-		Draw.text(context, font, Draw.fit(font, GAME_VERSION, w - 30), x + 26, fy + 11, Theme.TEXT_4);
-	}
+		// Zakładki: pigułka z miękkim tłem, pod aktywną przesuwa się podkreślenie w kolorze akcentu.
+		int lastTab = -1;
+		int firstTab = -1;
+		for (int i = 0; i < this.side.size(); i++) {
+			if (this.side.get(i).action == null) {
+				firstTab = firstTab < 0 ? i : firstTab;
+				lastTab = i;
+			}
+		}
 
-	/** "Fabric 1.21.11" pod nickiem w stopce. */
-	private static final String GAME_VERSION = "Fabric " + net.fabricmc.loader.api.FabricLoader.getInstance().getModContainer("minecraft")
-		.map(container -> container.getMetadata().getVersion().getFriendlyString()).orElse("");
+		if (firstTab < 0) {
+			return;
+		}
+
+		int[] first = this.tabRect(firstTab);
+		int[] last = this.tabRect(lastTab);
+		Draw.roundExact(context, first[0] - 3, first[1] - 2, last[0] + last[2] - first[0] + 6, TAB_H + 4, 6, Theme.INSET);
+		Draw.outlineExact(context, first[0] - 3, first[1] - 2, last[0] + last[2] - first[0] + 6, TAB_H + 4, 6, Theme.BORDER);
+		int activeTab = -1;
+		for (int i = 0; i < this.side.size(); i++) {
+			SideEntry entry = this.side.get(i);
+			if (entry.action == null && entry.category == category) {
+				activeTab = i;
+			}
+		}
+
+		if (activeTab >= 0) {
+			int[] a = this.tabRect(activeTab);
+			if (this.tabX.get() < 0.0F) {
+				this.tabX.set(a[0]);
+				this.tabW.set(a[2]);
+			}
+
+			int ax = Math.round(this.tabX.to(a[0]));
+			int aw = Math.round(this.tabW.to(a[2]));
+			int tint = searching ? Theme.SURFACE_3 : Theme.alpha(Theme.ACCENT, 0x40);
+			Draw.roundExact(context, ax, a[1], aw, TAB_H, 4, tint);
+			if (!searching) {
+				Draw.roundExact(context, ax + 4, a[1] + TAB_H - 2, Math.max(2, aw - 8), 2, 1, Theme.ACCENT);
+			}
+		}
+
+		for (int i = 0; i < this.side.size(); i++) {
+			SideEntry entry = this.side.get(i);
+			if (entry.action != null) {
+				continue;
+			}
+
+			int[] r = this.tabRect(i);
+			boolean active = i == activeTab && !searching;
+			float hover = this.tabHover.computeIfAbsent(i, k -> new Anim(0.0F, 18.0F)).to(hovered == i);
+			if (!active && hover > 0.01F) {
+				Draw.roundExact(context, r[0], r[1], r[2], TAB_H, 4, Theme.alpha(Theme.SURFACE_HOVER, Math.round((Theme.SURFACE_HOVER >>> 24) * hover)));
+			}
+
+			int textY = r[1] + (TAB_H - 8) / 2;
+			int tint = entry.category != null ? Theme.mix(Theme.category(entry.category), Theme.TEXT_2, 0.35F) : Theme.TEXT_2;
+			ModuleIcons.draw(context, iconName(entry.icon), r[0] + (r[2] - 16) / 2, r[1], active ? 0xFFFFFFFF : Theme.mix(tint, Theme.TEXT, hover));
+		}
+	}
 
 	/** Strona z innym ekranem (party, waypointy...): wstecz i tytuł u góry, ekran pod spodem w swoim prostokącie. */
 	private void renderEmbedded(GuiGraphics context, int mouseX, int mouseY, float deltaTicks) {
@@ -1366,15 +1493,7 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 	/** Lista modułów: tytuł i wyszukiwarka u góry, pod nimi pigułki filtrów i przełącznik widoku, niżej kafelki. */
 	private void renderGrid(GuiGraphics context, int mouseX, int mouseY) {
 		Font font = this.font;
-		String heading = !query.isBlank() ? Lang.t("Wyniki wyszukiwania") : categoryTitle(category);
-		int tx = this.contentX + 12;
-		var headingText = MenuFont.title(Draw.fit(font, heading, this.searchX() - tx - 60));
-		context.drawString(font, headingText, tx, this.wy + 10, Theme.TEXT, false);
-		String count = String.valueOf(this.visible.size());
-		int countX = tx + font.width(headingText) + 8;
-		Draw.roundExact(context, countX - 1, this.wy + 9, font.width(count) + 8, 12, 4, Theme.SURFACE_2);
-		Draw.text(context, font, count, countX + 3, this.wy + 11, Theme.TEXT_3);
-
+		this.drawSearch(context);
 		context.fill(this.contentX + 1, this.wy + TOP_H, this.contentX + this.contentW - 1, this.wy + TOP_H + 1, Theme.DIVIDER);
 
 		// Pigułki filtrów i sortowania.
@@ -1427,8 +1546,6 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 
 		int w = this.cardW();
 		context.enableScissor(this.contentX + 1, this.cardsTop() - 2, this.contentX + this.contentW - 1, this.cardsBottom());
-		context.pose().pushMatrix();
-		context.pose().translate(0.0F, Anim.subpixel(this.cardScroll.get(), Anim.pixels()));
 		for (int i = 0; i < this.visible.size(); i++) {
 			Module module = this.visible.get(i);
 			int x = this.cardX(i);
@@ -1444,12 +1561,11 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 			}
 		}
 
-		context.pose().popMatrix();
 		context.disableScissor();
 		this.renderScrollbar(context, this.contentX + this.contentW - 6, this.cardsTop(), this.cardsBottom(), this.cardsContentH(), this.cardScroll.get());
 	}
 
-	/** Wyszukiwarka w górnym pasku: ciemne pole z lupą, ramka w kolorze akcentu po kliknięciu. */
+	/** Wyszukiwarka w górnym pasku: ciemne pole z lupą, ramka w kolorze akcentu po kliknięciu (jak w OneClient). */
 	private void drawSearch(GuiGraphics context) {
 		int sx = this.searchX();
 		boolean focused = this.getFocused() == this.search;
@@ -1459,44 +1575,55 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 	}
 
 	/**
-	 * Kafelek: ciemna karta z dużą ikoną na środku i paskiem z nazwą na dole. Pasek ma kolor akcentu,
-	 * gdy funkcja jest włączona. Klik w pasek albo prawym przyciskiem włącza/wyłącza, klik w kartę otwiera ustawienia.
+	 * Karta modułu: ikona w ramce po lewej, nazwa z opisem i przełącznik po prawej. Najechanie unosi kartę i rozjaśnia
+	 * ramkę, włączony moduł dostaje kolor akcentu w ramce i pod ikoną. Klik w przełącznik albo prawym przyciskiem
+	 * włącza/wyłącza, klik w resztę karty otwiera ustawienia.
 	 */
 	private void renderTile(GuiGraphics context, Module module, int x, int y, int w, boolean hovered) {
 		Font font = this.font;
 		int h = this.cardH();
 		float hover = this.cardHover.computeIfAbsent(module, m -> new Anim(0.0F, 16.0F)).to(hovered);
 		float on = this.cardSwitch.computeIfAbsent(module, m -> new Anim(m.on() ? 1.0F : 0.0F, 16.0F)).to(module.on());
-		int bar = TILE_BAR;
-		Draw.roundExact(context, x, y, w, h, 6, Theme.mix(Theme.CARD, Theme.CARD_HOVER, hover));
-		int barColor = Theme.mix(Theme.SURFACE_3, Theme.ACCENT, on);
-		Draw.roundExact(context, x, y + h - bar, w, bar, 6, barColor);
-		context.fill(x, y + h - bar, x + w, y + h - bar + 6, barColor);
-		Draw.outlineExact(context, x, y, w, h, 6, Theme.mix(Theme.BORDER, Theme.BORDER_STRONG, hover));
-
-		// Ikona na środku karty: 2x i całe piksele (26.x nie rysuje przedmiotów przy skali ułamkowej).
-		int iconY = y + (h - bar - 32) / 2;
-		context.pose().pushMatrix();
-		context.pose().translate(x + (w - 32) / 2, iconY);
-		context.pose().scale(2.0F, 2.0F);
-		//? if <26.1.2 {
-		context.renderItem(Previews.icon(module), 0, 0);
-		//?} else {
-		/*context.item(Previews.icon(module), 0, 0);
-		*///?}
-		context.pose().popMatrix();
-
-		String name = Draw.fit(font, module.name, w - 10);
-		Draw.text(context, font, name, x + (w - font.width(name)) / 2, y + h - bar + 4, Theme.mix(Theme.TEXT_2, 0xFFFFFFFF, Math.max(on, hover)));
-		if (Modules.GUI_THEME.isFavorite(module) || hovered) {
-			this.drawCardStar(context, module, x + 5, y + 5);
+		if (query.isBlank() && !(module instanceof GroupModule) && Groups.of(module) != null) {
+			this.renderSubTile(context, module, x, y, w, h, hover, on, hovered);
+			return;
 		}
 
-		if (hovered) {
+		int cy = y - Math.round(hover * 2.0F);
+		if (hover > 0.02F) {
+			Draw.roundExact(context, x, cy + 2, w, h, 6, Theme.alpha(0xFF000000, Math.round(0x40 * hover)));
+		}
+
+		Draw.roundExact(context, x, cy, w, h, 6, Theme.mix(Theme.CARD, Theme.CARD_HOVER, hover));
+		int border = Theme.mix(Theme.mix(Theme.BORDER, Theme.BORDER_STRONG, hover), Theme.ACCENT, 0.3F * on);
+		Draw.outlineExact(context, x, cy, w, h, 6, border);
+
+		// Układ jak w EMUtils: mała ikona przy nazwie, pogrubiona nazwa, opis pod spodem na całą szerokość, przełącznik w rogu.
+		ModuleIcons.draw(context, module, x + 7, cy + 5, Theme.mix(Theme.TEXT_2, Theme.mix(Theme.ACCENT, 0xFFFFFFFF, 0.35F), on));
+		int textX = x + 28;
+		int nameW = w - 28 - (module instanceof GroupModule ? 70 : 38);
+		Draw.text(context, font, Draw.fit(font, module.name, nameW), textX, cy + 9, Theme.mix(Theme.TEXT, 0xFFFFFFFF, Math.max(on, hover)));
+		String description = Draw.fit(font, Lang.t(module.description), w - 16);
+		Draw.text(context, font, description, x + 8, cy + 25, Theme.TEXT_3);
+		if (hovered && !description.equals(Lang.t(module.description))) {
 			Tip.offer(module.description);
 		}
-	}
 
+		Draw.toggle(context, x + w - 30, cy + 7, on);
+		if (module instanceof GroupModule group) {
+			this.drawChevron(context, x + w - 46, cy + 10, expanded.contains(group), hovered);
+			String count = group.enabledCount() + "/" + group.members.size();
+			Draw.text(context, font, count, x + w - 46 - font.width(count) - 4, cy + 9, Theme.TEXT_3);
+		} else {
+			if (Modules.GUI_THEME.isFavorite(module) || hovered) {
+				this.drawCardStar(context, module, x + w - 46, cy + 8);
+			}
+
+			if (query.isBlank() && Groups.of(module) != null) {
+				Draw.roundExact(context, x, cy + 6, 2, h - 12, 1, Theme.ACCENT);
+			}
+		}
+	}
 	/** Wiersz listy: ikona, nazwa z opisem i przełącznik po prawej. */
 	private void renderRow(GuiGraphics context, Module module, int x, int y, int w, boolean hovered) {
 		Font font = this.font;
@@ -1504,11 +1631,7 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 		float on = this.cardSwitch.computeIfAbsent(module, m -> new Anim(m.on() ? 1.0F : 0.0F, 16.0F)).to(module.on());
 		Draw.roundExact(context, x, y, w, LIST_H, 5, Theme.mix(Theme.CARD, Theme.CARD_HOVER, hover));
 		Draw.outlineExact(context, x, y, w, LIST_H, 5, Theme.mix(Theme.BORDER, Theme.BORDER_STRONG, hover));
-		//? if <26.1.2 {
-		context.renderItem(Previews.icon(module), x + 22, y + (LIST_H - 16) / 2);
-		//?} else {
-		/*context.item(Previews.icon(module), x + 22, y + (LIST_H - 16) / 2);
-		*///?}
+		ModuleIcons.draw(context, module, x + 22, y + (LIST_H - 16) / 2, Theme.mix(Theme.TEXT_2, Theme.mix(Theme.ACCENT, 0xFFFFFFFF, 0.35F), on));
 		int textX = x + 46;
 		int textW = w - 46 - 44;
 		Draw.text(context, font, Draw.fit(font, module.name, textW), textX, y + 6, Theme.mix(Theme.TEXT_2, Theme.TEXT, Math.max(on, hover)));
@@ -1519,7 +1642,37 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 		}
 
 		Draw.toggle(context, x + w - 30, y + 10, on);
-		this.drawCardStar(context, module, x + 5, y + (LIST_H - 9) / 2);
+		if (module instanceof GroupModule group) {
+			this.drawChevron(context, x + 7, y + (LIST_H - 5) / 2, expanded.contains(group), hovered);
+		} else {
+			this.drawCardStar(context, module, x + 5, y + (LIST_H - 9) / 2);
+		}
+	}
+
+	/** Mniejsza karta członka rozwiniętej grupy: węższa i niższa niż zwykły moduł, bez opisu, z linią akcentu po lewej. */
+	private void renderSubTile(GuiGraphics context, Module module, int x, int y, int w, int h, float hover, float on, boolean hovered) {
+		Font font = this.font;
+		int sx = x + 10;
+		int sw = w - 10;
+		int sh = h - 12;
+		int sy = y + 6 - Math.round(hover);
+		Draw.roundExact(context, sx, sy, sw, sh, 5, Theme.mix(Theme.alpha(Theme.CARD, 0xB0), Theme.CARD_HOVER, hover));
+		Draw.outlineExact(context, sx, sy, sw, sh, 5, Theme.mix(Theme.mix(Theme.BORDER, Theme.BORDER_STRONG, hover), Theme.ACCENT, 0.3F * on));
+		Draw.roundExact(context, x + 3, sy + 3, 2, sh - 6, 1, Theme.alpha(Theme.ACCENT, 0xB0));
+		ModuleIcons.drawSized(context, ModuleIcons.texture(module.id), sx + 6, sy + (sh - 12) / 2, 12, Theme.mix(Theme.TEXT_2, Theme.mix(Theme.ACCENT, 0xFFFFFFFF, 0.35F), on));
+		Draw.text(context, font, Draw.fit(font, module.name, sw - 12 - 18 - 30), sx + 22, sy + (sh - 8) / 2, Theme.mix(Theme.TEXT_2, 0xFFFFFFFF, Math.max(on, hover)));
+		Draw.toggle(context, sx + sw - 26, sy + (sh - 10) / 2, on);
+		if (hovered) {
+			Tip.offer(module.description);
+		}
+	}
+	/** Strzałka rozwinięcia grupy: w dół gdy zwinięta, w górę gdy rozwinięta (5 px wysokości). */
+	private void drawChevron(GuiGraphics context, int x, int y, boolean open, boolean hot) {
+		int color = hot ? Theme.TEXT : Theme.TEXT_3;
+		for (int row = 0; row < 3; row++) {
+			int inset = open ? 2 - row : row;
+			context.fill(x + inset, y + row, x + 9 - inset, y + row + 1, color);
+		}
 	}
 
 	private void drawCardStar(GuiGraphics context, Module module, int x, int y) {
@@ -1541,8 +1694,8 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 		int barH = barHeight(view, content);
 		int barY = top + Math.round((view - barH) * scroll / (content - view));
 		// Słaby tor pokazuje, że pasek da się chwycić; przeciągany uchwyt jaśniejszy.
-		Draw.roundExact(context, x, top, 4, view, 2, Theme.alpha(Theme.TEXT_3, 0x30));
-		Draw.roundExact(context, x, barY, 4, barH, 2, this.draggingBar != 0 ? Theme.mix(Theme.ACCENT, 0xFFFFFFFF, 0.3F) : Theme.ACCENT);
+		Draw.roundExact(context, x, top, 3, view, 1, Theme.alpha(Theme.TEXT_3, 0x22));
+		Draw.roundExact(context, x, barY, 3, barH, 1, this.draggingBar != 0 ? Theme.alpha(Theme.TEXT_2, 0xD0) : Theme.alpha(Theme.TEXT_3, 0x90));
 	}
 
 	/** Strona modułu: wstecz, ikona i nazwa u góry, podgląd (dla elementów HUD i wyglądu), niżej karty ustawień. */
@@ -1555,11 +1708,7 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 		}
 
 		Draw.icon(context, Draw.Icon.BACK, this.contentX + 11, this.wy + 11, backHover ? Theme.TEXT : Theme.TEXT_3);
-		//? if <26.1.2 {
-		context.renderItem(Previews.icon(module), this.contentX + 26, this.wy + 7);
-		//?} else {
-		/*context.item(Previews.icon(module), this.contentX + 26, this.wy + 7);
-		*///?}
+		ModuleIcons.draw(context, module, this.contentX + 26, this.wy + 7, Theme.mix(Theme.TEXT_2, Theme.ACCENT, 0.6F));
 		String sub = module == Modules.GUI_THEME ? Lang.t("Personalizacja") : module.category.label;
 		int chipW = font.width(sub) + 10;
 		int titleW = this.searchX() - (this.contentX + 46) - chipW - 16;
@@ -1569,6 +1718,7 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 		int chipColor = module == Modules.GUI_THEME ? Theme.TEXT_3 : Theme.category(module.category);
 		Draw.roundExact(context, chipX, this.wy + 9, chipW, 13, 4, Theme.alpha(chipColor, 0x30));
 		Draw.text(context, font, sub, chipX + 5, this.wy + 12, chipColor);
+		this.drawSearch(context);
 		context.fill(this.contentX + 1, this.wy + TOP_H, this.contentX + this.contentW - 1, this.wy + TOP_H + 1, Theme.DIVIDER);
 
 		int px = this.panelX();
@@ -1587,8 +1737,6 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 		int rowsBottom = this.rowsBottom();
 		int base = rowsTop - Math.round(this.panelScroll.get());
 		context.enableScissor(this.contentX + 1, rowsTop, this.contentX + this.contentW - 1, rowsBottom);
-		context.pose().pushMatrix();
-		context.pose().translate(0.0F, Anim.subpixel(this.panelScroll.get(), Anim.pixels()));
 		for (Control control : this.controls) {
 			int cy = base + control.y;
 			int outer = control.outerHeight();
@@ -1599,7 +1747,7 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 			boolean hover = this.dropdown == null && this.capturing == null && inside(mouseX, mouseY, px, cy, pw, outer - (control.card() ? CARD_GAP : 0))
 				&& mouseY >= rowsTop && mouseY < rowsBottom;
 			if (control.card()) {
-				// Każde ustawienie w swojej karcie.
+				// Każde ustawienie w swojej karcie, jak w OneClient.
 				int ch = outer - CARD_GAP;
 				Draw.roundExact(context, px, cy, pw, ch, 5, hover ? Theme.CARD_HOVER : Theme.CARD);
 				Draw.outlineExact(context, px, cy, pw, ch, 5, hover ? Theme.BORDER_STRONG : Theme.BORDER);
@@ -1609,7 +1757,6 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 			}
 		}
 
-		context.pose().popMatrix();
 		context.disableScissor();
 		this.renderScrollbar(context, this.contentX + this.contentW - 6, rowsTop, rowsBottom, this.panelContentH, this.panelScroll.get());
 	}
@@ -1996,7 +2143,7 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 
 		void renderList(GuiGraphics context, int mouseX, int mouseY) {
 			Font font = SettingsScreen.this.font;
-			float t = Math.min(1.0F, SettingsScreen.this.dropdownAnim.to(1.0F));
+			float t = Anim.ease(SettingsScreen.this.dropdownAnim.to(1.0F));
 			int h = this.setting.options.length * 16 + 6;
 			int ly = this.listY();
 			int shown = Math.max(1, Math.round(h * t));

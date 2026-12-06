@@ -26,7 +26,7 @@ public class HudFontMixin {
 	/*@Inject(method = "extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/DeltaTracker;)V", at = @At("HEAD"))
 	*///?}
 	private void aio$pixelFont(GuiGraphics context, DeltaTracker delta, CallbackInfo info) {
-		MenuFont.suspended++;
+		MenuFont.suspended = 1;
 	}
 
 	//? if <26.1.2 {
@@ -35,6 +35,6 @@ public class HudFontMixin {
 	/*@Inject(method = "extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/DeltaTracker;)V", at = @At("RETURN"))
 	*///?}
 	private void aio$pixelFontEnd(GuiGraphics context, DeltaTracker delta, CallbackInfo info) {
-		MenuFont.suspended = Math.max(0, MenuFont.suspended - 1);
+		MenuFont.suspended = 0;
 	}
 }

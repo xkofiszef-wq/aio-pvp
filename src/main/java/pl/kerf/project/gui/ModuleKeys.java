@@ -58,11 +58,13 @@ public final class ModuleKeys {
 		pl.kerf.project.module.Waypoints.menuKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.aio_pvp.waypoint_menu", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, category));
 		pl.kerf.project.hud.Stopwatch.startKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.aio_pvp.stopwatch", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, category));
 		pl.kerf.project.hud.Stopwatch.resetKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.aio_pvp.stopwatch_reset", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, category));
-		deathResetKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.aio_pvp.death_reset", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, category));
 		pl.kerf.project.module.Markers.key = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.aio_pvp.ping_marker", InputConstants.Type.MOUSE, GLFW.GLFW_MOUSE_BUTTON_MIDDLE, category));
+		pl.kerf.project.module.Markers.deleteKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.aio_pvp.delete_marker", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_DELETE, category));
 		pl.kerf.project.module.Party.menuKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.aio_pvp.party_menu", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, category));
 		pl.kerf.project.module.Party.yesKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.aio_pvp.party_vote_yes", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_Y, category));
 		pl.kerf.project.module.Party.noKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.aio_pvp.party_vote_no", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_N, category));
+		pl.kerf.project.module.Zoom.key = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.aio_pvp.zoom", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_C, category));
+		pl.kerf.project.module.LockItems.key = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.aio_pvp.lock_item", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_L, category));
 		//?}
 		//? if >=26.1.2 <26.3 {
 		/*openMenu = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.aio_pvp.open_menu", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_SHIFT, category));
@@ -72,11 +74,13 @@ public final class ModuleKeys {
 		pl.kerf.project.module.Waypoints.menuKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.aio_pvp.waypoint_menu", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, category));
 		pl.kerf.project.hud.Stopwatch.startKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.aio_pvp.stopwatch", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, category));
 		pl.kerf.project.hud.Stopwatch.resetKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.aio_pvp.stopwatch_reset", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, category));
-		deathResetKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.aio_pvp.death_reset", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, category));
 		pl.kerf.project.module.Markers.key = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.aio_pvp.ping_marker", InputConstants.Type.MOUSE, GLFW.GLFW_MOUSE_BUTTON_MIDDLE, category));
+		pl.kerf.project.module.Markers.deleteKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.aio_pvp.delete_marker", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_DELETE, category));
 		pl.kerf.project.module.Party.menuKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.aio_pvp.party_menu", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, category));
 		pl.kerf.project.module.Party.yesKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.aio_pvp.party_vote_yes", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_Y, category));
 		pl.kerf.project.module.Party.noKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.aio_pvp.party_vote_no", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_N, category));
+		pl.kerf.project.module.Zoom.key = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.aio_pvp.zoom", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_C, category));
+		pl.kerf.project.module.LockItems.key = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.aio_pvp.lock_item", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_L, category));
 		*///?}
 		//? if >=26.3 {
 		/*openMenu = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.aio_pvp.open_menu", InputConstants.Type.KEYBOARD, InputConstants.KEY_RSHIFT, category));
@@ -84,26 +88,20 @@ public final class ModuleKeys {
 		noSignGui = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.aio_pvp.no_sign_gui", InputConstants.Type.KEYBOARD, InputConstants.UNKNOWN.getValue(), category));
 		pl.kerf.project.module.Waypoints.key = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.aio_pvp.add_waypoint", InputConstants.Type.KEYBOARD, InputConstants.UNKNOWN.getValue(), category));
 		pl.kerf.project.module.Waypoints.menuKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.aio_pvp.waypoint_menu", InputConstants.Type.KEYBOARD, InputConstants.UNKNOWN.getValue(), category));
-		deathResetKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.aio_pvp.death_reset", InputConstants.Type.KEYBOARD, InputConstants.UNKNOWN.getValue(), category));
 		pl.kerf.project.module.Markers.key = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.aio_pvp.ping_marker", InputConstants.Type.MOUSE, InputConstants.MOUSE_BUTTON_MIDDLE, category));
+		pl.kerf.project.module.Markers.deleteKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.aio_pvp.delete_marker", InputConstants.Type.KEYBOARD, InputConstants.KEY_DELETE, category));
 		pl.kerf.project.module.Party.menuKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.aio_pvp.party_menu", InputConstants.Type.KEYBOARD, InputConstants.UNKNOWN.getValue(), category));
 		pl.kerf.project.module.Party.yesKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.aio_pvp.party_vote_yes", InputConstants.Type.KEYBOARD, InputConstants.KEY_Y, category));
 		pl.kerf.project.module.Party.noKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.aio_pvp.party_vote_no", InputConstants.Type.KEYBOARD, InputConstants.KEY_N, category));
+		pl.kerf.project.module.Zoom.key = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.aio_pvp.zoom", InputConstants.Type.KEYBOARD, InputConstants.KEY_C, category));
+		pl.kerf.project.module.LockItems.key = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.aio_pvp.lock_item", InputConstants.Type.KEYBOARD, InputConstants.KEY_L, category));
 		*///?}
 	}
 
-	/** Klawisz zerujący licznik śmierci w tym świecie (Sterowanie). */
-	public static KeyMapping deathResetKey;
 
 	public static void tick(Minecraft client) {
 		pl.kerf.project.hud.Stopwatch.tick();
-		pl.kerf.project.module.AutoReconnects.tick(client);
-		Modules.SURVIVAL.tickDeaths(client);
 		Modules.INVENTORY_MOVE.tick(client);
-		while (deathResetKey != null && deathResetKey.consumeClick()) {
-			Modules.SURVIVAL.resetDeaths(client);
-			Notifications.push("Death Counter", "Licznik śmierci wyzerowany", Theme.ACCENT);
-		}
 		while (openMenu != null && openMenu.consumeClick()) {
 			//? if <26.2 {
 			if (client.screen == null) {

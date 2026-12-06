@@ -65,11 +65,4 @@ public final class Tools {
 		}
 	}
 
-	public static final class AutoReconnect extends Module {
-		public final Setting.Num delay = this.add(new Setting.Num("delay", "Odczekaj", 5, 1, 30, 1, " s"));
-
-		AutoReconnect() {
-			super("auto_reconnect", "Auto Reconnect", "Po rozłączeniu z serwerem przycisk z odliczaniem: po czasie łączy ponownie sam.", Category.MISC, false);
-		}
-	}
 }

@@ -20,18 +20,23 @@ import pl.kerf.project.module.Modules;
 public final class ConfigManager {
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 	private static final Path PATH = FabricLoader.getInstance().getConfigDir().resolve(AioPvp.MOD_ID + ".json");
+	/** Wybór presetu jeszcze nie był zamknięty (nowa instalacja albo config ze starszej wersji): ekran tytułowy pokaże go raz. */
+	public static boolean firstRun;
 
 	private ConfigManager() {
 	}
 
 	public static void load() {
 		if (!Files.exists(PATH)) {
+			firstRun = true;
 			return;
 		}
 
 		try {
 			JsonObject root = JsonParser.parseString(Files.readString(PATH, StandardCharsets.UTF_8)).getAsJsonObject();
 			migrate(root);
+			// Wybór presetu pokazuje się raz: także po aktualizacji ze starszej wersji, która go nie miała.
+			firstRun = !(root.has("preset_done") && root.get("preset_done").getAsBoolean());
 			for (Module module : Modules.ALL) {
 				JsonElement element = root.get(module.id);
 				if (element != null && element.isJsonObject()) {
@@ -141,6 +146,7 @@ public final class ConfigManager {
 		JsonObject root = new JsonObject();
 		// Numer formatu pliku: przyszłe migracje mają się opierać na nim, nie na wykrywaniu starych kluczy.
 		root.addProperty("version", 1);
+		root.addProperty("preset_done", !firstRun);
 		for (Module module : Modules.ALL) {
 			root.add(module.id, module.write());
 		}
@@ -152,7 +158,8 @@ public final class ConfigManager {
 			Files.writeString(tmp, GSON.toJson(root), StandardCharsets.UTF_8);
 			try {
 				Files.move(tmp, PATH, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-			} catch (AtomicMoveNotSupportedException e) {
+			} catch (AtomicMoveNotSupportedException | java.nio.file.AccessDeniedException e) {
+				// Windows odmawia atomowej podmiany, gdy plik jest chwilowo zajęty (częste zapisy przy przeciąganiu suwaka, antywirus).
 				Files.move(tmp, PATH, StandardCopyOption.REPLACE_EXISTING);
 			}
 		} catch (IOException e) {

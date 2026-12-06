@@ -25,7 +25,6 @@
         "MouseMixin",
         "OverlayTextureAccessor",
         "ParticleManagerMixin",
-        "SurvivalGameModeMixin",
         "KeyMappingAccessor",
         "AbstractArrowAccessor",
         "HideEntityFireMixin",
@@ -60,6 +59,10 @@
         "PlayerArmMixin",
         "PlayerEntityRendererMixin",
         "GuiGraphicsAccessor",
+        "ContainerScreenAccessor",
+        "ContainerContentsMixin",
+        "MinecraftDelayAccessor",
+        "LivingEntityJumpAccessor",
         "MultiLineEditBoxAccessor",
         "MultilineTextFieldAccessor",
         "GuiHudCacheMixin",
@@ -72,7 +75,14 @@
         "ScreenScaleMixin",
         "MouseScaleMixin",
         "FontMixin",
-        "HudFontMixin"
+        "HudFontMixin",
+        "ZoomMixin",
+        "SurvivalMixin",
+        "LockDropMixin",
+        "EntityGlowMixin",
+        "HudColorMixin",
+        "BlockRenderShapeMixin",
+        "WorldFontMixin"
     ],
     "injectors": {
         "defaultRequire": 1

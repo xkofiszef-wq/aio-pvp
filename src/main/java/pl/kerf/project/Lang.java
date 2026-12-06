@@ -32,6 +32,11 @@ public final class Lang {
 		return EN.getOrDefault(polish, polish);
 	}
 
+	/** Tekst w angielskim, niezależnie od wybranego języka (dla ekranów pokazujących oba języki naraz). */
+	public static String en(String polish) {
+		return EN.getOrDefault(polish, polish);
+	}
+
 	/** Czy dla tego tekstu jest tłumaczenie (do testu: wszystkie teksty GUI mają je mieć). */
 	public static boolean has(String polish) {
 		return EN.containsKey(polish);

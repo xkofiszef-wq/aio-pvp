@@ -32,4 +32,23 @@ public class FishingBobberEntityRendererMixin {
 			cir.setReturnValue(false);
 		}
 	}
+
+	/** Custom Fishing Line: kolor żyłki (vanilla: czarna). */
+	@com.llamalad7.mixinextras.injector.ModifyExpressionValue(
+		method = "stringVertex",
+		at = @At(value = "CONSTANT", args = "intValue=-16777216")
+	)
+	private static int aio$lineColor(int color) {
+		return Modules.FISHING_LINE.on() ? Modules.FISHING_LINE.color.argb() : color;
+	}
+
+	/** Custom Fishing Line: grubość żyłki. */
+	@org.spongepowered.asm.mixin.injection.ModifyArg(
+		method = "stringVertex",
+		at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/vertex/VertexConsumer;setLineWidth(F)Lcom/mojang/blaze3d/vertex/VertexConsumer;"),
+		index = 0
+	)
+	private static float aio$lineWidth(float width) {
+		return Modules.FISHING_LINE.on() ? width * Modules.FISHING_LINE.thickness.f() : width;
+	}
 }

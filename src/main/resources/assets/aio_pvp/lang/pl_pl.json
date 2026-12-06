@@ -4,12 +4,14 @@
   "key.aio_pvp.freelook": "Freelook (przytrzymaj)",
   "key.aio_pvp.no_sign_gui": "Przełącz No Sign GUI",
   "key.aio_pvp.add_waypoint": "Dodaj waypoint tutaj",
-  "key.aio_pvp.stopwatch": "Stoper: start albo stop",
-  "key.aio_pvp.stopwatch_reset": "Stoper: reset",
   "key.aio_pvp.waypoint_menu": "Otwórz menu waypointów",
   "key.aio_pvp.ping_marker": "Postaw marker (ping)",
+  "key.aio_pvp.delete_marker": "Usuń marker, na który patrzysz",
   "key.aio_pvp.party_menu": "Otwórz menu party",
   "key.aio_pvp.party_vote_yes": "Głosowanie w party: tak",
   "key.aio_pvp.party_vote_no": "Głosowanie w party: nie",
-  "key.aio_pvp.death_reset": "Licznik śmierci: zeruj"
+  "key.aio_pvp.zoom": "Zoom",
+  "key.aio_pvp.lock_item": "Zablokuj / odblokuj przedmiot (najedź na slot)",
+  "key.aio_pvp.stopwatch": "Stoper: start albo stop",
+  "key.aio_pvp.stopwatch_reset": "Stoper: reset"
 }

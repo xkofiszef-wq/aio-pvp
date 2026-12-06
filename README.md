@@ -135,8 +135,31 @@ Armor HUD, Item Preview and Potion Status have three styles: plain, Vanilla GUI 
 | No Potion Particles, No Explosion Particles | Hides those particles. |
 | Name in 3rd Person | Your own name above your head in third person. |
 | No Camera Shake | Turns off view bobbing for the camera but keeps the hand swing. |
+| No Jump Delay (risky) | Hold space to jump again the moment you land, with no pause between jumps. Banned on some servers, so it needs the warning window and stays on until the game restarts, like Instant Hit. |
 | Motion Blur | Blurs the picture along the camera's motion, per pixel (from the depth buffer and the previous frame), with a strength slider. Your hand and the held item stay sharp. Only camera motion counts: a player walking past a still camera is not blurred. Off with VulkanMod. |
 | Freelook | Look around your player while holding a key, like Perspective Mod. See the note below. |
+| Zoom | Zoom on a key (C by default, hold or toggle). Mouse wheel changes the zoom, with a starting zoom, smooth or instant transition, a cinematic camera option and lower mouse sensitivity while zoomed. |
+| Highlight Shulker Projectiles | Shulker bullets glow in a color you pick and show through walls. |
+| Remove Elder Guardian Effect | Hides the Elder Guardian screen animation. Mining fatigue stays, the server applies it. |
+| Breeding Timer | Above animals in love mode, counts down the love time and the cooldown before the next breeding. The server doesn't send these timers, so it is an estimate from the moment you saw the hearts. |
+
+### Texture
+
+A "Texture" card in Visuals: Hide Foliage (grass, flowers, optionally leaves), Clear Glass (glass is invisible but still solid), Custom Fishing Line (color and thickness) and Custom Health, Hunger and XP Color (hearts, hunger icons and the XP bar in your color; vanilla poisoned, withered and frozen hearts stay).
+
+### Survival
+
+A "Survival" card in the menu with small modules inside.
+
+| Module | What it does |
+|---|---|
+| Lock Items | Marked items can't be dropped (Q, Ctrl+Q, dropping outside the window). Hover a slot and press L (changeable in Controls) to mark it, with a colored frame around it. Locks follow the slot or the item type, your choice. |
+| Anti Break Tools | Blocks mining, hitting and using a tool when it has the chosen number of uses left (1 by default). |
+| Anti Amethyst Mining | You can't break budding amethyst. |
+| Anti Strip Log | An axe won't strip a log. Hold Shift to strip anyway. |
+| Death Counter | HUD: how many times you died in this world or on this server. Saved between sessions. |
+| Tools Stats | HUD: durability of the tool in hand and blocks mined with it (kills for swords, mace and trident), counted per game session. |
+| Inventory Viewer | HUD: your inventory on screen, in vanilla style or on a colored background. |
 
 ### Items
 

@@ -42,8 +42,8 @@ public final class Modules {
 		"elytra_pitch", "Elytra Pitch", "Kąt lotu podczas używania elytry.", 14.0F, player -> player.isFallFlying()
 	);
 	public static final PitchHud BOW_PITCH = new PitchHud(
-		"bow_pitch", "Bow Pitch", "Kąt celowania podczas naciągania łuku lub kuszy.", 26.0F,
-		player -> player.isUsingItem() && (player.getUseItem().is(Items.BOW) || player.getUseItem().is(Items.CROSSBOW))
+		"bow_pitch", "Bow Pitch", "Kąt celowania po wzięciu łuku lub kuszy do ręki.", 26.0F,
+		player -> player.getMainHandItem().is(Items.BOW) || player.getMainHandItem().is(Items.CROSSBOW) || player.getOffhandItem().is(Items.BOW) || player.getOffhandItem().is(Items.CROSSBOW)
 	);
 	public static final CoordinatesHud COORDINATES = new CoordinatesHud();
 	public static final InfoHud FPS = new InfoHud(
@@ -99,17 +99,11 @@ public final class Modules {
 		// Biały, gdy stoper chodzi; szary na pauzie.
 		(client, editing) -> Component.literal(pl.kerf.project.hud.Stopwatch.text()).withColor(pl.kerf.project.hud.Stopwatch.running() ? 0xFFFFFF : 0xA0A0A0)
 	);
-	/** Liczba twoich śmierci w tym świecie (zlicza moduł Survival); w edytorze HUD pokazuje przykład. */
-	public static final InfoHud DEATH_COUNTER = new InfoHud(
-		"death_counter", "Death Counter", "Ile razy zginąłeś w tym świecie (osobny licznik dla każdego świata i serwera).", 1.0F, 0.0F, 1.0F, 0.0F, -4.0F, 192.0F,
-		(client, editing) -> Component.literal(String.format(Lang.t("Śmierci: %d"), editing ? 3 : Modules.SURVIVAL.deathsHere(client)))
-	);
 	/** Czas do nocy, w której można spać (łóżko działa też w burzy). W edytorze pokazuje przykład. */
 	public static final InfoHud SLEEP_TIMER = new InfoHud(
 		"sleep_timer", "Sleep Timer", "Za ile minut będzie można spać w łóżku (tylko Overworld).", 1.0F, 0.0F, 1.0F, 0.0F, -4.0F, 210.0F,
 		(client, editing) -> sleepText(client, editing)
 	);
-	public static final pl.kerf.project.hud.InventoryViewerHud INVENTORY_VIEWER = new pl.kerf.project.hud.InventoryViewerHud();
 	/** Stan sprintu/skradania jak w klientach PvP; znika, gdy nic nie jest aktywne (w edytorze pokazuje przykład). */
 	public static final InfoHud SPRINT_STATUS = new InfoHud(
 		"sprint_status", "Sprint/Sneak Status", "Napis [Sprint (Toggled)] / [Sneak], przydatne z Toggle Sprint.", 0.5F, 0.0F, 0.5F, 0.0F, 0.0F, 46.0F,
@@ -134,6 +128,7 @@ public final class Modules {
 	public static final FightReport FIGHT_REPORT = new FightReport();
 	public static final PvpLook.DamageTint DAMAGE_TINT = new PvpLook.DamageTint();
 	public static final InstantHit INSTANT_HIT = new InstantHit();
+	public static final BlockClicker BLOCK_CLICKER = new BlockClicker();
 	public static final DamageCalc DAMAGE_CALC = new DamageCalc();
 	/** Serwer resetuje ładowanie ataku przy każdym machnięciu ręką, klient nie (MC-218570); to wyrównuje wskaźnik. */
 	public static final Module COOLDOWN_FIX = new Module(
@@ -156,6 +151,10 @@ public final class Modules {
 	public static final Fullbright FULLBRIGHT = new Fullbright();
 	public static final BlockOutline BLOCK_OUTLINE = new BlockOutline();
 	public static final Nametags NAMETAGS = new Nametags();
+	public static final RiskyModule NO_JUMP_DELAY = new RiskyModule(
+		"no_jump_delay", "No Jump Delay", "Trzymasz spację = skaczesz od razu po każdym lądowaniu, bez przerwy vanilla. Na części serwerów zabronione: blokuje się do restartu gry.",
+		Category.MISC, "Ten moduł usuwa przerwę między skokami, gdy trzymasz spację."
+	);
 	public static final Module OWN_NAME = new Module(
 		"own_name", "Name in 3rd Person", "Twój nick nad głową w widoku z trzeciej osoby.", Category.VISUALS, false
 	);
@@ -181,6 +180,9 @@ public final class Modules {
 	public static final Module NO_SIGN_GUI = new Module(
 		"no_sign_gui", "No Sign GUI", "Postawiona tabliczka nie otwiera okna edycji. Skrót też w Sterowaniu.", Category.MISC, false
 	);
+	public static final InventorySearch INVENTORY_SEARCH = new InventorySearch();
+	public static final ShulkerPreview SHULKER_PREVIEW = new ShulkerPreview();
+	public static final AutoReconnect AUTO_RECONNECT = new AutoReconnect();
 	public static final Waypoints WAYPOINTS = new Waypoints();
 	public static final Markers MARKERS = new Markers();
 	public static final Party PARTY = new Party();
@@ -189,29 +191,56 @@ public final class Modules {
 	public static final pl.kerf.project.hud.PartyListHud PARTY_LIST = new pl.kerf.project.hud.PartyListHud();
 	public static final Sounds SOUNDS = new Sounds();
 	public static final Tools.EntityDistance ENTITY_DISTANCE = new Tools.EntityDistance();
-	public static final Tools.AutoReconnect AUTO_RECONNECT = new Tools.AutoReconnect();
 	public static final Tools.UnfocusedFps UNFOCUSED_FPS = new Tools.UnfocusedFps();
-	public static final Survival SURVIVAL = new Survival();
 	public static final InventoryMove INVENTORY_MOVE = new InventoryMove();
 	public static final Optimization OPTIMIZATION = new Optimization();
 	public static final CommandKeys COMMAND_KEYS = new CommandKeys();
 	public static final GuiTheme GUI_THEME = new GuiTheme();
 
+	// Survival
+	public static final LockItems LOCK_ITEMS = new LockItems();
+	public static final AntiBreak ANTI_BREAK = new AntiBreak();
+	public static final ShulkerGlow SHULKER_GLOW = new ShulkerGlow();
+	public static final Module ANTI_AMETHYST = new Module(
+		"anti_amethyst", "Anti Amethyst Mining", "Nie pozwala zniszczyć budding amethyst (rosnącego ametystu).", Category.MISC, false
+	);
+	public static final Module ELDER_GUARDIAN = new Module(
+		"elder_guardian", "Remove Elder Guardian Effect", "Ukrywa przerażającą animację Elder Guardiana na ekranie (zmęczenie kopania zostaje, daje je serwer).", Category.VISUALS, false
+	);
+	public static final Module ANTI_STRIP = new Module(
+		"anti_strip", "Anti Strip Log", "Siekiera nie zedrze kory z kłody. Z Shiftem da się zedrzeć.", Category.MISC, false
+	);
+	public static final pl.kerf.project.hud.DeathCounterHud DEATH_COUNTER = new pl.kerf.project.hud.DeathCounterHud();
+	public static final pl.kerf.project.hud.ToolsStatsHud TOOLS_STATS = new pl.kerf.project.hud.ToolsStatsHud();
+	public static final pl.kerf.project.hud.InventoryViewerHud INVENTORY_VIEWER = new pl.kerf.project.hud.InventoryViewerHud();
+	public static final BreedingTimer BREEDING_TIMER = new BreedingTimer();
+	public static final Zoom ZOOM = new Zoom();
+
+	// Texture
+	public static final HideFoliage HIDE_FOLIAGE = new HideFoliage();
+	public static final FishingLine FISHING_LINE = new FishingLine();
+	public static final ClearGlass CLEAR_GLASS = new ClearGlass();
+	public static final ColorModule CUSTOM_HEALTH = new ColorModule("custom_health", "Custom Health Color", "Własny kolor serc na pasku zdrowia.", 0xFFFF2020);
+	public static final ColorModule CUSTOM_HUNGER = new ColorModule("custom_hunger", "Custom Hunger Color", "Własny kolor ikon głodu.", 0xFFD9822B);
+	public static final ColorModule CUSTOM_XP = new ColorModule("custom_xp", "Custom XP Color", "Własny kolor paska doświadczenia.", 0xFF80FF20);
+
 	public static final List<Module> ALL = List.of(
 		ARMOR_HUD, ITEM_PREVIEW, POTION_STATUS, KEY_OVERLAY, COMBO, SPEEDOMETER, SERVER_ADDRESS, STOPWATCH, DEATH_COUNTER, SLEEP_TIMER, INVENTORY_VIEWER, ELYTRA_PITCH, BOW_PITCH,
 		COORDINATES, FPS, PING, CPS, REACH, DAY, CLOCK, SPRINT_STATUS, LAG_DETECTOR, COMPASS, MEDIA, PARTY_VOTE, NOTES, PARTY_LIST, HUD_TWEAKER, SATURATION, LOCATOR_BAR,
-		CROSSHAIR, HITBOXES, HIT_COLOR, HEALTH, FIGHT_REPORT, DAMAGE_TINT, INSTANT_HIT, DAMAGE_CALC, COOLDOWN_FIX,
-		LOW_FIRE, NO_POTION_PARTICLES, NO_EXPLOSION_PARTICLES, HIDE, WORLD_COLOR, FOG, TIME_WEATHER, LIGHT_OVERLAY, TNT_TIMER, INVENTORY_BLUR, FULLBRIGHT, BLOCK_OUTLINE, NAMETAGS, OWN_NAME, NO_CAMERA_SHAKE, MOTION_BLUR, CLEAR_VIEW, FREELOOK,
+		CROSSHAIR, HITBOXES, HIT_COLOR, HEALTH, FIGHT_REPORT, DAMAGE_TINT, INSTANT_HIT, BLOCK_CLICKER, DAMAGE_CALC, COOLDOWN_FIX,
+		LOW_FIRE, NO_POTION_PARTICLES, NO_EXPLOSION_PARTICLES, HIDE, WORLD_COLOR, FOG, TIME_WEATHER, LIGHT_OVERLAY, TNT_TIMER, INVENTORY_BLUR, FULLBRIGHT, BLOCK_OUTLINE, NAMETAGS, OWN_NAME, NO_JUMP_DELAY, NO_CAMERA_SHAKE, MOTION_BLUR, CLEAR_VIEW, FREELOOK,
 		VIEW_MODEL, SHIELD, TOTEM, BOAT_VIEW, FAST_XP, ITEM_PHYSICS, INVISIBLE_HAND, OLD_ANIMATIONS,
-		CHAT_HISTORY, NO_SIGN_GUI, WAYPOINTS, MARKERS, PARTY, SOUNDS, ENTITY_DISTANCE, AUTO_RECONNECT, UNFOCUSED_FPS, SURVIVAL, INVENTORY_MOVE, OPTIMIZATION, COMMAND_KEYS, GUI_THEME
+		CHAT_HISTORY, NO_SIGN_GUI, INVENTORY_SEARCH, SHULKER_PREVIEW, AUTO_RECONNECT, WAYPOINTS, MARKERS, PARTY, SOUNDS, ENTITY_DISTANCE, UNFOCUSED_FPS, OPTIMIZATION, COMMAND_KEYS, GUI_THEME,
+		LOCK_ITEMS, ANTI_BREAK, SHULKER_GLOW, ANTI_AMETHYST, ELDER_GUARDIAN, ANTI_STRIP, TOOLS_STATS, BREEDING_TIMER, INVENTORY_MOVE, ZOOM,
+		HIDE_FOLIAGE, FISHING_LINE, CLEAR_GLASS, CUSTOM_HEALTH, CUSTOM_HUNGER, CUSTOM_XP
 	);
 
 	public static final List<HudModule> HUD = List.of(
-		ARMOR_HUD, ITEM_PREVIEW, POTION_STATUS, ELYTRA_PITCH, BOW_PITCH, COORDINATES, FPS, PING, CPS, REACH, DAY, CLOCK, SPRINT_STATUS, LAG_DETECTOR, COMPASS, MEDIA, KEY_OVERLAY, COMBO, SPEEDOMETER, SERVER_ADDRESS, STOPWATCH, DEATH_COUNTER, SLEEP_TIMER, INVENTORY_VIEWER, PARTY_VOTE, NOTES, PARTY_LIST
+		ARMOR_HUD, ITEM_PREVIEW, POTION_STATUS, ELYTRA_PITCH, BOW_PITCH, COORDINATES, FPS, PING, CPS, REACH, DAY, CLOCK, SPRINT_STATUS, LAG_DETECTOR, COMPASS, MEDIA, KEY_OVERLAY, COMBO, SPEEDOMETER, SERVER_ADDRESS, STOPWATCH, PARTY_VOTE, NOTES, PARTY_LIST, DEATH_COUNTER, SLEEP_TIMER, TOOLS_STATS, INVENTORY_VIEWER
 	);
 
 	/** Kolejność dodawania modułów od najstarszego (tylko te dodane w nowszych wersjach); reszta ma rangę 0. Służy do sortowania "najnowsze". */
-	private static final List<String> ADDED_ORDER = List.of("waypoints", "markers", "party", "sounds", "optimization", "locator_bar", "reach_display", "party_notes", "motion_blur", "party_list", "combo", "speedometer", "server_address", "stopwatch", "hide", "world_color", "fog", "time_weather", "light_overlay", "damage_tint", "item_physics", "tnt_timer", "inventory_blur", "entity_distance", "auto_reconnect", "unfocused_fps", "survival", "inventory_move", "death_counter", "sleep_timer", "inventory_viewer");
+	private static final List<String> ADDED_ORDER = List.of("waypoints", "markers", "party", "sounds", "optimization", "locator_bar", "reach_display", "party_notes", "motion_blur", "party_list", "inventory_search", "shulker_preview", "auto_reconnect", "auto_clicker", "no_jump_delay", "lock_items", "anti_break", "shulker_glow", "anti_amethyst", "elder_guardian", "anti_strip", "death_counter", "tools_stats", "inventory_viewer", "breeding_timer", "zoom", "hide_foliage", "fishing_line", "clear_glass", "custom_health", "custom_hunger", "custom_xp", "combo", "speedometer", "server_address", "stopwatch", "hide", "world_color", "fog", "time_weather", "light_overlay", "damage_tint", "item_physics", "tnt_timer", "inventory_blur", "entity_distance", "unfocused_fps", "survival", "inventory_move", "sleep_timer");
 
 	public static int addedRank(Module module) {
 		return ADDED_ORDER.indexOf(module.id) + 1;
@@ -425,6 +454,11 @@ public final class Modules {
 		Fullbright() {
 			super("fullbright", "Fullbright", "Regulowana jasność ponad limit vanilla.", Category.VISUALS, false);
 		}
+
+		/** Minimalne światło otoczenia: przy zerowym świetle gamma niczego nie rozjaśni, więc były czarne plamy w jaskiniach. */
+		public float ambientFloor() {
+			return 0.05F * (float) Math.min(1.0, Math.max(0.0, (this.brightness.get() - 100.0) / 200.0));
+		}
 	}
 
 	public static final class BlockOutline extends Module {
@@ -483,7 +517,7 @@ public final class Modules {
 		public final Setting.Bool animFix = this.add(new Setting.Bool("anim_fix", "Fix animacji", true));
 		/** Tarcza realnie blokuje dopiero po 5 tickach; animacja bloku pokazuje się dopiero wtedy, nie przy tapnięciu. */
 		public final Setting.Bool delayFix = this.add(new Setting.Bool("delay_fix", "Blok po 5 tickach", false));
-		public final Setting.Bool position = this.add(new Setting.Bool("position", "Pozycja i skala", false));
+		public final Setting.Bool position = this.add(new Setting.Bool("position", "Pozycja i skala", true));
 		public final HandTransform transform = new HandTransform(this, "", "");
 
 		public boolean animFix() {
@@ -518,6 +552,36 @@ public final class Modules {
 
 		BoatView() {
 			super("boat_view", "Boat Item View", "Przedmioty w rękach (np. mapa) widoczne podczas wiosłowania.", Category.ITEMS, false);
+		}
+	}
+
+	/** Pole wyszukiwania nad ekwipunkiem i skrzynkami: pasujące sloty świecą, reszta jest przyciemniona. */
+	public static final class InventorySearch extends Module {
+		public final Setting.Bool dimOthers = this.add(new Setting.Bool("dim_others", "Przyciemniaj pozostałe sloty", true));
+		public final Setting.Bool searchInside = this.add(new Setting.Bool("search_inside", "Szukaj też w shulkerach", true));
+
+		InventorySearch() {
+			super("inventory_search", "Inventory Search", "Pole wyszukiwania nad ekwipunkiem, skrzynkami i innymi oknami: pasujące przedmioty są podświetlone.", Category.ITEMS, true);
+			this.preview = false;
+		}
+	}
+
+	/** Podgląd zawartości shulkera po najechaniu na niego w ekwipunku albo skrzyni. */
+	public static final class ShulkerPreview extends Module {
+		ShulkerPreview() {
+			super("shulker_preview", "Shulker Preview", "Najedź na shulker box w ekwipunku albo skrzyni, a zobaczysz jego zawartość w siatce 9x3.", Category.ITEMS, true);
+			this.preview = false;
+		}
+	}
+
+	/** Po wyrzuceniu z serwera (timeout, restart) liczy w dół i łączy się ponownie. */
+	public static final class AutoReconnect extends Module {
+		public final Setting.Num delay = this.add(new Setting.Num("delay", "Opóźnienie", 5.0, 1.0, 60.0, 1.0, " s"));
+		public final Setting.Num attempts = this.add(new Setting.Num("attempts", "Maks. prób pod rząd", 5.0, 1.0, 30.0, 1.0, ""));
+
+		AutoReconnect() {
+			super("auto_reconnect", "Auto Reconnect", "Po rozłączeniu z serwerem odlicza i łączy się z nim ponownie. Esc albo kliknięcie anuluje.", Category.MISC, false);
+			this.preview = false;
 		}
 	}
 
@@ -657,6 +721,7 @@ public final class Modules {
 		/** Gładka czcionka Poppins w menu moda; wyłączona = pikselowa czcionka Minecrafta. */
 		public final Setting.Bool panelAcrylic = this.add(new Setting.Bool("panel_acrylic", "Akryl w motywie Panel", false));
 		public final Setting.Bool smoothFont = this.add(new Setting.Bool("smooth_font", "Gładka czcionka", true));
+		/** Gładka czcionka (Poppins) także w elementach HUD moda; wyłączona = pikselowa czcionka Minecrafta. */
 		/** Na własne ryzyko: moduły z szarej strefy (Freelook, Instant Hit) zostają włączone po restarcie gry. Włącza się tylko przez okno z ostrzeżeniem. */
 		public final Setting.Bool rememberRisky = this.add(new Setting.Bool("remember_risky", "Zapamiętuj ryzykowne moduły", false));
 

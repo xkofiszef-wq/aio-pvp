@@ -231,8 +231,25 @@ public class HeldItemRendererMixin {
 	) {
 		Modules.HandTransform transform = aio$transform(item, hand);
 		if (transform != null) {
+			// Tarcza ma w modelu przesunięcie ok. 0,6 bloku od ręki; skala od ręki wyrzucała ją w bok, więc skalujemy wokół jej własnego środka.
+			boolean shield = item.is(Items.SHIELD);
+			//? if <26.3 {
+			boolean right = (hand == InteractionHand.MAIN_HAND ? player.getMainArm() : player.getMainArm().getOpposite()) == HumanoidArm.RIGHT;
+			//?} else {
+			/*boolean right = aio$arm(player, hand) == HumanoidArm.RIGHT;
+			*///?}
+			// Vanilla (Transformation.apply) neguje x dla lewej ręki, więc JSON +10 (lewa) i -10 (prawa) dają ten sam pivot x = -10/16.
+			float cx = -0.625F;
+			float cy = right ? 0.125F : 0.0F;
 			float scale = transform.scale.f();
+			if (shield) {
+				matrices.translate(cx, cy, -0.625F);
+			}
+
 			matrices.scale(scale, scale, scale);
+			if (shield) {
+				matrices.translate(-cx, -cy, 0.625F);
+			}
 		}
 	}
 }

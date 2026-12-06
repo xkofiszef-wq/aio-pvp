@@ -61,6 +61,10 @@ public final class Anim {
 	}
 
 	/** Wygładzenie krzywej 0..1 (wolny start i koniec), dla animacji liczonych z czasu. */
+	/** Zostawione dla ekranów, które wołają to na początku klatki; czas liczy każda animacja sama. */
+	public static void frame() {
+	}
+
 	public static float ease(float t) {
 		t = Math.max(0.0F, Math.min(1.0F, t));
 		return t * t * (3.0F - 2.0F * t);

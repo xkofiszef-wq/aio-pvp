@@ -306,6 +306,7 @@ public class AioPvpClientTest implements FabricClientGameTest {
 	//?}
 	@Override
 	public void runTest(ClientGameTestContext context) {
+		SettingsScreen.instantOpen = true;
 		//? if <26.1.2 {
 		if (System.getenv("AIO_MAKE_SAVE") != null) {
 			makeSave(context);
@@ -376,6 +377,9 @@ public class AioPvpClientTest implements FabricClientGameTest {
 
 		context.setScreen(() -> new SettingsScreen(null));
 		context.takeScreenshot("01_menu_hud");
+		context.setScreen(() -> new pl.kerf.project.gui.PresetScreen(null));
+		context.waitTicks(3);
+		context.takeScreenshot("01n_preset_choice");
 		// Duże okno (1920x1080) ze skalą GUI 2: skala menu Auto powiększa menu do 3, lista i strona modułu.
 		int guiScaleBefore = context.computeOnClient(client -> client.options.guiScale().get());
 		context.getInput().resizeWindow(1920, 1080);
@@ -1163,6 +1167,88 @@ public class AioPvpClientTest implements FabricClientGameTest {
 			context.waitTicks(3);
 			context.takeScreenshot("06n_sounds");
 			context.runOnClient(client -> Modules.SOUNDS.set("minecraft:entity.player.hurt", 100));
+			// Survival: ekwipunek i statystyki narzędzia na ekranie, blokada slotu, zoom bez klawisza nie rusza FOV.
+			context.setScreen(() -> null);
+			context.runOnClient(client -> {
+				Modules.INVENTORY_VIEWER.setEnabled(true);
+				Modules.TOOLS_STATS.setEnabled(true);
+				Modules.DEATH_COUNTER.setEnabled(true);
+				Modules.LOCK_ITEMS.setEnabled(true);
+				net.minecraft.world.entity.player.Inventory inventory = client.player.getInventory();
+				inventory.setItem(10, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND, 5));
+				inventory.setItem(11, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.GOLDEN_APPLE, 3));
+				net.minecraft.world.item.ItemStack pick = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND_PICKAXE);
+				pick.setDamageValue(300);
+				inventory.setItem(0, pick);
+				inventory.setSelectedSlot(0);
+				for (net.minecraft.world.inventory.Slot slot : client.player.inventoryMenu.slots) {
+					if (slot.container == inventory && slot.getContainerSlot() == 10) {
+						Modules.LOCK_ITEMS.toggle(slot);
+						if (!Modules.LOCK_ITEMS.guardClick(client.player, slot.index, true, false, false)) {
+							throw new AssertionError("Lock Items: zablokowany slot da sie wyrzucic");
+						}
+					}
+				}
+
+				if (Modules.ZOOM.apply(70.0F) != 70.0F) {
+					throw new AssertionError("Zoom: FOV zmienia sie bez zoomu");
+				}
+
+				// Hooki świata: ukrywanie roślin i szkła oraz ochrona narzędzia przy małej wytrzymałości.
+				Modules.HIDE_FOLIAGE.setEnabled(true);
+				Modules.CLEAR_GLASS.setEnabled(true);
+				Modules.ANTI_BREAK.setEnabled(true);
+				net.minecraft.world.level.block.state.BlockState grass = net.minecraft.world.level.block.Blocks.SHORT_GRASS.defaultBlockState();
+				net.minecraft.world.level.block.state.BlockState glass = net.minecraft.world.level.block.Blocks.GLASS.defaultBlockState();
+				net.minecraft.world.level.block.state.BlockState stone = net.minecraft.world.level.block.Blocks.STONE.defaultBlockState();
+				if (grass.getRenderShape() != net.minecraft.world.level.block.RenderShape.INVISIBLE || glass.getRenderShape() != net.minecraft.world.level.block.RenderShape.INVISIBLE
+					|| stone.getRenderShape() != net.minecraft.world.level.block.RenderShape.MODEL) {
+					throw new AssertionError("Hide Foliage / Clear Glass: zly render shape");
+				}
+
+				net.minecraft.world.item.ItemStack worn = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_PICKAXE);
+				if (Modules.ANTI_BREAK.protects(worn)) {
+					throw new AssertionError("Anti Break: chroni nowe narzedzie");
+				}
+
+				worn.setDamageValue(worn.getMaxDamage() - 1);
+				if (!Modules.ANTI_BREAK.protects(worn)) {
+					throw new AssertionError("Anti Break: nie chroni narzedzia z 1 uzyciem");
+				}
+
+				Modules.HIDE_FOLIAGE.setEnabled(false);
+				Modules.CLEAR_GLASS.setEnabled(false);
+				Modules.ANTI_BREAK.setEnabled(false);
+			});
+			context.waitTicks(5);
+			context.takeScreenshot("06v_survival_hud");
+			context.getInput().pressKey(options -> options.keyInventory);
+			context.waitTicks(5);
+			context.takeScreenshot("06v2_lock_items_inventory");
+			//? if <26.3 {
+			context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
+			//?} else {
+			/*context.getInput().pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE);
+			*///?}
+			context.runOnClient(client -> {
+				Modules.CUSTOM_HEALTH.setEnabled(true);
+				Modules.CUSTOM_HEALTH.color.set(0xFF3070FF);
+				Modules.CUSTOM_HUNGER.setEnabled(true);
+				Modules.CUSTOM_HUNGER.color.set(0xFFB040FF);
+				Modules.CUSTOM_XP.setEnabled(true);
+				Modules.CUSTOM_XP.color.set(0xFFFF4080);
+			});
+			context.waitTicks(3);
+			context.takeScreenshot("06w_hud_colors");
+			context.runOnClient(client -> {
+				Modules.CUSTOM_HEALTH.setEnabled(false);
+				Modules.CUSTOM_HUNGER.setEnabled(false);
+				Modules.CUSTOM_XP.setEnabled(false);
+				Modules.INVENTORY_VIEWER.setEnabled(false);
+				Modules.TOOLS_STATS.setEnabled(false);
+				Modules.DEATH_COUNTER.setEnabled(false);
+				Modules.LOCK_ITEMS.setEnabled(false);
+			});
 			// Na własne ryzyko: Freelook zapisuje stan włączenia tylko przy ustawieniu "Zapamiętuj ryzykowne moduły".
 			context.runOnClient(client -> {
 				Modules.GUI_THEME.rememberRisky.set(false);
