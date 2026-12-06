@@ -32,9 +32,9 @@ public final class MenuFont {
 		return new FontDescription.Resource(Identifier.fromNamespaceAndPath(AioPvp.MOD_ID, name));
 	}
 
-	/** Czy domyślna czcionka ma być teraz zastąpiona gładką czcionką HUD (tylko elementy HUD moda). */
+	/** HUD i napisy w świecie (nicki) zostają w czcionce gry; gładka czcionka jest tylko w menu moda. */
 	public static boolean hudActive() {
-		return hud > 0 && Modules.GUI_THEME.smoothHudFont.on();
+		return false;
 	}
 
 	public static boolean active() {

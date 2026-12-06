@@ -64,7 +64,8 @@
         "LockDropMixin",
         "EntityGlowMixin",
         "HudColorMixin",
-        "BlockRenderShapeMixin"
+        "BlockRenderShapeMixin",
+        "WorldFontMixin"
     ],
     "injectors": {
         "defaultRequire": 1
