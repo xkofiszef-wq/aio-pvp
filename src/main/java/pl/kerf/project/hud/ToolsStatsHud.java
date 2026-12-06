@@ -6,6 +6,8 @@ import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.tags.ItemTags;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import pl.kerf.project.Lang;
@@ -24,7 +26,7 @@ public final class ToolsStatsHud extends HudModule {
 	public final Setting.Bool background = this.add(new Setting.Bool("background", "Tło", true));
 	public final Setting.Color backgroundColor = this.add(new Setting.Color("background_color", "Kolor tła", 0x90505050, true));
 	public final Setting.Bool shadow = this.add(new Setting.Bool("shadow", "Cień tekstu", true));
-	public final Setting.Bool mined = this.add(new Setting.Bool("mined", "Licznik skopanych bloków", true));
+	public final Setting.Bool mined = this.add(new Setting.Bool("mined", "Licznik skopanych bloków i zabójstw", true));
 	private ItemStack stack = ItemStack.EMPTY;
 	private String line1 = "";
 	private String line2 = "";
@@ -38,6 +40,35 @@ public final class ToolsStatsHud extends HudModule {
 	public static void blockMined(ItemStack held) {
 		if (!held.isEmpty()) {
 			MINED.merge(BuiltInRegistries.ITEM.getKey(held.getItem()).toString(), 1, Integer::sum);
+		}
+	}
+
+	/** Zabójstwa w tej sesji według rodzaju broni. */
+	private static final Map<String, Integer> KILLS = new HashMap<>();
+	/** Ostatnio uderzona encja, bronią w ręce i w którym ticku świata: jeśli zaraz potem zginie, to nasze zabójstwo. */
+	private static int lastTarget = -1;
+	private static String lastWeapon = "";
+	private static long lastHitTick;
+
+	/** Miecze, maczuga i trójząb liczą zabójstwa zamiast skopanych bloków. */
+	private static boolean weapon(ItemStack stack) {
+		return stack.is(ItemTags.SWORDS) || stack.is(Items.MACE) || stack.is(Items.TRIDENT);
+	}
+
+	/** Wywoływane przy uderzeniu encji: zapamiętuje cel i broń. */
+	public static void attacked(Entity target, ItemStack held) {
+		if (target.level() != null && !held.isEmpty()) {
+			lastTarget = target.getId();
+			lastWeapon = BuiltInRegistries.ITEM.getKey(held.getItem()).toString();
+			lastHitTick = target.level().getGameTime();
+		}
+	}
+
+	/** Wywoływane po śmierci encji (zdarzenie 3): liczy zabójstwo, jeśli to ostatnio uderzony cel (do 5 s po ciosie). */
+	public static void died(Entity entity) {
+		if (entity != null && entity.getId() == lastTarget && entity.level() != null && entity.level().getGameTime() - lastHitTick <= 100) {
+			KILLS.merge(lastWeapon, 1, Integer::sum);
+			lastTarget = -1;
 		}
 	}
 
@@ -59,8 +90,8 @@ public final class ToolsStatsHud extends HudModule {
 		this.line1 = held.getHoverName().getString();
 		this.line2 = Lang.t("Wytrzymałość: ") + left + " / " + max + " (" + percent + "%)";
 		if (this.mined.on()) {
-			int count = MINED.getOrDefault(BuiltInRegistries.ITEM.getKey(held.getItem()).toString(), 0);
-			this.line2 += "  " + Lang.t("Skopano: ") + count;
+			String id = BuiltInRegistries.ITEM.getKey(held.getItem()).toString();
+			this.line2 += weapon(held) ? "  " + Lang.t("Zabito: ") + KILLS.getOrDefault(id, 0) : "  " + Lang.t("Skopano: ") + MINED.getOrDefault(id, 0);
 		}
 
 		// Zielony, żółty, czerwony: tak samo jak pasek wytrzymałości w grze.

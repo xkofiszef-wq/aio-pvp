@@ -70,7 +70,10 @@ public class SurvivalMixin {
 	private void aio$guardAttack(Player player, Entity target, CallbackInfo ci) {
 		if (Modules.ANTI_BREAK.protects(player.getMainHandItem())) {
 			ci.cancel();
+			return;
 		}
+
+		ToolsStatsHud.attacked(target, player.getMainHandItem());
 	}
 
 	@Inject(method = "useItemOn", at = @At("HEAD"), cancellable = true)

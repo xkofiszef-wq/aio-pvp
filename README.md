@@ -158,7 +158,7 @@ A "Survival" card in the menu with small modules inside.
 | Anti Amethyst Mining | You can't break budding amethyst. |
 | Anti Strip Log | An axe won't strip a log. Hold Shift to strip anyway. |
 | Death Counter | HUD: how many times you died in this world or on this server. Saved between sessions. |
-| Tools Stats | HUD: durability of the tool in hand and blocks mined with it (counted per game session). |
+| Tools Stats | HUD: durability of the tool in hand and blocks mined with it (kills for swords, mace and trident), counted per game session. |
 | Inventory Viewer | HUD: your inventory on screen, in vanilla style or on a colored background. |
 
 ### Items

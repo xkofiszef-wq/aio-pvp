@@ -31,6 +31,7 @@ public class ClientPlayNetworkHandlerMixin {
 		} else if (packet.getEventId() == 3) {
 			// Status 3 = śmierć (serwer wysyła go zawsze, nawet gdy nie podaje prawdziwego HP innych graczy).
 			FightTracker.died(packet.getEntity(client.level));
+			pl.kerf.project.hud.ToolsStatsHud.died(packet.getEntity(client.level));
 		}
 	}
 
