@@ -12,11 +12,11 @@ import pl.kerf.project.gui.MenuFont;
 public class WorldFontMixin {
 	@Inject(method = "renderLevel", at = @At("HEAD"))
 	private void aio$worldFontStart(CallbackInfo ci) {
-		MenuFont.suspended++;
+		MenuFont.suspended = 1;
 	}
 
 	@Inject(method = "renderLevel", at = @At("RETURN"))
 	private void aio$worldFontEnd(CallbackInfo ci) {
-		MenuFont.suspended = Math.max(0, MenuFont.suspended - 1);
+		MenuFont.suspended = 0;
 	}
 }

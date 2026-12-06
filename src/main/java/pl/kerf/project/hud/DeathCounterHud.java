@@ -25,31 +25,53 @@ public final class DeathCounterHud extends InfoHud {
 		return client.getCurrentServer() != null ? client.getCurrentServer().ip : "unknown";
 	}
 
-	private int get(String world) {
-		for (String entry : this.counts.get().split(";")) {
-			int at = entry.lastIndexOf('=');
-			if (at > 0 && entry.substring(0, at).equals(world)) {
-				try {
-					return Integer.parseInt(entry.substring(at + 1));
-				} catch (NumberFormatException e) {
-					return 0;
+	private static final int MAX_WORLDS = 50;
+	/** Rozparsowany zapis (najnowszy wpis na końcu); odświeża się tylko, gdy zmieni się tekst w configu. */
+	private final java.util.LinkedHashMap<String, Integer> cache = new java.util.LinkedHashMap<>();
+	private String cacheSource;
+
+	private java.util.Map<String, Integer> map() {
+		String text = this.counts.get();
+		if (!text.equals(this.cacheSource)) {
+			this.cache.clear();
+			for (String entry : text.split(";")) {
+				int at = entry.lastIndexOf('=');
+				if (at > 0) {
+					try {
+						this.cache.put(entry.substring(0, at), Integer.parseInt(entry.substring(at + 1)));
+					} catch (NumberFormatException e) {
+						// uszkodzony wpis pomijamy
+					}
 				}
 			}
+
+			this.cacheSource = text;
 		}
 
-		return 0;
+		return this.cache;
+	}
+
+	private int get(String world) {
+		return this.map().getOrDefault(world.replace(";", "").replace("=", ""), 0);
 	}
 
 	private void set(String world, int value) {
-		StringBuilder out = new StringBuilder();
-		for (String entry : this.counts.get().split(";")) {
-			int at = entry.lastIndexOf('=');
-			if (at > 0 && !entry.substring(0, at).equals(world)) {
-				out.append(entry).append(';');
-			}
+		java.util.Map<String, Integer> map = this.map();
+		String key = world.replace(";", "").replace("=", "");
+		map.remove(key);
+		map.put(key, value);
+		// Najstarsze światy wypadają, żeby zapis nie rósł bez końca.
+		while (map.size() > MAX_WORLDS) {
+			map.remove(map.keySet().iterator().next());
 		}
 
-		this.counts.set(out + world.replace(";", "").replace("=", "") + "=" + value);
+		StringBuilder out = new StringBuilder();
+		for (java.util.Map.Entry<String, Integer> entry : map.entrySet()) {
+			out.append(entry.getKey()).append('=').append(entry.getValue()).append(';');
+		}
+
+		this.cacheSource = out.toString();
+		this.counts.set(this.cacheSource);
 	}
 
 	/** Raz na tick: zlicza przejście z żywego do martwego (jedna śmierć = jeden punkt, także przy natychmiastowym respawnie). */

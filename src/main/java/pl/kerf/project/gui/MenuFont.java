@@ -18,11 +18,7 @@ public final class MenuFont {
 	public static final FontDescription UI = font("ui");
 	public static final FontDescription TITLE = font("ui_title");
 	public static final FontDescription SMALL = font("ui_small");
-	/** Czcionka elementów HUD moda (FPS, CPS, zbroja...) przy opcji "Gładka czcionka HUD". */
-	public static final FontDescription HUD = font("hud");
-	/** Większe od zera: teraz rysuje się element HUD moda. */
-	public static int hud;
-	/** Większe od zera: teraz rysuje się HUD (albo inna rzecz spoza menu), czcionka zostaje pikselowa. */
+	/** Większe od zera: teraz rysuje się HUD (albo świat), czcionka zostaje pikselowa. Ustawiane wprost, więc po błędzie wraca do 0 w następnej klatce. */
 	public static int suspended;
 
 	private MenuFont() {
@@ -33,10 +29,6 @@ public final class MenuFont {
 	}
 
 	/** HUD i napisy w świecie (nicki) zostają w czcionce gry; gładka czcionka jest tylko w menu moda. */
-	public static boolean hudActive() {
-		return false;
-	}
-
 	public static boolean active() {
 		return suspended == 0 && current() instanceof MenuScale.Scaled && Modules.GUI_THEME.smoothFont.on();
 	}

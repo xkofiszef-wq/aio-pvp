@@ -16,6 +16,6 @@ public class FontMixin {
 			return font;
 		}
 
-		return MenuFont.hudActive() ? MenuFont.HUD : MenuFont.active() ? MenuFont.UI : font;
+		return MenuFont.active() ? MenuFont.UI : font;
 	}
 }

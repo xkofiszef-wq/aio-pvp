@@ -1088,6 +1088,32 @@ public class AioPvpClientTest implements FabricClientGameTest {
 				if (Modules.ZOOM.apply(70.0F) != 70.0F) {
 					throw new AssertionError("Zoom: FOV zmienia sie bez zoomu");
 				}
+
+				// Hooki świata: ukrywanie roślin i szkła oraz ochrona narzędzia przy małej wytrzymałości.
+				Modules.HIDE_FOLIAGE.setEnabled(true);
+				Modules.CLEAR_GLASS.setEnabled(true);
+				Modules.ANTI_BREAK.setEnabled(true);
+				net.minecraft.world.level.block.state.BlockState grass = net.minecraft.world.level.block.Blocks.SHORT_GRASS.defaultBlockState();
+				net.minecraft.world.level.block.state.BlockState glass = net.minecraft.world.level.block.Blocks.GLASS.defaultBlockState();
+				net.minecraft.world.level.block.state.BlockState stone = net.minecraft.world.level.block.Blocks.STONE.defaultBlockState();
+				if (grass.getRenderShape() != net.minecraft.world.level.block.RenderShape.INVISIBLE || glass.getRenderShape() != net.minecraft.world.level.block.RenderShape.INVISIBLE
+					|| stone.getRenderShape() != net.minecraft.world.level.block.RenderShape.MODEL) {
+					throw new AssertionError("Hide Foliage / Clear Glass: zly render shape");
+				}
+
+				net.minecraft.world.item.ItemStack worn = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_PICKAXE);
+				if (Modules.ANTI_BREAK.protects(worn)) {
+					throw new AssertionError("Anti Break: chroni nowe narzedzie");
+				}
+
+				worn.setDamageValue(worn.getMaxDamage() - 1);
+				if (!Modules.ANTI_BREAK.protects(worn)) {
+					throw new AssertionError("Anti Break: nie chroni narzedzia z 1 uzyciem");
+				}
+
+				Modules.HIDE_FOLIAGE.setEnabled(false);
+				Modules.CLEAR_GLASS.setEnabled(false);
+				Modules.ANTI_BREAK.setEnabled(false);
 			});
 			context.waitTicks(5);
 			context.takeScreenshot("06v_survival_hud");

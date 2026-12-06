@@ -23,9 +23,10 @@ public final class HudColors {
 			return null;
 		}
 
+		// Migające (błysk po obrażeniach) i hardcore zostają vanilla, żeby nie tracić tych informacji.
 		return switch (vanilla.getPath()) {
-			case "hud/heart/full", "hud/heart/full_blinking", "hud/heart/hardcore_full", "hud/heart/hardcore_full_blinking" -> HEART_FULL;
-			case "hud/heart/half", "hud/heart/half_blinking", "hud/heart/hardcore_half", "hud/heart/hardcore_half_blinking" -> HEART_HALF;
+			case "hud/heart/full" -> HEART_FULL;
+			case "hud/heart/half" -> HEART_HALF;
 			default -> null;
 		};
 	}
