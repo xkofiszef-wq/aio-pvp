@@ -96,6 +96,11 @@ public final class Previews {
 		icon(Modules.SPEEDOMETER, Items.SUGAR);
 		icon(Modules.SERVER_ADDRESS, Items.LEAD);
 		icon(Modules.STOPWATCH, Items.BELL);
+		icon(Modules.SURVIVAL, Items.IRON_PICKAXE);
+		icon(Modules.INVENTORY_MOVE, Items.LEATHER_BOOTS);
+		icon(Modules.DEATH_COUNTER, Items.SKELETON_SKULL);
+		icon(Modules.SLEEP_TIMER, Items.CLOCK);
+		icon(Modules.INVENTORY_VIEWER, Items.CHEST);
 		icon(Modules.HIDE, Items.GLASS);
 		icon(Modules.WORLD_COLOR, Items.AMETHYST_SHARD);
 		icon(Modules.FOG, Items.SNOWBALL);

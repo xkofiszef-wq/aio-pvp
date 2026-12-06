@@ -61,7 +61,7 @@ public class ProfilesScreen extends Screen implements MenuScale.Scaled {
 			this.code = new EditBox(this.font, PAD + 6, y + 4, this.width - 2 * PAD - aw - 16, 10, Component.literal(Lang.t("Kod profilu")));
 			this.code.setBordered(false);
 			this.code.setMaxLength(65536);
-			this.code.setHint(Component.literal(Lang.t("Wklej kod profilu (AIO1-...)")).withColor(Theme.TEXT_4 & 0xFFFFFF));
+			this.code.setHint(Component.literal(Lang.t("Wklej kod profilu (AIO2-...)")).withColor(Theme.TEXT_4 & 0xFFFFFF));
 			this.addRenderableWidget(this.code);
 			this.setFocused(this.code);
 			this.addRenderableWidget(FlatButton.builder(add, button -> this.doImport())

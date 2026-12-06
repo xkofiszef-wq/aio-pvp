@@ -99,6 +99,17 @@ public final class Modules {
 		// Biały, gdy stoper chodzi; szary na pauzie.
 		(client, editing) -> Component.literal(pl.kerf.project.hud.Stopwatch.text()).withColor(pl.kerf.project.hud.Stopwatch.running() ? 0xFFFFFF : 0xA0A0A0)
 	);
+	/** Liczba twoich śmierci w tym świecie (zlicza moduł Survival); w edytorze HUD pokazuje przykład. */
+	public static final InfoHud DEATH_COUNTER = new InfoHud(
+		"death_counter", "Death Counter", "Ile razy zginąłeś w tym świecie (osobny licznik dla każdego świata i serwera).", 1.0F, 0.0F, 1.0F, 0.0F, -4.0F, 192.0F,
+		(client, editing) -> Component.literal(String.format(Lang.t("Śmierci: %d"), editing ? 3 : Modules.SURVIVAL.deathsHere(client)))
+	);
+	/** Czas do nocy, w której można spać (łóżko działa też w burzy). W edytorze pokazuje przykład. */
+	public static final InfoHud SLEEP_TIMER = new InfoHud(
+		"sleep_timer", "Sleep Timer", "Za ile minut będzie można spać w łóżku (tylko Overworld).", 1.0F, 0.0F, 1.0F, 0.0F, -4.0F, 210.0F,
+		(client, editing) -> sleepText(client, editing)
+	);
+	public static final pl.kerf.project.hud.InventoryViewerHud INVENTORY_VIEWER = new pl.kerf.project.hud.InventoryViewerHud();
 	/** Stan sprintu/skradania jak w klientach PvP; znika, gdy nic nie jest aktywne (w edytorze pokazuje przykład). */
 	public static final InfoHud SPRINT_STATUS = new InfoHud(
 		"sprint_status", "Sprint/Sneak Status", "Napis [Sprint (Toggled)] / [Sneak], przydatne z Toggle Sprint.", 0.5F, 0.0F, 0.5F, 0.0F, 0.0F, 46.0F,
@@ -180,28 +191,58 @@ public final class Modules {
 	public static final Tools.EntityDistance ENTITY_DISTANCE = new Tools.EntityDistance();
 	public static final Tools.AutoReconnect AUTO_RECONNECT = new Tools.AutoReconnect();
 	public static final Tools.UnfocusedFps UNFOCUSED_FPS = new Tools.UnfocusedFps();
+	public static final Survival SURVIVAL = new Survival();
+	public static final InventoryMove INVENTORY_MOVE = new InventoryMove();
 	public static final Optimization OPTIMIZATION = new Optimization();
 	public static final CommandKeys COMMAND_KEYS = new CommandKeys();
 	public static final GuiTheme GUI_THEME = new GuiTheme();
 
 	public static final List<Module> ALL = List.of(
-		ARMOR_HUD, ITEM_PREVIEW, POTION_STATUS, KEY_OVERLAY, COMBO, SPEEDOMETER, SERVER_ADDRESS, STOPWATCH, ELYTRA_PITCH, BOW_PITCH,
+		ARMOR_HUD, ITEM_PREVIEW, POTION_STATUS, KEY_OVERLAY, COMBO, SPEEDOMETER, SERVER_ADDRESS, STOPWATCH, DEATH_COUNTER, SLEEP_TIMER, INVENTORY_VIEWER, ELYTRA_PITCH, BOW_PITCH,
 		COORDINATES, FPS, PING, CPS, REACH, DAY, CLOCK, SPRINT_STATUS, LAG_DETECTOR, COMPASS, MEDIA, PARTY_VOTE, NOTES, PARTY_LIST, HUD_TWEAKER, SATURATION, LOCATOR_BAR,
 		CROSSHAIR, HITBOXES, HIT_COLOR, HEALTH, FIGHT_REPORT, DAMAGE_TINT, INSTANT_HIT, DAMAGE_CALC, COOLDOWN_FIX,
 		LOW_FIRE, NO_POTION_PARTICLES, NO_EXPLOSION_PARTICLES, HIDE, WORLD_COLOR, FOG, TIME_WEATHER, LIGHT_OVERLAY, TNT_TIMER, INVENTORY_BLUR, FULLBRIGHT, BLOCK_OUTLINE, NAMETAGS, OWN_NAME, NO_CAMERA_SHAKE, MOTION_BLUR, CLEAR_VIEW, FREELOOK,
 		VIEW_MODEL, SHIELD, TOTEM, BOAT_VIEW, FAST_XP, ITEM_PHYSICS, INVISIBLE_HAND, OLD_ANIMATIONS,
-		CHAT_HISTORY, NO_SIGN_GUI, WAYPOINTS, MARKERS, PARTY, SOUNDS, ENTITY_DISTANCE, AUTO_RECONNECT, UNFOCUSED_FPS, OPTIMIZATION, COMMAND_KEYS, GUI_THEME
+		CHAT_HISTORY, NO_SIGN_GUI, WAYPOINTS, MARKERS, PARTY, SOUNDS, ENTITY_DISTANCE, AUTO_RECONNECT, UNFOCUSED_FPS, SURVIVAL, INVENTORY_MOVE, OPTIMIZATION, COMMAND_KEYS, GUI_THEME
 	);
 
 	public static final List<HudModule> HUD = List.of(
-		ARMOR_HUD, ITEM_PREVIEW, POTION_STATUS, ELYTRA_PITCH, BOW_PITCH, COORDINATES, FPS, PING, CPS, REACH, DAY, CLOCK, SPRINT_STATUS, LAG_DETECTOR, COMPASS, MEDIA, KEY_OVERLAY, COMBO, SPEEDOMETER, SERVER_ADDRESS, STOPWATCH, PARTY_VOTE, NOTES, PARTY_LIST
+		ARMOR_HUD, ITEM_PREVIEW, POTION_STATUS, ELYTRA_PITCH, BOW_PITCH, COORDINATES, FPS, PING, CPS, REACH, DAY, CLOCK, SPRINT_STATUS, LAG_DETECTOR, COMPASS, MEDIA, KEY_OVERLAY, COMBO, SPEEDOMETER, SERVER_ADDRESS, STOPWATCH, DEATH_COUNTER, SLEEP_TIMER, INVENTORY_VIEWER, PARTY_VOTE, NOTES, PARTY_LIST
 	);
 
 	/** Kolejność dodawania modułów od najstarszego (tylko te dodane w nowszych wersjach); reszta ma rangę 0. Służy do sortowania "najnowsze". */
-	private static final List<String> ADDED_ORDER = List.of("waypoints", "markers", "party", "sounds", "optimization", "locator_bar", "reach_display", "party_notes", "motion_blur", "party_list", "combo", "speedometer", "server_address", "stopwatch", "hide", "world_color", "fog", "time_weather", "light_overlay", "damage_tint", "item_physics", "tnt_timer", "inventory_blur", "entity_distance", "auto_reconnect", "unfocused_fps");
+	private static final List<String> ADDED_ORDER = List.of("waypoints", "markers", "party", "sounds", "optimization", "locator_bar", "reach_display", "party_notes", "motion_blur", "party_list", "combo", "speedometer", "server_address", "stopwatch", "hide", "world_color", "fog", "time_weather", "light_overlay", "damage_tint", "item_physics", "tnt_timer", "inventory_blur", "entity_distance", "auto_reconnect", "unfocused_fps", "survival", "inventory_move", "death_counter", "sleep_timer", "inventory_viewer");
 
 	public static int addedRank(Module module) {
 		return ADDED_ORDER.indexOf(module.id) + 1;
+	}
+
+	/** Tekst Sleep Timera: zielony "można spać" w nocy albo burzy, inaczej odliczanie do zmroku. */
+	private static Component sleepText(net.minecraft.client.Minecraft client, boolean editing) {
+		if (editing) {
+			return Component.literal(Lang.t("Sen za 4:12"));
+		}
+
+		if (client.level == null || client.level.dimension() != net.minecraft.world.level.Level.OVERWORLD) {
+			return null;
+		}
+
+		// Czas Time & Weather jest fałszywy (tylko u ciebie), więc odliczanie byłoby kłamstwem.
+		if (TIME_WEATHER.on() && TIME_WEATHER.time.on()) {
+			return null;
+		}
+
+		//? if <26.1.2 {
+		long time = client.level.getDayTime() % 24000L;
+		//?} else {
+		/*long time = client.level.getDefaultClockTime() % 24000L;
+		*///?}
+		if (client.level.isThundering() || time >= 12542L && time <= 23459L) {
+			return Component.literal(Lang.t("Możesz spać")).withColor(0x55FF55);
+		}
+
+		long seconds = (12542L - time) / 20L;
+		return Component.literal(String.format(Lang.t("Sen za %d:%02d"), seconds / 60L, seconds % 60L));
 	}
 
 	private Modules() {

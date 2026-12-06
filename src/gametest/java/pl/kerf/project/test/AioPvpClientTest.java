@@ -502,7 +502,7 @@ public class AioPvpClientTest implements FabricClientGameTest {
 			}
 
 			String code = pl.kerf.project.config.Profiles.export(test);
-			if (!code.startsWith("AIO1-") || code.length() > 2000) {
+			if (!code.startsWith("AIO2-") || code.length() > 2000) {
 				throw new AssertionError("Profile: kod ma zly format albo jest za dlugi (" + code.length() + ")");
 			}
 
@@ -519,6 +519,13 @@ public class AioPvpClientTest implements FabricClientGameTest {
 			} catch (IllegalArgumentException expected) {
 				// Dobrze: zły kod nie dodaje profilu.
 			}
+			try {
+				pl.kerf.project.config.Profiles.importCode("AIO2-zepsuty");
+				throw new AssertionError("Profile: zly kod AIO2 powinien zostac odrzucony");
+			} catch (IllegalArgumentException expected) {
+				// Dobrze.
+			}
+			System.out.println("PRESET-CODE-LENGTH " + code.length());
 
 			pl.kerf.project.config.Profiles.delete(imported);
 		});

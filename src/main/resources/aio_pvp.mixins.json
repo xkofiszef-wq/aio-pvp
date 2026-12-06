@@ -25,6 +25,8 @@
         "MouseMixin",
         "OverlayTextureAccessor",
         "ParticleManagerMixin",
+        "SurvivalGameModeMixin",
+        "KeyMappingAccessor",
         "AbstractArrowAccessor",
         "HideEntityFireMixin",
         "HideFrostMixin",

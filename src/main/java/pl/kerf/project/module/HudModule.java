@@ -87,12 +87,22 @@ public abstract class HudModule extends Module {
 		context.pose().pushMatrix();
 		context.pose().translate(x + (width - w * fit) / 2.0F, y + (height - h * fit) / 2.0F);
 		context.pose().scale(fit, fit);
-		this.draw(context, client, client.getDeltaTracker(), true);
+		this.safeDraw(context, client, client.getDeltaTracker(), true);
 		context.pose().popMatrix();
 	}
 
 	/** Rysuje treść w lokalnych współrzędnych (0,0 = lewy górny róg). */
 	protected abstract void draw(GuiGraphics context, Minecraft client, DeltaTracker tickCounter, boolean editing);
+
+	/** Zawsze pikselowa czcionka HUD, także gdy element rysuje się w podglądzie albo edytorze pod menu z gładką czcionką (inaczej cyfry skaczą między dwiema czcionkami). */
+	private void safeDraw(GuiGraphics context, Minecraft client, DeltaTracker tickCounter, boolean editing) {
+		pl.kerf.project.gui.MenuFont.suspended++;
+		try {
+			this.draw(context, client, tickCounter, editing);
+		} finally {
+			pl.kerf.project.gui.MenuFont.suspended = Math.max(0, pl.kerf.project.gui.MenuFont.suspended - 1);
+		}
+	}
 
 	public void render(GuiGraphics context, Minecraft client, DeltaTracker tickCounter, boolean editing) {
 		int w = this.width(client, editing);
@@ -113,7 +123,7 @@ public abstract class HudModule extends Module {
 		context.pose().translate(this.boundsX, this.boundsY);
 		context.pose().scale(this.scale, this.scale);
 		ownLayer(context);
-		this.draw(context, client, tickCounter, editing);
+		this.safeDraw(context, client, tickCounter, editing);
 		context.pose().popMatrix();
 	}
 

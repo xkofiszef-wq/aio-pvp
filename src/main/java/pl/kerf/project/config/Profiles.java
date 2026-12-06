@@ -19,8 +19,11 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.zip.Deflater;
+import java.util.zip.DeflaterOutputStream;
 import java.util.zip.GZIPInputStream;
-import java.util.zip.GZIPOutputStream;
+import java.util.zip.Inflater;
+import java.util.zip.InflaterInputStream;
 import net.fabricmc.loader.api.FabricLoader;
 import pl.kerf.project.AioPvp;
 import pl.kerf.project.module.Module;
@@ -44,7 +47,9 @@ public final class Profiles {
 		}
 	}
 
-	private static final String CODE_PREFIX = "AIO1-";
+	/** AIO1- = gzip (stare kody, nadal przyjmowane); AIO2- = deflate bez nagłówka i ze słownikiem nazw, ok. 40% krócej. */
+	private static final String CODE_PREFIX_V1 = "AIO1-";
+	private static final String CODE_PREFIX = "AIO2-";
 	private static final int MAX_NAME = 24;
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 	private static final Path PATH = FabricLoader.getInstance().getConfigDir().resolve(AioPvp.MOD_ID + "-profiles.json");
@@ -249,7 +254,7 @@ public final class Profiles {
 		return defaults;
 	}
 
-	/** Kod profilu: "AIO1-" + skompresowany JSON z nazwą i ustawieniami innymi niż domyślne. */
+	/** Kod profilu: "AIO2-" + skompresowany JSON z nazwą i ustawieniami innymi niż domyślne. */
 	public static String export(Profile profile) {
 		ensure();
 		JsonObject data = profile == active() ? snapshot() : profile.data;
@@ -276,30 +281,52 @@ public final class Profiles {
 		JsonObject root = new JsonObject();
 		root.addProperty("n", profile.name);
 		root.add("d", diff);
-		try (ByteArrayOutputStream bytes = new ByteArrayOutputStream()) {
-			try (GZIPOutputStream gzip = new GZIPOutputStream(bytes)) {
-				gzip.write(root.toString().getBytes(StandardCharsets.UTF_8));
-			}
-
+		Deflater deflater = new Deflater(Deflater.BEST_COMPRESSION, true);
+		deflater.setDictionary(ProfileDictionary.BYTES);
+		try (ByteArrayOutputStream bytes = new ByteArrayOutputStream(); DeflaterOutputStream out = new DeflaterOutputStream(bytes, deflater)) {
+			out.write(root.toString().getBytes(StandardCharsets.UTF_8));
+			out.finish();
 			return CODE_PREFIX + Base64.getUrlEncoder().withoutPadding().encodeToString(bytes.toByteArray());
 		} catch (IOException e) {
 			throw new IllegalStateException(e);
+		} finally {
+			deflater.end();
 		}
+	}
+
+	/** Rozpakowuje kod (AIO1- albo AIO2-) do JSON-a, najwyżej 1 MB: wklejony śmieć nie może zapchać pamięci. */
+	private static JsonObject unpack(String clean) throws IOException {
+		boolean v1 = clean.startsWith(CODE_PREFIX_V1);
+		byte[] packed = Base64.getUrlDecoder().decode(clean.substring(CODE_PREFIX.length()));
+		byte[] bytes;
+		if (v1) {
+			try (GZIPInputStream gzip = new GZIPInputStream(new ByteArrayInputStream(packed))) {
+				bytes = gzip.readNBytes(1 << 20);
+			}
+		} else {
+			Inflater inflater = new Inflater(true);
+			inflater.setDictionary(ProfileDictionary.BYTES);
+			try (InflaterInputStream in = new InflaterInputStream(new ByteArrayInputStream(packed), inflater)) {
+				bytes = in.readNBytes(1 << 20);
+			} finally {
+				inflater.end();
+			}
+		}
+
+		return JsonParser.parseString(new String(bytes, StandardCharsets.UTF_8)).getAsJsonObject();
 	}
 
 	/** Dodaje profil z kodu (nie przełącza na niego). Zły kod: IllegalArgumentException z powodem. */
 	public static Profile importCode(String code) {
 		ensure();
 		String clean = code.strip();
-		if (!clean.startsWith(CODE_PREFIX)) {
+		if (!clean.startsWith(CODE_PREFIX) && !clean.startsWith(CODE_PREFIX_V1)) {
 			throw new IllegalArgumentException("To nie jest kod profilu AIO PvP.");
 		}
 
 		JsonObject root;
-		try (GZIPInputStream gzip = new GZIPInputStream(new ByteArrayInputStream(Base64.getUrlDecoder().decode(clean.substring(CODE_PREFIX.length()))))) {
-			// Kod z zewnątrz: najwyżej 1 MB po rozpakowaniu, żeby wklejony śmieć nie zapchał pamięci.
-			byte[] bytes = gzip.readNBytes(1 << 20);
-			root = JsonParser.parseString(new String(bytes, StandardCharsets.UTF_8)).getAsJsonObject();
+		try {
+			root = unpack(clean);
 		} catch (IOException | RuntimeException e) {
 			throw new IllegalArgumentException("Kod jest uszkodzony albo niepełny.");
 		}

@@ -10,5 +10,6 @@
   "key.aio_pvp.ping_marker": "Place marker (ping)",
   "key.aio_pvp.party_menu": "Open party menu",
   "key.aio_pvp.party_vote_yes": "Party vote: yes",
-  "key.aio_pvp.party_vote_no": "Party vote: no"
+  "key.aio_pvp.party_vote_no": "Party vote: no",
+  "key.aio_pvp.death_reset": "Death Counter: reset"
 }
