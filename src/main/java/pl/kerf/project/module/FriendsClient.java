@@ -123,6 +123,39 @@ public final class FriendsClient {
 		return this.messages.poll();
 	}
 
+	/** Wpis w rozmowie ze znajomym: moja albo jego wiadomość, albo screen (text = nazwa pliku). */
+	public record Chat(boolean mine, String text, boolean shot, long time) {
+	}
+
+	private final java.util.Map<String, List<Chat>> chats = new java.util.concurrent.ConcurrentHashMap<>();
+	private final java.util.Map<String, Integer> unread = new java.util.concurrent.ConcurrentHashMap<>();
+	/** Rozmowa otwarta teraz w menu (uuid) albo null: wiadomości od niej nie dają powiadomienia ani licznika. */
+	public volatile String openChat;
+
+	public List<Chat> chat(String uuid) {
+		return this.chats.getOrDefault(uuid, List.of());
+	}
+
+	public int unread(String uuid) {
+		return this.unread.getOrDefault(uuid, 0);
+	}
+
+	public void markRead(String uuid) {
+		if (this.unread.remove(uuid) != null) {
+			this.version++;
+		}
+	}
+
+	private void record(String uuid, Chat entry) {
+		List<Chat> list = this.chats.computeIfAbsent(uuid, k -> new java.util.concurrent.CopyOnWriteArrayList<>());
+		list.add(entry);
+		while (list.size() > 200) {
+			list.remove(0);
+		}
+
+		this.version++;
+	}
+
 	/** Zaproszenia do party przez serwer: {nick, pokój, tekst}. */
 	private final java.util.concurrent.ConcurrentLinkedQueue<String[]> partyInvites = new java.util.concurrent.ConcurrentLinkedQueue<>();
 
@@ -164,6 +197,7 @@ public final class FriendsClient {
 	}
 
 	public void shot(String uuid, String file) {
+		this.record(uuid, new Chat(true, file, true, System.currentTimeMillis()));
 		JsonObject o = new JsonObject();
 		o.addProperty("t", "shot");
 		o.addProperty("u", uuid);
@@ -172,6 +206,7 @@ public final class FriendsClient {
 	}
 
 	public void message(String uuid, String text) {
+		this.record(uuid, new Chat(true, text, false, System.currentTimeMillis()));
 		JsonObject o = new JsonObject();
 		o.addProperty("t", "msg");
 		o.addProperty("u", uuid);
@@ -332,8 +367,13 @@ public final class FriendsClient {
 				this.note = o.get("m").getAsString();
 				this.version++;
 			} else if (type.equals("msg")) {
-				if (this.messages.size() < 20) {
-					this.messages.add(new String[] {o.get("n").getAsString(), o.get("m").getAsString()});
+				String from = o.has("u") ? o.get("u").getAsString() : "";
+				this.record(from, new Chat(false, o.get("m").getAsString(), false, System.currentTimeMillis()));
+				if (!from.equals(this.openChat)) {
+					this.unread.merge(from, 1, Integer::sum);
+					if (this.messages.size() < 20) {
+						this.messages.add(new String[] {o.get("n").getAsString(), o.get("m").getAsString()});
+					}
 				}
 			} else if (type.equals("pinv")) {
 				if (this.partyInvites.size() < 10) {
@@ -342,13 +382,17 @@ public final class FriendsClient {
 			} else if (type.equals("shot")) {
 				String file = o.get("f").getAsString();
 				if (PartyShots.validFile(file)) {
+					String from = o.has("u") ? o.get("u").getAsString() : "";
 					this.receivedShots.add(0, new PartyShots.Shot(o.get("n").getAsString(), file, System.currentTimeMillis()));
 					while (this.receivedShots.size() > 10) {
 						this.receivedShots.remove(this.receivedShots.size() - 1);
 					}
 
-					this.messages.add(new String[] {o.get("n").getAsString(), "\u0001screen"});
-					this.version++;
+					this.record(from, new Chat(false, file, true, System.currentTimeMillis()));
+					if (!from.equals(this.openChat)) {
+						this.unread.merge(from, 1, Integer::sum);
+						this.messages.add(new String[] {o.get("n").getAsString(), "\u0001screen"});
+					}
 				}
 			} else if (type.equals("state")) {
 				this.friends = list(o.getAsJsonArray("friends"));
