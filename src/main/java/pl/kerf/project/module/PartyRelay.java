@@ -133,10 +133,12 @@ final class PartyRelay {
 					this.connecting = false;
 					if (error != null) {
 						this.open = false;
+						pl.kerf.project.ModLog.log("relay", "connect failed: " + error);
 					}
 				});
 			} catch (Exception e) {
 				this.connecting = false;
+				pl.kerf.project.ModLog.log("relay", "joinServer failed: " + e);
 			}
 		}, "aio-party-relay");
 		worker.setDaemon(true);

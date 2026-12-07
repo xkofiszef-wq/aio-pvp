@@ -19,8 +19,8 @@ import net.minecraft.client.Minecraft;
  * Stan (znajomi, zaproszenia) trzyma serwer; tu jest tylko jego ostatnia kopia do pokazania w menu.
  */
 public final class FriendsClient {
-	private static final long RETRY_MS = 30_000L;
-	private static final long RETRY_MAX_MS = 15 * 60_000L;
+	private static final long RETRY_MS = 5_000L;
+	private static final long RETRY_MAX_MS = 2 * 60_000L;
 	private static final long PING_MS = 25_000L;
 
 	/** Znajomy albo zaproszenie: server puste = nie wiadomo (lub ukryty). */
@@ -190,10 +190,12 @@ public final class FriendsClient {
 					this.connecting = false;
 					if (error != null) {
 						this.open = false;
+						pl.kerf.project.ModLog.log("friends", "connect failed: " + error);
 					}
 				});
 			} catch (Exception e) {
 				this.connecting = false;
+				pl.kerf.project.ModLog.log("friends", "joinServer failed: " + e);
 			}
 		}, "aio-friends");
 		worker.setDaemon(true);
@@ -236,12 +238,14 @@ public final class FriendsClient {
 
 		@Override
 		public CompletionStage<?> onClose(WebSocket ws, int code, String reason) {
+			pl.kerf.project.ModLog.log("friends", "closed " + code + " " + reason);
 			this.gone(ws);
 			return null;
 		}
 
 		@Override
 		public void onError(WebSocket ws, Throwable error) {
+			pl.kerf.project.ModLog.log("friends", "socket error: " + error);
 			this.gone(ws);
 		}
 
