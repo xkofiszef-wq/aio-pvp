@@ -22,3 +22,5 @@ new_sqlite_classes = ["User"]
 [vars]
 # "1" tylko lokalnie (wrangler dev): pomija sprawdzanie nicku w Mojangu, żeby dało się testować bez konta.
 ALLOW_UNVERIFIED = "0"
+# Pośrednik hasJoined (Mojang blokuje Cloudflare); klucz PROXY_KEY jest sekretem Workera.
+PROXY_URL = "https://aio-hasjoined.vercel.app/api/hasjoined"
