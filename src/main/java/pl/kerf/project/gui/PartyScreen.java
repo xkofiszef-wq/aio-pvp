@@ -52,6 +52,9 @@ public class PartyScreen extends Screen implements MenuScale.Scaled {
 	private static String selectedShot;
 	private final Screen parent;
 	private int seenVersion = -1;
+	private int seenFriends = -1;
+	private String friendName = "";
+	private EditBox friendField;
 	private String inviteName = "";
 	private int scroll;
 	private int bodyScroll;
@@ -98,19 +101,21 @@ public class PartyScreen extends Screen implements MenuScale.Scaled {
 	@Override
 	protected void init() {
 		this.inviteField = null;
+		this.friendField = null;
+		this.seenFriends = this.party().friends().version();
 		this.seenVersion = this.party().version();
 		// Jako strona menu: cała szerokość strony, bez "Gotowe" (wstecz jest w górnym pasku menu).
 		boolean page = Ui.embedded(this, this.parent);
 		int total = page ? this.width - 20 : Math.min(this.width - 12, 460);
 		int x0 = (this.width - total) / 2;
 		this.top = Ui.PAD + TAB_H + 6;
-		this.leftW = total * (tab == 0 ? 56 : 46) / 100;
+		this.leftW = total * (tab == 0 || tab == 3 ? 56 : 46) / 100;
 		this.leftX = x0;
 		this.rightX = x0 + this.leftW + 6;
 		this.rightW = total - this.leftW - 6;
 		this.listTop = this.top + 20;
 		this.editor = null;
-		String[] names = {Lang.t("Członkowie"), Lang.t("Notatki"), Lang.t("Screeny")};
+		String[] names = {Lang.t("Członkowie"), Lang.t("Notatki"), Lang.t("Screeny"), Lang.t("Znajomi")};
 		int tx = x0;
 		for (int i = 0; i < names.length; i++) {
 			int index = i;
@@ -135,6 +140,7 @@ public class PartyScreen extends Screen implements MenuScale.Scaled {
 		switch (tab) {
 			case 1 -> this.initNotes();
 			case 2 -> this.initShots();
+			case 3 -> this.initFriends();
 			default -> this.initMembers();
 		}
 	}
@@ -152,6 +158,154 @@ public class PartyScreen extends Screen implements MenuScale.Scaled {
 
 	private static Tooltip tip(String polish) {
 		return Tooltip.create(Component.literal(Lang.t(polish)));
+	}
+
+	// ---------- znajomi ----------
+
+	private static final int FRIEND_ROW = 26;
+
+	/** Wiersz listy znajomych: kind 0 = znajomy, 1 = zaproszenie do mnie, 2 = moje wysłane zaproszenie. */
+	private record FriendRow(int kind, pl.kerf.project.module.FriendsClient.Entry entry) {
+	}
+
+	private List<FriendRow> friendRows() {
+		var f = this.party().friends();
+		List<FriendRow> rows = new ArrayList<>();
+		f.incoming().forEach(e -> rows.add(new FriendRow(1, e)));
+		f.friends().forEach(e -> rows.add(new FriendRow(0, e)));
+		f.outgoing().forEach(e -> rows.add(new FriendRow(2, e)));
+		return rows;
+	}
+
+	private int friendRowsShown() {
+		return Math.max(1, (this.height - Ui.PAD - 8 - this.listTop) / FRIEND_ROW);
+	}
+
+	private void initFriends() {
+		int inner = this.rightX + 8;
+		int content = this.rightW - 16;
+		int y = this.top + 20;
+		EditBox field = new EditBox(this.font, inner + 5, y + 5, content - 10, 10, Component.literal(Lang.t("Nick gracza")));
+		field.setBordered(false);
+		field.setMaxLength(16);
+		field.setValue(this.friendName);
+		field.setHint(Component.literal(Lang.t("Nick gracza")).withColor(Theme.TEXT_4 & 0xFFFFFF));
+		field.setResponder(text -> this.friendName = text);
+		this.friendField = field;
+		this.addRenderableWidget(field);
+		FlatButton add = FlatButton.builder(Component.literal(Lang.t("Dodaj znajomego")), button -> {
+			if (!this.friendName.isBlank()) {
+				this.party().friends().add(this.friendName.strip());
+				this.friendName = "";
+				this.rebuildWidgets();
+			}
+		}).dimensions(inner, y + 22, content, 18).style(FlatButton.Style.PRIMARY).build();
+		add.active = this.party().friends().connected();
+		this.addRenderableWidget(add);
+		y += 52;
+		this.addRenderableWidget(FlatButton.builder(Component.literal(Lang.t("Połączenie: ") + Lang.t(this.party().friendsOn.on() ? "włączone" : "wyłączone")), button -> {
+			this.party().friendsOn.set(!this.party().friendsOn.on());
+			this.rebuildWidgets();
+		}).dimensions(inner, y, content, 18).tooltip(tip("Łączy z serwerem relay. Wtedy znajomi widzą, że jesteś online. Wyłączone = nic nie wysyłasz.")).build());
+		y += 22;
+		FlatButton server = FlatButton.builder(Component.literal(Lang.t("Pokazuj mój serwer: ") + Lang.t(this.party().friendsServer.on() ? "tak" : "nie")), button -> {
+			this.party().friendsServer.set(!this.party().friendsServer.on());
+			this.rebuildWidgets();
+		}).dimensions(inner, y, content, 18).tooltip(tip("Znajomi zobaczą adres serwera, na którym grasz. Domyślnie ukryty.")).build();
+		server.active = this.party().friendsOn.on();
+		this.addRenderableWidget(server);
+	}
+
+	private void renderFriends(GuiGraphics context, Minecraft client, int mouseX, int mouseY) {
+		var f = this.party().friends();
+		List<FriendRow> rows = this.friendRows();
+		long online = f.friends().stream().filter(e -> e.online()).count();
+		context.drawString(this.font, Lang.t("Znajomi") + " (" + online + "/" + f.friends().size() + ")", this.leftX + 8, this.top + 8, Theme.TEXT, false);
+		if (!this.party().friendsOn.on()) {
+			this.wrapped(context, Lang.t("Włącz połączenie po prawej, żeby korzystać ze znajomych."), this.leftX + 8, this.listTop + 4, this.leftW - 16, Theme.TEXT_3);
+		} else if (rows.isEmpty()) {
+			this.wrapped(context, Lang.t(f.connected() ? "Nikogo tu jeszcze nie ma. Dodaj kogoś po nicku." : "Łączenie z serwerem relay..."), this.leftX + 8, this.listTop + 4, this.leftW - 16, Theme.TEXT_3);
+		}
+
+		this.scroll = Math.max(0, Math.min(this.scroll, Math.max(0, rows.size() - this.friendRowsShown())));
+		String mine = client.getCurrentServer() == null ? "" : client.getCurrentServer().ip;
+		for (int i = 0; i < this.friendRowsShown() && i + this.scroll < rows.size(); i++) {
+			FriendRow row = rows.get(i + this.scroll);
+			var e = row.entry();
+			int rx = this.leftX + 6;
+			int ry = this.listTop + i * FRIEND_ROW;
+			int rw = this.leftW - 12;
+			Draw.roundExact(context, rx, ry, rw, FRIEND_ROW - 4, 4, Theme.SURFACE);
+			boolean on = row.kind() == 0 && e.online();
+			int dot = row.kind() == 0 ? (on ? 0xFF4CAF50 : Theme.TEXT_4) : Theme.WARNING;
+			context.fill(rx + 6, ry + 8, rx + 10, ry + 12, dot);
+			int btnW = row.kind() == 1 ? 54 : row.kind() == 0 && this.canInviteFriend(client, e) ? 40 : 0;
+			context.drawString(this.font, Ui.ellipsis(this.font, e.name(), rw - 50 - btnW), rx + 16, ry + 3, on || row.kind() != 0 ? Theme.TEXT : Theme.TEXT_3, false);
+			String line = switch (row.kind()) {
+				case 1 -> Lang.t("Zaprasza cię");
+				case 2 -> Lang.t("Wysłano zaproszenie");
+				default -> !e.online() ? Lang.t("Offline") : e.server().isEmpty() ? Lang.t("Online") : Lang.t("Serwer: ") + e.server();
+			};
+			context.drawString(this.font, Ui.ellipsis(this.font, line, rw - 50 - btnW), rx + 16, ry + 13, row.kind() == 0 && !e.online() ? Theme.TEXT_4 : Theme.TEXT_3, false);
+			int bx = rx + rw - 18;
+			boolean hover = Ui.inside(mouseX, mouseY, bx, ry + 4, 14, 14);
+			context.fill(bx, ry + 4, bx + 14, ry + 18, hover ? Theme.DANGER : Theme.SURFACE_HOVER);
+			Draw.icon(context, Draw.Icon.CLOSE, bx + 3, ry + 7, Theme.TEXT);
+			if (btnW > 0) {
+				int ax = bx - 4 - btnW;
+				boolean over = Ui.inside(mouseX, mouseY, ax, ry + 4, btnW, 14);
+				context.fill(ax, ry + 4, ax + btnW, ry + 18, over ? Theme.SURFACE_3 : Theme.ACCENT);
+				String label = Lang.t(row.kind() == 1 ? "Przyjmij" : "Zaproś");
+				context.drawString(this.font, label, ax + (btnW - this.font.width(label)) / 2, ry + 7, Theme.TEXT, false);
+			}
+		}
+
+		String note = f.takeNote();
+		if (!note.isEmpty()) {
+			this.party().inform(Lang.t(note));
+		}
+
+		int inner = this.rightX + 8;
+		String state = !this.party().friendsOn.on() ? Lang.t("Wyłączone") : f.connected() ? Lang.t("Połączono") : Lang.t("Łączenie...");
+		context.drawString(this.font, state, inner, this.top + 8, f.connected() ? Theme.TEXT : Theme.TEXT_3, false);
+		this.wrapped(context, Lang.t("Zaproszenie do party wyślesz tylko komuś, kto jest teraz z tobą na serwerze."), inner, this.top + 20 + 52 + 44 + 8, this.rightW - 16, Theme.TEXT_3);
+	}
+
+	/** Zaproszenie do party idzie czatem (prywatna wiadomość), więc działa tylko na tym samym serwerze: znajomy musi być na liście graczy. */
+	private boolean canInviteFriend(Minecraft client, pl.kerf.project.module.FriendsClient.Entry e) {
+		return e.online() && this.party().canInvite(client) && client.getConnection() != null && client.getConnection().getPlayerInfo(e.name()) != null
+			&& !e.name().equalsIgnoreCase(client.player.getName().getString());
+	}
+
+	private boolean clickFriends(MouseButtonEvent click) {
+		Minecraft client = Minecraft.getInstance();
+		List<FriendRow> rows = this.friendRows();
+		for (int i = 0; i < this.friendRowsShown() && i + this.scroll < rows.size(); i++) {
+			FriendRow row = rows.get(i + this.scroll);
+			var e = row.entry();
+			int rx = this.leftX + 6;
+			int ry = this.listTop + i * FRIEND_ROW;
+			int bx = rx + this.leftW - 12 - 18;
+			if (Ui.inside(click.x(), click.y(), bx, ry + 4, 14, 14)) {
+				this.party().friends().remove(e.uuid());
+				Ui.click();
+				return true;
+			}
+
+			int btnW = row.kind() == 1 ? 54 : row.kind() == 0 && this.canInviteFriend(client, e) ? 40 : 0;
+			if (btnW > 0 && Ui.inside(click.x(), click.y(), bx - 4 - btnW, ry + 4, btnW, 14)) {
+				if (row.kind() == 1) {
+					this.party().friends().accept(e.uuid());
+				} else {
+					this.party().invite(e.name());
+				}
+
+				Ui.click();
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	// ---------- członkowie ----------
@@ -1007,7 +1161,7 @@ public class PartyScreen extends Screen implements MenuScale.Scaled {
 	@Override
 	public void tick() {
 		// Przy edycji notatki okno się nie przebudowuje (zgubiłby się kursor); zmiany z party pokażą się po zapisaniu.
-		if (this.party().version() != this.seenVersion && this.editingId == null) {
+		if ((this.party().version() != this.seenVersion || this.party().friends().version() != this.seenFriends) && this.editingId == null) {
 			this.rebuildWidgets();
 		}
 	}
@@ -1032,6 +1186,11 @@ public class PartyScreen extends Screen implements MenuScale.Scaled {
 	/*public void extractRenderState(GuiGraphics context, int mouseX, int mouseY, float deltaTicks) {
 	*///?}
 		Minecraft client = Minecraft.getInstance();
+		if (this.friendField != null && tab == 3) {
+			EditBox field = this.friendField;
+			Ui.field(context, field.getX() - 5, field.getY() - 5, field.getWidth() + 10, 18, this.getFocused() == field, false);
+		}
+
 		if (this.inviteField != null && tab == 0) {
 			EditBox field = this.inviteField;
 			Ui.field(context, field.getX() - 5, field.getY() - 5, field.getWidth() + 10, 18, this.getFocused() == field, false);
@@ -1042,6 +1201,7 @@ public class PartyScreen extends Screen implements MenuScale.Scaled {
 		} else switch (tab) {
 			case 1 -> this.renderNotes(context, mouseX, mouseY);
 			case 2 -> this.renderShots(context, mouseX, mouseY);
+			case 3 -> this.renderFriends(context, client, mouseX, mouseY);
 			default -> this.renderMembers(context, client, mouseX, mouseY);
 		}
 
@@ -1065,6 +1225,7 @@ public class PartyScreen extends Screen implements MenuScale.Scaled {
 		return switch (tab) {
 			case 1 -> this.clickNotes(click);
 			case 2 -> this.clickShots(click);
+			case 3 -> this.clickFriends(click);
 			default -> this.clickMembers(click);
 		};
 	}

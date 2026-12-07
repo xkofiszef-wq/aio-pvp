@@ -86,6 +86,8 @@ public final class Party extends Module {
 	public final Setting.Mode headDistance = this.add(new Setting.Mode("head_distance", "Dystans przy głowie", 1, "Nigdy", "Po najechaniu", "Zawsze"));
 	public final Setting.Bool swapLabels = this.add(new Setting.Bool("swap_labels", "Zamień miejscami nick i dystans", false));
 	public final Setting.Str relayUrl = this.add(new Setting.Str("relay_url", "Serwer relay pozycji (puste = tylko czat)", "https://aio-relay.kerfus.workers.dev"));
+	public final Setting.Bool friendsOn = this.add(new Setting.Bool("friends_on", "Znajomi: łącz z serwerem relay (widać cię jako online)", false));
+	public final Setting.Bool friendsServer = this.add(new Setting.Bool("friends_server", "Znajomi: pokazuj, na jakim serwerze grasz", false));
 	public final Setting.Bool debug = this.add(new Setting.Bool("debug_log", "Log wiadomości party (diagnostyka)", false));
 
 	public enum Role {
@@ -146,6 +148,11 @@ public final class Party extends Module {
 	/** Token pokoju na serwerze relay: tworzy go leader i rozsyła w opisie party; null = brak. */
 	private String room;
 	private final PartyRelay relay = new PartyRelay();
+	private final FriendsClient friends = new FriendsClient();
+
+	public FriendsClient friends() {
+		return this.friends;
+	}
 	private Vote vote;
 	private int voteCounter;
 	private final Map<String, Position> positions = new HashMap<>();
@@ -734,7 +741,7 @@ public final class Party extends Module {
 	}
 
 	/** Komunikat moda w czacie (dla notatek i screenów). */
-	void inform(String message) {
+	public void inform(String message) {
 		this.say(message);
 	}
 
@@ -1456,6 +1463,8 @@ public final class Party extends Module {
 			}
 		}
 
+		net.minecraft.client.multiplayer.ServerData current = client.getCurrentServer();
+		this.friends.tick(client, this.relayUrl.get(), this.friendsOn.on(), this.friendsServer.on(), current == null ? "" : current.ip);
 		if (!this.on()) {
 			return;
 		}
