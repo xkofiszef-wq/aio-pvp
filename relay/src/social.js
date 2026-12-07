@@ -20,7 +20,10 @@ export async function lookup(env, name) {
 	}
 
 	try {
-		const answer = await fetch(`https://api.mojang.com/users/profiles/minecraft/${encodeURIComponent(name)}`);
+		// Mojang blokuje zapytania z Cloudflare: gdy jest pośrednik (PROFILE_URL), pytamy przez niego.
+		const answer = env.PROFILE_URL
+			? await fetch(`${env.PROFILE_URL}?name=${encodeURIComponent(name)}`, { headers: { "X-Key": env.PROXY_KEY ?? "" } })
+			: await fetch(`https://api.mojang.com/users/profiles/minecraft/${encodeURIComponent(name)}`);
 		if (answer.status !== 200) {
 			return null;
 		}

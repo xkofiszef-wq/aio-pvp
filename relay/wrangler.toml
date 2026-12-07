@@ -24,3 +24,4 @@ new_sqlite_classes = ["User"]
 ALLOW_UNVERIFIED = "0"
 # Pośrednik hasJoined (Mojang blokuje Cloudflare); klucz PROXY_KEY jest sekretem Workera.
 PROXY_URL = "https://aio-hasjoined.vercel.app/api/hasjoined"
+PROFILE_URL = "https://aio-hasjoined.vercel.app/api/profile"
