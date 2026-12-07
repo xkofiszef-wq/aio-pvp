@@ -1,6 +1,9 @@
 // Relay pozycji party dla AIO PvP: Worker przyjmuje połączenie WebSocket, sprawdza nick w serwerze sesji Mojanga
 // i oddaje je obiektowi pokoju (jeden pokój = jedno party). Pokój zbiera pozycje i rozsyła je w zbiorczych paczkach.
 import { DurableObject } from "cloudflare:workers";
+import { User, fakeId } from "./social.js";
+
+export { User };
 
 const NAME = /^[A-Za-z0-9_]{1,16}$/;
 const ROOM = /^[0-9a-f]{32}$/;
@@ -19,6 +22,10 @@ export default {
 		const url = new URL(request.url);
 		if (url.pathname === "/health") {
 			return new Response("ok");
+		}
+
+		if (url.pathname === "/social") {
+			return social(request, url, env);
 		}
 
 		if (url.pathname !== "/ws") {
@@ -46,6 +53,44 @@ export default {
 		return stub.fetch(forwarded);
 	},
 };
+
+/** Połączenie znajomych: tożsamość (UUID) bierzemy z odpowiedzi Mojanga, nie od klienta. */
+async function social(request, url, env) {
+	if (request.headers.get("Upgrade") !== "websocket") {
+		return new Response("expected websocket", { status: 426 });
+	}
+
+	const name = url.searchParams.get("name") ?? "";
+	const sid = url.searchParams.get("sid") ?? "";
+	if (!NAME.test(name) || !SID.test(sid)) {
+		return new Response("bad request", { status: 400 });
+	}
+
+	const id = env.ALLOW_UNVERIFIED === "1" ? fakeId(name) : await profileId(name, sid);
+	if (!id) {
+		return new Response("not verified", { status: 403 });
+	}
+
+	const forwarded = new Request(request);
+	forwarded.headers.set("X-Player", name);
+	forwarded.headers.set("X-Uuid", id);
+	return env.USER.get(env.USER.idFromName(id)).fetch(forwarded);
+}
+
+/** UUID gracza z hasJoined (null = nie zweryfikowany). */
+async function profileId(name, sid) {
+	try {
+		const answer = await fetch(`https://sessionserver.mojang.com/session/minecraft/hasJoined?username=${encodeURIComponent(name)}&serverId=${sid}`);
+		if (answer.status !== 200) {
+			return null;
+		}
+
+		const profile = await answer.json();
+		return typeof profile.id === "string" && /^[0-9a-f]{32}$/.test(profile.id) && profile.name.toLowerCase() === name.toLowerCase() ? profile.id : null;
+	} catch {
+		return null;
+	}
+}
 
 /** Gracz musiał chwilę temu "wejść na serwer" o tym id w Mojangu: to dowód, że zna swoje konto. */
 async function verified(name, sid) {
