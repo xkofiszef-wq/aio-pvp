@@ -123,6 +123,39 @@ public final class FriendsClient {
 		return this.messages.poll();
 	}
 
+	/** Zaproszenia do party przez serwer: {nick, pokój, tekst}. */
+	private final java.util.concurrent.ConcurrentLinkedQueue<String[]> partyInvites = new java.util.concurrent.ConcurrentLinkedQueue<>();
+
+	String[] pollPartyInvite() {
+		return this.partyInvites.poll();
+	}
+
+	/** Wysyła zaproszenie do party znajomemu (serwer, nie czat): działa też, gdy jest na innym serwerze. */
+	boolean partyInvite(String uuid, String room, String text) {
+		if (!this.open) {
+			return false;
+		}
+
+		JsonObject o = new JsonObject();
+		o.addProperty("t", "pinv");
+		o.addProperty("u", uuid);
+		o.addProperty("room", room);
+		o.addProperty("m", text);
+		this.send(o.toString());
+		return true;
+	}
+
+	/** Znajomy o tym nicku, jeśli jest teraz online (null = nie jest znajomym albo offline). */
+	Entry onlineFriend(String name) {
+		for (Entry e : this.friends) {
+			if (e.online() && e.name().equalsIgnoreCase(name)) {
+				return e;
+			}
+		}
+
+		return null;
+	}
+
 	private final java.util.concurrent.CopyOnWriteArrayList<PartyShots.Shot> receivedShots = new java.util.concurrent.CopyOnWriteArrayList<>();
 
 	/** Screeny od znajomych (najnowszy pierwszy, najwyżej 10). */
@@ -301,6 +334,10 @@ public final class FriendsClient {
 			} else if (type.equals("msg")) {
 				if (this.messages.size() < 20) {
 					this.messages.add(new String[] {o.get("n").getAsString(), o.get("m").getAsString()});
+				}
+			} else if (type.equals("pinv")) {
+				if (this.partyInvites.size() < 10) {
+					this.partyInvites.add(new String[] {o.get("n").getAsString(), o.get("room").getAsString(), o.get("m").getAsString()});
 				}
 			} else if (type.equals("shot")) {
 				String file = o.get("f").getAsString();

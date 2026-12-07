@@ -9,7 +9,9 @@ const NAME = /^[A-Za-z0-9_]{1,16}$/;
 const ROOM = /^[0-9a-f]{32}$/;
 const SID = /^[0-9a-f]{16,64}$/;
 const MAX_MEMBERS = 64;
-const MAX_MESSAGE = 512;
+const MAX_MESSAGE = 700;
+/** Wiadomości party (zaproszenia, skład, notatki) między członkami pokoju: najwyżej tyle jedna po drugiej. */
+const PM_GAP_MS = 30;
 /** Najwyżej 5 wiadomości na sekundę od jednego gracza; nadmiar jest ignorowany. */
 const MIN_GAP_MS = 200;
 /** Paczka z pozycjami wychodzi najwyżej co tyle ms, niezależnie od liczby wiadomości. */
@@ -125,7 +127,9 @@ export class Room extends DurableObject {
 		const pair = new WebSocketPair();
 		const [client, server] = Object.values(pair);
 		this.ctx.acceptWebSocket(server);
-		server.serializeAttachment({ name, last: 0, hello: 0, pos: null });
+		server.serializeAttachment({ name, last: 0, hello: 0, pos: null, pm: 0 });
+		// Lista członków w paczce się zmieniła: rozsyłamy ją od razu.
+		this.schedule();
 		return new Response(null, { status: 101, webSocket: client });
 	}
 
@@ -154,6 +158,22 @@ export class Room extends DurableObject {
 			attachment.pos = { x: data.x, y: data.y, z: data.z, d: String(data.d ?? "").slice(0, 32), t: now };
 			ws.serializeAttachment(attachment);
 			this.schedule();
+		} else if (data.t === "pm" && now - attachment.pm >= PM_GAP_MS && typeof data.m === "string" && data.m.length <= 600) {
+			// Wiadomość party do jednego członka (to) albo do wszystkich pozostałych; nadawca zawsze z weryfikacji, nie od klienta.
+			attachment.pm = now;
+			ws.serializeAttachment(attachment);
+			const to = typeof data.to === "string" ? data.to.toLowerCase() : null;
+			const payload = JSON.stringify({ t: "pm", from: attachment.name, m: data.m });
+			for (const other of this.ctx.getWebSockets()) {
+				const name = other.deserializeAttachment()?.name;
+				if (other !== ws && name !== attachment.name && (to === null || name?.toLowerCase() === to)) {
+					try {
+						other.send(payload);
+					} catch {
+						// zamykane połączenie
+					}
+				}
+			}
 		} else if (data.t === "hello" && now - attachment.hello >= MIN_GAP_MS) {
 			// Nowy członek od razu dostaje to, co pokój już wie (bez czekania na ruch innych).
 			attachment.hello = now;
@@ -177,10 +197,25 @@ export class Room extends DurableObject {
 		this.flush();
 	}
 
+	async webSocketClose(ws) {
+		try {
+			ws.close();
+		} catch {
+			// już zamknięte
+		}
+
+		this.schedule();
+	}
+
 	snapshot(now) {
 		const players = {};
+		const members = [];
 		for (const ws of this.ctx.getWebSockets()) {
 			const a = ws.deserializeAttachment();
+			if (a?.name && !members.includes(a.name)) {
+				members.push(a.name);
+			}
+
 			const p = a?.pos;
 			// Po zamianie połączenia stare jeszcze chwilę żyje: bierzemy nowszą pozycję.
 			if (p && now - p.t <= STALE_MS && !(players[a.name] && players[a.name][4] <= now - p.t)) {
@@ -188,7 +223,7 @@ export class Room extends DurableObject {
 			}
 		}
 
-		return JSON.stringify({ t: "snap", p: players });
+		return JSON.stringify({ t: "snap", p: players, m: members });
 	}
 
 	flush() {

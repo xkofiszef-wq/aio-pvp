@@ -46,6 +46,17 @@ alice.send(JSON.stringify({ t: "pos", x: 2, y: 2, z: 2, d: "overworld" }));
 await wait(1200);
 assert.strictEqual(lastSnap(bob).p.Alice[0], 1, "druga wiadomość zignorowana przez limit");
 
+// Wiadomość party: do jednego członka i do wszystkich, nadawca z weryfikacji, nie do siebie.
+bob.send(JSON.stringify({ t: "pm", to: "alice", m: "[aio]hi ~Bob" }));
+await wait(300);
+assert.ok(alice.messages.some((m) => m.t === "pm" && m.from === "Bob" && m.m === "[aio]hi ~Bob"), "Alice dostała pm od Boba");
+assert.ok(!carol.messages.some((m) => m.t === "pm"), "Carol nie dostała cudzego pm");
+bob.send(JSON.stringify({ t: "pm", m: "[aio]all ~Bob" }));
+await wait(300);
+assert.ok(carol.messages.some((m) => m.t === "pm" && m.m === "[aio]all ~Bob"), "do wszystkich dociera");
+assert.ok(!bob.messages.some((m) => m.t === "pm"), "nadawca nie dostaje własnego pm");
+assert.ok(lastSnap(bob).m.includes("Alice"), "paczka ma listę członków");
+
 // Śmieci nie psują pokoju.
 alice.send("nie json");
 alice.send(JSON.stringify({ t: "pos", x: "abc", y: 1, z: 1 }));

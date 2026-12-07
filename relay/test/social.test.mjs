@@ -108,6 +108,12 @@ assert.ok(q.messages.some((m) => m.t === "shot" && m.f === "abc123.png"), "znajo
 p.send(JSON.stringify({ t: "shot", u: qid, f: "../etc/passwd" }));
 await wait(900);
 assert.ok(!q.messages.some((m) => m.t === "shot" && m.f.includes("..")), "zły plik odrzucony");
+p.send(JSON.stringify({ t: "pinv", u: qid, room: "c".repeat(32), m: "inv 1 1.0.75 ~" + nick + "P" }));
+await wait(900);
+assert.ok(q.messages.some((m) => m.t === "pinv" && m.room === "c".repeat(32)), "zaproszenie do party przez serwer dochodzi");
+p.send(JSON.stringify({ t: "pinv", u: qid, room: "zły", m: "inv" }));
+await wait(900);
+assert.strictEqual(q.messages.filter((m) => m.t === "pinv").length, 1, "zły token pokoju odrzucony");
 q.close();
 await wait(800);
 p.send(JSON.stringify({ t: "msg", u: qid, m: "halo" }));

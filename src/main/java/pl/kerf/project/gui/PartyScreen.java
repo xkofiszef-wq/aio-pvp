@@ -299,7 +299,7 @@ public class PartyScreen extends Screen implements MenuScale.Scaled {
 			// Głowa w ramce: zielonej, gdy znajomy jest online, szarej, gdy offline.
 			context.fill(rx + 3, ry + 3, rx + 3 + 22, ry + 3 + 22, frame);
 			this.friendHead(context, client, e, rx + 4, ry + 4, 20);
-			int btnW = row.kind() == 1 ? 54 : row.kind() == 0 && this.canInviteFriend(client, e) ? 40 : 0;
+			int btnW = row.kind() == 1 ? 54 : row.kind() == 0 && (this.friendInvitedMe(e.name()) || this.canInviteFriend(client, e)) ? 48 : 0;
 			context.drawString(this.font, Ui.ellipsis(this.font, e.name(), rw - 56 - btnW), rx + 30, ry + 4, on || row.kind() != 0 ? Theme.TEXT : Theme.TEXT_3, false);
 			String line = switch (row.kind()) {
 				case 1 -> Lang.t("Zaprasza cię");
@@ -315,7 +315,7 @@ public class PartyScreen extends Screen implements MenuScale.Scaled {
 				int ax = bx - 4 - btnW;
 				boolean over = Ui.inside(mouseX, mouseY, ax, ry + 6, btnW, 14);
 				context.fill(ax, ry + 6, ax + btnW, ry + 20, over ? Theme.SURFACE_3 : Theme.ACCENT);
-				String label = Lang.t(row.kind() == 1 ? "Przyjmij" : "Zaproś");
+				String label = Lang.t(row.kind() == 1 ? "Przyjmij" : this.friendInvitedMe(e.name()) ? "Dołącz" : "Zaproś");
 				context.drawString(this.font, label, ax + (btnW - this.font.width(label)) / 2, ry + 9, Theme.TEXT, false);
 			}
 		}
@@ -365,13 +365,17 @@ public class PartyScreen extends Screen implements MenuScale.Scaled {
 			context.drawString(this.font, label, bx + (bw - this.font.width(label)) / 2, ry + 5, Theme.TEXT, false);
 		}
 
-		this.wrapped(context, Lang.t("Zaproszenie do party wyślesz tylko komuś, kto jest teraz z tobą na serwerze."), inner, this.yToggles - 24, content, Theme.TEXT_4);
+		this.wrapped(context, Lang.t("Zaproszenie do party idzie przez serwer: znajomy dostaje je na dowolnym serwerze."), inner, this.yToggles - 24, content, Theme.TEXT_4);
 	}
 
 	/** Zaproszenie do party idzie czatem (prywatna wiadomość), więc działa tylko na tym samym serwerze: znajomy musi być na liście graczy. */
 	private boolean canInviteFriend(Minecraft client, pl.kerf.project.module.FriendsClient.Entry e) {
-		return e.online() && this.party().canInvite(client) && client.getConnection() != null && client.getConnection().getPlayerInfo(e.name()) != null
-			&& !e.name().equalsIgnoreCase(client.player.getName().getString());
+		return e.online() && this.party().on() && this.party().canInvite(client) && !e.name().equalsIgnoreCase(client.player.getName().getString());
+	}
+
+	/** Czy ten znajomy właśnie zaprosił mnie do party (wtedy przycisk Dołącz zamiast Zaproś). */
+	private boolean friendInvitedMe(String name) {
+		return this.party().pendingInvites().keySet().stream().anyMatch(n -> n.equalsIgnoreCase(name));
 	}
 
 	private boolean clickFriends(MouseButtonEvent click) {
@@ -411,10 +415,12 @@ public class PartyScreen extends Screen implements MenuScale.Scaled {
 				return true;
 			}
 
-			int btnW = row.kind() == 1 ? 54 : row.kind() == 0 && this.canInviteFriend(client, e) ? 40 : 0;
+			int btnW = row.kind() == 1 ? 54 : row.kind() == 0 && (this.friendInvitedMe(e.name()) || this.canInviteFriend(client, e)) ? 48 : 0;
 			if (btnW > 0 && Ui.inside(click.x(), click.y(), bx - 4 - btnW, ry + 6, btnW, 14)) {
 				if (row.kind() == 1) {
 					this.party().friends().accept(e.uuid());
+				} else if (this.friendInvitedMe(e.name())) {
+					this.party().accept(e.name());
 				} else {
 					this.party().invite(e.name());
 				}
@@ -1336,6 +1342,26 @@ public class PartyScreen extends Screen implements MenuScale.Scaled {
 		//?} else {
 		/*super.extractRenderState(context, mouseX, mouseY, deltaTicks);
 		*///?}
+	}
+
+	@Override
+	public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
+		// Enter w polu wiadomości wysyła ją, w polu nicku dodaje znajomego.
+		if (tab == 3 && (event.key() == 257 || event.key() == 335)) {
+			if (this.messageField != null && this.getFocused() == this.messageField) {
+				this.sendMessage();
+				return true;
+			}
+
+			if (this.friendField != null && this.getFocused() == this.friendField && !this.friendName.isBlank() && this.party().friends().connected()) {
+				this.party().friends().add(this.friendName.strip());
+				this.friendName = "";
+				this.rebuildWidgets();
+				return true;
+			}
+		}
+
+		return super.keyPressed(event);
 	}
 
 	@Override

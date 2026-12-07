@@ -63,28 +63,40 @@ public final class Notifications {
 		Font font = Minecraft.getInstance().font;
 		int right = context.guiWidth() - 6;
 		int y = 6;
-		int bottomY = context.guiHeight() - 6 - HEIGHT;
+		int bottomY = context.guiHeight() - 6;
 		context.nextStratum();
 		for (int i = entries.size() - 1; i >= 0; i--) {
 			Entry entry = entries.get(i);
+			// Wiadomości od znajomych zawijają się do trzech linii; zwykłe powiadomienia mają jedną.
+			List<net.minecraft.util.FormattedCharSequence> lines = entry.bottom
+				? font.split(net.minecraft.network.chat.Component.literal(entry.message), WIDTH - 14) : List.of();
+			int shown = Math.max(1, Math.min(3, lines.size()));
+			int h = entry.bottom ? 17 + 9 * shown + 5 : HEIGHT;
 			long age = now - entry.created;
 			float in = Anim.ease(age / (float) SLIDE);
 			float out = Anim.ease((entry.life - age) / (float) SLIDE);
 			float t = Math.min(in, out);
 			int x = right - WIDTH + Math.round((1.0F - t) * (WIDTH + 10));
-			int top = entry.bottom ? bottomY : y;
-			Draw.shadow(context, x, top, WIDTH, HEIGHT, 4, 3);
-			Draw.card(context, x, top, WIDTH, HEIGHT, 4, Theme.GLASS_STRONG, Theme.BORDER);
-			Draw.round(context, x + 1, top + 5, 2, HEIGHT - 10, 1, entry.accent);
+			int top = entry.bottom ? bottomY - h : y;
+			Draw.shadow(context, x, top, WIDTH, h, 4, 3);
+			Draw.card(context, x, top, WIDTH, h, 4, Theme.GLASS_STRONG, Theme.BORDER);
+			Draw.round(context, x + 1, top + 5, 2, h - 10, 1, entry.accent);
 			Draw.text(context, font, Draw.fit(font, entry.title, WIDTH - 14), x + 9, top + 6, Theme.TEXT);
-			Draw.text(context, font, Draw.fit(font, entry.message, WIDTH - 14), x + 9, top + 17, Theme.TEXT_3);
+			if (entry.bottom) {
+				for (int l = 0; l < shown && l < lines.size(); l++) {
+					context.drawString(font, lines.get(l), x + 9, top + 17 + 9 * l, Theme.TEXT_3, false);
+				}
+			} else {
+				Draw.text(context, font, Draw.fit(font, entry.message, WIDTH - 14), x + 9, top + 17, Theme.TEXT_3);
+			}
+
 			// Pasek pozostałego czasu.
 			int bar = Math.round((WIDTH - 8) * (1.0F - age / (float) entry.life));
-			context.fill(x + 4, top + HEIGHT - 2, x + 4 + bar, top + HEIGHT - 1, Theme.alpha(entry.accent, 0x90));
+			context.fill(x + 4, top + h - 2, x + 4 + bar, top + h - 1, Theme.alpha(entry.accent, 0x90));
 			if (entry.bottom) {
-				bottomY -= HEIGHT + 4;
+				bottomY = top - 4;
 			} else {
-				y += HEIGHT + 4;
+				y += h + 4;
 			}
 		}
 	}

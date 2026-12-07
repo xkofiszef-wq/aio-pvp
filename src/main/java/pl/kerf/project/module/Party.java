@@ -149,6 +149,27 @@ public final class Party extends Module {
 	private String room;
 	private final PartyRelay relay = new PartyRelay();
 	private final FriendsClient friends = new FriendsClient();
+	/** Pokoje zaproszeń przysłanych przez serwer (zapraszający -> token pokoju) i kiedy ostatnio ktoś coś przysłał przez serwer. */
+	private final Map<String, String> inviteRooms = new HashMap<>();
+	private final Map<String, Long> relayHeard = new HashMap<>();
+	/** Do kiedy czekamy z wiadomością na wejście adresata do pokoju (potem czat). */
+	private final Map<String, Long> relayWait = new HashMap<>();
+
+	private static final long RELAY_HEARD_MS = 120_000L;
+
+	/** Czy adresata osiągniemy przez serwer: jest w moim pokoju albo niedawno napisał tą drogą. */
+	private boolean viaRelay(String name) {
+		return this.relay.hasMember(name) || System.currentTimeMillis() - this.relayHeard.getOrDefault(name.toLowerCase(java.util.Locale.ROOT), 0L) < RELAY_HEARD_MS && this.relay.connected();
+	}
+
+	/** Leader (albo zapraszający) ma pokój od razu: przez niego idą wiadomości party i pozycje. */
+	private void ensureRoom() {
+		if (this.room == null) {
+			byte[] bytes = new byte[16];
+			new java.security.SecureRandom().nextBytes(bytes);
+			this.room = java.util.HexFormat.of().formatHex(bytes);
+		}
+	}
 
 	public FriendsClient friends() {
 		return this.friends;
@@ -406,6 +427,17 @@ public final class Party extends Module {
 		}
 
 		this.invitedByMe.add(target);
+		FriendsClient.Entry friend = this.friends.onlineFriend(target);
+		if (friend != null) {
+			// Znajomy online: zaproszenie idzie przez serwer (działa na innym serwerze i bez wiadomości prywatnych), z tokenem mojego pokoju.
+			this.ensureRoom();
+			if (this.friends.partyInvite(friend.uuid(), this.room, "inv " + PROTOCOL + " " + MOD_VERSION + " ~" + this.me(client))) {
+				pl.kerf.project.ModLog.log("party", "invite via server " + target);
+				this.say(Lang.t("Wysłano zaproszenie do party: ") + target);
+				return true;
+			}
+		}
+
 		this.pendingAck.put(target, System.currentTimeMillis());
 		pl.kerf.project.ModLog.log("party", "invite " + target);
 		// Tekst po numerze wersji czytają tylko ludzie bez moda (mod go ignoruje): zaproszenie to jedyna wiadomość, która może trafić do kogoś bez moda.
@@ -433,6 +465,13 @@ public final class Party extends Module {
 
 		this.invites.remove(inviter);
 		this.pendingJoin.add(inviter);
+		String inviterRoom = this.inviteRooms.remove(inviter);
+		if (inviterRoom != null) {
+			// Zaproszenie przyszło przez serwer: wchodzimy do pokoju zapraszającego i odpowiadamy tam (czat mógłby nie dojść).
+			this.room = inviterRoom;
+			this.relayWait.put(inviter.toLowerCase(java.util.Locale.ROOT), System.currentTimeMillis() + 15_000L);
+		}
+
 		this.to(inviter, "acc");
 		this.acceptSentAt = System.currentTimeMillis();
 		this.acceptTries = 1;
@@ -727,10 +766,8 @@ public final class Party extends Module {
 			state.append(" +perm:1");
 		}
 
-		if (this.coords && this.room == null) {
-			byte[] bytes = new byte[16];
-			new java.security.SecureRandom().nextBytes(bytes);
-			this.room = java.util.HexFormat.of().formatHex(bytes);
+		if (this.room == null && this.isLeader(Minecraft.getInstance())) {
+			this.ensureRoom();
 		}
 
 		if (this.room != null) {
@@ -908,9 +945,13 @@ public final class Party extends Module {
 			}
 			case "inv" -> {
 				// Odpowiedź "mam moda" od razu, żeby zapraszający nie zgadywał; wersje starsze nie wysyłają pól za "inv".
-				this.to(from, "ack " + PROTOCOL + " " + MOD_VERSION + " on");
+				if (!this.inviteRooms.containsKey(from)) {
+					this.to(from, "ack " + PROTOCOL + " " + MOD_VERSION + " on");
+				}
+
 				this.invites.put(from, System.currentTimeMillis());
-				this.say(from + Lang.t(" zaprasza cię do party. Wpisz /mparty accept ") + from);
+				this.say(from + Lang.t(" zaprasza cię do party. Kliknij Dołącz w menu party (albo wpisz /mparty accept ") + from + ")");
+				pl.kerf.project.gui.Notifications.push(from, "Zaprasza cię do party (menu party)", pl.kerf.project.gui.theme.Theme.SUCCESS);
 				this.version++;
 			}
 			case "acc" -> {
@@ -1514,11 +1555,30 @@ public final class Party extends Module {
 		});
 		this.relayTick(client, now);
 		this.sharePosition(client, now);
+		this.relayInbox(client);
+		this.drainViaRelay();
 		if (this.sendCooldown > 0) {
 			this.sendCooldown--;
 		} else if (!this.outbox.isEmpty()) {
 			String command = this.whisperCommand();
-			String line = this.outbox.poll();
+			// Wiadomości do kogoś, kto właśnie wchodzi do pokoju (zaproszenie przez serwer), czekają na serwer, nie idą czatem.
+			String line = null;
+			for (java.util.Iterator<String> it = this.outbox.iterator(); it.hasNext();) {
+				String candidate = it.next();
+				int space = candidate.indexOf(' ');
+				if (space > 0 && this.relayWait.containsKey(candidate.substring(0, space).toLowerCase(java.util.Locale.ROOT))) {
+					continue;
+				}
+
+				line = candidate;
+				it.remove();
+				break;
+			}
+
+			if (line == null) {
+				return;
+			}
+
 			this.lastSentLine = line;
 			this.lastSentCommand = command;
 			client.player.connection.sendCommand(command + " " + line);
@@ -1575,7 +1635,7 @@ public final class Party extends Module {
 
 					this.version++;
 				}
-			} else if (System.currentTimeMillis() - this.heard.getOrDefault(key, 0L) < ELSEWHERE_MS) {
+			} else if (System.currentTimeMillis() - this.heard.getOrDefault(key, 0L) < ELSEWHERE_MS || this.relay.hasMember(name)) {
 				// Nie ma go na liście, ale niedawno coś przysłał: jest w innym miejscu sieci (inne lobby), nie offline.
 				this.offline.remove(key);
 			} else if (this.seenOnline.contains(key) && this.offline.add(key)) {
@@ -1847,11 +1907,51 @@ public final class Party extends Module {
 		}
 	}
 
+	/** Wiadomości party odebrane przez serwer i zaproszenia od znajomych: obsługiwane jak wiadomości z czatu. */
+	private void relayInbox(Minecraft client) {
+		for (String[] pm = this.relay.pollPm(); pm != null; pm = this.relay.pollPm()) {
+			this.relayHeard.put(pm[0].toLowerCase(java.util.Locale.ROOT), System.currentTimeMillis());
+			this.receive(client, pm[1], pm[0]);
+		}
+
+		for (String[] inv = this.friends.pollPartyInvite(); inv != null; inv = this.friends.pollPartyInvite()) {
+			if (this.on() && inv[2].startsWith("inv ")) {
+				this.inviteRooms.put(inv[0], inv[1]);
+				this.relayHeard.put(inv[0].toLowerCase(java.util.Locale.ROOT), System.currentTimeMillis());
+				this.receive(client, TOKEN + inv[2], inv[0]);
+			}
+		}
+	}
+
+	/** Wiadomości z kolejki do osób osiągalnych przez serwer idą nim od razu (bez limitów czatu); reszta zostaje dla czatu. */
+	private void drainViaRelay() {
+		long now = System.currentTimeMillis();
+		this.relayWait.values().removeIf(until -> until < now);
+		java.util.Iterator<String> it = this.outbox.iterator();
+		while (it.hasNext()) {
+			String line = it.next();
+			int space = line.indexOf(' ');
+			if (space <= 0) {
+				continue;
+			}
+
+			String name = line.substring(0, space);
+			if (this.viaRelay(name) && this.relay.sendPm(name, line.substring(space + 1))) {
+				it.remove();
+				pl.kerf.project.ModLog.log("send", "relay " + line);
+			}
+		}
+	}
+
 	/** Relay: utrzymuje połączenie, wysyła moją pozycję i wpisuje odebrane pozycje członków (zamiast wiadomości "pos" z czatu). */
 	private void relayTick(Minecraft client, long now) {
-		boolean active = this.coords && this.inParty();
-		this.relay.tick(client, active ? this.relayUrl.get() : "", this.room);
-		if (!active) {
+		boolean joining = !this.pendingJoin.isEmpty() || !this.invitedByMe.isEmpty();
+		if (!this.inParty() && !joining) {
+			this.room = null;
+		}
+
+		this.relay.tick(client, this.room != null ? this.relayUrl.get() : "", this.room);
+		if (!this.coords || !this.inParty()) {
 			return;
 		}
 

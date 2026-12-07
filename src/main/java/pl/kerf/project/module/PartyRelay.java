@@ -37,6 +37,9 @@ final class PartyRelay {
 	private volatile Map<String, Party.Position> inbox;
 	/** Nicki, które relay ostatnio pokazał w pokoju (bez wielkości liter). */
 	private volatile java.util.Set<String> inRoom = java.util.Set.of();
+	/** Wszyscy połączeni z pokojem (także ci, którzy nie wysyłają pozycji). */
+	private volatile java.util.Set<String> members = java.util.Set.of();
+	private final java.util.concurrent.ConcurrentLinkedQueue<String[]> pms = new java.util.concurrent.ConcurrentLinkedQueue<>();
 	private String key = "";
 	private long retryAt;
 	private long lastSent;
@@ -67,6 +70,35 @@ final class PartyRelay {
 		return names.stream().allMatch(name -> seen.contains(name.toLowerCase(Locale.ROOT)));
 	}
 
+	/** Czy ten gracz jest teraz w moim pokoju (wtedy wiadomość party idzie przez serwer, nie przez czat). */
+	boolean hasMember(String name) {
+		return this.open && this.members.contains(name.toLowerCase(Locale.ROOT));
+	}
+
+	/** Wysyła wiadomość party do jednego członka; false = nie poszła (brak połączenia). */
+	boolean sendPm(String to, String text) {
+		WebSocket ws = this.socket;
+		if (!this.open || ws == null) {
+			return false;
+		}
+
+		JsonObject o = new JsonObject();
+		o.addProperty("t", "pm");
+		o.addProperty("to", to);
+		o.addProperty("m", text);
+		try {
+			ws.sendText(o.toString(), true);
+			return true;
+		} catch (IllegalStateException e) {
+			return false;
+		}
+	}
+
+	/** Następna wiadomość party od członka: {nick, tekst} albo null. */
+	String[] pollPm() {
+		return this.pms.poll();
+	}
+
 	void close() {
 		this.generation++;
 		WebSocket old = this.socket;
@@ -75,6 +107,8 @@ final class PartyRelay {
 		this.key = "";
 		this.inbox = null;
 		this.inRoom = java.util.Set.of();
+		this.members = java.util.Set.of();
+		this.pms.clear();
 		this.lastPos = null;
 		if (old != null) {
 			old.sendClose(WebSocket.NORMAL_CLOSURE, "bye");
@@ -200,7 +234,25 @@ final class PartyRelay {
 
 	private void parse(String json) {
 		try {
-			JsonObject players = JsonParser.parseString(json).getAsJsonObject().getAsJsonObject("p");
+			JsonObject root = JsonParser.parseString(json).getAsJsonObject();
+			if (root.has("t") && root.get("t").getAsString().equals("pm")) {
+				if (this.pms.size() < 200) {
+					this.pms.add(new String[] {root.get("from").getAsString(), root.get("m").getAsString()});
+				}
+
+				return;
+			}
+
+			if (root.has("m")) {
+				java.util.Set<String> names = new java.util.HashSet<>();
+				for (JsonElement e : root.getAsJsonArray("m")) {
+					names.add(e.getAsString().toLowerCase(Locale.ROOT));
+				}
+
+				this.members = names;
+			}
+
+			JsonObject players = root.getAsJsonObject("p");
 			if (players == null) {
 				return;
 			}
