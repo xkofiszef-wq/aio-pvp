@@ -28,6 +28,7 @@ final class PartyRelay {
 	private static final double MIN_MOVE_SQ = 0.25 * 0.25;
 
 	private final HttpClient http = HttpClient.newHttpClient();
+	private final SerialSender sender = new SerialSender();
 	private final SecureRandom random = new SecureRandom();
 	private volatile WebSocket socket;
 	private volatile boolean open;
@@ -86,12 +87,7 @@ final class PartyRelay {
 		o.addProperty("t", "pm");
 		o.addProperty("to", to);
 		o.addProperty("m", text);
-		try {
-			ws.sendText(o.toString(), true);
-			return true;
-		} catch (IllegalStateException e) {
-			return false;
-		}
+		return this.sender.send(ws, o.toString());
 	}
 
 	/** Następna wiadomość party od członka: {nick, tekst} albo null. */
@@ -141,11 +137,7 @@ final class PartyRelay {
 
 		this.lastSent = now;
 		this.lastPos = new double[] {x, y, z};
-		try {
-			ws.sendText(String.format(Locale.ROOT, "{\"t\":\"pos\",\"x\":%.2f,\"y\":%.2f,\"z\":%.2f,\"d\":\"%s\"}", x, y, z, dim.replaceAll("[^a-z0-9_]", "")), true);
-		} catch (IllegalStateException ignored) {
-			// Poprzednia wiadomość jeszcze leci: ta pozycja pójdzie przy następnej okazji.
-		}
+		this.sender.send(ws, String.format(Locale.ROOT, "{\"t\":\"pos\",\"x\":%.2f,\"y\":%.2f,\"z\":%.2f,\"d\":\"%s\"}", x, y, z, dim.replaceAll("[^a-z0-9_]", "")));
 	}
 
 	private void connect(Minecraft client, String url, String room) {
@@ -201,7 +193,7 @@ final class PartyRelay {
 			PartyRelay.this.socket = ws;
 			PartyRelay.this.open = true;
 			pl.kerf.project.ModLog.log("relay", "room open");
-			ws.sendText("{\"t\":\"hello\"}", true);
+			PartyRelay.this.sender.send(ws, "{\"t\":\"hello\"}");
 			ws.request(1);
 		}
 

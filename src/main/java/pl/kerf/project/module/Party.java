@@ -637,10 +637,16 @@ public final class Party extends Module {
 		return 1;
 	}
 
-	/** Czy poprzednie party miało włączone koordynaty (nowe party założone zaraz potem je dziedziczy). */
-	private boolean lastCoords;
+	/** Czy poprzednie party miało włączone koordynaty (nowe party założone zaraz potem z tymi samymi osobami je dziedziczy). */
+	private java.util.Set<String> lastCoordsMembers = java.util.Set.of();
+	private long lastCoordsAt;
 
 	private void clear() {
+		if (this.coords) {
+			this.lastCoordsMembers = this.roles.keySet().stream().map(n -> n.toLowerCase(java.util.Locale.ROOT)).collect(java.util.stream.Collectors.toSet());
+			this.lastCoordsAt = System.currentTimeMillis();
+		}
+
 		this.permanent = false;
 		this.room = null;
 		this.notes.clear();
@@ -651,7 +657,6 @@ public final class Party extends Module {
 		this.positions.clear();
 		this.previousPositions.clear();
 		this.shownPositions.clear();
-		this.lastCoords = this.coords;
 		this.coords = false;
 		this.vote = null;
 		this.invitedByMe.clear();
@@ -972,8 +977,9 @@ public final class Party extends Module {
 						// Pierwsza osoba, która przyjęła zaproszenie, zakłada party: zapraszający zostaje leaderem.
 						this.roles.put(me, Role.LEADER);
 						// Nowe party po rozwiązaniu poprzedniego z włączonymi koordynatami: nie każemy głosować od nowa.
-						this.coords = this.lastCoords;
-						this.lastCoords = false;
+						// Tylko dla osób z poprzedniego party i tylko przez 10 minut: obcy nie dostaje pozycji bez głosowania.
+						this.coords = System.currentTimeMillis() - this.lastCoordsAt < 600_000L && this.lastCoordsMembers.contains(from.toLowerCase(java.util.Locale.ROOT));
+						this.lastCoordsMembers = java.util.Set.of();
 					}
 
 					if (this.isLeader(client)) {

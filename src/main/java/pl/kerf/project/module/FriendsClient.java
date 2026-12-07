@@ -237,14 +237,12 @@ public final class FriendsClient {
 		this.send(o.toString());
 	}
 
+	private final SerialSender sender = new SerialSender();
+
 	private void send(String text) {
 		WebSocket ws = this.socket;
 		if (this.open && ws != null) {
-			try {
-				ws.sendText(text, true);
-			} catch (IllegalStateException ignored) {
-				// Poprzednia wiadomość jeszcze leci: ta zostanie pominięta.
-			}
+			this.sender.send(ws, text);
 		}
 	}
 
