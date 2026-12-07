@@ -1574,12 +1574,12 @@ public final class Party extends Module {
 			this.sendCooldown--;
 		} else if (!this.outbox.isEmpty()) {
 			String command = this.whisperCommand();
-			// Wiadomości do kogoś, kto właśnie wchodzi do pokoju (zaproszenie przez serwer), czekają na serwer, nie idą czatem.
+			// Wiadomości do kogoś, kto właśnie wchodzi do pokoju albo jest osiągalny przez serwer, czekają na serwer (jedna na tick), nie idą czatem.
 			String line = null;
 			for (java.util.Iterator<String> it = this.outbox.iterator(); it.hasNext();) {
 				String candidate = it.next();
 				int space = candidate.indexOf(' ');
-				if (space > 0 && this.relayWait.containsKey(candidate.substring(0, space).toLowerCase(java.util.Locale.ROOT))) {
+				if (space > 0 && (this.relayWait.containsKey(candidate.substring(0, space).toLowerCase(java.util.Locale.ROOT)) || this.viaRelay(candidate.substring(0, space)))) {
 					continue;
 				}
 
