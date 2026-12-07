@@ -80,7 +80,6 @@ public final class Notifications {
 			int top = entry.bottom ? bottomY - h : y;
 			Draw.shadow(context, x, top, WIDTH, h, 4, 3);
 			Draw.card(context, x, top, WIDTH, h, 4, Theme.GLASS_STRONG, Theme.BORDER);
-			Draw.round(context, x + 1, top + 5, 2, h - 10, 1, entry.accent);
 			Draw.text(context, font, Draw.fit(font, entry.title, WIDTH - 14), x + 9, top + 6, Theme.TEXT);
 			if (entry.bottom) {
 				for (int l = 0; l < shown && l < lines.size(); l++) {
