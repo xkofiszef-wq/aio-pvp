@@ -1419,9 +1419,6 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 			int aw = Math.round(this.tabW.to(a[2]));
 			int tint = searching ? Theme.SURFACE_3 : Theme.alpha(Theme.ACCENT, 0x40);
 			Draw.roundExact(context, ax, a[1], aw, TAB_H, 4, tint);
-			if (!searching) {
-				Draw.roundExact(context, ax + 4, a[1] + TAB_H - 2, Math.max(2, aw - 8), 2, 1, Theme.ACCENT);
-			}
 		}
 
 		for (int i = 0; i < this.side.size(); i++) {
