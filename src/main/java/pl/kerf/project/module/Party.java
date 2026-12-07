@@ -1433,7 +1433,12 @@ public final class Party extends Module {
 		}
 
 		for (String[] msg = this.friends.pollMessage(); msg != null; msg = this.friends.pollMessage()) {
-			pl.kerf.project.gui.Notifications.pushMessage(msg[0], msg[1]);
+			pl.kerf.project.gui.Notifications.pushMessage(msg[0], msg[1].equals("\u0001screen") ? Lang.t("wysłał ci screena") : msg[1]);
+		}
+
+		if (client.player != null && !this.on()) {
+			// Screeny od znajomych działają też bez modułu Party: tekstury rejestrujemy tu.
+			this.shots.tick(client);
 		}
 
 		if (client.level == null || client.player == null) {

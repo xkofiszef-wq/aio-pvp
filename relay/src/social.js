@@ -230,7 +230,7 @@ export class User extends DurableObject {
 
 		// Limit osobno dla każdego typu: seria różnych wiadomości (show + server tuż po połączeniu) nie może się wzajemnie wycinać.
 		const type = String(data?.t);
-		if (now - (a.last?.[type] ?? 0) < (type === "msg" ? MSG_GAP_MS : MIN_GAP_MS)) {
+		if (now - (a.last?.[type] ?? 0) < (type === "msg" || type === "shot" ? MSG_GAP_MS : MIN_GAP_MS)) {
 			return;
 		}
 
@@ -265,6 +265,9 @@ export class User extends DurableObject {
 				break;
 			case "msg":
 				await this.message(ws, data.u, data.m);
+				break;
+			case "shot":
+				await this.message(ws, data.u, data.f, "shot");
 				break;
 		}
 	}
@@ -393,8 +396,13 @@ export class User extends DurableObject {
 	}
 
 	/** Wiadomość do znajomego: dostaje ją, tylko gdy jest online i ma mnie na liście. */
-	async message(ws, uuid, text) {
+	async message(ws, uuid, text, kind = "msg") {
 		if (!UUID.test(uuid ?? "") || typeof text !== "string" || !text.trim()) {
+			return;
+		}
+
+		// Screen to tylko nazwa pliku z hostingu (catbox.moe), nie sam obrazek.
+		if (kind === "shot" && !/^[a-z0-9]{6}\.png$/.test(text)) {
 			return;
 		}
 
@@ -403,20 +411,20 @@ export class User extends DurableObject {
 			return;
 		}
 
-		const delivered = await this.peer(uuid).deliver(s.me, s.name, text.trim().slice(0, MAX_TEXT)).catch(() => false);
+		const delivered = await this.peer(uuid).deliver(s.me, s.name, text.trim().slice(0, MAX_TEXT), kind).catch(() => false);
 		if (!delivered) {
 			this.note(ws, "Znajomy jest offline");
 		}
 	}
 
-	async deliver(uuid, name, text) {
+	async deliver(uuid, name, text, kind) {
 		const s = await this.load();
 		const sockets = this.ctx.getWebSockets();
 		if (!s.friends[uuid] || sockets.length === 0) {
 			return false;
 		}
 
-		const payload = JSON.stringify({ t: "msg", u: uuid, n: name, m: text });
+		const payload = JSON.stringify(kind === "shot" ? { t: "shot", u: uuid, n: name, f: text } : { t: "msg", u: uuid, n: name, m: text });
 		for (const w of sockets) {
 			try {
 				w.send(payload);

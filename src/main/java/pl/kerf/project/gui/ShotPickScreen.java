@@ -46,9 +46,17 @@ public class ShotPickScreen extends Screen {
 	private int listBottom;
 	private FlatButton send;
 
+	/** Uuid znajomego, któremu wysyłamy (null = party). */
+	private final String friend;
+
 	public ShotPickScreen(Screen parent) {
+		this(parent, null);
+	}
+
+	public ShotPickScreen(Screen parent, String friend) {
 		super(Component.literal(Lang.t("Wyślij screena")));
 		this.parent = parent;
+		this.friend = friend;
 		Path dir = Minecraft.getInstance().gameDirectory.toPath().resolve("screenshots");
 		if (Files.isDirectory(dir)) {
 			try (Stream<Path> stream = Files.list(dir)) {
@@ -119,7 +127,12 @@ public class ShotPickScreen extends Screen {
 	}
 
 	private void upload(Path path) {
-		Modules.PARTY.shots.upload(path);
+		if (this.friend != null) {
+			Modules.PARTY.shots.uploadToFriend(path, this.friend);
+		} else {
+			Modules.PARTY.shots.upload(path);
+		}
+
 		this.onClose();
 	}
 

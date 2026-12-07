@@ -123,6 +123,21 @@ public final class FriendsClient {
 		return this.messages.poll();
 	}
 
+	private final java.util.concurrent.CopyOnWriteArrayList<PartyShots.Shot> receivedShots = new java.util.concurrent.CopyOnWriteArrayList<>();
+
+	/** Screeny od znajomych (najnowszy pierwszy, najwyżej 10). */
+	public List<PartyShots.Shot> receivedShots() {
+		return this.receivedShots;
+	}
+
+	public void shot(String uuid, String file) {
+		JsonObject o = new JsonObject();
+		o.addProperty("t", "shot");
+		o.addProperty("u", uuid);
+		o.addProperty("f", file);
+		this.send(o.toString());
+	}
+
 	public void message(String uuid, String text) {
 		JsonObject o = new JsonObject();
 		o.addProperty("t", "msg");
@@ -286,6 +301,17 @@ public final class FriendsClient {
 			} else if (type.equals("msg")) {
 				if (this.messages.size() < 20) {
 					this.messages.add(new String[] {o.get("n").getAsString(), o.get("m").getAsString()});
+				}
+			} else if (type.equals("shot")) {
+				String file = o.get("f").getAsString();
+				if (PartyShots.validFile(file)) {
+					this.receivedShots.add(0, new PartyShots.Shot(o.get("n").getAsString(), file, System.currentTimeMillis()));
+					while (this.receivedShots.size() > 10) {
+						this.receivedShots.remove(this.receivedShots.size() - 1);
+					}
+
+					this.messages.add(new String[] {o.get("n").getAsString(), "\u0001screen"});
+					this.version++;
 				}
 			} else if (type.equals("state")) {
 				this.friends = list(o.getAsJsonArray("friends"));

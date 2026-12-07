@@ -113,6 +113,28 @@ public final class PartyShots {
 		});
 	}
 
+	/** Wysyła plik z dysku znajomemu: wrzuca na catbox.moe, a znajomy dostaje przez serwer tylko nazwę pliku. */
+	public void uploadToFriend(Path source, String friendUuid) {
+		if (this.uploading) {
+			return;
+		}
+
+		this.uploading = true;
+		this.uploadState = Lang.t("Wysyłanie screena...");
+		CompletableFuture.runAsync(() -> {
+			try {
+				String file = post(toPng(source));
+				this.party.friends().shot(friendUuid, file);
+				this.uploadState = Lang.t("Screen wysłany");
+			} catch (IOException | InterruptedException | RuntimeException e) {
+				this.uploadState = Lang.t("Nie udało się wysłać screena: ") + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
+				pl.kerf.project.ModLog.log("shots", "friend upload failed: " + e);
+			} finally {
+				this.uploading = false;
+			}
+		});
+	}
+
 	/** Zaczyna pobieranie screena (tylko pliki z catbox.moe o znanym kształcie nazwy). */
 	public void load(String file) {
 		if (this.status(file) != Status.NONE && this.status(file) != Status.FAILED || !validFile(file)) {
