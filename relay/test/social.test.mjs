@@ -97,12 +97,23 @@ await wait(800);
 assert.strictEqual(state(q).friends[0].s, "burst.example", "drugie okno nie czyści adresu");
 p2.close();
 
+// Wiadomość do znajomego: online dostaje, offline daje komunikat.
+const qid = state(p).friends[0].u;
+p.send(JSON.stringify({ t: "msg", u: qid, m: "czesc" }));
+await wait(600);
+assert.ok(q.messages.some((m) => m.t === "msg" && m.m === "czesc" && m.n === nick + "P"), "znajomy dostał wiadomość");
+q.close();
+await wait(800);
+p.send(JSON.stringify({ t: "msg", u: qid, m: "halo" }));
+await wait(600);
+assert.ok(p.messages.some((m) => m.t === "note" && /offline/.test(m.m)), "offline daje komunikat");
+
 // Ping dostaje pong bez budzenia obiektu.
 const pong = new Promise((r) => a.once("message", (m) => m.toString() === "pong" && r(true)));
 a.send("ping");
 assert.ok(await pong);
 
 await assert.rejects(open("zły nick!"), /HTTP 400/);
-for (const ws of [a, c, d, e, g, h, k, p, q]) ws.close();
+for (const ws of [a, c, d, e, g, h, k, p]) ws.close();
 console.log("SOCIAL TESTS OK");
 process.exit(0);

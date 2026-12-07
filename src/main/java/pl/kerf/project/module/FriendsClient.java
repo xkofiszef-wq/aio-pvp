@@ -38,6 +38,7 @@ public final class FriendsClient {
 	private volatile List<Entry> incoming = List.of();
 	private volatile List<Entry> outgoing = List.of();
 	private volatile String note = "";
+	private final java.util.concurrent.ConcurrentLinkedQueue<String[]> messages = new java.util.concurrent.ConcurrentLinkedQueue<>();
 	private volatile boolean shown;
 	private String key = "";
 	private String sentServer;
@@ -115,6 +116,19 @@ public final class FriendsClient {
 			// Zwykły tekst "ping" odbiera Cloudflare bez budzenia obiektu i odpowiada "pong".
 			this.send("ping");
 		}
+	}
+
+	/** Następna wiadomość od znajomego: {nick, tekst} albo null. */
+	public String[] pollMessage() {
+		return this.messages.poll();
+	}
+
+	public void message(String uuid, String text) {
+		JsonObject o = new JsonObject();
+		o.addProperty("t", "msg");
+		o.addProperty("u", uuid);
+		o.addProperty("m", text);
+		this.send(o.toString());
 	}
 
 	public void add(String name) {
@@ -269,6 +283,10 @@ public final class FriendsClient {
 			if (type.equals("note")) {
 				this.note = o.get("m").getAsString();
 				this.version++;
+			} else if (type.equals("msg")) {
+				if (this.messages.size() < 20) {
+					this.messages.add(new String[] {o.get("n").getAsString(), o.get("m").getAsString()});
+				}
 			} else if (type.equals("state")) {
 				this.friends = list(o.getAsJsonArray("friends"));
 				this.incoming = list(o.getAsJsonArray("in"));

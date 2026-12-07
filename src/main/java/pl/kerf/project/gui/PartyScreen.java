@@ -102,6 +102,7 @@ public class PartyScreen extends Screen implements MenuScale.Scaled {
 	protected void init() {
 		this.inviteField = null;
 		this.friendField = null;
+		this.messageField = null;
 		this.seenFriends = this.party().friends().version();
 		this.seenVersion = this.party().version();
 		// Jako strona menu: cała szerokość strony, bez "Gotowe" (wstecz jest w górnym pasku menu).
@@ -162,7 +163,12 @@ public class PartyScreen extends Screen implements MenuScale.Scaled {
 
 	// ---------- znajomi ----------
 
-	private static final int FRIEND_ROW = 26;
+	private static final int FRIEND_ROW = 30;
+	private static final int ONLINE_GREEN = 0xFF4CAF50;
+	/** Wybrany znajomy (do wiadomości) i tekst wiadomości; zostają po zamknięciu menu. */
+	private static String selectedFriend = "";
+	private String messageText = "";
+	private EditBox messageField;
 
 	/** Wiersz listy znajomych: kind 0 = znajomy, 1 = zaproszenie do mnie, 2 = moje wysłane zaproszenie. */
 	private record FriendRow(int kind, pl.kerf.project.module.FriendsClient.Entry entry) {
@@ -208,12 +214,48 @@ public class PartyScreen extends Screen implements MenuScale.Scaled {
 			this.rebuildWidgets();
 		}).dimensions(inner, y, content, 18).tooltip(tip("Łączy z serwerem relay. Wtedy znajomi widzą, że jesteś online. Wyłączone = nic nie wysyłasz.")).build());
 		y += 22;
-		FlatButton server = FlatButton.builder(Component.literal(Lang.t("Pokazuj mój serwer: ") + Lang.t(this.party().friendsServer.on() ? "tak" : "nie")), button -> {
+		FlatButton serverButton = FlatButton.builder(Component.literal(Lang.t("Pokazuj mój serwer: ") + Lang.t(this.party().friendsServer.on() ? "tak" : "nie")), button -> {
 			this.party().friendsServer.set(!this.party().friendsServer.on());
 			this.rebuildWidgets();
 		}).dimensions(inner, y, content, 18).tooltip(tip("Znajomi zobaczą adres serwera, na którym grasz. Domyślnie ukryty.")).build();
-		server.active = this.party().friendsOn.on();
-		this.addRenderableWidget(server);
+		serverButton.active = this.party().friendsOn.on();
+		this.addRenderableWidget(serverButton);
+		// Wiadomość do wybranego znajomego (trafia do niego w prawy dolny róg ekranu).
+		int my = this.top + 20 + 52 + 44 + 6;
+		EditBox message = new EditBox(this.font, inner + 5, my + 17, content - 10, 10, Component.literal(Lang.t("Wiadomość")));
+		message.setBordered(false);
+		message.setMaxLength(200);
+		message.setValue(this.messageText);
+		message.setHint(Component.literal(Lang.t("Wiadomość")).withColor(Theme.TEXT_4 & 0xFFFFFF));
+		message.setResponder(text -> this.messageText = text);
+		this.messageField = message;
+		this.addRenderableWidget(message);
+		FlatButton send = FlatButton.builder(Component.literal(Lang.t("Wyślij")), button -> this.sendMessage()).dimensions(inner, my + 34, content, 18).build();
+		send.active = this.friendOnline(selectedFriend);
+		this.addRenderableWidget(send);
+	}
+
+	private boolean friendOnline(String uuid) {
+		return this.party().friends().friends().stream().anyMatch(e -> e.uuid().equals(uuid) && e.online());
+	}
+
+	private void sendMessage() {
+		if (!this.messageText.isBlank() && this.friendOnline(selectedFriend)) {
+			this.party().friends().message(selectedFriend, this.messageText.strip());
+			this.messageText = "";
+			this.rebuildWidgets();
+		}
+	}
+
+	/** Głowa znajomego: z listy graczy serwera, a poza nim domyślny skin (prawdziwy skin zna tylko gra, która jest na tym samym serwerze). */
+	private void friendHead(GuiGraphics context, Minecraft client, pl.kerf.project.module.FriendsClient.Entry e, int x, int y, int size) {
+		PlayerInfo info = client.getConnection() == null ? null : client.getConnection().getPlayerInfo(e.name());
+		var skin = info != null ? info.getSkin() : net.minecraft.client.resources.DefaultPlayerSkin.get(java.util.UUID.fromString(e.uuid().replaceFirst("(\\p{XDigit}{8})(\\p{XDigit}{4})(\\p{XDigit}{4})(\\p{XDigit}{4})(\\p{XDigit}+)", "$1-$2-$3-$4-$5")));
+		//? if <26.1.2 {
+		PlayerFaceRenderer.draw(context, skin, x, y, size);
+		//?} else {
+		/*PlayerFaceExtractor.extractRenderState(context, skin, x, y, size);
+		*///?}
 	}
 
 	private void renderFriends(GuiGraphics context, Minecraft client, int mouseX, int mouseY) {
@@ -235,35 +277,44 @@ public class PartyScreen extends Screen implements MenuScale.Scaled {
 			int rx = this.leftX + 6;
 			int ry = this.listTop + i * FRIEND_ROW;
 			int rw = this.leftW - 12;
-			Draw.roundExact(context, rx, ry, rw, FRIEND_ROW - 4, 4, Theme.SURFACE);
+			Draw.roundExact(context, rx, ry, rw, FRIEND_ROW - 4, 4, e.uuid().equals(selectedFriend) ? Theme.SURFACE_HOVER : Theme.SURFACE);
 			boolean on = row.kind() == 0 && e.online();
-			int dot = row.kind() == 0 ? (on ? 0xFF4CAF50 : Theme.TEXT_4) : Theme.WARNING;
-			context.fill(rx + 6, ry + 8, rx + 10, ry + 12, dot);
+			int frame = row.kind() == 0 ? (on ? ONLINE_GREEN : Theme.TEXT_4) : Theme.WARNING;
+			// Głowa w ramce: zielonej, gdy znajomy jest online, szarej, gdy offline.
+			context.fill(rx + 3, ry + 3, rx + 3 + 22, ry + 3 + 22, frame);
+			this.friendHead(context, client, e, rx + 4, ry + 4, 20);
 			int btnW = row.kind() == 1 ? 54 : row.kind() == 0 && this.canInviteFriend(client, e) ? 40 : 0;
-			context.drawString(this.font, Ui.ellipsis(this.font, e.name(), rw - 50 - btnW), rx + 16, ry + 3, on || row.kind() != 0 ? Theme.TEXT : Theme.TEXT_3, false);
+			context.drawString(this.font, Ui.ellipsis(this.font, e.name(), rw - 56 - btnW), rx + 30, ry + 4, on || row.kind() != 0 ? Theme.TEXT : Theme.TEXT_3, false);
 			String line = switch (row.kind()) {
 				case 1 -> Lang.t("Zaprasza cię");
 				case 2 -> Lang.t("Wysłano zaproszenie");
-				default -> !e.online() ? Lang.t("Offline") : e.server().isEmpty() ? Lang.t("Online") : Lang.t("Serwer: ") + e.server();
+				default -> !e.online() ? Lang.t("Offline") : e.server().isEmpty() ? Lang.t("Online") : Lang.t("Online") + ", " + e.server();
 			};
-			context.drawString(this.font, Ui.ellipsis(this.font, line, rw - 50 - btnW), rx + 16, ry + 13, row.kind() == 0 && !e.online() ? Theme.TEXT_4 : Theme.TEXT_3, false);
+			context.drawString(this.font, Ui.ellipsis(this.font, line, rw - 56 - btnW), rx + 30, ry + 15, row.kind() == 0 ? (e.online() ? ONLINE_GREEN : Theme.TEXT_4) : Theme.WARNING, false);
 			int bx = rx + rw - 18;
-			boolean hover = Ui.inside(mouseX, mouseY, bx, ry + 4, 14, 14);
-			context.fill(bx, ry + 4, bx + 14, ry + 18, hover ? Theme.DANGER : Theme.SURFACE_HOVER);
-			Draw.icon(context, Draw.Icon.CLOSE, bx + 3, ry + 7, Theme.TEXT);
+			boolean hover = Ui.inside(mouseX, mouseY, bx, ry + 6, 14, 14);
+			context.fill(bx, ry + 6, bx + 14, ry + 20, hover ? Theme.DANGER : Theme.SURFACE_3);
+			Draw.icon(context, Draw.Icon.CLOSE, bx + 3, ry + 9, Theme.TEXT);
 			if (btnW > 0) {
 				int ax = bx - 4 - btnW;
-				boolean over = Ui.inside(mouseX, mouseY, ax, ry + 4, btnW, 14);
-				context.fill(ax, ry + 4, ax + btnW, ry + 18, over ? Theme.SURFACE_3 : Theme.ACCENT);
+				boolean over = Ui.inside(mouseX, mouseY, ax, ry + 6, btnW, 14);
+				context.fill(ax, ry + 6, ax + btnW, ry + 20, over ? Theme.SURFACE_3 : Theme.ACCENT);
 				String label = Lang.t(row.kind() == 1 ? "Przyjmij" : "Zaproś");
-				context.drawString(this.font, label, ax + (btnW - this.font.width(label)) / 2, ry + 7, Theme.TEXT, false);
+				context.drawString(this.font, label, ax + (btnW - this.font.width(label)) / 2, ry + 9, Theme.TEXT, false);
 			}
 		}
 
 		int inner = this.rightX + 8;
 		String state = !this.party().friendsOn.on() ? Lang.t("Wyłączone") : f.connected() ? Lang.t("Połączono") : Lang.t("Łączenie...");
 		context.drawString(this.font, state, inner, this.top + 8, f.connected() ? Theme.TEXT : Theme.TEXT_3, false);
-		this.wrapped(context, Lang.t("Zaproszenie do party wyślesz tylko komuś, kto jest teraz z tobą na serwerze."), inner, this.top + 20 + 52 + 44 + 8, this.rightW - 16, Theme.TEXT_3);
+		int my = this.top + 20 + 52 + 44 + 6;
+		String target = f.friends().stream().filter(x -> x.uuid().equals(selectedFriend)).map(x -> x.name()).findFirst().orElse("");
+		context.drawString(this.font, target.isEmpty() ? Lang.t("Kliknij znajomego, żeby napisać") : Lang.t("Wiadomość do: ") + target, inner, my, Theme.TEXT_3, false);
+		if (this.messageField != null) {
+			Ui.field(context, this.messageField.getX() - 5, this.messageField.getY() - 5, this.messageField.getWidth() + 10, 18, this.getFocused() == this.messageField, false);
+		}
+
+		this.wrapped(context, Lang.t("Zaproszenie do party wyślesz tylko komuś, kto jest teraz z tobą na serwerze."), inner, this.height - Ui.PAD - 30, this.rightW - 16, Theme.TEXT_3);
 	}
 
 	/** Zaproszenie do party idzie czatem (prywatna wiadomość), więc działa tylko na tym samym serwerze: znajomy musi być na liście graczy. */
@@ -281,14 +332,14 @@ public class PartyScreen extends Screen implements MenuScale.Scaled {
 			int rx = this.leftX + 6;
 			int ry = this.listTop + i * FRIEND_ROW;
 			int bx = rx + this.leftW - 12 - 18;
-			if (Ui.inside(click.x(), click.y(), bx, ry + 4, 14, 14)) {
+			if (Ui.inside(click.x(), click.y(), bx, ry + 6, 14, 14)) {
 				this.party().friends().remove(e.uuid());
 				Ui.click();
 				return true;
 			}
 
 			int btnW = row.kind() == 1 ? 54 : row.kind() == 0 && this.canInviteFriend(client, e) ? 40 : 0;
-			if (btnW > 0 && Ui.inside(click.x(), click.y(), bx - 4 - btnW, ry + 4, btnW, 14)) {
+			if (btnW > 0 && Ui.inside(click.x(), click.y(), bx - 4 - btnW, ry + 6, btnW, 14)) {
 				if (row.kind() == 1) {
 					this.party().friends().accept(e.uuid());
 				} else {
@@ -296,6 +347,13 @@ public class PartyScreen extends Screen implements MenuScale.Scaled {
 				}
 
 				Ui.click();
+				return true;
+			}
+
+			if (row.kind() == 0 && Ui.inside(click.x(), click.y(), rx, ry, this.leftW - 12, FRIEND_ROW - 4)) {
+				selectedFriend = e.uuid();
+				Ui.click();
+				this.rebuildWidgets();
 				return true;
 			}
 		}

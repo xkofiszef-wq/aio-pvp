@@ -12,6 +12,9 @@ const MAX_PENDING = 50;
 const MAX_MESSAGE = 256;
 /** Najwyżej tyle wiadomości od jednego połączenia na sekundę; nadmiar ignorujemy. */
 const MIN_GAP_MS = 150;
+/** Wiadomość do znajomego: najwyżej jedna na tyle ms i tyle znaków. */
+const MSG_GAP_MS = 700;
+const MAX_TEXT = 200;
 
 /** Nick -> UUID. W trybie testowym (bez Mojanga) UUID wynika z samego nicku. */
 export async function lookup(env, name) {
@@ -227,7 +230,7 @@ export class User extends DurableObject {
 
 		// Limit osobno dla każdego typu: seria różnych wiadomości (show + server tuż po połączeniu) nie może się wzajemnie wycinać.
 		const type = String(data?.t);
-		if (now - (a.last?.[type] ?? 0) < MIN_GAP_MS) {
+		if (now - (a.last?.[type] ?? 0) < (type === "msg" ? MSG_GAP_MS : MIN_GAP_MS)) {
 			return;
 		}
 
@@ -259,6 +262,9 @@ export class User extends DurableObject {
 				break;
 			case "remove":
 				await this.remove(data.u);
+				break;
+			case "msg":
+				await this.message(ws, data.u, data.m);
 				break;
 		}
 	}
@@ -384,6 +390,42 @@ export class User extends DurableObject {
 		}
 
 		await this.push();
+	}
+
+	/** Wiadomość do znajomego: dostaje ją, tylko gdy jest online i ma mnie na liście. */
+	async message(ws, uuid, text) {
+		if (!UUID.test(uuid ?? "") || typeof text !== "string" || !text.trim()) {
+			return;
+		}
+
+		const s = await this.load();
+		if (!s.friends[uuid]) {
+			return;
+		}
+
+		const delivered = await this.peer(uuid).deliver(s.me, s.name, text.trim().slice(0, MAX_TEXT)).catch(() => false);
+		if (!delivered) {
+			this.note(ws, "Znajomy jest offline");
+		}
+	}
+
+	async deliver(uuid, name, text) {
+		const s = await this.load();
+		const sockets = this.ctx.getWebSockets();
+		if (!s.friends[uuid] || sockets.length === 0) {
+			return false;
+		}
+
+		const payload = JSON.stringify({ t: "msg", u: uuid, n: name, m: text });
+		for (const w of sockets) {
+			try {
+				w.send(payload);
+			} catch {
+				// połączenie się zamyka
+			}
+		}
+
+		return true;
 	}
 
 	note(ws, text) {

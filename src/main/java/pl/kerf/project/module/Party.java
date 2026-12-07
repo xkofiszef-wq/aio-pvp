@@ -1432,6 +1432,10 @@ public final class Party extends Module {
 			this.say(Lang.t(friendNote));
 		}
 
+		for (String[] msg = this.friends.pollMessage(); msg != null; msg = this.friends.pollMessage()) {
+			pl.kerf.project.gui.Notifications.pushMessage(msg[0], msg[1]);
+		}
+
 		if (client.level == null || client.player == null) {
 			// Przejście między serwerami sieci (np. lobby -> gra na Hypixelu) na chwilę nie ma świata, ale połączenie trwa: party zostaje.
 			if (client.getConnection() == null) {
