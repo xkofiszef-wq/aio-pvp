@@ -443,7 +443,11 @@ public class PackManagerScreen extends Screen implements MenuScale.Scaled {
 			return null;
 		}
 
+		//? if <26.3 {
 		try (var resources = pack.open()) {
+		//?} else {
+		/*try (var resources = pack.openMetadata()) {
+		*///?}
 			var supplier = resources.getRootResource("pack.png");
 			if (supplier == null) {
 				return null;
