@@ -467,6 +467,8 @@ public final class Party extends Module {
 		}
 
 		this.to(who, "kick");
+		// Nowy token pokoju dla reszty: wyrzucony nie zna już dostępu do relaya.
+		this.room = null;
 		this.roles.remove(who);
 		this.positions.remove(who);
 		this.previousPositions.remove(who);
@@ -955,6 +957,7 @@ public final class Party extends Module {
 			}
 			case "lea" -> {
 				if (this.isLeader(client) && fromRole != null) {
+					this.room = null;
 					this.roles.remove(from);
 					this.positions.remove(from);
 					this.previousPositions.remove(from);
@@ -1857,7 +1860,7 @@ public final class Party extends Module {
 
 	/** Gdy koordynaty są włączone: co kilka sekund (i tylko po zmianie miejsca o kilka bloków) wysyła twoją pozycję reszcie party. */
 	private void sharePosition(Minecraft client, long now) {
-		if (!this.coords || !this.inParty() || this.others(client).isEmpty() || this.relay.connected() || now - this.lastPositionSent < this.positionInterval.i() * 1000L) {
+		if (!this.coords || !this.inParty() || this.others(client).isEmpty() || this.relay.connected() && this.relay.covers(this.others(client)) || now - this.lastPositionSent < this.positionInterval.i() * 1000L) {
 			return;
 		}
 

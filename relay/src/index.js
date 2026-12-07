@@ -65,7 +65,6 @@ async function verified(name, sid) {
 export class Room extends DurableObject {
 	constructor(ctx, env) {
 		super(ctx, env);
-		this.positions = new Map();
 		this.lastFlush = 0;
 		this.alarmPending = false;
 	}
@@ -90,7 +89,7 @@ export class Room extends DurableObject {
 		const pair = new WebSocketPair();
 		const [client, server] = Object.values(pair);
 		this.ctx.acceptWebSocket(server);
-		server.serializeAttachment({ name, last: 0 });
+		server.serializeAttachment({ name, last: 0, hello: 0, pos: null });
 		return new Response(null, { status: 101, webSocket: client });
 	}
 
@@ -101,12 +100,10 @@ export class Room extends DurableObject {
 
 		const attachment = ws.deserializeAttachment();
 		const now = Date.now();
-		if (!attachment || now - attachment.last < MIN_GAP_MS) {
+		if (!attachment) {
 			return;
 		}
 
-		attachment.last = now;
-		ws.serializeAttachment(attachment);
 		let data;
 		try {
 			data = JSON.parse(message);
@@ -114,27 +111,18 @@ export class Room extends DurableObject {
 			return;
 		}
 
-		if (data.t === "pos" && [data.x, data.y, data.z].every((v) => Number.isFinite(v) && Math.abs(v) < 3.0e7)) {
-			this.positions.set(attachment.name, { x: data.x, y: data.y, z: data.z, d: String(data.d ?? "").slice(0, 32), t: now });
+		// Osobne limity: hello (od razu po połączeniu) nie może zjadać pierwszej pozycji.
+		if (data.t === "pos" && now - attachment.last >= MIN_GAP_MS && [data.x, data.y, data.z].every((v) => Number.isFinite(v) && Math.abs(v) < 3.0e7)) {
+			// Pozycja siedzi w załączniku połączenia: przeżywa uśpienie obiektu (pamięć by zniknęła).
+			attachment.last = now;
+			attachment.pos = { x: data.x, y: data.y, z: data.z, d: String(data.d ?? "").slice(0, 32), t: now };
+			ws.serializeAttachment(attachment);
 			this.schedule();
-		} else if (data.t === "hello") {
+		} else if (data.t === "hello" && now - attachment.hello >= MIN_GAP_MS) {
 			// Nowy członek od razu dostaje to, co pokój już wie (bez czekania na ruch innych).
+			attachment.hello = now;
+			ws.serializeAttachment(attachment);
 			ws.send(this.snapshot(now));
-		}
-	}
-
-	async webSocketClose(ws) {
-		this.drop(ws);
-	}
-
-	async webSocketError(ws) {
-		this.drop(ws);
-	}
-
-	drop(ws) {
-		const name = ws.deserializeAttachment()?.name;
-		if (name && !this.ctx.getWebSockets().some((other) => other !== ws && other.deserializeAttachment()?.name === name)) {
-			this.positions.delete(name);
 		}
 	}
 
@@ -155,9 +143,12 @@ export class Room extends DurableObject {
 
 	snapshot(now) {
 		const players = {};
-		for (const [name, p] of this.positions) {
-			if (now - p.t <= STALE_MS) {
-				players[name] = [p.x, p.y, p.z, p.d, now - p.t];
+		for (const ws of this.ctx.getWebSockets()) {
+			const a = ws.deserializeAttachment();
+			const p = a?.pos;
+			// Po zamianie połączenia stare jeszcze chwilę żyje: bierzemy nowszą pozycję.
+			if (p && now - p.t <= STALE_MS && !(players[a.name] && players[a.name][4] <= now - p.t)) {
+				players[a.name] = [p.x, p.y, p.z, p.d, now - p.t];
 			}
 		}
 

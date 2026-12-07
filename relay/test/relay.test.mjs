@@ -32,6 +32,14 @@ carol.send(JSON.stringify({ t: "hello" }));
 await wait(500);
 assert.ok(lastSnap(carol).p.Alice, "Carol po hello widzi stojącą Alice");
 
+// hello tuż przed pierwszą pozycją nie może jej zjadać (limit szybkości liczy je osobno).
+const dave = await open("Dave");
+dave.send(JSON.stringify({ t: "hello" }));
+await wait(50);
+dave.send(JSON.stringify({ t: "pos", x: 7, y: 8, z: 9, d: "overworld" }));
+await wait(1200);
+assert.deepStrictEqual(lastSnap(bob).p.Dave.slice(0, 3), [7, 8, 9], "pierwsza pozycja po hello dociera");
+
 // Limit szybkości: druga wiadomość w ciągu 200 ms jest ignorowana.
 alice.send(JSON.stringify({ t: "pos", x: 1, y: 1, z: 1, d: "overworld" }));
 alice.send(JSON.stringify({ t: "pos", x: 2, y: 2, z: 2, d: "overworld" }));

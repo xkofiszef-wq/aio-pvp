@@ -32,7 +32,11 @@ final class PartyRelay {
 	private volatile WebSocket socket;
 	private volatile boolean open;
 	private volatile boolean connecting;
+	/** Numer próby: close() go zwiększa, więc spóźnione połączenie ze starego pokoju się zamyka zamiast przejąć nowy. */
+	private volatile int generation;
 	private volatile Map<String, Party.Position> inbox;
+	/** Nicki, które relay ostatnio pokazał w pokoju (bez wielkości liter). */
+	private volatile java.util.Set<String> inRoom = java.util.Set.of();
 	private String key = "";
 	private long retryAt;
 	private long lastSent;
@@ -57,12 +61,20 @@ final class PartyRelay {
 		}
 	}
 
+	/** Czy relay widzi już wszystkich z tej listy (wtedy czat nie musi nosić pozycji). */
+	boolean covers(java.util.Collection<String> names) {
+		java.util.Set<String> seen = this.inRoom;
+		return names.stream().allMatch(name -> seen.contains(name.toLowerCase(Locale.ROOT)));
+	}
+
 	void close() {
+		this.generation++;
 		WebSocket old = this.socket;
 		this.socket = null;
 		this.open = false;
 		this.key = "";
 		this.inbox = null;
+		this.inRoom = java.util.Set.of();
 		this.lastPos = null;
 		if (old != null) {
 			old.sendClose(WebSocket.NORMAL_CLOSURE, "bye");
@@ -106,12 +118,18 @@ final class PartyRelay {
 		String base = url.replaceFirst("^http", "ws").replaceAll("/+$", "");
 		String sid = HexFormat.of().formatHex(this.random.generateSeed(16));
 		this.connecting = true;
+		int attempt = this.generation;
 		Thread worker = new Thread(() -> {
 			try {
 				// Konto bez sesji Mojanga (tryb offline) rzuci tu wyjątek: zostaje czat.
 				sessions.joinServer(id, token, sid);
+				if (attempt != this.generation) {
+					this.connecting = false;
+					return;
+				}
+
 				URI uri = URI.create(base + "/ws?room=" + room + "&name=" + name + "&sid=" + sid);
-				this.http.newWebSocketBuilder().buildAsync(uri, new Listener()).whenComplete((ws, error) -> {
+				this.http.newWebSocketBuilder().buildAsync(uri, new Listener(attempt)).whenComplete((ws, error) -> {
 					this.connecting = false;
 					if (error != null) {
 						this.open = false;
@@ -127,9 +145,19 @@ final class PartyRelay {
 
 	private final class Listener implements WebSocket.Listener {
 		private final StringBuilder text = new StringBuilder();
+		private final int attempt;
+
+		Listener(int attempt) {
+			this.attempt = attempt;
+		}
 
 		@Override
 		public void onOpen(WebSocket ws) {
+			if (this.attempt != PartyRelay.this.generation) {
+				ws.sendClose(WebSocket.NORMAL_CLOSURE, "stale");
+				return;
+			}
+
 			PartyRelay.this.socket = ws;
 			PartyRelay.this.open = true;
 			ws.sendText("{\"t\":\"hello\"}", true);
@@ -177,11 +205,14 @@ final class PartyRelay {
 
 			long now = System.currentTimeMillis();
 			Map<String, Party.Position> got = new HashMap<>();
+			java.util.Set<String> seen = new java.util.HashSet<>();
 			for (Map.Entry<String, JsonElement> entry : players.entrySet()) {
 				JsonArray a = entry.getValue().getAsJsonArray();
+				seen.add(entry.getKey().toLowerCase(Locale.ROOT));
 				got.put(entry.getKey(), new Party.Position(a.get(0).getAsDouble(), a.get(1).getAsDouble(), a.get(2).getAsDouble(), now - a.get(4).getAsLong(), a.get(3).getAsString()));
 			}
 
+			this.inRoom = seen;
 			this.inbox = got;
 		} catch (RuntimeException ignored) {
 			// Zepsuta paczka: pomijamy.
