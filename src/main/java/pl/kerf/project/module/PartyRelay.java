@@ -135,6 +135,10 @@ final class PartyRelay {
 			return;
 		}
 
+		if (this.lastPos == null) {
+			pl.kerf.project.ModLog.log("relay", "first position sent");
+		}
+
 		this.lastSent = now;
 		this.lastPos = new double[] {x, y, z};
 		try {
@@ -196,6 +200,7 @@ final class PartyRelay {
 
 			PartyRelay.this.socket = ws;
 			PartyRelay.this.open = true;
+			pl.kerf.project.ModLog.log("relay", "room open");
 			ws.sendText("{\"t\":\"hello\"}", true);
 			ws.request(1);
 		}
@@ -228,6 +233,7 @@ final class PartyRelay {
 			if (PartyRelay.this.socket == ws) {
 				PartyRelay.this.socket = null;
 				PartyRelay.this.open = false;
+				pl.kerf.project.ModLog.log("relay", "room closed");
 			}
 		}
 	}
@@ -249,6 +255,10 @@ final class PartyRelay {
 					names.add(e.getAsString().toLowerCase(Locale.ROOT));
 				}
 
+				if (!names.equals(this.members)) {
+					pl.kerf.project.ModLog.log("relay", "members: " + names);
+				}
+
 				this.members = names;
 			}
 
@@ -264,6 +274,10 @@ final class PartyRelay {
 				JsonArray a = entry.getValue().getAsJsonArray();
 				seen.add(entry.getKey().toLowerCase(Locale.ROOT));
 				got.put(entry.getKey(), new Party.Position(a.get(0).getAsDouble(), a.get(1).getAsDouble(), a.get(2).getAsDouble(), now - a.get(4).getAsLong(), a.get(3).getAsString()));
+			}
+
+			if (!seen.equals(this.inRoom)) {
+				pl.kerf.project.ModLog.log("relay", "sending positions: " + seen);
 			}
 
 			this.inRoom = seen;
