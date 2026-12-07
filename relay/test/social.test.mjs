@@ -32,6 +32,7 @@ assert.strictEqual(state(a).friends.length, 1, "A ma znajomego");
 assert.strictEqual(state(b).friends.length, 1, "B ma znajomego");
 assert.strictEqual(state(a).friends[0].on, true, "B widać online");
 
+await say(b, { t: "show", v: true });
 await say(b, { t: "server", s: "mc.example.net" });
 assert.strictEqual(state(a).friends[0].s, "mc.example.net", "A widzi serwer B");
 await say(b, { t: "show", v: false });
@@ -55,6 +56,31 @@ assert.ok(c.messages.some((m) => m.t === "note"), "zły nick daje komunikat");
 await say(c, { t: "remove", u: state(c).friends[0].u });
 assert.strictEqual(state(c).friends.length, 0);
 assert.strictEqual(state(d).friends.length, 0);
+
+// Jednoczesne wzajemne zaproszenia: nic się nie gubi, oboje kończą jako znajomi.
+const e = await open(nick + "E");
+const g = await open(nick + "G");
+e.send(JSON.stringify({ t: "add", name: nick + "G" }));
+g.send(JSON.stringify({ t: "add", name: nick + "E" }));
+await wait(1200);
+assert.strictEqual(state(e).friends.length, 1, "E ma znajomego po wyścigu");
+assert.strictEqual(state(g).friends.length, 1, "G ma znajomego po wyścigu");
+assert.strictEqual(state(e).out.length + state(g).out.length + state(e).in.length + state(g).in.length, 0, "żadnych wiszących zaproszeń");
+
+// Odrzucone zaproszenie blokuje nadawcę: kolejne nie lądują u odbiorcy.
+const h = await open(nick + "H");
+const k = await open(nick + "K");
+await say(h, { t: "add", name: nick + "K" });
+await say(k, { t: "remove", u: state(k).in[0].u });
+await say(h, { t: "remove", u: state(h).out[0]?.u ?? "0".repeat(32) });
+await say(h, { t: "add", name: nick + "K" });
+assert.strictEqual(state(k).in.length, 0, "zablokowany nadawca nie zaśmieca zaproszeń");
+
+// Limit połączeń na gracza.
+const extra = [];
+for (let i = 0; i < 6; i++) extra.push(await open(nick + "M").catch((err) => err));
+assert.ok(extra.some((x) => x instanceof Error && /429/.test(x.message)), "szósta kopia jest odrzucona");
+extra.filter((x) => !(x instanceof Error)).forEach((x) => x.close());
 
 // Ping dostaje pong bez budzenia obiektu.
 const pong = new Promise((r) => a.once("message", (m) => m.toString() === "pong" && r(true)));

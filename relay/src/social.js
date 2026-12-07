@@ -4,7 +4,10 @@ import { DurableObject } from "cloudflare:workers";
 
 export const NAME = /^[A-Za-z0-9_]{1,16}$/;
 export const UUID = /^[0-9a-f]{32}$/;
-const MAX_FRIENDS = 100;
+/** Jedno połączenie z serwerem = najwyżej tyle wywołań innych obiektów, a darmowy plan dopuszcza 50 na żądanie. */
+const MAX_FRIENDS = 40;
+const MAX_SOCKETS = 5;
+const MAX_BLOCKED = 200;
 const MAX_PENDING = 50;
 const MAX_MESSAGE = 256;
 /** Najwyżej tyle wiadomości od jednego połączenia na sekundę; nadmiar ignorujemy. */
@@ -47,123 +50,150 @@ export class User extends DurableObject {
 			return new Response("bad request", { status: 400 });
 		}
 
+		if (this.ctx.getWebSockets().length >= MAX_SOCKETS) {
+			return new Response("too many connections", { status: 429 });
+		}
+
 		const pair = new WebSocketPair();
 		const [client, server] = Object.values(pair);
 		this.ctx.acceptWebSocket(server);
 		server.serializeAttachment({ last: 0 });
-		await this.ctx.storage.put({ me: id, name });
-		// Starsze połączenia tego samego gracza zostają (kilka instancji gry naraz), ale status liczymy po liczbie połączeń.
-		await this.refresh();
+		// Adres serwera z poprzedniej sesji nie może wyjść do znajomych, zanim klient wyśle aktualny.
+		await this.ctx.storage.put({ me: id, name, server: "" });
 		await this.announce();
 		this.push();
 		return new Response(null, { status: 101, webSocket: client });
 	}
 
 	async load() {
-		const s = await this.ctx.storage.get(["friends", "in", "out", "pres", "server", "name", "me", "show"]);
+		const s = await this.ctx.storage.get(["friends", "in", "out", "pres", "server", "name", "me", "show", "blocked"]);
 		return {
 			friends: s.get("friends") ?? {},
 			in: s.get("in") ?? {},
 			out: s.get("out") ?? {},
 			pres: s.get("pres") ?? {},
+			blocked: s.get("blocked") ?? [],
 			server: s.get("server") ?? "",
 			name: s.get("name") ?? "",
 			me: s.get("me") ?? "",
-			show: s.get("show") ?? true,
+			show: s.get("show") ?? false,
 		};
+	}
+
+	/** Zmiana listy: świeży odczyt i zapis bez żadnego oczekiwania na inne obiekty pomiędzy, żeby nic nie zgubić. */
+	async mutate(fn) {
+		const s = await this.load();
+		const result = fn(s);
+		await this.ctx.storage.put({ friends: s.friends, in: s.in, out: s.out, pres: s.pres, blocked: s.blocked });
+		return result;
 	}
 
 	online() {
 		return this.ctx.getWebSockets().length > 0;
 	}
 
-	/** Co widzi znajomy: czy jestem online i (jeśli pozwalam) na jakim serwerze. */
-	async status() {
-		const s = await this.load();
-		return { name: s.name, on: this.online(), s: s.show && this.online() ? s.server : "" };
-	}
-
-	/** Przy połączeniu pytamy znajomych o ich aktualny status (nic nie wisi w pamięci obiektu). */
-	async refresh() {
-		const s = await this.load();
-		await Promise.all(Object.keys(s.friends).map(async (u) => {
-			try {
-				s.pres[u] = await this.peer(u).status();
-			} catch {
-				// znajomy chwilowo niedostępny: zostaje stary status
-			}
-		}));
-		await this.ctx.storage.put("pres", s.pres);
-	}
-
-	async announce() {
-		const s = await this.load();
-		const status = { name: s.name, on: this.online(), s: s.show && this.online() ? s.server : "" };
-		await Promise.all(Object.keys(s.friends).map((u) => this.peer(u).presence(s.me, status).catch(() => {})));
-	}
-
 	peer(uuid) {
 		return this.env.USER.get(this.env.USER.idFromName(uuid));
+	}
+
+	statusOf(s, online = this.online()) {
+		return { name: s.name, on: online, s: s.show && online ? s.server : "" };
+	}
+
+	/** Mój status dla znajomego; odpowiedź to jego status, więc jedno wywołanie robi wymianę w obie strony. */
+	async status() {
+		return this.statusOf(await this.load());
+	}
+
+	async announce(online = this.online()) {
+		const s = await this.load();
+		const status = this.statusOf(s, online);
+		const got = await Promise.all(Object.keys(s.friends).map(async (u) => [u, await this.peer(u).presence(s.me, status).catch(() => null)]));
+		await this.mutate((f) => {
+			for (const [u, st] of got) {
+				if (st && f.friends[u]) {
+					f.pres[u] = st;
+					f.friends[u] = st.name || f.friends[u];
+				}
+			}
+		});
+		this.push();
 	}
 
 	// --- Wywołania od obiektów innych graczy ---
 
 	async presence(uuid, status) {
-		const s = await this.load();
-		if (!s.friends[uuid]) {
-			return;
+		const mine = await this.mutate((s) => {
+			if (!s.friends[uuid]) {
+				return null;
+			}
+
+			s.pres[uuid] = status;
+			s.friends[uuid] = status.name || s.friends[uuid];
+			return this.statusOf(s);
+		});
+		if (mine) {
+			this.push();
 		}
 
-		s.pres[uuid] = status;
-		s.friends[uuid] = status.name || s.friends[uuid];
-		await this.ctx.storage.put({ pres: s.pres, friends: s.friends });
-		this.push();
+		return mine;
 	}
 
 	/** Ktoś prosi mnie o znajomość; jeśli sam go zapraszałem, od razu zostajemy znajomymi. */
 	async request(uuid, name) {
-		const s = await this.load();
-		if (s.friends[uuid]) {
-			return "friends";
-		}
+		const result = await this.mutate((s) => {
+			if (s.friends[uuid]) {
+				return "friends";
+			}
 
-		if (s.out[uuid]) {
-			delete s.out[uuid];
-			s.friends[uuid] = name;
-			await this.ctx.storage.put({ out: s.out, friends: s.friends });
-			this.push();
-			return "friends";
-		}
+			if (s.out[uuid]) {
+				delete s.out[uuid];
+				s.friends[uuid] = name;
+				return "friends";
+			}
 
-		if (Object.keys(s.in).length >= MAX_PENDING && !s.in[uuid]) {
-			return "full";
-		}
+			// Zablokowany nadawca dostaje "sent" jak każdy, ale nic u mnie nie ląduje.
+			if (s.blocked.includes(uuid)) {
+				return "sent";
+			}
 
-		s.in[uuid] = name;
-		await this.ctx.storage.put("in", s.in);
+			if (Object.keys(s.in).length >= MAX_PENDING && !s.in[uuid]) {
+				return "full";
+			}
+
+			s.in[uuid] = name;
+			return "sent";
+		});
 		this.push();
-		return "sent";
+		return result;
 	}
 
-	/** Druga strona przyjęła moje zaproszenie albo usunęła mnie z listy. */
+	/** Druga strona przyjęła moje zaproszenie (ok) albo usunęła mnie z listy. */
 	async answered(uuid, name, ok) {
-		const s = await this.load();
-		const had = s.out[uuid] !== undefined;
-		delete s.out[uuid];
-		delete s.in[uuid];
-		if (ok && had) {
-			s.friends[uuid] = name;
-		} else if (!ok) {
-			delete s.friends[uuid];
-			delete s.pres[uuid];
+		const had = await this.mutate((s) => {
+			const wasOut = s.out[uuid] !== undefined;
+			delete s.out[uuid];
+			delete s.in[uuid];
+			if (ok && wasOut) {
+				s.friends[uuid] = name;
+			} else if (!ok) {
+				delete s.friends[uuid];
+				delete s.pres[uuid];
+			}
+
+			return ok && wasOut;
+		});
+		if (had) {
+			const s = await this.load();
+			const st = await this.peer(uuid).presence(s.me, this.statusOf(s)).catch(() => null);
+			if (st) {
+				await this.mutate((f) => {
+					f.pres[uuid] = st;
+				});
+			}
 		}
 
-		await this.ctx.storage.put({ out: s.out, in: s.in, friends: s.friends, pres: s.pres });
 		this.push();
-		if (ok && had) {
-			const st = await this.status();
-			await this.peer(uuid).presence(s.me, st).catch(() => {});
-		}
 	}
 
 	// --- Wiadomości od klienta ---
@@ -188,38 +218,36 @@ export class User extends DurableObject {
 			return;
 		}
 
-		const s = await this.load();
 		switch (data.t) {
 			case "list":
 				this.push(ws);
 				break;
 			case "server": {
 				const value = typeof data.s === "string" ? data.s.slice(0, 64) : "";
-				if (value !== s.server) {
+				if (value !== (await this.load()).server) {
 					await this.ctx.storage.put("server", value);
 					await this.announce();
 				}
 
 				break;
 			}
-			case "show": {
+			case "show":
 				await this.ctx.storage.put("show", data.v === true);
 				await this.announce();
 				break;
-			}
 			case "add":
-				await this.add(ws, s, data.name);
+				await this.add(ws, data.name);
 				break;
 			case "accept":
-				await this.accept(s, data.u);
+				await this.accept(data.u);
 				break;
 			case "remove":
-				await this.remove(s, data.u);
+				await this.remove(data.u);
 				break;
 		}
 	}
 
-	async add(ws, s, name) {
+	async add(ws, name) {
 		if (typeof name !== "string" || !NAME.test(name)) {
 			return this.note(ws, "Zły nick");
 		}
@@ -229,78 +257,108 @@ export class User extends DurableObject {
 			return this.note(ws, "Nie ma takiego gracza");
 		}
 
-		if (target.id === s.me) {
-			return this.note(ws, "To ty");
+		// Decyzja i zapis w jednym kroku: wszystko, co niżej czeka na sieć, już jej nie zmienia.
+		const verdict = await this.mutate((s) => {
+			if (target.id === s.me) {
+				return "To ty";
+			}
+
+			if (s.friends[target.id]) {
+				return "Już jesteście znajomymi";
+			}
+
+			if (s.in[target.id]) {
+				return "accept";
+			}
+
+			if (Object.keys(s.friends).length >= MAX_FRIENDS) {
+				return "Lista znajomych jest pełna";
+			}
+
+			if (Object.keys(s.out).length >= MAX_PENDING) {
+				return "Za dużo wysłanych zaproszeń";
+			}
+
+			// Zapraszając kogoś, zdejmuję z niego blokadę.
+			s.blocked = s.blocked.filter((u) => u !== target.id);
+			s.out[target.id] = target.name;
+			return "send";
+		});
+		if (verdict === "accept") {
+			return this.accept(target.id);
 		}
 
-		if (s.friends[target.id]) {
-			return this.note(ws, "Już jesteście znajomymi");
+		if (verdict !== "send") {
+			return this.note(ws, verdict);
 		}
 
-		if (Object.keys(s.friends).length >= MAX_FRIENDS) {
-			return this.note(ws, "Lista znajomych jest pełna");
-		}
-
-		// Jeśli ta osoba już mnie zaprosiła, dodanie jej jest przyjęciem zaproszenia.
-		if (s.in[target.id]) {
-			return this.accept(s, target.id);
-		}
-
-		if (Object.keys(s.out).length >= MAX_PENDING) {
-			return this.note(ws, "Za dużo wysłanych zaproszeń");
-		}
-
-		s.out[target.id] = target.name;
-		await this.ctx.storage.put("out", s.out);
-		const result = await this.peer(target.id).request(s.me, s.name);
+		const me = await this.load();
+		const result = await this.peer(target.id).request(me.me, me.name);
+		await this.mutate((s) => {
+			if (result === "full") {
+				delete s.out[target.id];
+			} else if (result === "friends" && !s.friends[target.id]) {
+				// Druga strona zaprosiła mnie wcześniej: jesteśmy znajomymi.
+				delete s.out[target.id];
+				s.friends[target.id] = target.name;
+			}
+		});
 		if (result === "full") {
-			delete s.out[target.id];
-			await this.ctx.storage.put("out", s.out);
 			this.note(ws, "Ta osoba ma za dużo zaproszeń");
 		} else if (result === "friends") {
-			// Druga strona zaprosiła mnie wcześniej (jej wpis "out" się skonsumował): jesteśmy znajomymi.
-			delete s.out[target.id];
-			s.friends[target.id] = target.name;
-			await this.ctx.storage.put({ out: s.out, friends: s.friends });
-			const st = await this.status();
-			await this.peer(target.id).presence(s.me, st).catch(() => {});
+			await this.announce();
 		}
 
 		this.push();
 	}
 
-	async accept(s, uuid) {
-		if (!UUID.test(uuid ?? "") || !s.in[uuid]) {
-			return;
-		}
-
-		const name = s.in[uuid];
-		delete s.in[uuid];
-		s.friends[uuid] = name;
-		await this.ctx.storage.put({ in: s.in, friends: s.friends });
-		await this.peer(uuid).answered(s.me, s.name, true).catch(() => {});
-		const st = await this.status();
-		await this.peer(uuid).presence(s.me, st).catch(() => {});
-		this.push();
-	}
-
-	/** Usuwa znajomego, odrzuca zaproszenie albo cofa własne: wszystko to samo polecenie. */
-	async remove(s, uuid) {
+	async accept(uuid) {
 		if (!UUID.test(uuid ?? "")) {
 			return;
 		}
 
-		const known = s.friends[uuid] || s.in[uuid] || s.out[uuid];
-		if (!known) {
+		const ok = await this.mutate((s) => {
+			if (!s.in[uuid] || Object.keys(s.friends).length >= MAX_FRIENDS) {
+				return false;
+			}
+
+			s.friends[uuid] = s.in[uuid];
+			delete s.in[uuid];
+			return true;
+		});
+		if (!ok) {
 			return;
 		}
 
-		delete s.friends[uuid];
-		delete s.in[uuid];
-		delete s.out[uuid];
-		delete s.pres[uuid];
-		await this.ctx.storage.put({ friends: s.friends, in: s.in, out: s.out, pres: s.pres });
-		await this.peer(uuid).answered(s.me, s.name, false).catch(() => {});
+		const s = await this.load();
+		await this.peer(uuid).answered(s.me, s.name, true).catch(() => {});
+		await this.announce();
+	}
+
+	/** Usuwa znajomego, odrzuca zaproszenie albo cofa własne: wszystko to samo polecenie. Odrzucone zaproszenie blokuje nadawcę. */
+	async remove(uuid) {
+		if (!UUID.test(uuid ?? "")) {
+			return;
+		}
+
+		const known = await this.mutate((s) => {
+			const found = s.friends[uuid] || s.in[uuid] || s.out[uuid];
+			if (s.in[uuid] && !s.blocked.includes(uuid)) {
+				s.blocked.push(uuid);
+				s.blocked = s.blocked.slice(-MAX_BLOCKED);
+			}
+
+			delete s.friends[uuid];
+			delete s.in[uuid];
+			delete s.out[uuid];
+			delete s.pres[uuid];
+			return Boolean(found);
+		});
+		if (known) {
+			const s = await this.load();
+			await this.peer(uuid).answered(s.me, s.name, false).catch(() => {});
+		}
+
 		this.push();
 	}
 
@@ -319,11 +377,8 @@ export class User extends DurableObject {
 			// już zamknięte
 		}
 
-		// getWebSockets() może jeszcze liczyć to połączenie: status liczymy bez niego.
-		const left = this.ctx.getWebSockets().filter((w) => w !== ws).length;
-		if (left === 0) {
-			const s = await this.load();
-			await Promise.all(Object.keys(s.friends).map((u) => this.peer(u).presence(s.me, { name: s.name, on: false, s: "" }).catch(() => {})));
+		if (this.ctx.getWebSockets().filter((w) => w !== ws).length === 0) {
+			await this.announce(false);
 		}
 	}
 

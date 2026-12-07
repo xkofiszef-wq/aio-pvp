@@ -20,6 +20,7 @@ import net.minecraft.client.Minecraft;
  */
 public final class FriendsClient {
 	private static final long RETRY_MS = 30_000L;
+	private static final long RETRY_MAX_MS = 15 * 60_000L;
 	private static final long PING_MS = 25_000L;
 
 	/** Znajomy albo zaproszenie: server puste = nie wiadomo (lub ukryty). */
@@ -42,6 +43,7 @@ public final class FriendsClient {
 	private String sentServer;
 	private boolean sentShow;
 	private long retryAt;
+	private long retryDelay = RETRY_MS;
 	private long pingAt;
 
 	public boolean connected() {
@@ -83,7 +85,9 @@ public final class FriendsClient {
 
 		long now = System.currentTimeMillis();
 		if (!want.isEmpty() && !this.open && !this.connecting && now >= this.retryAt) {
-			this.retryAt = now + RETRY_MS;
+			this.retryAt = now + this.retryDelay;
+			// Każda nieudana próba wydłuża przerwę (do 15 min), żeby awaria serwera nie zalewała sesji Mojanga.
+			this.retryDelay = Math.min(RETRY_MAX_MS, this.retryDelay * 2);
 			this.connect(client, want);
 		}
 
@@ -213,6 +217,7 @@ public final class FriendsClient {
 
 			FriendsClient.this.socket = ws;
 			FriendsClient.this.open = true;
+			FriendsClient.this.retryDelay = RETRY_MS;
 			ws.request(1);
 		}
 
