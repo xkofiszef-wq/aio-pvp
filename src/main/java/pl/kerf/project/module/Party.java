@@ -1424,6 +1424,14 @@ public final class Party extends Module {
 
 	/** Kolejka wiadomości, wysyłanie pozycji, wygasanie głosowania i klawisze; wołane co tick. */
 	public void tick(Minecraft client) {
+		// Znajomi żyją też w menu (bez świata), żeby połączenie nie wygasało; komunikaty serwera idą na czat tylko w grze.
+		net.minecraft.client.multiplayer.ServerData current = client.getCurrentServer();
+		this.friends.tick(client, this.relayUrl.get(), this.friendsOn.on(), this.friendsServer.on(), current == null ? "" : current.ip);
+		String friendNote = client.player == null ? "" : this.friends.takeNote();
+		if (!friendNote.isEmpty()) {
+			this.say(Lang.t(friendNote));
+		}
+
 		if (client.level == null || client.player == null) {
 			// Przejście między serwerami sieci (np. lobby -> gra na Hypixelu) na chwilę nie ma świata, ale połączenie trwa: party zostaje.
 			if (client.getConnection() == null) {
@@ -1463,8 +1471,6 @@ public final class Party extends Module {
 			}
 		}
 
-		net.minecraft.client.multiplayer.ServerData current = client.getCurrentServer();
-		this.friends.tick(client, this.relayUrl.get(), this.friendsOn.on(), this.friendsServer.on(), current == null ? "" : current.ip);
 		if (!this.on()) {
 			return;
 		}

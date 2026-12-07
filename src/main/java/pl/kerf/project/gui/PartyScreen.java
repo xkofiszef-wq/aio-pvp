@@ -260,11 +260,6 @@ public class PartyScreen extends Screen implements MenuScale.Scaled {
 			}
 		}
 
-		String note = f.takeNote();
-		if (!note.isEmpty()) {
-			this.party().inform(Lang.t(note));
-		}
-
 		int inner = this.rightX + 8;
 		String state = !this.party().friendsOn.on() ? Lang.t("Wyłączone") : f.connected() ? Lang.t("Połączono") : Lang.t("Łączenie...");
 		context.drawString(this.font, state, inner, this.top + 8, f.connected() ? Theme.TEXT : Theme.TEXT_3, false);

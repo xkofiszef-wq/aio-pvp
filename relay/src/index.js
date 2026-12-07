@@ -43,7 +43,7 @@ export default {
 			return new Response("bad request", { status: 400 });
 		}
 
-		if (env.ALLOW_UNVERIFIED !== "1" && !(await verified(name, sid))) {
+		if (env.ALLOW_UNVERIFIED !== "1" && !(await profile(name, sid))) {
 			return new Response("not verified", { status: 403 });
 		}
 
@@ -66,44 +66,30 @@ async function social(request, url, env) {
 		return new Response("bad request", { status: 400 });
 	}
 
-	const id = env.ALLOW_UNVERIFIED === "1" ? fakeId(name) : await profileId(name, sid);
-	if (!id) {
+	// Nick i UUID bierzemy z odpowiedzi Mojanga (poprawna wielkość liter), nie od klienta.
+	const who = env.ALLOW_UNVERIFIED === "1" ? { id: fakeId(name), name } : await profile(name, sid);
+	if (!who) {
 		return new Response("not verified", { status: 403 });
 	}
 
 	const forwarded = new Request(request);
-	forwarded.headers.set("X-Player", name);
-	forwarded.headers.set("X-Uuid", id);
-	return env.USER.get(env.USER.idFromName(id)).fetch(forwarded);
+	forwarded.headers.set("X-Player", who.name);
+	forwarded.headers.set("X-Uuid", who.id);
+	return env.USER.get(env.USER.idFromName(who.id)).fetch(forwarded);
 }
 
-/** UUID gracza z hasJoined (null = nie zweryfikowany). */
-async function profileId(name, sid) {
+/** Profil z hasJoined: Mojang potwierdza, że gracz chwilę temu "wszedł na serwer" o tym id (dowód, że zna swoje konto). Null = nie zweryfikowany. */
+async function profile(name, sid) {
 	try {
 		const answer = await fetch(`https://sessionserver.mojang.com/session/minecraft/hasJoined?username=${encodeURIComponent(name)}&serverId=${sid}`);
 		if (answer.status !== 200) {
 			return null;
 		}
 
-		const profile = await answer.json();
-		return typeof profile.id === "string" && /^[0-9a-f]{32}$/.test(profile.id) && profile.name.toLowerCase() === name.toLowerCase() ? profile.id : null;
+		const p = await answer.json();
+		return typeof p.name === "string" && p.name.toLowerCase() === name.toLowerCase() && /^[0-9a-f]{32}$/.test(p.id ?? "") ? { id: p.id, name: p.name } : null;
 	} catch {
 		return null;
-	}
-}
-
-/** Gracz musiał chwilę temu "wejść na serwer" o tym id w Mojangu: to dowód, że zna swoje konto. */
-async function verified(name, sid) {
-	try {
-		const answer = await fetch(`https://sessionserver.mojang.com/session/minecraft/hasJoined?username=${encodeURIComponent(name)}&serverId=${sid}`);
-		if (answer.status !== 200) {
-			return false;
-		}
-
-		const profile = await answer.json();
-		return typeof profile.name === "string" && profile.name.toLowerCase() === name.toLowerCase();
-	} catch {
-		return false;
 	}
 }
 

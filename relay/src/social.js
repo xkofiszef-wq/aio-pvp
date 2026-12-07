@@ -56,12 +56,14 @@ export class User extends DurableObject {
 
 		const pair = new WebSocketPair();
 		const [client, server] = Object.values(pair);
+		const first = this.ctx.getWebSockets().length === 0;
 		this.ctx.acceptWebSocket(server);
-		server.serializeAttachment({ last: 0 });
-		// Adres serwera z poprzedniej sesji nie może wyjść do znajomych, zanim klient wyśle aktualny.
-		await this.ctx.storage.put({ me: id, name, server: "" });
+		server.serializeAttachment({ last: {} });
+		// Adres serwera z poprzedniej sesji nie może wyjść do znajomych, zanim klient wyśle aktualny
+		// (gdy gra już działa w innym oknie, jego adres zostaje).
+		await this.ctx.storage.put(first ? { me: id, name, server: "" } : { me: id, name });
 		await this.announce();
-		this.push();
+		await this.push();
 		return new Response(null, { status: 101, webSocket: client });
 	}
 
@@ -108,16 +110,20 @@ export class User extends DurableObject {
 	async announce(online = this.online()) {
 		const s = await this.load();
 		const status = this.statusOf(s, online);
-		const got = await Promise.all(Object.keys(s.friends).map(async (u) => [u, await this.peer(u).presence(s.me, status).catch(() => null)]));
+		const got = await Promise.all(Object.keys(s.friends).map(async (u) => [u, await this.peer(u).presence(s.me, status).catch(() => undefined)]));
 		await this.mutate((f) => {
 			for (const [u, st] of got) {
-				if (st && f.friends[u]) {
+				// null = druga strona nie ma mnie na liście (np. nie dotarło "answered"): usuwamy jednostronną znajomość.
+				if (st === null && f.friends[u]) {
+					delete f.friends[u];
+					delete f.pres[u];
+				} else if (st && f.friends[u]) {
 					f.pres[u] = st;
 					f.friends[u] = st.name || f.friends[u];
 				}
 			}
 		});
-		this.push();
+		await this.push();
 	}
 
 	// --- Wywołania od obiektów innych graczy ---
@@ -133,7 +139,7 @@ export class User extends DurableObject {
 			return this.statusOf(s);
 		});
 		if (mine) {
-			this.push();
+			await this.push();
 		}
 
 		return mine;
@@ -164,7 +170,7 @@ export class User extends DurableObject {
 			s.in[uuid] = name;
 			return "sent";
 		});
-		this.push();
+		await this.push();
 		return result;
 	}
 
@@ -193,7 +199,7 @@ export class User extends DurableObject {
 			}
 		}
 
-		this.push();
+		await this.push();
 	}
 
 	// --- Wiadomości od klienta ---
@@ -205,12 +211,10 @@ export class User extends DurableObject {
 
 		const a = ws.deserializeAttachment();
 		const now = Date.now();
-		if (!a || now - a.last < MIN_GAP_MS) {
+		if (!a) {
 			return;
 		}
 
-		a.last = now;
-		ws.serializeAttachment(a);
 		let data;
 		try {
 			data = JSON.parse(message);
@@ -218,9 +222,18 @@ export class User extends DurableObject {
 			return;
 		}
 
+		// Limit osobno dla każdego typu: seria różnych wiadomości (show + server tuż po połączeniu) nie może się wzajemnie wycinać.
+		const type = String(data?.t);
+		if (now - (a.last?.[type] ?? 0) < MIN_GAP_MS) {
+			return;
+		}
+
+		a.last = { ...a.last, [type]: now };
+		ws.serializeAttachment(a);
+
 		switch (data.t) {
 			case "list":
-				this.push(ws);
+				await this.push(ws);
 				break;
 			case "server": {
 				const value = typeof data.s === "string" ? data.s.slice(0, 64) : "";
@@ -239,7 +252,7 @@ export class User extends DurableObject {
 				await this.add(ws, data.name);
 				break;
 			case "accept":
-				await this.accept(data.u);
+				await this.accept(data.u, ws);
 				break;
 			case "remove":
 				await this.remove(data.u);
@@ -285,7 +298,7 @@ export class User extends DurableObject {
 			return "send";
 		});
 		if (verdict === "accept") {
-			return this.accept(target.id);
+			return this.accept(target.id, ws);
 		}
 
 		if (verdict !== "send") {
@@ -309,24 +322,32 @@ export class User extends DurableObject {
 			await this.announce();
 		}
 
-		this.push();
+		await this.push();
 	}
 
-	async accept(uuid) {
+	async accept(uuid, ws) {
 		if (!UUID.test(uuid ?? "")) {
 			return;
 		}
 
 		const ok = await this.mutate((s) => {
-			if (!s.in[uuid] || Object.keys(s.friends).length >= MAX_FRIENDS) {
-				return false;
+			if (!s.in[uuid]) {
+				return "none";
+			}
+
+			if (Object.keys(s.friends).length >= MAX_FRIENDS) {
+				return "full";
 			}
 
 			s.friends[uuid] = s.in[uuid];
 			delete s.in[uuid];
-			return true;
+			return "ok";
 		});
-		if (!ok) {
+		if (ok === "full") {
+			return this.note(ws, "Lista znajomych jest pełna");
+		}
+
+		if (ok !== "ok") {
 			return;
 		}
 
@@ -359,7 +380,7 @@ export class User extends DurableObject {
 			await this.peer(uuid).answered(s.me, s.name, false).catch(() => {});
 		}
 
-		this.push();
+		await this.push();
 	}
 
 	note(ws, text) {
@@ -387,8 +408,9 @@ export class User extends DurableObject {
 	}
 
 	/** Wysyła pełny stan do jednego połączenia albo do wszystkich. */
-	push(only) {
-		this.load().then((s) => {
+	async push(only) {
+		{
+			const s = await this.load();
 			const text = JSON.stringify({
 				t: "state",
 				friends: Object.entries(s.friends).map(([u, n]) => ({ u, n, on: s.pres[u]?.on === true, s: s.pres[u]?.s ?? "" })),
@@ -403,6 +425,6 @@ export class User extends DurableObject {
 					// połączenie się zamyka
 				}
 			}
-		});
+		}
 	}
 }

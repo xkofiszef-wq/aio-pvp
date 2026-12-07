@@ -82,12 +82,27 @@ for (let i = 0; i < 6; i++) extra.push(await open(nick + "M").catch((err) => err
 assert.ok(extra.some((x) => x instanceof Error && /429/.test(x.message)), "szósta kopia jest odrzucona");
 extra.filter((x) => !(x instanceof Error)).forEach((x) => x.close());
 
+// Seria wiadomości bez przerwy (show + server): obie dochodzą.
+const p = await open(nick + "P");
+const q = await open(nick + "Q");
+await say(p, { t: "add", name: nick + "Q" });
+await say(q, { t: "accept", u: state(q).in[0].u });
+p.send(JSON.stringify({ t: "show", v: true }));
+p.send(JSON.stringify({ t: "server", s: "burst.example" }));
+await wait(1000);
+assert.strictEqual(state(q).friends[0].s, "burst.example", "show i server wysłane razem dochodzą");
+// Drugie połączenie tego samego gracza nie kasuje adresu serwera.
+const p2 = await open(nick + "P");
+await wait(800);
+assert.strictEqual(state(q).friends[0].s, "burst.example", "drugie okno nie czyści adresu");
+p2.close();
+
 // Ping dostaje pong bez budzenia obiektu.
 const pong = new Promise((r) => a.once("message", (m) => m.toString() === "pong" && r(true)));
 a.send("ping");
 assert.ok(await pong);
 
 await assert.rejects(open("zły nick!"), /HTTP 400/);
-for (const ws of [a, c, d]) ws.close();
+for (const ws of [a, c, d, e, g, h, k, p, q]) ws.close();
 console.log("SOCIAL TESTS OK");
 process.exit(0);
