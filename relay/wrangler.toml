@@ -1,0 +1,16 @@
+name = "aio-relay"
+main = "src/index.js"
+compatibility_date = "2025-04-01"
+
+[[durable_objects.bindings]]
+name = "ROOM"
+class_name = "Room"
+
+# Darmowy plan Cloudflare dopuszcza tylko Durable Objects z magazynem SQLite.
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Room"]
+
+[vars]
+# "1" tylko lokalnie (wrangler dev): pomija sprawdzanie nicku w Mojangu, żeby dało się testować bez konta.
+ALLOW_UNVERIFIED = "0"

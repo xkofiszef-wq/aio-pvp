@@ -85,6 +85,7 @@ public final class Party extends Module {
 	public final Setting.Mode headName = this.add(new Setting.Mode("head_name", "Nick przy głowie", 1, "Nigdy", "Po najechaniu", "Zawsze"));
 	public final Setting.Mode headDistance = this.add(new Setting.Mode("head_distance", "Dystans przy głowie", 1, "Nigdy", "Po najechaniu", "Zawsze"));
 	public final Setting.Bool swapLabels = this.add(new Setting.Bool("swap_labels", "Zamień miejscami nick i dystans", false));
+	public final Setting.Str relayUrl = this.add(new Setting.Str("relay_url", "Serwer relay pozycji (puste = tylko czat)", ""));
 	public final Setting.Bool debug = this.add(new Setting.Bool("debug_log", "Log wiadomości party (diagnostyka)", false));
 
 	public enum Role {
@@ -142,6 +143,9 @@ public final class Party extends Module {
 	/** Wszyscy członkowie razem z tobą; pusta mapa = nie jesteś w party. */
 	private final Map<String, Role> roles = new LinkedHashMap<>();
 	private boolean coords;
+	/** Token pokoju na serwerze relay: tworzy go leader i rozsyła w opisie party; null = brak. */
+	private String room;
+	private final PartyRelay relay = new PartyRelay();
 	private Vote vote;
 	private int voteCounter;
 	private final Map<String, Position> positions = new HashMap<>();
@@ -587,6 +591,7 @@ public final class Party extends Module {
 
 	private void clear() {
 		this.permanent = false;
+		this.room = null;
 		this.notes.clear();
 		this.shots.clear();
 		this.servers.clear();
@@ -607,6 +612,7 @@ public final class Party extends Module {
 
 	/** Rozłączenie z serwerem: party znika lokalnie, ale zapamiętujemy członków, żeby po powrocie do nich dołączyć. */
 	private void resetAll() {
+		this.relay.close();
 		if (this.permanent && this.inParty()) {
 			// Stałe party zostaje: po powrocie wszyscy są najpierw offline, a powitanie po wejściu odnowi kontakt.
 			for (String name : this.roles.keySet()) {
@@ -710,6 +716,16 @@ public final class Party extends Module {
 		// Starsze wersje pomijają ten wpis (to nie jest poprawny nick), nowsze czytają z niego stałe party.
 		if (this.permanent) {
 			state.append(" +perm:1");
+		}
+
+		if (this.coords && this.room == null) {
+			byte[] bytes = new byte[16];
+			new java.security.SecureRandom().nextBytes(bytes);
+			this.room = java.util.HexFormat.of().formatHex(bytes);
+		}
+
+		if (this.room != null) {
+			state.append(" +room:").append(this.room);
 		}
 
 		return state.toString();
@@ -1143,6 +1159,13 @@ public final class Party extends Module {
 		this.roles.putAll(parsed);
 		this.coords = p[1].equals("1");
 		this.permanent = java.util.Arrays.asList(p).contains("+perm:1");
+		this.room = null;
+		for (String entry : p) {
+			if (entry.startsWith("+room:") && entry.substring(6).matches("[0-9a-f]{32}")) {
+				this.room = entry.substring(6);
+			}
+		}
+
 		this.positions.keySet().retainAll(parsed.keySet());
 		this.pendingJoin.clear();
 		if (joining) {
@@ -1462,6 +1485,7 @@ public final class Party extends Module {
 
 			return false;
 		});
+		this.relayTick(client, now);
 		this.sharePosition(client, now);
 		if (this.sendCooldown > 0) {
 			this.sendCooldown--;
@@ -1796,9 +1820,44 @@ public final class Party extends Module {
 		}
 	}
 
+	/** Relay: utrzymuje połączenie, wysyła moją pozycję i wpisuje odebrane pozycje członków (zamiast wiadomości "pos" z czatu). */
+	private void relayTick(Minecraft client, long now) {
+		boolean active = this.coords && this.inParty();
+		this.relay.tick(client, active ? this.relayUrl.get() : "", this.room);
+		if (!active) {
+			return;
+		}
+
+		this.relay.send(client.player.getX(), client.player.getY(), client.player.getZ(), client.level.dimension().identifier().getPath(), now);
+		Map<String, Position> got = this.relay.poll();
+		if (got == null) {
+			return;
+		}
+
+		String me = this.me(client);
+		for (Map.Entry<String, Position> entry : got.entrySet()) {
+			String name = entry.getKey();
+			Position fresh = entry.getValue();
+			Position old = this.positions.get(name);
+			if (name.equals(me) || !this.roles.containsKey(name) || old != null && old.time() >= fresh.time()) {
+				continue;
+			}
+
+			boolean same = old != null && old.dim().equals(fresh.dim()) && old.x() == fresh.x() && old.y() == fresh.y() && old.z() == fresh.z();
+			if (old != null && !same) {
+				this.previousPositions.put(name, old);
+			}
+
+			this.positions.put(name, fresh);
+			if (!same) {
+				this.version++;
+			}
+		}
+	}
+
 	/** Gdy koordynaty są włączone: co kilka sekund (i tylko po zmianie miejsca o kilka bloków) wysyła twoją pozycję reszcie party. */
 	private void sharePosition(Minecraft client, long now) {
-		if (!this.coords || !this.inParty() || this.others(client).isEmpty() || now - this.lastPositionSent < this.positionInterval.i() * 1000L) {
+		if (!this.coords || !this.inParty() || this.others(client).isEmpty() || this.relay.connected() || now - this.lastPositionSent < this.positionInterval.i() * 1000L) {
 			return;
 		}
 

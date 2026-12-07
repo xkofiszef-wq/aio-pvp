@@ -1,0 +1,190 @@
+package pl.kerf.project.module;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.WebSocket;
+import java.security.SecureRandom;
+import java.util.HashMap;
+import java.util.HexFormat;
+import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.CompletionStage;
+import net.minecraft.client.Minecraft;
+
+/**
+ * Pozycje party przez serwer relay (WebSocket) zamiast czatu: głowy widać z dowolnej odległości i ruszają się płynnie.
+ * Tożsamość potwierdza Mojang: klient "dołącza" do losowego serverId, a relay sprawdza to w hasJoined. Gdy relay nie działa,
+ * Party dalej wysyła pozycje czatem.
+ */
+final class PartyRelay {
+	private static final long SEND_GAP_MS = 1000L;
+	private static final long KEEPALIVE_MS = 15_000L;
+	private static final long RETRY_MS = 30_000L;
+	private static final double MIN_MOVE_SQ = 0.25 * 0.25;
+
+	private final HttpClient http = HttpClient.newHttpClient();
+	private final SecureRandom random = new SecureRandom();
+	private volatile WebSocket socket;
+	private volatile boolean open;
+	private volatile boolean connecting;
+	private volatile Map<String, Party.Position> inbox;
+	private String key = "";
+	private long retryAt;
+	private long lastSent;
+	private double[] lastPos;
+
+	boolean connected() {
+		return this.open;
+	}
+
+	/** Co tick: utrzymuje połączenie z pokojem (puste url albo brak pokoju = rozłącz). */
+	void tick(Minecraft client, String url, String room) {
+		String want = url == null || url.isBlank() || room == null ? "" : url.strip() + "|" + room;
+		if (!want.equals(this.key)) {
+			this.close();
+			this.key = want;
+			this.retryAt = 0L;
+		}
+
+		if (!want.isEmpty() && !this.open && !this.connecting && System.currentTimeMillis() >= this.retryAt) {
+			this.retryAt = System.currentTimeMillis() + RETRY_MS;
+			this.connect(client, url.strip(), room);
+		}
+	}
+
+	void close() {
+		WebSocket old = this.socket;
+		this.socket = null;
+		this.open = false;
+		this.key = "";
+		this.inbox = null;
+		this.lastPos = null;
+		if (old != null) {
+			old.sendClose(WebSocket.NORMAL_CLOSURE, "bye");
+		}
+	}
+
+	/** Nowa paczka pozycji od relaya (albo null, gdy nic się nie zmieniło od ostatniego odczytu). */
+	Map<String, Party.Position> poll() {
+		Map<String, Party.Position> got = this.inbox;
+		this.inbox = null;
+		return got;
+	}
+
+	/** Wysyła moją pozycję najwyżej raz na sekundę, po ruchu albo co 15 s jako sygnał życia. */
+	void send(double x, double y, double z, String dim, long now) {
+		WebSocket ws = this.socket;
+		if (!this.open || ws == null || now - this.lastSent < SEND_GAP_MS) {
+			return;
+		}
+
+		double[] last = this.lastPos;
+		boolean moved = last == null || (x - last[0]) * (x - last[0]) + (y - last[1]) * (y - last[1]) + (z - last[2]) * (z - last[2]) >= MIN_MOVE_SQ;
+		if (!moved && now - this.lastSent < KEEPALIVE_MS) {
+			return;
+		}
+
+		this.lastSent = now;
+		this.lastPos = new double[] {x, y, z};
+		try {
+			ws.sendText(String.format(Locale.ROOT, "{\"t\":\"pos\",\"x\":%.2f,\"y\":%.2f,\"z\":%.2f,\"d\":\"%s\"}", x, y, z, dim.replaceAll("[^a-z0-9_]", "")), true);
+		} catch (IllegalStateException ignored) {
+			// Poprzednia wiadomość jeszcze leci: ta pozycja pójdzie przy następnej okazji.
+		}
+	}
+
+	private void connect(Minecraft client, String url, String room) {
+		String name = client.getUser().getName();
+		UUID id = client.getUser().getProfileId();
+		String token = client.getUser().getAccessToken();
+		var sessions = client.services().sessionService();
+		String base = url.replaceFirst("^http", "ws").replaceAll("/+$", "");
+		String sid = HexFormat.of().formatHex(this.random.generateSeed(16));
+		this.connecting = true;
+		Thread worker = new Thread(() -> {
+			try {
+				// Konto bez sesji Mojanga (tryb offline) rzuci tu wyjątek: zostaje czat.
+				sessions.joinServer(id, token, sid);
+				URI uri = URI.create(base + "/ws?room=" + room + "&name=" + name + "&sid=" + sid);
+				this.http.newWebSocketBuilder().buildAsync(uri, new Listener()).whenComplete((ws, error) -> {
+					this.connecting = false;
+					if (error != null) {
+						this.open = false;
+					}
+				});
+			} catch (Exception e) {
+				this.connecting = false;
+			}
+		}, "aio-party-relay");
+		worker.setDaemon(true);
+		worker.start();
+	}
+
+	private final class Listener implements WebSocket.Listener {
+		private final StringBuilder text = new StringBuilder();
+
+		@Override
+		public void onOpen(WebSocket ws) {
+			PartyRelay.this.socket = ws;
+			PartyRelay.this.open = true;
+			ws.sendText("{\"t\":\"hello\"}", true);
+			ws.request(1);
+		}
+
+		@Override
+		public CompletionStage<?> onText(WebSocket ws, CharSequence data, boolean last) {
+			this.text.append(data);
+			if (last) {
+				String full = this.text.toString();
+				this.text.setLength(0);
+				PartyRelay.this.parse(full);
+			}
+
+			ws.request(1);
+			return null;
+		}
+
+		@Override
+		public CompletionStage<?> onClose(WebSocket ws, int code, String reason) {
+			this.gone(ws);
+			return null;
+		}
+
+		@Override
+		public void onError(WebSocket ws, Throwable error) {
+			this.gone(ws);
+		}
+
+		private void gone(WebSocket ws) {
+			if (PartyRelay.this.socket == ws) {
+				PartyRelay.this.socket = null;
+				PartyRelay.this.open = false;
+			}
+		}
+	}
+
+	private void parse(String json) {
+		try {
+			JsonObject players = JsonParser.parseString(json).getAsJsonObject().getAsJsonObject("p");
+			if (players == null) {
+				return;
+			}
+
+			long now = System.currentTimeMillis();
+			Map<String, Party.Position> got = new HashMap<>();
+			for (Map.Entry<String, JsonElement> entry : players.entrySet()) {
+				JsonArray a = entry.getValue().getAsJsonArray();
+				got.put(entry.getKey(), new Party.Position(a.get(0).getAsDouble(), a.get(1).getAsDouble(), a.get(2).getAsDouble(), now - a.get(4).getAsLong(), a.get(3).getAsString()));
+			}
+
+			this.inbox = got;
+		} catch (RuntimeException ignored) {
+			// Zepsuta paczka: pomijamy.
+		}
+	}
+}

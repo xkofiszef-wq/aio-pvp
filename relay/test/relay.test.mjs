@@ -1,0 +1,65 @@
+// Test: uruchom `npx wrangler dev --var ALLOW_UNVERIFIED:1 --port 8799` i potem `node test/relay.test.mjs`.
+import WebSocket from "ws";
+import assert from "node:assert";
+
+const BASE = process.env.RELAY ?? "ws://127.0.0.1:8799";
+const room = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, "0")).join("");
+const sid = "a".repeat(32);
+
+function open(name, r = room) {
+	return new Promise((resolve, reject) => {
+		const ws = new WebSocket(`${BASE}/ws?room=${r}&name=${name}&sid=${sid}`);
+		ws.messages = [];
+		ws.on("message", (m) => ws.messages.push(JSON.parse(m.toString())));
+		ws.on("open", () => resolve(ws));
+		ws.on("error", reject);
+		ws.on("unexpected-response", (_req, res) => reject(new Error("HTTP " + res.statusCode)));
+	});
+}
+
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const lastSnap = (ws) => [...ws.messages].reverse().find((m) => m.t === "snap");
+
+const alice = await open("Alice");
+const bob = await open("Bob");
+alice.send(JSON.stringify({ t: "pos", x: 100.5, y: 64, z: -2000, d: "overworld" }));
+await wait(1200);
+assert.deepStrictEqual(lastSnap(bob).p.Alice.slice(0, 4), [100.5, 64, -2000, "overworld"], "Bob dostaje pozycję Alice");
+
+// Nowy członek dostaje pozycję stojącej Alice od razu po "hello".
+const carol = await open("Carol");
+carol.send(JSON.stringify({ t: "hello" }));
+await wait(500);
+assert.ok(lastSnap(carol).p.Alice, "Carol po hello widzi stojącą Alice");
+
+// Limit szybkości: druga wiadomość w ciągu 200 ms jest ignorowana.
+alice.send(JSON.stringify({ t: "pos", x: 1, y: 1, z: 1, d: "overworld" }));
+alice.send(JSON.stringify({ t: "pos", x: 2, y: 2, z: 2, d: "overworld" }));
+await wait(1200);
+assert.strictEqual(lastSnap(bob).p.Alice[0], 1, "druga wiadomość zignorowana przez limit");
+
+// Śmieci nie psują pokoju.
+alice.send("nie json");
+alice.send(JSON.stringify({ t: "pos", x: "abc", y: 1, z: 1 }));
+await wait(300);
+
+// Inny pokój nie widzi graczy z tego.
+const other = await open("Dave", "b".repeat(32));
+other.send(JSON.stringify({ t: "hello" }));
+await wait(400);
+assert.deepStrictEqual(lastSnap(other).p, {}, "inny pokój jest pusty");
+
+// Zły nick i zły pokój są odrzucane.
+await assert.rejects(open("zły nick!"), /HTTP 400/);
+await assert.rejects(open("Eve", "xyz"), /HTTP 400/);
+
+// Wyjście gracza usuwa jego pozycję.
+alice.close();
+await wait(1500);
+bob.send(JSON.stringify({ t: "pos", x: 5, y: 5, z: 5, d: "overworld" }));
+await wait(1200);
+assert.ok(!lastSnap(bob).p.Alice, "po wyjściu Alice nie ma w paczce");
+
+for (const ws of [bob, carol, other]) ws.close();
+console.log("RELAY TESTS OK");
+process.exit(0);
