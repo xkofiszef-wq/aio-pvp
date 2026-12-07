@@ -637,6 +637,9 @@ public final class Party extends Module {
 		return 1;
 	}
 
+	/** Czy poprzednie party miało włączone koordynaty (nowe party założone zaraz potem je dziedziczy). */
+	private boolean lastCoords;
+
 	private void clear() {
 		this.permanent = false;
 		this.room = null;
@@ -648,6 +651,7 @@ public final class Party extends Module {
 		this.positions.clear();
 		this.previousPositions.clear();
 		this.shownPositions.clear();
+		this.lastCoords = this.coords;
 		this.coords = false;
 		this.vote = null;
 		this.invitedByMe.clear();
@@ -967,6 +971,9 @@ public final class Party extends Module {
 					if (!this.inParty()) {
 						// Pierwsza osoba, która przyjęła zaproszenie, zakłada party: zapraszający zostaje leaderem.
 						this.roles.put(me, Role.LEADER);
+						// Nowe party po rozwiązaniu poprzedniego z włączonymi koordynatami: nie każemy głosować od nowa.
+						this.coords = this.lastCoords;
+						this.lastCoords = false;
 					}
 
 					if (this.isLeader(client)) {
