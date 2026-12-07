@@ -62,6 +62,10 @@ public final class Party extends Module {
 	/** Odstęp między wysyłanymi wiadomościami (ticki): serwery tną zbyt szybkie wiadomości prywatne. */
 	private static final int SEND_GAP_TICKS = 6;
 	private static final double POSITION_MIN_MOVE_SQ = 5.0 * 5.0;
+	/** Stojąca osoba i tak odnawia pozycję co tyle: nowy członek party i zgubiona wiadomość nie zostawiają jej bez głowy. */
+	private static final long POSITION_KEEPALIVE_MS = 60_000L;
+	/** Po zmianie składu party każdy przez tyle ms wysyła pozycję co odstęp, nawet stojąc: nowy członek zdąży ją odebrać. */
+	private static final long POSITION_BURST_MS = 25_000L;
 
 	public final Setting.Str whisper = this.add(new Setting.Str("whisper_command", "Komenda wiadomości prywatnej", "msg"));
 	public final Setting.Num sendGap = this.add(new Setting.Num("send_gap", "Odstęp między wiadomościami party", 1.0, 0.3, 3.0, 0.1, " s"));
@@ -163,6 +167,7 @@ public final class Party extends Module {
 	private int acceptTries;
 	private int sendCooldown;
 	private long lastPositionSent;
+	private long forcePositionUntil;
 	private Position lastPositionSentAt;
 	/** Zmienia się przy każdej zmianie stanu, żeby ekran party wiedział, kiedy się odświeżyć. */
 	private int version;
@@ -1098,6 +1103,7 @@ public final class Party extends Module {
 		if (this.validName(name) && this.roles.keySet().stream().noneMatch(known -> known.equalsIgnoreCase(name))) {
 			this.roles.put(name, Role.MEMBER);
 			this.say(name + Lang.t(" dołączył do party."));
+			this.requestPositions();
 			this.broadcastState(null);
 			this.notes.sendAll(name);
 			this.shots.sendAll(name);
@@ -1143,7 +1149,14 @@ public final class Party extends Module {
 			this.say(Lang.t("Dołączono do party: ") + from);
 		}
 
+		this.requestPositions();
 		this.version++;
+	}
+
+	/** Skład party się zmienił: za chwilę wyślij swoją pozycję i powtórz to kilka razy, żeby nowy członek ją dostał nawet, gdy stoisz w miejscu. */
+	private void requestPositions() {
+		this.lastPositionSent = 0L;
+		this.forcePositionUntil = System.currentTimeMillis() + POSITION_BURST_MS;
 	}
 
 	/** Leader liczy głosy: jedno "nie" kończy głosowanie porażką, komplet "tak" sukcesem. */
@@ -1791,7 +1804,8 @@ public final class Party extends Module {
 
 		Position here = new Position(client.player.getX(), client.player.getY(), client.player.getZ(), now, client.level.dimension().identifier().getPath());
 		Position last = this.lastPositionSentAt;
-		boolean moved = last == null || !last.dim().equals(here.dim())
+		boolean forced = now < this.forcePositionUntil || now - this.lastPositionSent >= POSITION_KEEPALIVE_MS;
+		boolean moved = forced || last == null || !last.dim().equals(here.dim())
 			|| (here.x() - last.x()) * (here.x() - last.x()) + (here.y() - last.y()) * (here.y() - last.y()) + (here.z() - last.z()) * (here.z() - last.z()) >= POSITION_MIN_MOVE_SQ;
 		if (!moved) {
 			return;
