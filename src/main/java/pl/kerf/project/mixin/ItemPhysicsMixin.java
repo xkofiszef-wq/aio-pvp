@@ -4,7 +4,6 @@ import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.mojang.blaze3d.vertex.PoseStack;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.ItemEntityRenderer;
 import net.minecraft.client.renderer.entity.state.ItemClusterRenderState;
@@ -59,12 +58,17 @@ public class ItemPhysicsMixin {
 				float yaw = state instanceof ItemEntityRenderState entity ? entity.bobOffset : 0.0F;
 				pose.translate(0.0, box.maxZ + 0.001 - centerHeight, 0.0);
 				rotate(pose, new Quaternionf().rotateY(yaw).rotateX((float) (Math.PI / 2.0)));
-			} else if (module.mode.get() == PvpLook.ItemPhysics.MODE_FLAT_2D) {
-				// Obrazek stoi na ziemi i patrzy na gracza (rotacja wokół Y: 180° - kierunek patrzenia), płaski jak naklejka.
-				var camera = Minecraft.getInstance().getCameraEntity();
-				float yaw = camera == null ? 0.0F : camera.getYRot();
-				rotate(pose, new Quaternionf().rotateY((float) Math.toRadians(180.0F - yaw)));
-				pose.scale(1.0F, 1.0F, 0.1F);
+			} else if (module.mode.get() == PvpLook.ItemPhysics.MODE_FLAT_2D && !state.item.usesBlockLight()) {
+				// Płaski obrazek patrzy prosto w kamerę (w głowę gracza, także z góry i z dołu): pozycja itemu względem kamery to przesunięcie na stosie.
+				// Bloki (modele 3D) zostają bryłami: spłaszczone wyglądały jak cienkie plastry.
+				org.joml.Vector3f at = pose.last().pose().getTranslation(new org.joml.Vector3f());
+				float length = at.length();
+				if (length > 1.0E-3F) {
+					float yaw = (float) Math.atan2(-at.x, -at.z);
+					float pitch = (float) Math.asin(Math.max(-1.0F, Math.min(1.0F, -at.y / length)));
+					rotate(pose, new Quaternionf().rotateY(yaw).rotateX(-pitch));
+					pose.scale(1.0F, 1.0F, 0.1F);
+				}
 			}
 		}
 

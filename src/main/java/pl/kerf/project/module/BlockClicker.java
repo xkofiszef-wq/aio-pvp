@@ -17,6 +17,8 @@ public final class BlockClicker extends RiskyModule {
 	public final Setting.Num cps = this.add(new Setting.Num("cps", "Kliknięcia na sekundę", 10.0, 1.0, 20.0, 1.0, ""));
 	/** Przerwa po ostatnim użyciu z poprzedniego ticka: spadek z 4 oznacza, że gra właśnie postawiła blok. */
 	private int lastDelay;
+	/** Ułamek ticka, którego przerwa nie mogła oddać: dodajemy go do następnej, żeby średnia liczba kliknięć na sekundę była równa ustawieniu. */
+	private double carry;
 
 	public BlockClicker() {
 		super("auto_clicker", "Block Auto Clicker", "Trzymany prawy przycisk stawia bloki z wybraną liczbą kliknięć na sekundę. Na części serwerów zabronione: blokuje się do restartu gry.",
@@ -39,8 +41,14 @@ public final class BlockClicker extends RiskyModule {
 		*///?}
 		if (holding && delay == 4 && this.lastDelay <= 0) {
 			// Gra dopiero ustawiła swoją przerwę po postawieniu bloku: zamieniamy ją na przerwę z ustawienia.
-			delay = Math.max(0, (int) Math.round(20.0 / this.cps.f()) - 1);
+			double wanted = 20.0 / this.cps.f() - 1.0 + this.carry;
+			delay = Math.max(0, (int) Math.floor(wanted));
+			this.carry = Math.min(1.0, wanted - delay);
 			accessor.aio$setRightClickDelay(delay);
+		}
+
+		if (!holding) {
+			this.carry = 0.0;
 		}
 
 		this.lastDelay = delay;
