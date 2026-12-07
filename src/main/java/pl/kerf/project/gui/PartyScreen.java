@@ -1346,7 +1346,13 @@ public class PartyScreen extends Screen implements MenuScale.Scaled {
 	}
 
 	private void wrapped(GuiGraphics context, String text, int x, int y, int width, int color) {
+		// Nic poniżej dolnej krawędzi panelu (przy dużej skali GUI i niskim oknie tekst by z niego wyłaził).
+		int limit = this.height - Ui.PAD - 4;
 		for (FormattedCharSequence line : this.font.split(Component.literal(text), width)) {
+			if (y + 9 > limit) {
+				break;
+			}
+
 			context.drawString(this.font, line, x, y, color, false);
 			y += 9;
 		}

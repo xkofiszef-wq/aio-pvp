@@ -11,7 +11,7 @@ import pl.kerf.project.module.Modules;
 import pl.kerf.project.module.PartyShots;
 
 /** Screen party na cały ekran (dopasowany do okna). Klik albo Esc zamyka. */
-public class ShotViewScreen extends Screen {
+public class ShotViewScreen extends Screen implements MenuScale.Scaled {
 	private final Screen parent;
 	private final PartyShots.Shot shot;
 

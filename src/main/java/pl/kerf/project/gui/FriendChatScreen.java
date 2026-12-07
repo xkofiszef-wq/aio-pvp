@@ -27,7 +27,7 @@ import pl.kerf.project.module.PartyShots;
  * Duże okno rozmowy ze znajomym (jak komunikator): nagłówek z głową i statusem, historia z suwakiem, który można przeciągać,
  * i pole wiadomości na dole. Otwiera się po kliknięciu znajomego na liście.
  */
-public class FriendChatScreen extends Screen {
+public class FriendChatScreen extends Screen implements MenuScale.Scaled {
 	private static final int ONLINE_GREEN = 0xFF4CAF50;
 	private static final int BAR_W = 5;
 	private final Screen parent;
@@ -73,7 +73,7 @@ public class FriendChatScreen extends Screen {
 		int headerH = 36;
 		this.histTop = Ui.PAD + headerH + 6;
 		int inputY = this.height - Ui.PAD - 10 - 18;
-		this.histBottom = inputY - 8;
+		this.histBottom = Math.max(this.histTop + 24, inputY - 8);
 		this.addRenderableWidget(FlatButton.builder(Component.literal(Lang.t("Zamknij")), button -> this.onClose())
 			.dimensions(inner + content - 56, Ui.PAD + 10, 56, 16).build());
 		boolean canInvite = online && Modules.PARTY.on() && Minecraft.getInstance().player != null && Modules.PARTY.canInvite(Minecraft.getInstance());

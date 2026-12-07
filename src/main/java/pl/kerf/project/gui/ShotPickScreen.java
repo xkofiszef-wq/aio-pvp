@@ -29,7 +29,7 @@ import pl.kerf.project.module.Modules;
  * Wybór screena do wysłania party: lista PNG z folderu screenshots (najnowsze na górze) z podglądem, albo dowolny plik z dysku
  * przez systemowe okno wyboru (tam, gdzie gra ma bibliotekę tinyfd). Pod spodem stoi ostrzeżenie, że screen trafi na catbox.moe.
  */
-public class ShotPickScreen extends Screen {
+public class ShotPickScreen extends Screen implements MenuScale.Scaled {
 	private static final int ROW = 14;
 	private static final Identifier PREVIEW = Identifier.fromNamespaceAndPath("aio_pvp", "party_shot_pick");
 	private final Screen parent;

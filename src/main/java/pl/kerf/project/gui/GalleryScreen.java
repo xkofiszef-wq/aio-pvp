@@ -69,6 +69,8 @@ public class GalleryScreen extends Screen implements MenuScale.Scaled {
 	private int mouseY;
 	/** Podgląd pełnego zrzutu: indeks na liście albo -1. */
 	private int viewing = -1;
+	/** Podgląd prawie na cały ekran (z krzyżykiem w prawym górnym rogu do zmniejszenia). */
+	private boolean maximized;
 	private Identifier fullTexture;
 	private int fullW;
 	private int fullH;
@@ -285,7 +287,35 @@ public class GalleryScreen extends Screen implements MenuScale.Scaled {
 		}
 	}
 
+	private int closeX() {
+		return this.width - 6 - 20 - 4;
+	}
+
+	private void renderMaximized(GuiGraphics context) {
+		if (this.fullTexture != null) {
+			int areaW = this.width - 12;
+			int areaH = this.height - 12;
+			float k = Math.min((float) areaW / this.fullW, (float) areaH / this.fullH);
+			int w = Math.max(1, Math.round(this.fullW * k));
+			int h = Math.max(1, Math.round(this.fullH * k));
+			int x = 6 + (areaW - w) / 2;
+			int y = 6 + (areaH - h) / 2;
+			Draw.roundExact(context, x - 1, y - 1, w + 2, h + 2, 4, Theme.BORDER);
+			context.blit(RenderPipelines.GUI_TEXTURED, this.fullTexture, x, y, 0.0F, 0.0F, w, h, this.fullW, this.fullH, this.fullW, this.fullH);
+		}
+
+		int cx = this.closeX();
+		boolean hover = inside(this.mouseX, this.mouseY, cx, 10, 20, 20);
+		Draw.roundExact(context, cx, 10, 20, 20, 5, hover ? Theme.SURFACE_HOVER : Theme.alpha(Theme.SURFACE_2, 0xE0));
+		Draw.icon(context, Draw.Icon.CLOSE, cx + 6, 16, hover ? Theme.TEXT : Theme.TEXT_2);
+	}
+
 	private void renderViewer(GuiGraphics context) {
+		if (this.maximized) {
+			this.renderMaximized(context);
+			return;
+		}
+
 		Path path = this.shots.get(this.viewing);
 		Draw.text(context, this.font, Draw.fit(this.font, path.getFileName().toString(), this.width - 2 * PAD - 120), PAD + 22, 12, Theme.TEXT);
 		boolean backHover = inside(this.mouseX, this.mouseY, PAD, 8, 16, 16);
@@ -310,6 +340,8 @@ public class GalleryScreen extends Screen implements MenuScale.Scaled {
 		this.button(context, x, by, Lang.t("Następny"), false, this.viewing < this.shots.size() - 1);
 		x += this.font.width(Lang.t("Następny")) + 22;
 		this.button(context, x, by, Lang.t("Kopiuj ścieżkę"), false, true);
+		x += this.font.width(Lang.t("Kopiuj ścieżkę")) + 22;
+		this.button(context, x, by, Lang.t("Pełny ekran"), false, true);
 		String delete = Lang.t(this.confirmDelete ? "Na pewno usunąć?" : "Usuń");
 		int dw = this.font.width(delete) + 16;
 		boolean dh = inside(this.mouseX, this.mouseY, this.width - PAD - dw, by, dw, 18);
@@ -355,9 +387,19 @@ public class GalleryScreen extends Screen implements MenuScale.Scaled {
 	}
 
 	private boolean clickViewer(double mx, double my) {
+		if (this.maximized) {
+			if (inside(mx, my, this.closeX(), 10, 20, 20)) {
+				Ui.click();
+				this.maximized = false;
+			}
+
+			return true;
+		}
+
 		int by = this.height - 26;
 		if (inside(mx, my, PAD, 8, 16, 16)) {
 			Ui.click();
+			this.maximized = false;
 			this.releaseFull();
 			return true;
 		}
@@ -382,6 +424,14 @@ public class GalleryScreen extends Screen implements MenuScale.Scaled {
 			Ui.click();
 			this.minecraft.keyboardHandler.setClipboard(this.shots.get(this.viewing).toAbsolutePath().toString());
 			this.say(Lang.t("Ścieżka skopiowana."), Theme.SUCCESS);
+			return true;
+		}
+
+		int fullX = copyX + this.font.width(Lang.t("Kopiuj ścieżkę")) + 22;
+		boolean onImage = this.fullTexture != null && my >= 32 && my < this.height - 34 && mx >= PAD && mx < this.width - PAD;
+		if (inside(mx, my, fullX, by, this.font.width(Lang.t("Pełny ekran")) + 16, 18) || onImage) {
+			Ui.click();
+			this.maximized = true;
 			return true;
 		}
 
@@ -475,6 +525,11 @@ public class GalleryScreen extends Screen implements MenuScale.Scaled {
 
 	@Override
 	public void onClose() {
+		if (this.maximized) {
+			this.maximized = false;
+			return;
+		}
+
 		if (this.viewing >= 0) {
 			this.releaseFull();
 			return;

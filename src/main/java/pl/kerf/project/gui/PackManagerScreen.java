@@ -61,6 +61,12 @@ public class PackManagerScreen extends Screen implements MenuScale.Scaled {
 	private final List<Row> rows = new ArrayList<>();
 	private final Map<String, Pack> packs = new HashMap<>();
 	private final Map<String, Anim> toggles = new HashMap<>();
+	/** Ikony paczek z ich pack.png (null = paczka nie ma ikony, rysujemy ogólną). */
+	private record PackIcon(net.minecraft.resources.Identifier texture, int w, int h) {
+	}
+
+	private final Map<String, PackIcon> packIcons = new HashMap<>();
+	private final java.util.Set<String> packIconTried = new java.util.HashSet<>();
 
 	// Modrinth.
 	private EditBox search;
@@ -309,7 +315,7 @@ public class PackManagerScreen extends Screen implements MenuScale.Scaled {
 		boolean hover = inside(this.mouseX, this.mouseY, x, y, w, ROW_H - 4) && this.mouseY >= this.listTop() && this.mouseY < this.listBottom();
 		float t = this.toggles.computeIfAbsent(row.id(), id -> new Anim(enabled ? 1.0F : 0.0F, 32.0F)).to(enabled);
 		Ui.card(context, x, y, w, ROW_H - 4, hover);
-		ModuleIcons.draw(context, "tool_packs", x + 8, y + (ROW_H - 4 - 16) / 2, Theme.mix(Theme.TEXT_3, Theme.ACCENT, t));
+		this.drawPackIcon(context, row.id(), x + 6, y + (ROW_H - 4 - 24) / 2, Theme.mix(Theme.TEXT_3, Theme.ACCENT, t));
 		int right = x + w - 8 - 20;
 		int textW = right - (x + 32) - (enabled && !row.locked() ? 44 : 8);
 		Draw.text(context, this.font, Draw.fit(this.font, row.title(), textW), x + 32, y + 6, Theme.mix(Theme.TEXT_2, Theme.TEXT, t));
@@ -414,6 +420,48 @@ public class PackManagerScreen extends Screen implements MenuScale.Scaled {
 		return value >= 1_000 ? String.format(Locale.ROOT, "%.1fK", value / 1_000.0) : String.valueOf(value);
 	}
 
+	/** Ikona paczki z jej pack.png (wczytana raz), a bez niej ogólna ikona paczek. */
+	private void drawPackIcon(GuiGraphics context, String id, int x, int y, int fallbackColor) {
+		PackIcon icon = this.packIcon(id);
+		if (icon == null) {
+			ModuleIcons.draw(context, "tool_packs", x + 2, y + 4, fallbackColor);
+			return;
+		}
+
+		context.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, icon.texture(), x, y, 0.0F, 0.0F, 24, 24, icon.w(), icon.h(), icon.w(), icon.h());
+		Draw.outlineExact(context, x, y, 24, 24, 4, Theme.BORDER);
+	}
+
+	private PackIcon packIcon(String id) {
+		PackIcon have = this.packIcons.get(id);
+		if (have != null || !this.packIconTried.add(id)) {
+			return have;
+		}
+
+		Pack pack = this.packs.get(id);
+		if (pack == null) {
+			return null;
+		}
+
+		try (var resources = pack.open()) {
+			var supplier = resources.getRootResource("pack.png");
+			if (supplier == null) {
+				return null;
+			}
+
+			try (java.io.InputStream in = supplier.get()) {
+				com.mojang.blaze3d.platform.NativeImage image = com.mojang.blaze3d.platform.NativeImage.read(in);
+				net.minecraft.resources.Identifier texture = net.minecraft.resources.Identifier.fromNamespaceAndPath(pl.kerf.project.AioPvp.MOD_ID, "packicon/" + Integer.toHexString(id.hashCode()) + "_" + System.nanoTime());
+				PackIcon icon = new PackIcon(texture, image.getWidth(), image.getHeight());
+				this.minecraft.getTextureManager().register(texture, new net.minecraft.client.renderer.texture.DynamicTexture(() -> "AIO PvP pack icon", image));
+				this.packIcons.put(id, icon);
+				return icon;
+			}
+		} catch (java.io.IOException | RuntimeException e) {
+			return null;
+		}
+	}
+
 	/** Ikona projektu z Modrinth (pobierana w tle) albo, gdy jej nie ma, plakietka w kolorze projektu z pierwszą literą. */
 	private void drawProjectIcon(GuiGraphics context, ModrinthClient.Hit hit, int x, int y) {
 		net.minecraft.resources.Identifier texture = this.icons.get(hit.id());
@@ -470,6 +518,8 @@ public class PackManagerScreen extends Screen implements MenuScale.Scaled {
 	public void removed() {
 		this.icons.values().forEach(id -> this.minecraft.getTextureManager().release(id));
 		this.icons.clear();
+		this.packIcons.values().forEach(icon -> this.minecraft.getTextureManager().release(icon.texture()));
+		this.packIcons.clear();
 		super.removed();
 	}
 	private void renderFooter(GuiGraphics context, int mouseX, int mouseY) {

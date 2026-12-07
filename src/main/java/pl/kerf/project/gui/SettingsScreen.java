@@ -302,11 +302,8 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 			} else if (placed.add(group)) {
 				grouped.add(group);
 				if (expanded.contains(group)) {
-					for (Module member : this.visible) {
-						if (Groups.of(member) == group) {
-							grouped.add(member);
-						}
-					}
+					// Wszyscy członkowie grupy (licznik na karcie liczy wszystkich), także z innych kategorii niż otwarta.
+					grouped.addAll(group.members);
 				}
 			}
 		}
@@ -1655,7 +1652,6 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 		int sy = y + 6 - Math.round(hover);
 		Draw.roundExact(context, sx, sy, sw, sh, 5, Theme.mix(Theme.alpha(Theme.CARD, 0xB0), Theme.CARD_HOVER, hover));
 		Draw.outlineExact(context, sx, sy, sw, sh, 5, Theme.mix(Theme.mix(Theme.BORDER, Theme.BORDER_STRONG, hover), Theme.ACCENT, 0.3F * on));
-		Draw.roundExact(context, x + 3, sy + 3, 2, sh - 6, 1, Theme.alpha(Theme.ACCENT, 0xB0));
 		ModuleIcons.drawSized(context, ModuleIcons.texture(module.id), sx + 6, sy + (sh - 12) / 2, 12, Theme.mix(Theme.TEXT_2, Theme.mix(Theme.ACCENT, 0xFFFFFFFF, 0.35F), on));
 		Draw.text(context, font, Draw.fit(font, module.name, sw - 12 - 18 - 30), sx + 22, sy + (sh - 8) / 2, Theme.mix(Theme.TEXT_2, 0xFFFFFFFF, Math.max(on, hover)));
 		Draw.toggle(context, sx + sw - 26, sy + (sh - 10) / 2, on);

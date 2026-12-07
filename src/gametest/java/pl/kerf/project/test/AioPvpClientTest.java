@@ -395,6 +395,40 @@ public class AioPvpClientTest implements FabricClientGameTest {
 		context.setScreen(() -> new SettingsScreen(null));
 		context.waitTicks(3);
 		context.takeScreenshot("01h_menu_big");
+		// Znajomi i okno rozmowy przy różnych skalach GUI (tekst i przyciski nie mogą wychodzić poza panel).
+		for (int scale : new int[] {2, 4, 6}) {
+			context.runOnClient(client -> {
+				client.options.guiScale().set(scale);
+				//? if <26.1.2 {
+				client.resizeDisplay();
+				//?} else {
+				/*client.resizeGui();
+				*///?}
+				try {
+					var tab = pl.kerf.project.gui.PartyScreen.class.getDeclaredField("tab");
+					tab.setAccessible(true);
+					tab.setInt(null, 3);
+				} catch (ReflectiveOperationException e) {
+					throw new IllegalStateException(e);
+				}
+			});
+			context.waitTicks(3);
+			context.setScreen(() -> new pl.kerf.project.gui.PartyScreen(null));
+			context.waitTicks(3);
+			context.takeScreenshot("01f_party_friends_s" + scale);
+			context.setScreen(() -> new pl.kerf.project.gui.FriendChatScreen(null, "00000000000000000000000000000000"));
+			context.waitTicks(3);
+			context.takeScreenshot("01f_friend_chat_s" + scale);
+		}
+
+		context.runOnClient(client -> {
+			client.options.guiScale().set(2);
+			//? if <26.1.2 {
+			client.resizeDisplay();
+			//?} else {
+			/*client.resizeGui();
+			*///?}
+		});
 		// Motyw "Panel": własny ekran menu (siatka kafelków, strona funkcji z suwakami i wyborem trybu).
 		int themeBefore = context.computeOnClient(client -> Modules.GUI_THEME.theme.get());
 		context.runOnClient(client -> Modules.GUI_THEME.theme.set(pl.kerf.project.gui.PanelScreen.THEME));
