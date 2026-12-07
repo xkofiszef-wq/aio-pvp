@@ -362,7 +362,7 @@ public class PartyScreen extends Screen implements MenuScale.Scaled {
 			String state = !this.party().friendsOn.on() ? Lang.t("Wyłączone") : f.connected() ? Lang.t("Połączono") : Lang.t("Łączenie...");
 			context.drawString(this.font, Lang.t("Dodaj znajomego") + "  ·  " + state, inner, this.top + 8, f.connected() ? Theme.TEXT : Theme.TEXT_3, false);
 			int infoY = this.top + 22 + 52 + 44 + 8;
-			this.wrapped(context, Lang.t("Kliknij znajomego, żeby otworzyć rozmowę. Zaproszenie do party idzie przez serwer: znajomy dostaje je na dowolnym serwerze."), inner, infoY, content, Theme.TEXT_4);
+			this.wrapped(context, Lang.t("Kliknij znajomego, żeby otworzyć duże okno rozmowy. Zaproszenie do party idzie przez serwer: znajomy dostaje je na dowolnym serwerze."), inner, infoY, content, Theme.TEXT_4);
 		} else {
 			this.renderChat(context, client, chosen, mouseX, mouseY, inner, content);
 		}
@@ -489,10 +489,12 @@ public class PartyScreen extends Screen implements MenuScale.Scaled {
 			}
 
 			if (row.kind() == 0 && Ui.inside(click.x(), click.y(), rx, ry, this.leftW - 12, FRIEND_ROW - 4)) {
-				selectedFriend = e.uuid();
-				this.msgScroll = 0;
 				Ui.click();
-				this.rebuildWidgets();
+				//? if <26.2 {
+				this.minecraft.setScreen(new FriendChatScreen(this, e.uuid()));
+				//?} else {
+				/*this.minecraft.gui.setScreen(new FriendChatScreen(this, e.uuid()));
+				*///?}
 				return true;
 			}
 		}

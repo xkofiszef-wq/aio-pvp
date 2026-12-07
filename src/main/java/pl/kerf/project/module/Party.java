@@ -1952,6 +1952,8 @@ public final class Party extends Module {
 			if (this.viaRelay(name) && this.relay.sendPm(name, line.substring(space + 1))) {
 				it.remove();
 				pl.kerf.project.ModLog.log("send", "relay " + line);
+				// Relay odrzuca wiadomości party bliższe niż 30 ms: jedna na tick (50 ms), reszta w następnych.
+				break;
 			}
 		}
 	}
