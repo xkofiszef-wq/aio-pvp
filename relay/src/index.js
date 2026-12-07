@@ -43,7 +43,7 @@ export default {
 			return new Response("bad request", { status: 400 });
 		}
 
-		if (env.ALLOW_UNVERIFIED !== "1" && !(await profile(name, sid))) {
+		if (env.ALLOW_UNVERIFIED !== "1" && !(await profile(env, name, sid))) {
 			return new Response("not verified", { status: 403 });
 		}
 
@@ -67,7 +67,7 @@ async function social(request, url, env) {
 	}
 
 	// Nick i UUID bierzemy z odpowiedzi Mojanga (poprawna wielkość liter), nie od klienta.
-	const who = env.ALLOW_UNVERIFIED === "1" ? { id: fakeId(name), name } : await profile(name, sid);
+	const who = env.ALLOW_UNVERIFIED === "1" ? { id: fakeId(name), name } : await profile(env, name, sid);
 	if (!who) {
 		return new Response("not verified", { status: 403 });
 	}
@@ -79,14 +79,19 @@ async function social(request, url, env) {
 }
 
 /** Profil z hasJoined: Mojang potwierdza, że gracz chwilę temu "wszedł na serwer" o tym id (dowód, że zna swoje konto). Null = nie zweryfikowany. */
-async function profile(name, sid) {
+async function profile(env, name, sid) {
 	try {
-		const answer = await fetch(`https://sessionserver.mojang.com/session/minecraft/hasJoined?username=${encodeURIComponent(name)}&serverId=${sid}`);
+		// Mojang blokuje zapytania z Cloudflare: gdy jest pośrednik (PROXY_URL), pytamy przez niego.
+		const answer = env.PROXY_URL
+			? await fetch(`${env.PROXY_URL}?name=${encodeURIComponent(name)}&sid=${sid}`, { headers: { "X-Key": env.PROXY_KEY ?? "" } })
+			: await fetch(`https://sessionserver.mojang.com/session/minecraft/hasJoined?username=${encodeURIComponent(name)}&serverId=${sid}`);
 		if (answer.status !== 200) {
+			console.log("hasJoined", name, answer.status);
 			return null;
 		}
 
 		const p = await answer.json();
+		console.log("hasJoined ok", name, p.name, typeof p.id);
 		return typeof p.name === "string" && p.name.toLowerCase() === name.toLowerCase() && /^[0-9a-f]{32}$/.test(p.id ?? "") ? { id: p.id, name: p.name } : null;
 	} catch {
 		return null;
