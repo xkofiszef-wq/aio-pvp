@@ -207,8 +207,8 @@ public final class ColorPicker {
 	}
 
 	private void dragTo(double mx, double my) {
-		float fx = Mth.clamp((float) (mx - this.x) / (this.size - 1), 0.0F, 1.0F);
-		float fy = Mth.clamp((float) (my - this.y) / (this.size - 1), 0.0F, 1.0F);
+		float fx = Math.clamp((float) (mx - this.x) / (this.size - 1), 0.0F, 1.0F);
+		float fy = Math.clamp((float) (my - this.y) / (this.size - 1), 0.0F, 1.0F);
 		if (this.drag == 1) {
 			this.sat = fx;
 			this.val = 1.0F - fy;

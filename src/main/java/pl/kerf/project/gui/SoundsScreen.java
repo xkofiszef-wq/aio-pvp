@@ -94,9 +94,13 @@ public class SoundsScreen extends Screen implements MenuScale.Scaled {
 	//? if <26.1.2 {
 	public void renderBackground(GuiGraphics context, int mouseX, int mouseY, float deltaTicks) {
 		super.renderBackground(context, mouseX, mouseY, deltaTicks);
-	//?} else {
+	//?} else if <26.4 {
 	/*public void extractBackground(GuiGraphics context, int mouseX, int mouseY, float deltaTicks) {
 		super.extractBackground(context, mouseX, mouseY, deltaTicks);
+	*///?} else {
+	/*public void extractBackground(GuiGraphics context) {
+		int mouseX = context.mouseX(), mouseY = context.mouseY(); float deltaTicks = context.partialTicks();
+		super.extractBackground(context);
 	*///?}
 		if (!Ui.embedded(this, this.parent)) {
 			Ui.panel(context, this.left, Ui.PAD, this.panelW, this.height - 2 * Ui.PAD);
@@ -106,8 +110,11 @@ public class SoundsScreen extends Screen implements MenuScale.Scaled {
 	@Override
 	//? if <26.1.2 {
 	public void render(GuiGraphics context, int mouseX, int mouseY, float deltaTicks) {
-	//?} else {
+	//?} else if <26.4 {
 	/*public void extractRenderState(GuiGraphics context, int mouseX, int mouseY, float deltaTicks) {
+	*///?} else {
+	/*public void extractRenderState(GuiGraphics context) {
+		int mouseX = context.mouseX(), mouseY = context.mouseY(); float deltaTicks = context.partialTicks();
 	*///?}
 		int inner = this.left + 8;
 		int innerW = this.panelW - 16;
@@ -137,8 +144,10 @@ public class SoundsScreen extends Screen implements MenuScale.Scaled {
 		}
 		//? if <26.1.2 {
 		super.render(context, mouseX, mouseY, deltaTicks);
-		//?} else {
+		//?} else if <26.4 {
 		/*super.extractRenderState(context, mouseX, mouseY, deltaTicks);
+		*///?} else {
+		/*super.extractRenderState(context);
 		*///?}
 	}
 

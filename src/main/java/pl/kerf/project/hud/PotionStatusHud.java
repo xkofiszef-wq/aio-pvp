@@ -6,7 +6,11 @@ import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.GuiGraphics;
+//? if <26.4 {
 import net.minecraft.client.renderer.RenderPipelines;
+//?} else {
+/*import net.minecraft.client.renderer.pipeline.RenderPipelines;
+*///?}
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -154,9 +158,9 @@ public final class PotionStatusHud extends HudModule {
 
 		for (int i = 0; i < this.rows.size(); i++) {
 			//? if <26.2 {
-			context.blitSprite(RenderPipelines.GUI_TEXTURED, Gui.getMobEffectSprite(this.rows.get(i).getEffect()), this.cellX(i) + iconX, this.cellY(i) + iconY, 18, 18);
+			context.blitSprite(pl.kerf.project.render.Pipelines.GUI_TEXTURED, Gui.getMobEffectSprite(this.rows.get(i).getEffect()), this.cellX(i) + iconX, this.cellY(i) + iconY, 18, 18);
 			//?} else {
-			/*context.blitSprite(RenderPipelines.GUI_TEXTURED, net.minecraft.client.gui.Hud.getMobEffectSprite(this.rows.get(i).getEffect()), this.cellX(i) + iconX, this.cellY(i) + iconY, 18, 18);
+			/*context.blitSprite(pl.kerf.project.render.Pipelines.GUI_TEXTURED, net.minecraft.client.gui.Hud.getMobEffectSprite(this.rows.get(i).getEffect()), this.cellX(i) + iconX, this.cellY(i) + iconY, 18, 18);
 			*///?}
 		}
 

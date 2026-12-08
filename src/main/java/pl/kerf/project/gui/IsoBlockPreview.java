@@ -1,7 +1,11 @@
 package pl.kerf.project.gui;
 
 import net.minecraft.client.gui.GuiGraphics;
+//? if <26.4 {
 import net.minecraft.client.renderer.RenderPipelines;
+//?} else {
+/*import net.minecraft.client.renderer.pipeline.RenderPipelines;
+*///?}
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 //? if <26.1.2 {
@@ -96,7 +100,7 @@ final class IsoBlockPreview {
 		context.pose().pushMatrix();
 		context.pose().mul(new Matrix3x2f(ux / 16.0F, uy / 16.0F, vx / 16.0F, vy / 16.0F, ox, oy));
 		if (sprite != null) {
-			context.blitSprite(RenderPipelines.GUI_TEXTURED, sprite, 0, 0, 16, 16, tint);
+			context.blitSprite(pl.kerf.project.render.Pipelines.GUI_TEXTURED, sprite, 0, 0, 16, 16, tint);
 		} else {
 			context.fill(0, 0, 16, 16, fill);
 		}

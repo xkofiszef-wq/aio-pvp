@@ -26,7 +26,6 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ThreadLocalRandom;
 import javax.imageio.ImageIO;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.Identifier;
 import pl.kerf.project.Lang;
 
@@ -181,7 +180,7 @@ public final class PartyShots {
 			for (Map.Entry<String, NativeImage> entry : this.ready.entrySet()) {
 				NativeImage image = entry.getValue();
 				Identifier id = Identifier.fromNamespaceAndPath("aio_pvp", "party_shot/" + entry.getKey().replace('.', '_'));
-				client.getTextureManager().register(id, new DynamicTexture(() -> "AIO PvP party screenshot", image));
+				pl.kerf.project.render.Textures.register(id, () -> "AIO PvP party screenshot", image);
 				this.images.put(entry.getKey(), new Image(id, image.getWidth(), image.getHeight()));
 				this.status.put(entry.getKey(), Status.READY);
 			}

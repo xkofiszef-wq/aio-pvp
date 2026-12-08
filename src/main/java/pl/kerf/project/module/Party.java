@@ -379,7 +379,11 @@ public final class Party extends Module {
 		/*var name = ClientCommands.argument("name", StringArgumentType.word())
 		*///?}
 			.suggests((context, builder) -> {
+				//? if <26.4 {
 				context.getSource().getOnlinePlayerNames().forEach(builder::suggest);
+				//?} else {
+				/*context.getSource().onlinePlayerNames().forEach(builder::suggest);
+				*///?}
 				return builder.buildFuture();
 			});
 		//? if <26.1.2 {
@@ -1464,7 +1468,7 @@ public final class Party extends Module {
 	private int voteSoundTicks;
 
 	private void playVoteSound(Minecraft client, float pitch) {
-		client.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.EXPERIENCE_ORB_PICKUP, pitch, 1.0F));
+		client.getSoundManager().play(pl.kerf.project.render.Compat.forUI(net.minecraft.sounds.SoundEvents.EXPERIENCE_ORB_PICKUP, pitch, 1.0F));
 	}
 
 	private void startVoteSound(Minecraft client) {

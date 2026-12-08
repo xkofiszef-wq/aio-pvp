@@ -54,7 +54,7 @@ public final class Freelook extends RiskyModule {
 			return false;
 		}
 
-		this.distance = Mth.clamp(this.distance - (float) Math.signum(amount) * 0.5F, 1.0F, 20.0F);
+		this.distance = Math.clamp(this.distance - (float) Math.signum(amount) * 0.5F, 1.0F, 20.0F);
 		return true;
 	}
 
@@ -101,6 +101,6 @@ public final class Freelook extends RiskyModule {
 	/** Ruch myszy przy Freelooku: te same przeliczniki co Entity.changeLookDirection, tylko dla kamery. */
 	public void turn(double dx, double dy) {
 		this.yaw += (float) dx * 0.15F;
-		this.pitch = Mth.clamp(this.pitch + (float) dy * 0.15F, -90.0F, 90.0F);
+		this.pitch = Math.clamp(this.pitch + (float) dy * 0.15F, -90.0F, 90.0F);
 	}
 }

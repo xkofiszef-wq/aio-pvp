@@ -3,7 +3,11 @@ package pl.kerf.project.gui;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
+//? if <26.4 {
 import net.minecraft.client.renderer.RenderPipelines;
+//?} else {
+/*import net.minecraft.client.renderer.pipeline.RenderPipelines;
+*///?}
 import net.minecraft.resources.Identifier;
 import pl.kerf.project.Lang;
 import pl.kerf.project.gui.theme.Theme;
@@ -465,8 +469,8 @@ abstract class EditorElement {
 
 		@Override
 		void drawLocal(GuiGraphics context, Font font) {
-			context.blitSprite(RenderPipelines.GUI_TEXTURED, BACKGROUND, -91, 12, 182, 5);
-			context.blitSprite(RenderPipelines.GUI_TEXTURED, PROGRESS, 182, 5, 0, 0, -91, 12, 120, 5);
+			context.blitSprite(pl.kerf.project.render.Pipelines.GUI_TEXTURED, BACKGROUND, -91, 12, 182, 5);
+			context.blitSprite(pl.kerf.project.render.Pipelines.GUI_TEXTURED, PROGRESS, 182, 5, 0, 0, -91, 12, 120, 5);
 			context.drawString(font, "Bossbar", -font.width("Bossbar") / 2, 3, 0xFFFFFFFF, true);
 		}
 	}

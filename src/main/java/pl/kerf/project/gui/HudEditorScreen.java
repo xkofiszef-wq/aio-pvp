@@ -145,7 +145,7 @@ public class HudEditorScreen extends Screen {
 	}
 
 	private void layoutPicker() {
-		this.search.visible = pickerOpen;
+		pl.kerf.project.render.Compat.visible(this.search, pickerOpen);
 		this.search.setX(this.pickerX() + 22);
 		this.search.setY(this.pickerY() + 18);
 		this.search.setWidth(this.pickerW() - 34);
@@ -560,7 +560,7 @@ public class HudEditorScreen extends Screen {
 
 	@Override
 	public boolean keyPressed(KeyEvent input) {
-		if (this.getFocused() == this.search && this.search.visible) {
+		if (this.getFocused() == this.search && pl.kerf.project.render.Compat.isVisible(this.search)) {
 			//? if <26.3 {
 			if (input.key() == GLFW.GLFW_KEY_ESCAPE) {
 			//?} else {
@@ -650,8 +650,11 @@ public class HudEditorScreen extends Screen {
 	@Override
 	//? if <26.1.2 {
 	public void renderBackground(GuiGraphics context, int mouseX, int mouseY, float deltaTicks) {
-	//?} else {
+	//?} else if <26.4 {
 	/*public void extractBackground(GuiGraphics context, int mouseX, int mouseY, float deltaTicks) {
+	*///?} else {
+	/*public void extractBackground(GuiGraphics context) {
+		int mouseX = context.mouseX(), mouseY = context.mouseY(); float deltaTicks = context.partialTicks();
 	*///?}
 		// Bez rozmycia i przyciemnienia: HUD pod spodem ma być widoczny tak jak w grze.
 		//? if <26.1.2 {
@@ -668,8 +671,11 @@ public class HudEditorScreen extends Screen {
 	@Override
 	//? if <26.1.2 {
 	public void render(GuiGraphics context, int mouseX, int mouseY, float deltaTicks) {
-	//?} else {
+	//?} else if <26.4 {
 	/*public void extractRenderState(GuiGraphics context, int mouseX, int mouseY, float deltaTicks) {
+	*///?} else {
+	/*public void extractRenderState(GuiGraphics context) {
+		int mouseX = context.mouseX(), mouseY = context.mouseY(); float deltaTicks = context.partialTicks();
 	*///?}
 		if (grid) {
 			for (int x = 0; x < this.width; x += 10) {
@@ -726,8 +732,10 @@ public class HudEditorScreen extends Screen {
 
 		//? if <26.1.2 {
 		super.render(context, mouseX, mouseY, deltaTicks);
-		//?} else {
+		//?} else if <26.4 {
 		/*super.extractRenderState(context, mouseX, mouseY, deltaTicks);
+		*///?} else {
+		/*super.extractRenderState(context);
 		*///?}
 	}
 

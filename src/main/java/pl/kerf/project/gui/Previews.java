@@ -8,7 +8,11 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.player.LocalPlayer;
+//? if <26.4 {
 import net.minecraft.client.renderer.RenderPipelines;
+//?} else {
+/*import net.minecraft.client.renderer.pipeline.RenderPipelines;
+*///?}
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
@@ -245,8 +249,10 @@ public final class Previews {
 		try {
 			//? if <26.1.2 {
 			InventoryScreen.renderEntityInInventoryFollowsMouse(context, x1, y1, x2, y2, size, 0.0625F, (x1 + x2) / 2.0F, (y1 + y2) / 2.0F, player);
-			//?} else {
+			//?} else if <26.4 {
 			/*InventoryScreen.extractEntityInInventoryFollowsMouse(context, x1, y1, x2, y2, size, 0.0625F, (x1 + x2) / 2.0F, (y1 + y2) / 2.0F, player);
+			*///?} else {
+			/*pl.kerf.project.render.Compat.entityFollowsMouse(context, x1, y1, x2, y2, size, 0.0625F, (x1 + x2) / 2.0F, (y1 + y2) / 2.0F, player);
 			*///?}
 		} finally {
 			player.hurtTime = hurtTime;
@@ -298,7 +304,7 @@ public final class Previews {
 				// Gdy włączony jest własny celownik, podgląd pokazuje jego, nie vanillowy plus.
 				CustomCrosshairRenderer.draw(context, module.grid(target).get(), -7.5F, -7.5F, 1.0F);
 			} else {
-				context.blitSprite(RenderPipelines.GUI_TEXTURED, CROSSHAIR, -8, -8, 15, 15, color);
+				context.blitSprite(pl.kerf.project.render.Pipelines.GUI_TEXTURED, CROSSHAIR, -8, -8, 15, 15, color);
 			}
 
 			context.pose().popMatrix();
@@ -322,7 +328,7 @@ public final class Previews {
 		context.pose().scale(2.0F, 2.0F);
 		context.drawString(client.font, damage, 0, 0, 0xFFF0F1F5, true);
 		context.pose().popMatrix();
-		context.blitSprite(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, net.minecraft.resources.Identifier.withDefaultNamespace("hud/heart/full"),
+		context.blitSprite(pl.kerf.project.render.Pipelines.GUI_TEXTURED, net.minecraft.resources.Identifier.withDefaultNamespace("hud/heart/full"),
 			cx - (dw + 13) / 2 + dw + 4, cy - 17, 9, 9);
 		String kill = hits < 0 ? Lang.t("Nie zabijesz: leczy się szybciej") : hits + Lang.t(hits == 1 ? " cios" : hits < 5 ? " ciosy" : " ciosów") + Lang.t(" do zabicia");
 		int killColor = hits < 0 ? 0xFFE5675F : 0xFF6CC98E;

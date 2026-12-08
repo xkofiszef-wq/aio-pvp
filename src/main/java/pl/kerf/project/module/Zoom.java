@@ -80,7 +80,7 @@ public final class Zoom extends Module {
 			return false;
 		}
 
-		this.runtime = Mth.clamp(this.runtime * (amount > 0 ? 1.15F : 1.0F / 1.15F), MIN, MAX);
+		this.runtime = Math.clamp(this.runtime * (amount > 0 ? 1.15F : 1.0F / 1.15F), MIN, MAX);
 		return true;
 	}
 

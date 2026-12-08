@@ -3,7 +3,11 @@ package pl.kerf.project.gui;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
+//? if <26.4 {
 import net.minecraft.client.renderer.RenderPipelines;
+//?} else {
+/*import net.minecraft.client.renderer.pipeline.RenderPipelines;
+*///?}
 import net.minecraft.network.chat.Component;
 import pl.kerf.project.Lang;
 import pl.kerf.project.gui.lib.Flow;
@@ -41,8 +45,11 @@ public class ShotViewScreen extends Screen implements MenuScale.Scaled {
 	@Override
 	//? if <26.1.2 {
 	public void renderBackground(GuiGraphics context, int mouseX, int mouseY, float deltaTicks) {
-	//?} else {
+	//?} else if <26.4 {
 	/*public void extractBackground(GuiGraphics context, int mouseX, int mouseY, float deltaTicks) {
+	*///?} else {
+	/*public void extractBackground(GuiGraphics context) {
+		int mouseX = context.mouseX(), mouseY = context.mouseY(); float deltaTicks = context.partialTicks();
 	*///?}
 		context.fill(0, 0, this.width, this.height, Theme.GLASS_STRONG);
 	}
@@ -51,9 +58,13 @@ public class ShotViewScreen extends Screen implements MenuScale.Scaled {
 	//? if <26.1.2 {
 	public void render(GuiGraphics context, int mouseX, int mouseY, float deltaTicks) {
 		super.render(context, mouseX, mouseY, deltaTicks);
-	//?} else {
+	//?} else if <26.4 {
 	/*public void extractRenderState(GuiGraphics context, int mouseX, int mouseY, float deltaTicks) {
 		super.extractRenderState(context, mouseX, mouseY, deltaTicks);
+	*///?} else {
+	/*public void extractRenderState(GuiGraphics context) {
+		int mouseX = context.mouseX(), mouseY = context.mouseY(); float deltaTicks = context.partialTicks();
+		super.extractRenderState(context);
 	*///?}
 		PartyShots.Image image = Modules.PARTY.shots.image(this.shot.file());
 		if (image != null) {
@@ -63,7 +74,7 @@ public class ShotViewScreen extends Screen implements MenuScale.Scaled {
 			context.pose().pushMatrix();
 			context.pose().translate(this.area.x() + (this.area.w() - w) / 2.0F, this.area.y() + (this.area.h() - h) / 2.0F);
 			context.pose().scale(scale, scale);
-			context.blit(RenderPipelines.GUI_TEXTURED, image.texture(), 0, 0, 0.0F, 0.0F, image.width(), image.height(), image.width(), image.height());
+			context.blit(pl.kerf.project.render.Pipelines.GUI_TEXTURED, image.texture(), 0, 0, 0.0F, 0.0F, image.width(), image.height(), image.width(), image.height());
 			context.pose().popMatrix();
 		}
 

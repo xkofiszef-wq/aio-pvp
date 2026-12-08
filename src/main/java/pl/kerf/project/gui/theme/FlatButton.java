@@ -65,14 +65,17 @@ public final class FlatButton extends AbstractWidget {
 
 	@Override
 	public void playDownSound(net.minecraft.client.sounds.SoundManager soundManager) {
-		soundManager.play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK.value(), 1.2F, 0.35F));
+		soundManager.play(pl.kerf.project.render.Compat.forUI(SoundEvents.UI_BUTTON_CLICK.value(), 1.2F, 0.35F));
 	}
 
 	@Override
 	//? if <26.1.2 {
 	protected void renderWidget(GuiGraphics context, int mouseX, int mouseY, float deltaTicks) {
-	//?} else {
+	//?} else if <26.4 {
 	/*protected void extractWidgetRenderState(GuiGraphics context, int mouseX, int mouseY, float deltaTicks) {
+	*///?} else {
+	/*protected void extractWidgetRenderState(GuiGraphics context) {
+		int mouseX = context.mouseX(), mouseY = context.mouseY(); float deltaTicks = context.partialTicks();
 	*///?}
 		Font font = Minecraft.getInstance().font;
 		float h = this.hover.to(this.isHovered() && this.active);

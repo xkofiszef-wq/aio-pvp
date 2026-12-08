@@ -221,8 +221,8 @@ public class ColorScreen extends Screen implements MenuScale.Scaled {
 	}
 
 	private void dragTo(double mx, double my) {
-		float fx = Mth.clamp((float) (mx - this.svX) / (this.svSize - 1), 0.0F, 1.0F);
-		float fy = Mth.clamp((float) (my - this.svY) / (this.svSize - 1), 0.0F, 1.0F);
+		float fx = Math.clamp((float) (mx - this.svX) / (this.svSize - 1), 0.0F, 1.0F);
+		float fy = Math.clamp((float) (my - this.svY) / (this.svSize - 1), 0.0F, 1.0F);
 		switch (this.dragging) {
 			case DRAG_SV -> {
 				this.sat = fx;
@@ -279,9 +279,13 @@ public class ColorScreen extends Screen implements MenuScale.Scaled {
 	//? if <26.1.2 {
 	public void renderBackground(GuiGraphics context, int mouseX, int mouseY, float deltaTicks) {
 		super.renderBackground(context, mouseX, mouseY, deltaTicks);
-	//?} else {
+	//?} else if <26.4 {
 	/*public void extractBackground(GuiGraphics context, int mouseX, int mouseY, float deltaTicks) {
 		super.extractBackground(context, mouseX, mouseY, deltaTicks);
+	*///?} else {
+	/*public void extractBackground(GuiGraphics context) {
+		int mouseX = context.mouseX(), mouseY = context.mouseY(); float deltaTicks = context.partialTicks();
+		super.extractBackground(context);
 	*///?}
 		int h = this.height - 2 * Ui.PAD;
 		Ui.panel(context, this.panelX, Ui.PAD, this.panelW, h);
@@ -293,8 +297,11 @@ public class ColorScreen extends Screen implements MenuScale.Scaled {
 	@Override
 	//? if <26.1.2 {
 	public void render(GuiGraphics context, int mouseX, int mouseY, float deltaTicks) {
-	//?} else {
+	//?} else if <26.4 {
 	/*public void extractRenderState(GuiGraphics context, int mouseX, int mouseY, float deltaTicks) {
+	*///?} else {
+	/*public void extractRenderState(GuiGraphics context) {
+		int mouseX = context.mouseX(), mouseY = context.mouseY(); float deltaTicks = context.partialTicks();
 	*///?}
 		context.drawString(this.font, this.title, this.panelX + 8, Ui.PAD + 7, Theme.TEXT);
 		this.drawSaturationValue(context);
@@ -311,8 +318,10 @@ public class ColorScreen extends Screen implements MenuScale.Scaled {
 
 		//? if <26.1.2 {
 		super.render(context, mouseX, mouseY, deltaTicks);
-		//?} else {
+		//?} else if <26.4 {
 		/*super.extractRenderState(context, mouseX, mouseY, deltaTicks);
+		*///?} else {
+		/*super.extractRenderState(context);
 		*///?}
 		int presetX = this.hexField.getX() - 26 + (this.hexField.getWidth() + 26 - (PRESETS.length * 20 - 2)) / 2;
 		for (int i = 0; i < PRESETS.length; i++) {

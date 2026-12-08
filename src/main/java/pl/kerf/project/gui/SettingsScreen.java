@@ -1241,9 +1241,13 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 	//? if <26.1.2 {
 	public void renderBackground(GuiGraphics context, int mouseX, int mouseY, float deltaTicks) {
 		super.renderBackground(context, mouseX, mouseY, deltaTicks);
-	//?} else {
+	//?} else if <26.4 {
 	/*public void extractBackground(GuiGraphics context, int mouseX, int mouseY, float deltaTicks) {
 		super.extractBackground(context, mouseX, mouseY, deltaTicks);
+	*///?} else {
+	/*public void extractBackground(GuiGraphics context) {
+		int mouseX = context.mouseX(), mouseY = context.mouseY(); float deltaTicks = context.partialTicks();
+		super.extractBackground(context);
 	*///?}
 		context.fill(0, 0, this.width, this.height, 0x18000000);
 	}
@@ -1302,8 +1306,11 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 	@Override
 	//? if <26.1.2 {
 	public void render(GuiGraphics context, int mouseX, int mouseY, float deltaTicks) {
-	//?} else {
+	//?} else if <26.4 {
 	/*public void extractRenderState(GuiGraphics context, int mouseX, int mouseY, float deltaTicks) {
+	*///?} else {
+	/*public void extractRenderState(GuiGraphics context) {
+		int mouseX = context.mouseX(), mouseY = context.mouseY(); float deltaTicks = context.partialTicks();
 	*///?}
 		Anim.frame();
 		// Motyw "Panel" ma własny ekran; klasyczne okno zostaje tylko jako edytor otwarty z niego (np. bindy).
@@ -1356,7 +1363,7 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 
 		this.renderTop(context, mouseX, mouseY);
 		boolean page = this.embedded == null && this.panel.get() > 0.5F && this.panelModule != null;
-		this.search.visible = this.embedded == null;
+		pl.kerf.project.render.Compat.visible(this.search, this.embedded == null);
 		// Zmiana strony: treść wjeżdża z 10 px niżej, a tło okna nad nią znika (jak w OneClient).
 		float t = Anim.ease(this.pageAnim.to(1.0F));
 		context.pose().pushMatrix();
@@ -1380,8 +1387,10 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 
 		//? if <26.1.2 {
 		super.render(context, mouseX, mouseY, deltaTicks);
-		//?} else {
+		//?} else if <26.4 {
 		/*super.extractRenderState(context, mouseX, mouseY, deltaTicks);
+		*///?} else {
+		/*super.extractRenderState(context);
 		*///?}
 		if (this.dropdown != null) {
 			this.dropdown.renderList(context, mouseX, mouseY);
@@ -1544,8 +1553,10 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 		try {
 			//? if <26.1.2 {
 			this.embedded.renderBackground(context, mouseX - this.contentX, mouseY - ey, deltaTicks);
-			//?} else {
+			//?} else if <26.4 {
 			/*this.embedded.extractBackground(context, mouseX - this.contentX, mouseY - ey, deltaTicks);
+			*///?} else {
+			/*this.embeddedExtract(context, true);
 			*///?}
 		} finally {
 			Ui.childBackground = false;
@@ -1553,8 +1564,10 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 
 		//? if <26.1.2 {
 		this.embedded.render(context, mouseX - this.contentX, mouseY - ey, deltaTicks);
-		//?} else {
+		//?} else if <26.4 {
 		/*this.embedded.extractRenderState(context, mouseX - this.contentX, mouseY - ey, deltaTicks);
+		*///?} else {
+		/*this.embeddedExtract(context, false);
 		*///?}
 		context.pose().popMatrix();
 		context.disableScissor();
@@ -1852,13 +1865,13 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 				text.field.setX(px + 8);
 				text.field.setY(fy + 3);
 				text.field.setWidth(pw - 16);
-				text.field.visible = shown && fy >= this.rowsTop() && fy + 16 <= this.rowsBottom();
+				pl.kerf.project.render.Compat.visible(text.field, shown && fy >= this.rowsTop() && fy + 16 <= this.rowsBottom());
 			} else if (control instanceof BindControl bind) {
 				int fy = base + control.y + 4;
 				bind.field.setX(px + BindControl.KEY_W + 10);
 				bind.field.setY(fy + 5);
 				bind.field.setWidth(pw - BindControl.KEY_W - 10 - 26);
-				bind.field.visible = shown && fy >= this.rowsTop() && fy + 18 <= this.rowsBottom();
+				pl.kerf.project.render.Compat.visible(bind.field, shown && fy >= this.rowsTop() && fy + 18 <= this.rowsBottom());
 			}
 		}
 	}
@@ -2456,4 +2469,24 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 		}
 	}
 
+	//? if >=26.4 {
+	/*/^* 26.4: kursor siedzi w extractorze, więc na czas rysowania osadzonego ekranu przesuwamy go o położenie panelu. ^/
+	private void embeddedExtract(GuiGraphics context, boolean background) {
+		var acc = (pl.kerf.project.mixin.ExtractorMouseAccessor) context;
+		int mx = context.mouseX();
+		int my = context.mouseY();
+		acc.aio$setMouseX(mx - this.contentX);
+		acc.aio$setMouseY(my - this.embedY());
+		try {
+			if (background) {
+				this.embedded.extractBackground(context);
+			} else {
+				this.embedded.extractRenderState(context);
+			}
+		} finally {
+			acc.aio$setMouseX(mx);
+			acc.aio$setMouseY(my);
+		}
+	}
+	*///?}
 }

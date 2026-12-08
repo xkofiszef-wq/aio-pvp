@@ -5,7 +5,11 @@ import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+//? if <26.4 {
 import net.minecraft.client.renderer.RenderPipelines;
+//?} else {
+/*import net.minecraft.client.renderer.pipeline.RenderPipelines;
+*///?}
 import pl.kerf.project.config.Setting;
 import pl.kerf.project.module.HudModule;
 
@@ -71,8 +75,8 @@ public final class KeyOverlayHud extends HudModule {
 		context.pose().pushMatrix();
 		context.pose().translate(x + (width - contentW * fit) / 2.0F, y + (height - (22 + above) * fit) / 2.0F + above * fit);
 		context.pose().scale(fit, fit);
-		context.blitSprite(RenderPipelines.GUI_TEXTURED, HOTBAR, 182, 22, 0, 0, 0, 0, 1 + slots * 20, 22);
-		context.blitSprite(RenderPipelines.GUI_TEXTURED, HOTBAR, 182, 22, 181, 0, 1 + slots * 20, 0, 1, 22);
+		context.blitSprite(pl.kerf.project.render.Pipelines.GUI_TEXTURED, HOTBAR, 182, 22, 0, 0, 0, 0, 1 + slots * 20, 22);
+		context.blitSprite(pl.kerf.project.render.Pipelines.GUI_TEXTURED, HOTBAR, 182, 22, 181, 0, 1 + slots * 20, 0, 1, 22);
 		this.drawLabels(context, client, slots);
 		context.pose().popMatrix();
 	}

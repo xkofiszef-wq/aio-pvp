@@ -16,7 +16,11 @@ import net.minecraft.client.gui.Gui;
 /*import net.minecraft.client.gui.Hud;
 *///?}
 import net.minecraft.client.gui.GuiGraphics;
+//? if <26.4 {
 import net.minecraft.client.renderer.RenderPipelines;
+//?} else {
+/*import net.minecraft.client.renderer.pipeline.RenderPipelines;
+*///?}
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Avatar;
 import net.minecraft.world.entity.Entity;
@@ -300,7 +304,7 @@ public class InGameHudMixin {
 			// Własny rysunek: osobny dla "bez celu" i "na celu".
 			CustomCrosshairRenderer.drawInGame(context, onTarget);
 		} else if (onTarget && module.recolor.on()) {
-			context.blitSprite(RenderPipelines.GUI_TEXTURED, sprite, x, y, width, height, module.color.argb());
+			context.blitSprite(pl.kerf.project.render.Pipelines.GUI_TEXTURED, sprite, x, y, width, height, module.color.argb());
 		} else {
 			original.call(context, pipeline, sprite, x, y, width, height);
 		}

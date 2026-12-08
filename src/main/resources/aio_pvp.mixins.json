@@ -59,6 +59,7 @@
         "PlayerArmMixin",
         "PlayerEntityRendererMixin",
         "GuiGraphicsAccessor",
+        "ExtractorMouseAccessor",
         "ContainerScreenAccessor",
         "ContainerContentsMixin",
         "MinecraftDelayAccessor",

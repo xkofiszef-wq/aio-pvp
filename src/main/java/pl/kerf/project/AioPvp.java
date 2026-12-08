@@ -60,7 +60,11 @@ public class AioPvp implements ClientModInitializer {
 		ModuleKeys.register();
 		pl.kerf.project.screen.ScreenExtras.register();
 
+		//? if <26.4 {
 		HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(MOD_ID, "hud"), AioPvp::renderHud);
+		//?} else {
+		/*HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(MOD_ID, "hud"), context -> renderHud(context, context.deltaTracker()));
+		*///?}
 
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
 			Modules.ARMOR_HUD.tick(client);
@@ -142,7 +146,11 @@ public class AioPvp implements ClientModInitializer {
 			}))
 		));
 		// Powiadomienia: w grze nad HUD-em, a w menu nad każdym ekranem.
+		//? if <26.4 {
 		HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(MOD_ID, "notifications"), (context, tickCounter) -> {
+		//?} else {
+		/*HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(MOD_ID, "notifications"), context -> {
+		*///?}
 			// Przy otwartym ekranie rysuje je afterRender niżej; tu tylko w grze, żeby nie były podwójne.
 			//? if <26.2 {
 			if (Minecraft.getInstance().screen == null) {
@@ -167,8 +175,10 @@ public class AioPvp implements ClientModInitializer {
 		ScreenEvents.AFTER_INIT.register((client, screen, width, height) ->
 			//? if <26.1.2 {
 			ScreenEvents.afterRender(screen).register((current, context, mouseX, mouseY, delta) -> Notifications.render(context)));
-			//?} else {
+			//?} else if <26.4 {
 			/*ScreenEvents.afterExtract(screen).register((current, context, mouseX, mouseY, delta) -> Notifications.render(context)));
+			*///?} else {
+			/*ScreenEvents.afterExtract(screen).register((current, context) -> Notifications.render(context)));
 			*///?}
 		ClientLifecycleEvents.CLIENT_STOPPING.register(client -> MediaSession.stop());
 		UpdateCheck.start();
@@ -186,8 +196,11 @@ public class AioPvp implements ClientModInitializer {
 
 			//? if <26.1.2 {
 			ScreenEvents.afterRender(screen).register((current, context, mouseX, mouseY, delta) -> {
-			//?} else {
+			//?} else if <26.4 {
 			/*ScreenEvents.afterExtract(screen).register((current, context, mouseX, mouseY, delta) -> {
+			*///?} else {
+			/*ScreenEvents.afterExtract(screen).register((current, context) -> {
+				int mouseX = context.mouseX(), mouseY = context.mouseY(); float delta = context.partialTicks();
 			*///?}
 				if (client.player != null) {
 					if (Modules.MEDIA.on()) {

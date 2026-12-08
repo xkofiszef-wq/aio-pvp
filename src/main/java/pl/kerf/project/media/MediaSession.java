@@ -13,7 +13,6 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Util;
 import pl.kerf.project.AioPvp;
@@ -225,7 +224,7 @@ public final class MediaSession {
 
 		try (InputStream in = Files.newInputStream(file)) {
 			NativeImage image = NativeImage.read(in);
-			client.getTextureManager().register(ART, new DynamicTexture(() -> "AIO PvP album art", image));
+			pl.kerf.project.render.Textures.register(ART, () -> "AIO PvP album art", image);
 			hasArt = true;
 		} catch (IOException e) {
 			hasArt = false;

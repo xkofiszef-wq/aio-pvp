@@ -26,7 +26,11 @@ import net.minecraft.client.gui.render.state.BlitRenderState;
 //?} else {
 /*import net.minecraft.client.gui.render.GuiRenderer;
 *///?}
+//? if <26.4 {
 import net.minecraft.client.renderer.RenderPipelines;
+//?} else {
+/*import net.minecraft.client.renderer.pipeline.RenderPipelines;
+*///?}
 //? if <26.1.2 {
 import org.joml.Matrix3x2f;
 //?} else {
@@ -133,7 +137,7 @@ public final class HudCache {
 		}
 
 		// Tekstura bufora ma początek na dole, więc v idzie od 1 do 0 (tak samo robi vanilla przy obrazkach w GUI).
-		((GuiGraphicsAccessor) graphics).aio$innerBlit(RenderPipelines.GUI_TEXTURED_PREMULTIPLIED_ALPHA, cache.getColorTextureView(),
+		((GuiGraphicsAccessor) graphics).aio$innerBlit(pl.kerf.project.render.Pipelines.GUI_TEXTURED_PREMULTIPLIED_ALPHA, cache.getColorTextureView(),
 			RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST), 0, 0, graphics.guiWidth(), graphics.guiHeight(), 0.0F, 1.0F, V_TOP, V_BOTTOM, -1);
 		Modules.MARKERS.render(graphics, client);
 		Modules.PARTY.renderHeads(graphics, client);
@@ -175,7 +179,7 @@ public final class HudCache {
 	/** Dodaje do HUD-u gotową teksturę na cały ekran (obrócona w pionie, bo tekstura bufora ma początek na dole). */
 	public static void addQuad(GuiGraphics context) {
 		TextureSetup setup = TextureSetup.singleTexture(cache.getColorTextureView(), RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
-		context.guiRenderState.submitGuiElement(new BlitRenderState(RenderPipelines.GUI_TEXTURED_PREMULTIPLIED_ALPHA, setup, new Matrix3x2f(),
+		context.guiRenderState.submitGuiElement(new BlitRenderState(pl.kerf.project.render.Pipelines.GUI_TEXTURED_PREMULTIPLIED_ALPHA, setup, new Matrix3x2f(),
 			0, 0, context.guiWidth(), context.guiHeight(), 0.0F, 1.0F, V_TOP, V_BOTTOM, -1, null));
 	}
 

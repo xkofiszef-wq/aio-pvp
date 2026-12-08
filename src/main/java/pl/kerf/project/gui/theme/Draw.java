@@ -7,8 +7,11 @@ import java.util.Map;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
+//? if <26.4 {
 import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.client.renderer.texture.DynamicTexture;
+//?} else {
+/*import net.minecraft.client.renderer.pipeline.RenderPipelines;
+*///?}
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import org.joml.Matrix3x2fStack;
@@ -144,10 +147,10 @@ public final class Draw {
 
 		Identifier circle = circle(r, ring);
 		int size = 2 * r;
-		context.blit(RenderPipelines.GUI_TEXTURED, circle, x, y, 0.0F, 0.0F, r, r, size, size, color);
-		context.blit(RenderPipelines.GUI_TEXTURED, circle, x + w - r, y, r, 0.0F, r, r, size, size, color);
-		context.blit(RenderPipelines.GUI_TEXTURED, circle, x, y + h - r, 0.0F, r, r, r, size, size, color);
-		context.blit(RenderPipelines.GUI_TEXTURED, circle, x + w - r, y + h - r, r, r, r, r, size, size, color);
+		context.blit(pl.kerf.project.render.Pipelines.GUI_TEXTURED, circle, x, y, 0.0F, 0.0F, r, r, size, size, color);
+		context.blit(pl.kerf.project.render.Pipelines.GUI_TEXTURED, circle, x + w - r, y, r, 0.0F, r, r, size, size, color);
+		context.blit(pl.kerf.project.render.Pipelines.GUI_TEXTURED, circle, x, y + h - r, 0.0F, r, r, r, size, size, color);
+		context.blit(pl.kerf.project.render.Pipelines.GUI_TEXTURED, circle, x + w - r, y + h - r, r, r, r, r, size, size, color);
 	}
 
 	private static final Map<Integer, Identifier> CIRCLES = new HashMap<>();
@@ -163,7 +166,7 @@ public final class Draw {
 				}
 			}
 
-			Minecraft.getInstance().getTextureManager().register(id, new DynamicTexture(() -> "AIO PvP " + id, image));
+			pl.kerf.project.render.Textures.register(id, () -> "AIO PvP " + id, image);
 			return id;
 		});
 	}
