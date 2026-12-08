@@ -18,6 +18,8 @@ import org.lwjgl.glfw.GLFW;
 *///?}
 import pl.kerf.project.config.ConfigManager;
 import pl.kerf.project.gui.lib.Fields;
+import pl.kerf.project.gui.lib.ScalePreview;
+import pl.kerf.project.gui.lib.Selection;
 import pl.kerf.project.gui.theme.Draw;
 import pl.kerf.project.gui.theme.Theme;
 import pl.kerf.project.module.HudModule;
@@ -31,14 +33,18 @@ public class HudEditorScreen extends Screen {
 	private static final int SNAP = 4;
 	private static final int HANDLE = 5;
 	private static final int TILE_H = 42;
-	private static final String HINT = "Przeciągnij  ·  rogi: rozmiar  ·  kółko: skala  ·  PPM: reset  ·  strzałki: 1 px  ·  G: siatka  ·  S: przyciąganie";
+	private static final String HINT = "Przeciągnij  ·  rogi: rozmiar  ·  kółko: skala  ·  PPM: reset  ·  strzałki: 1 px  ·  G: siatka  ·  S: przyciąganie  ·  Shift+klik: wiele  ·  P: skale GUI";
 	private static boolean snapping = true;
 	private static boolean grid;
+	private static boolean scalePreview;
 	private static boolean pickerOpen;
 
 	private final Screen parent;
 	private final List<EditorElement> elements = new ArrayList<>();
+	/** Zaznaczone elementy (Shift+klik dodaje); selected to główny z nich, do którego należą narożniki rozmiaru. */
+	private final Selection<EditorElement> picked = new Selection<>();
 	private EditorElement selected;
+	private boolean shiftDown;
 	private EditorElement dragging;
 	private float grabX;
 	private float grabY;
@@ -369,7 +375,7 @@ public class HudEditorScreen extends Screen {
 		EditorElement element = this.elementOf(module);
 		if (element != null && element.movable()) {
 			this.moveElement(element, (float) mx - element.w() / 2.0F, (float) my - element.h() / 2.0F);
-			this.selected = element;
+			this.pick(element);
 		}
 	}
 
@@ -432,7 +438,13 @@ public class HudEditorScreen extends Screen {
 		}
 
 		EditorElement element = this.at(mx, my);
-		this.selected = element;
+		if (element != null && this.shiftDown) {
+			this.picked.shiftClick(element);
+			this.selected = this.picked.primary();
+			return true;
+		}
+
+		this.pick(element);
 		if (element == null) {
 			return super.mouseClicked(click, doubled);
 		}
@@ -475,7 +487,20 @@ public class HudEditorScreen extends Screen {
 			if (this.resizeCorner >= 0) {
 				this.resizeDragged(click.x(), click.y());
 			} else {
-				this.moveElement(this.dragging, (float) click.x() - this.grabX, (float) click.y() - this.grabY);
+				EditorElement lead = this.dragging;
+				float beforeX = lead.x();
+				float beforeY = lead.y();
+				this.moveElement(lead, (float) click.x() - this.grabX, (float) click.y() - this.grabY);
+				// Reszta zaznaczonych jedzie o to samo przesunięcie co główny (po przyciąganiu), każdy w granicach ekranu.
+				float dx = lead.x() - beforeX;
+				float dy = lead.y() - beforeY;
+				if (dx != 0.0F || dy != 0.0F) {
+					for (EditorElement other : this.picked.all()) {
+						if (other != lead) {
+							this.shift(other, dx, dy);
+						}
+					}
+				}
 			}
 
 			return true;
@@ -510,7 +535,7 @@ public class HudEditorScreen extends Screen {
 
 		EditorElement element = this.at(mouseX, mouseY);
 		if (element != null && verticalAmount != 0.0) {
-			this.selected = element;
+			this.pick(element);
 			this.changeScale(element, verticalAmount > 0.0 ? 0.05F : -0.05F);
 			return true;
 		}
@@ -518,8 +543,38 @@ public class HudEditorScreen extends Screen {
 		return super.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount);
 	}
 
+	/** Zaznacza element zwykłym klikiem (null = puste miejsce zdejmuje zaznaczenie). */
+	private void pick(EditorElement element) {
+		this.picked.click(element);
+		this.selected = this.picked.primary();
+	}
+
+	/** Przesuwa element o (dx, dy) w granicach ekranu; pomija ukryte i nieruchome. */
+	private void shift(EditorElement element, float dx, float dy) {
+		if (element.visible() && element.movable()) {
+			element.setTopLeft(
+				Math.max(0.0F, Math.min(this.width - element.w(), element.x() + dx)),
+				Math.max(0.0F, Math.min(this.height - element.h(), element.y() + dy))
+			);
+		}
+	}
+
+	@Override
+	public boolean keyReleased(KeyEvent input) {
+		// 340 / 344 = lewy i prawy Shift (te same kody w GLFW i InputConstants).
+		if (input.key() == 340 || input.key() == 344) {
+			this.shiftDown = false;
+		}
+
+		return super.keyReleased(input);
+	}
+
 	@Override
 	public boolean keyPressed(KeyEvent input) {
+		if (input.key() == 340 || input.key() == 344) {
+			this.shiftDown = true;
+		}
+
 		if (this.getFocused() == this.search && this.search.visible) {
 			//? if <26.3 {
 			if (input.key() == GLFW.GLFW_KEY_ESCAPE) {
@@ -551,6 +606,15 @@ public class HudEditorScreen extends Screen {
 			return true;
 		}
 
+		//? if <26.3 {
+		if (input.key() == GLFW.GLFW_KEY_P) {
+		//?} else {
+		/*if (input.key() == InputConstants.KEY_P) {
+		*///?}
+			scalePreview = !scalePreview;
+			return true;
+		}
+
 		EditorElement element = this.selected;
 		if (element != null && element.visible() && element.movable()) {
 			//? if <26.3 {
@@ -574,7 +638,10 @@ public class HudEditorScreen extends Screen {
 				case InputConstants.KEY_DOWN -> dy = step;
 				case InputConstants.KEY_R -> {
 				*///?}
-					element.reset();
+					for (EditorElement each : this.picked.all()) {
+						each.reset();
+					}
+
 					return true;
 				}
 				default -> {
@@ -582,10 +649,10 @@ public class HudEditorScreen extends Screen {
 			}
 
 			if (dx != 0 || dy != 0) {
-				element.setTopLeft(
-					Math.max(0.0F, Math.min(this.width - element.w(), element.x() + dx)),
-					Math.max(0.0F, Math.min(this.height - element.h(), element.y() + dy))
-				);
+				for (EditorElement each : this.picked.all()) {
+					this.shift(each, dx, dy);
+				}
+
 				return true;
 			}
 		}
@@ -636,7 +703,7 @@ public class HudEditorScreen extends Screen {
 		EditorElement hovered = this.dragging != null ? this.dragging : this.at(mouseX, mouseY);
 		for (EditorElement element : this.elements) {
 			if (element.visible()) {
-				this.drawFrame(context, element, element == this.selected, element == hovered);
+				this.drawFrame(context, element, this.picked.has(element), element == hovered);
 			}
 		}
 
@@ -664,6 +731,10 @@ public class HudEditorScreen extends Screen {
 			Draw.text(context, this.font, hint, hx + 7, 25, Theme.alpha(Theme.TEXT_2, Math.round(255 * fade)));
 		}
 
+		if (scalePreview) {
+			this.drawScalePreview(context);
+		}
+
 		if (pickerOpen) {
 			this.drawPicker(context, mouseX, mouseY);
 		}
@@ -673,6 +744,37 @@ public class HudEditorScreen extends Screen {
 		//?} else {
 		/*super.extractRenderState(context, mouseX, mouseY, deltaTicks);
 		*///?}
+	}
+
+	/** Miniatury układu przy skalach GUI 1-6 (klawisz P): pokazują, co się stanie z elementami po zmianie skali. */
+	private void drawScalePreview(GuiGraphics context) {
+		var window = net.minecraft.client.Minecraft.getInstance().getWindow();
+		int winW = window.getWidth();
+		int winH = window.getHeight();
+		int[] scales = {1, 2, 3, 4, 5, 6};
+		int thumbW = Math.max(24, Math.min(56, (this.width - 40) / scales.length - 6));
+		int total = ScalePreview.rowWidth(thumbW, scales.length, 6);
+		int thumbH = ScalePreview.thumbHeight(thumbW, winW, winH);
+		int x = (this.width - total) / 2;
+		int y = 52;
+		Draw.round(context, x - 8, y - 8, total + 16, thumbH + 40, 4, Theme.alpha(Theme.GLASS_STRONG, 0xE6));
+		Draw.outline(context, x - 8, y - 8, total + 16, thumbH + 40, 4, Theme.alpha(Theme.BORDER, 0x40));
+		int used = ScalePreview.draw(context, this.font, x, y, thumbW, 6, winW, winH, scales, (int) window.getGuiScale(), (guiW, guiH) -> {
+			List<ScalePreview.Box> boxes = new ArrayList<>();
+			for (EditorElement element : this.elements) {
+				float[] at = element.visible() ? element.placementAt(guiW, guiH) : null;
+				if (at != null) {
+					float hx = (guiW - ScalePreview.HOTBAR_W) / 2.0F;
+					float hy = guiH - ScalePreview.HOTBAR_H;
+					boolean onHotbar = at[0] < hx + ScalePreview.HOTBAR_W && at[0] + element.w() > hx && at[1] + element.h() > hy;
+					boxes.add(new ScalePreview.Box(at[0], at[1], element.w(), element.h(), this.picked.has(element) ? Theme.TEXT : element.accent, at[2] > 0.0F || onHotbar));
+				}
+			}
+
+			return boxes;
+		});
+		String note = Ui.ellipsis(this.font, "Skale GUI: czerwona ramka = element poza ekranem lub na hotbarze", total);
+		Draw.text(context, this.font, note, x, y + used + 2, Theme.TEXT_3);
 	}
 
 	/** Mały kwadratowy szklany przycisk z samą ikoną 9x9 (przycisk HUDs). Otwarty panel = podświetlenie akcentem. */
@@ -760,7 +862,7 @@ public class HudEditorScreen extends Screen {
 		}
 
 		boolean active = element == this.dragging;
-		if (isSelected) {
+		if (isSelected && element == this.selected) {
 			// Narożniki "L" na zewnątrz ramki zamiast kwadratów: widać, gdzie łapać, a nic nie zasłaniają.
 			// Pole łapania (HANDLE) się nie zmienia, więc rozciąganie działa tak samo.
 			int arm = 5;

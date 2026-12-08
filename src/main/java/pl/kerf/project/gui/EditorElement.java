@@ -47,6 +47,11 @@ abstract class EditorElement {
 
 	abstract void reset();
 
+	/** Pozycja (lewy górny róg z ramką) przy ekranie o danym rozmiarze w px GUI: {x, y, flaga wypchnięcia} albo null, gdy nie da się policzyć. */
+	float[] placementAt(int guiW, int guiH) {
+		return null;
+	}
+
 	/** Przykładowy wygląd w edytorze (tylko elementy vanilla, elementy moda rysuje HUD). */
 	void drawSample(GuiGraphics context, Font font) {
 	}
@@ -132,6 +137,12 @@ abstract class EditorElement {
 		@Override
 		void reset() {
 			this.module.resetPosition();
+		}
+
+		@Override
+		float[] placementAt(int guiW, int guiH) {
+			float[] at = this.module.boundsAt(guiW, guiH);
+			return new float[] {at[0] - this.margin(), at[1] - this.margin(), at[2]};
 		}
 	}
 

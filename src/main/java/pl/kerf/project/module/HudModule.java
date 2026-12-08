@@ -144,6 +144,19 @@ public abstract class HudModule extends Module {
 		context.nextStratum();
 	}
 
+	/**
+	 * Gdzie element wyląduje na ekranie o danym rozmiarze w pikselach GUI (ten sam wzór co przy rysowaniu): {x, y, flaga}.
+	 * Flaga 1 = pozycja z kotwicy wychodziłaby poza ekran, więc została ściśnięta (zmiana skali GUI psuje układ).
+	 */
+	public float[] boundsAt(int guiW, int guiH) {
+		float m = this.margin() * this.scale;
+		float x = guiW * this.ax + this.ox - this.boundsW * this.px;
+		float y = guiH * this.ay + this.oy - this.boundsH * this.py - this.lift();
+		float cx = Math.max(m, Math.min(guiW - this.boundsW - m, x));
+		float cy = Math.max(m, Math.min(guiH - this.boundsH - m, y));
+		return new float[] {cx, cy, Math.abs(cx - x) > 0.5F || Math.abs(cy - y) > 0.5F ? 1.0F : 0.0F};
+	}
+
 	/** Elementy przyklejone do dołu ekranu jadą w górę razem z hotbarem (HUD Tweaker -> Podniesienie hotbara). */
 	private float lift() {
 		return this.ay >= 1.0F ? Modules.HUD_TWEAKER.hotbarLift() : 0.0F;

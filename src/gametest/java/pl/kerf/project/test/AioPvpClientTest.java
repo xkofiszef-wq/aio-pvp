@@ -53,6 +53,21 @@ public class AioPvpClientTest implements FabricClientGameTest {
 	/** Układ nigdy nie daje ujemnych rozmiarów, a tekst nigdy nie wychodzi z własnego pudełka (losowe wejścia, także absurdalnie małe). */
 	private static void libChecks() {
 		var rnd = new java.util.Random(7);
+		// Selection: klik, Shift+klik, usuwanie głównego.
+		var sel = new pl.kerf.project.gui.lib.Selection<String>();
+		sel.click("a");
+		sel.shiftClick("b");
+		sel.shiftClick("c");
+		check(sel.size() == 3 && "c".equals(sel.primary()), "Selection shift add");
+		sel.click("a");
+		check(sel.size() == 3 && "a".equals(sel.primary()), "Selection click on member keeps the group");
+		sel.shiftClick("a");
+		check(sel.size() == 2 && !sel.has("a") && sel.primary() != null, "Selection shift remove primary");
+		sel.click("z");
+		check(sel.size() == 1 && "z".equals(sel.primary()), "Selection click on outsider replaces the group");
+		sel.click(null);
+		check(sel.size() == 0 && sel.primary() == null, "Selection click on empty clears");
+		check(pl.kerf.project.gui.lib.ScalePreview.guiSize(854, 4) == 214 && pl.kerf.project.gui.lib.ScalePreview.guiSize(1920, 6) == 320, "guiSize rounds up like Minecraft");
 		var font = net.minecraft.client.Minecraft.getInstance().font;
 		for (int i = 0; i < 2000; i++) {
 			int total = rnd.nextInt(300) - 20;
@@ -2177,6 +2192,22 @@ public class AioPvpClientTest implements FabricClientGameTest {
 			context.waitTicks(2);
 			context.takeScreenshot("08a_hud_picker");
 			HudEditorScreen.setPickerOpen(false);
+			// Podgląd układu przy skalach GUI (klawisz P): miniatury 1-6 z ostrzeżeniami.
+			context.setScreen(() -> new HudEditorScreen(null));
+			context.waitTicks(2);
+			//? if <26.3 {
+			context.getInput().pressKey(GLFW.GLFW_KEY_P);
+			//?} else {
+			/*context.getInput().pressKey(InputConstants.KEY_P);
+			*///?}
+			context.waitTicks(2);
+			context.takeScreenshot("08e_hud_scale_preview");
+			//? if <26.3 {
+			context.getInput().pressKey(GLFW.GLFW_KEY_P);
+			//?} else {
+			/*context.getInput().pressKey(InputConstants.KEY_P);
+			*///?}
+			context.waitTicks(2);
 			context.setScreen(() -> null);
 
 			// Hitboxy F3+B: zastąpione własnymi, husk na celowniku ma kolor celu.
