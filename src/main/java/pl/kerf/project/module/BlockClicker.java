@@ -15,8 +15,6 @@ import pl.kerf.project.mixin.MinecraftDelayAccessor;
  */
 public final class BlockClicker extends RiskyModule {
 	public final Setting.Num cps = this.add(new Setting.Num("cps", "Kliknięcia na sekundę", 10.0, 1.0, 20.0, 1.0, ""));
-	/** Przerwa po ostatnim użyciu z poprzedniego ticka: spadek z 4 oznacza, że gra właśnie postawiła blok. */
-	private int lastDelay;
 	/** Ułamek ticka, którego przerwa nie mogła oddać: dodajemy go do następnej, żeby średnia liczba kliknięć na sekundę była równa ustawieniu. */
 	private double carry;
 
@@ -39,10 +37,11 @@ public final class BlockClicker extends RiskyModule {
 		//?} else {
 		/*holding &= client.gui.screen() == null;
 		*///?}
-		if (holding && delay == 4 && this.lastDelay <= 0) {
-			// Gra dopiero ustawiła swoją przerwę po postawieniu bloku: zamieniamy ją na przerwę z ustawienia.
-			double wanted = 20.0 / this.cps.f() - 1.0 + this.carry;
-			delay = Math.max(0, (int) Math.floor(wanted));
+		if (holding && delay == 4) {
+			// Gra dopiero ustawiła swoją przerwę po postawieniu bloku (potem tylko maleje, więc 4 widać raz): zamieniamy ją na przerwę z ustawienia.
+			// Przerwa d daje odstęp max(1, d) ticków, bo gra zmniejsza ją przed użyciem w tym samym ticku.
+			double wanted = 20.0 / this.cps.f() + this.carry;
+			delay = Math.max(1, (int) Math.floor(wanted));
 			this.carry = Math.min(1.0, wanted - delay);
 			accessor.aio$setRightClickDelay(delay);
 		}
@@ -50,8 +49,6 @@ public final class BlockClicker extends RiskyModule {
 		if (!holding) {
 			this.carry = 0.0;
 		}
-
-		this.lastDelay = delay;
 	}
 
 	/** Tylko blok w ręce, na który patrzysz: w powietrze nic się nie stawia, więc nic nie przyspieszamy. */

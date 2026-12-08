@@ -189,7 +189,7 @@ public class FriendChatScreen extends Screen implements MenuScale.Scaled {
 	}
 
 	private void renderHistory(GuiGraphics context, int inner, int content, int mouseX, int mouseY) {
-		var chat = this.friends().chat(this.uuid);
+		var chat = List.copyOf(this.friends().chat(this.uuid));
 		int viewW = content - BAR_W - 6;
 		Ui.inset(context, inner, this.histTop, content, this.histBottom - this.histTop);
 		int maxText = Math.max(60, viewW * 7 / 10);
@@ -300,9 +300,9 @@ public class FriendChatScreen extends Screen implements MenuScale.Scaled {
 				String file = this.shotHitFiles.get(i);
 				if (Modules.PARTY.shots.status(file) == PartyShots.Status.READY) {
 					//? if <26.2 {
-					this.minecraft.setScreen(new ShotViewScreen(this, new PartyShots.Shot(this.uuid, file, System.currentTimeMillis())));
+					this.minecraft.setScreen(new ShotViewScreen(this, new PartyShots.Shot(this.entry() == null ? this.uuid : this.entry().name(), file, System.currentTimeMillis())));
 					//?} else {
-					/*this.minecraft.gui.setScreen(new ShotViewScreen(this, new PartyShots.Shot(this.uuid, file, System.currentTimeMillis())));
+					/*this.minecraft.gui.setScreen(new ShotViewScreen(this, new PartyShots.Shot(this.entry() == null ? this.uuid : this.entry().name(), file, System.currentTimeMillis())));
 					*///?}
 				} else {
 					Modules.PARTY.shots.load(file);

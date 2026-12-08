@@ -429,7 +429,8 @@ public class GalleryScreen extends Screen implements MenuScale.Scaled {
 
 		int fullX = copyX + this.font.width(Lang.t("Kopiuj ścieżkę")) + 22;
 		boolean onImage = this.fullTexture != null && my >= 32 && my < this.height - 34 && mx >= PAD && mx < this.width - PAD;
-		if (inside(mx, my, fullX, by, this.font.width(Lang.t("Pełny ekran")) + 16, 18) || onImage) {
+		int delW = this.font.width(Lang.t(this.confirmDelete ? "Na pewno usunąć?" : "Usuń")) + 16;
+		if (!inside(mx, my, this.width - PAD - delW, by, delW, 18) && (inside(mx, my, fullX, by, this.font.width(Lang.t("Pełny ekran")) + 16, 18) || onImage)) {
 			Ui.click();
 			this.maximized = true;
 			return true;

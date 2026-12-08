@@ -159,7 +159,7 @@ public final class Party extends Module {
 
 	/** Czy adresata osiągniemy przez serwer: jest w moim pokoju albo niedawno napisał tą drogą. */
 	private boolean viaRelay(String name) {
-		return this.relay.hasMember(name) || System.currentTimeMillis() - this.relayHeard.getOrDefault(name.toLowerCase(java.util.Locale.ROOT), 0L) < RELAY_HEARD_MS && this.relay.connected();
+		return this.relay.hasMember(name) || !this.relay.knowsRoom() && System.currentTimeMillis() - this.relayHeard.getOrDefault(name.toLowerCase(java.util.Locale.ROOT), 0L) < RELAY_HEARD_MS && this.relay.connected();
 	}
 
 	/** Leader (albo zapraszający) ma pokój od razu: przez niego idą wiadomości party i pozycje. */

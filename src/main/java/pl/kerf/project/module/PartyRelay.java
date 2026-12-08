@@ -71,6 +71,11 @@ final class PartyRelay {
 		return names.stream().allMatch(name -> seen.contains(name.toLowerCase(Locale.ROOT)));
 	}
 
+	/** Czy relay już przysłał listę członków pokoju (wtedy hasMember jest wiarygodne). */
+	boolean knowsRoom() {
+		return this.open && !this.members.isEmpty();
+	}
+
 	/** Czy ten gracz jest teraz w moim pokoju (wtedy wiadomość party idzie przez serwer, nie przez czat). */
 	boolean hasMember(String name) {
 		return this.open && this.members.contains(name.toLowerCase(Locale.ROOT));

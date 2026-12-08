@@ -9,7 +9,7 @@ const MAX_FRIENDS = 40;
 const MAX_SOCKETS = 5;
 const MAX_BLOCKED = 200;
 const MAX_PENDING = 50;
-const MAX_MESSAGE = 256;
+const MAX_MESSAGE = 512;
 /** Najwyżej tyle wiadomości od jednego połączenia na sekundę; nadmiar ignorujemy. */
 const MIN_GAP_MS = 150;
 /** Wiadomość do znajomego: najwyżej jedna na tyle ms i tyle znaków. */

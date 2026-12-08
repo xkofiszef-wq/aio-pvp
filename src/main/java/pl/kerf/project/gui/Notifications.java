@@ -78,6 +78,10 @@ public final class Notifications {
 			float t = Math.min(in, out);
 			int x = right - WIDTH + Math.round((1.0F - t) * (WIDTH + 10));
 			int top = entry.bottom ? bottomY - h : y;
+			if (top < 6 || top + h > context.guiHeight()) {
+				continue;
+			}
+
 			Draw.shadow(context, x, top, WIDTH, h, 4, 3);
 			Draw.card(context, x, top, WIDTH, h, 4, Theme.GLASS_STRONG, Theme.BORDER);
 			Draw.text(context, font, Draw.fit(font, entry.title, WIDTH - 14), x + 9, top + 6, Theme.TEXT);
