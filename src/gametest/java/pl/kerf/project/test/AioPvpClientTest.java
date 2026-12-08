@@ -24,6 +24,42 @@ import pl.kerf.project.module.Modules;
  * Sam fakt dojścia do końca potwierdza, że mixiny się nałożyły i render nie wywala gry.
  */
 public class AioPvpClientTest implements FabricClientGameTest {
+	/** Układ nigdy nie daje ujemnych rozmiarów, a tekst nigdy nie wychodzi z własnego pudełka (losowe wejścia, także absurdalnie małe). */
+	private static void libChecks() {
+		var rnd = new java.util.Random(7);
+		var font = net.minecraft.client.Minecraft.getInstance().font;
+		for (int i = 0; i < 2000; i++) {
+			int total = rnd.nextInt(300) - 20;
+			int[] sizes = new int[1 + rnd.nextInt(6)];
+			for (int k = 0; k < sizes.length; k++) {
+				sizes[k] = rnd.nextInt(4) == 0 ? pl.kerf.project.gui.lib.Flow.FILL : rnd.nextInt(120) - 10;
+			}
+
+			for (var rect : pl.kerf.project.gui.lib.Flow.row(0, 0, total, total, rnd.nextInt(8), sizes)) {
+				check(rect.w() >= 0 && rect.h() >= 0, "Flow.row negative size " + rect);
+			}
+
+			for (var rect : pl.kerf.project.gui.lib.Flow.column(0, 0, total, total, rnd.nextInt(8), sizes)) {
+				check(rect.w() >= 0 && rect.h() >= 0, "Flow.column negative size " + rect);
+			}
+
+			var line = pl.kerf.project.gui.lib.Label.line(font, "Dłuższa wiadomość numer " + i + " z polskimi znakami żółć", 0xFFFFFFFF);
+			var para = pl.kerf.project.gui.lib.Label.paragraph(font, "Dłuższa wiadomość numer " + i + ", która musi się zawinąć w kilku liniach", 0xFFFFFFFF);
+			var tree = pl.kerf.project.gui.lib.Stack.column(rnd.nextInt(5), line, para.h(rnd.nextInt(60))).padding(pl.kerf.project.gui.lib.Insets.all(rnd.nextInt(12)));
+			tree.layout(rnd.nextInt(50), rnd.nextInt(50), rnd.nextInt(300) - 10, rnd.nextInt(200) - 10);
+			check(line.box().w() >= 0 && line.box().h() >= 0 && para.box().w() >= 0 && para.box().h() >= 0, "Stack negative box");
+			check(line.fits(), "line label outside its box, box " + line.box());
+			// Węższe niż jeden znak się nie zawinie: wtedy chroni dopiero scissor w renderze.
+			check(para.box().w() < 12 || para.fits(), "paragraph label outside its box, box " + para.box());
+		}
+	}
+
+	private static void check(boolean ok, String message) {
+		if (!ok) {
+			throw new AssertionError("gui/lib: " + message);
+		}
+	}
+
 	/** Wkłada do rozmowy kilka długich wiadomości i screena, żeby okno miało co zawijać i przewijać. */
 	private static void seedChat(String uuid, boolean on) {
 		try {
@@ -420,6 +456,7 @@ public class AioPvpClientTest implements FabricClientGameTest {
 		context.setScreen(() -> new SettingsScreen(null));
 		context.waitTicks(3);
 		context.takeScreenshot("01h_menu_big");
+		context.runOnClient(client -> libChecks());
 		// Znajomi i okno rozmowy przy różnych skalach GUI (tekst i przyciski nie mogą wychodzić poza panel).
 		for (int scale : new int[] {2, 4, 6}) {
 			context.runOnClient(client -> {
@@ -460,6 +497,10 @@ public class AioPvpClientTest implements FabricClientGameTest {
 			context.setScreen(() -> new ColorScreen(null, Modules.HIT_COLOR.color, Modules.HIT_COLOR));
 			context.waitTicks(3);
 			context.takeScreenshot("01f_color_s" + scale);
+			context.setScreen(() -> new pl.kerf.project.gui.ChoiceScreen(null, "Usunąć profil?", "Profil zostanie usunięty razem z ustawieniami modułów. Tej operacji nie da się cofnąć.", java.util.List.of(
+				new pl.kerf.project.gui.ChoiceScreen.Choice("Usuń", () -> { }, true), new pl.kerf.project.gui.ChoiceScreen.Choice("Zachowaj", () -> { }, false))));
+			context.waitTicks(3);
+			context.takeScreenshot("01f_choice_s" + scale);
 		}
 
 		context.runOnClient(client -> {

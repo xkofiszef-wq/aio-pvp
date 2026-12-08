@@ -211,6 +211,11 @@ public final class Draw {
 			return text;
 		}
 
+		// Pudełko węższe niż samo "…": lepiej nic niż tekst wystający poza pudełko.
+		if (width < font.width("…")) {
+			return "";
+		}
+
 		return font.plainSubstrByWidth(text, Math.max(0, width - font.width("…"))).stripTrailing() + "…";
 	}
 

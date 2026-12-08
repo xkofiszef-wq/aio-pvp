@@ -74,13 +74,23 @@ public final class Label extends Node {
 		}
 	}
 
+	/** True, gdy to, co zostanie narysowane, mieści się w pudełku (do testów). */
+	public boolean fits() {
+		return this.wrap ? Math.min(this.lines.size(), this.box.h() / 9) * 9 <= this.box.h() && Text.widest(this.font, this.lines) <= this.box.w()
+			: this.font.width(this.shown) <= this.box.w();
+	}
+
 	@Override
 	public void render(GuiGraphics context) {
 		if (this.wrap) {
 			int max = Math.max(0, this.box.h() / 9);
+			// Przycięcie: pojedynczy znak szerszy od pudełka nie wystaje poza nie.
+			context.enableScissor(this.box.x(), this.box.y(), this.box.x() + this.box.w(), this.box.y() + this.box.h());
 			for (int i = 0; i < Math.min(max, this.lines.size()); i++) {
 				context.drawString(this.font, this.lines.get(i), this.box.x(), this.box.y() + 9 * i, this.color, false);
 			}
+
+			context.disableScissor();
 		} else {
 			context.drawString(this.font, this.shown, this.centered ? this.box.x() + (this.box.w() - this.font.width(this.shown)) / 2 : this.box.x(), this.box.y(), this.color, false);
 		}

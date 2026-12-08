@@ -43,6 +43,15 @@ public abstract class Node {
 	public void render(GuiGraphics context) {
 	}
 
+	/** Wysokość, jakiej element potrzebuje przy danej szerokości (z marginesami). */
+	public final int heightFor(int width) {
+		return this.prefH(width);
+	}
+
+	public final Flow.Rect box() {
+		return this.box;
+	}
+
 	public final void layout(int x, int y, int w, int h) {
 		this.place(new Flow.Rect(x, y, Size.atLeast(w, 0), Size.atLeast(h, 0)));
 	}
