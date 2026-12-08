@@ -21,7 +21,11 @@ import pl.kerf.project.module.Modules;
 @Mixin(AvatarRenderer.class)
 public class PlayerArmMixin {
 	@WrapOperation(
+		//? if <26.4 {
 		method = "renderHand",
+		//?} else {
+		/*method = "submitHand",
+		*///?}
 		at = @At(
 			value = "INVOKE",
 			//? if <26.3 {

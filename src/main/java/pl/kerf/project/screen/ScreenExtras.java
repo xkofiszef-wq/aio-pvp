@@ -113,7 +113,7 @@ public final class ScreenExtras {
 		ScreenKeyboardEvents.allowKeyPress(screen).register((current, event) -> {
 			if (Modules.LOCK_ITEMS.on() && pl.kerf.project.module.LockItems.key != null && pl.kerf.project.module.LockItems.key.matches(event)
 				&& (search == null || !search.isFocused())) {
-				Slot hovered = accessor.aio$hoveredSlot();
+				Slot hovered = pl.kerf.project.render.Compat.hoveredSlot(accessor);
 				if (hovered != null && Modules.LOCK_ITEMS.toggle(hovered)) {
 					return false;
 				}
@@ -149,7 +149,7 @@ public final class ScreenExtras {
 			}
 
 			if (Modules.SHULKER_PREVIEW.on() && altDown()) {
-				Slot hovered = accessor.aio$hoveredSlot();
+				Slot hovered = pl.kerf.project.render.Compat.hoveredSlot(accessor);
 				if (hovered != null && hovered.hasItem()) {
 					drawShulker(client, context, hovered.getItem(), mouseX, mouseY);
 				}

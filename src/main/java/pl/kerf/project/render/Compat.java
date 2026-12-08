@@ -19,6 +19,15 @@ public final class Compat {
 		//?}
 	}
 
+	public static net.minecraft.world.inventory.Slot hoveredSlot(pl.kerf.project.mixin.ContainerScreenAccessor accessor) {
+		//? if >=26.4 {
+		/*var widget = accessor.aio$hoveredWidget();
+		return widget == null ? null : widget.slot();
+		*///?} else {
+		return accessor.aio$hoveredSlot();
+		//?}
+	}
+
 	public static boolean isVisible(net.minecraft.client.gui.components.AbstractWidget widget) {
 		//? if >=26.4 {
 		/*return widget.isVisible();

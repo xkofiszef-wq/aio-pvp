@@ -1,4 +1,4 @@
-//? if >=26.2 {
+//? if >=26.2 <26.4 {
 /*package pl.kerf.project.mixin;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;

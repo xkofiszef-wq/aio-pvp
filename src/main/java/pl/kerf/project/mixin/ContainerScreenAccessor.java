@@ -17,6 +17,11 @@ public interface ContainerScreenAccessor {
 	@Accessor("imageWidth")
 	int aio$width();
 
+	//? if <26.4 {
 	@Accessor("hoveredSlot")
 	Slot aio$hoveredSlot();
+	//?} else {
+	/*@org.spongepowered.asm.mixin.gen.Invoker("getHoveredSlot")
+	net.minecraft.client.gui.components.inventory.SlotWidget aio$hoveredWidget();
+	*///?}
 }

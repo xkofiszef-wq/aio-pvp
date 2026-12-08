@@ -2555,7 +2555,11 @@ public class AioPvpClientTest implements FabricClientGameTest {
 				client.mouseHandler.grabMouse();
 			});
 			context.waitTick();
+			//? if <26.4 {
 			double[] cursor = context.computeOnClient(client -> new double[] {client.mouseHandler.xpos(), client.mouseHandler.ypos()});
+			//?} else {
+			/*double[] cursor = context.computeOnClient(client -> new double[] {client.getWindow().getWidth() / 2.0, client.getWindow().getHeight() / 2.0});
+			*///?}
 			for (int step = 1; step <= 10; step++) {
 				context.getInput().setCursorPos(cursor[0] + step * 40.0, cursor[1]);
 				context.waitTick();

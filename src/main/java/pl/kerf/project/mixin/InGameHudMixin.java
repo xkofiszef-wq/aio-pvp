@@ -118,7 +118,11 @@ public class InGameHudMixin {
 	//?} else {
 	/*@Inject(method = "extractTitle", at = @At("HEAD"))
 	*///?}
+	//? if <26.4 {
 	private void aio$titlePush(GuiGraphics context, DeltaTracker tickCounter, CallbackInfo ci) {
+	//?} else {
+	/*private void aio$titlePush(GuiGraphics context, CallbackInfo ci) {
+	*///?}
 		aio$push(context, Modules.HUD_TWEAKER.title, context.guiWidth() / 2.0F, context.guiHeight() / 2.0F);
 	}
 
@@ -127,7 +131,11 @@ public class InGameHudMixin {
 	//?} else {
 	/*@Inject(method = "extractTitle", at = @At("RETURN"))
 	*///?}
+	//? if <26.4 {
 	private void aio$titlePop(GuiGraphics context, DeltaTracker tickCounter, CallbackInfo ci) {
+	//?} else {
+	/*private void aio$titlePop(GuiGraphics context, CallbackInfo ci) {
+	*///?}
 		context.pose().popMatrix();
 	}
 
@@ -136,7 +144,11 @@ public class InGameHudMixin {
 	//?} else {
 	/*@Inject(method = "extractOverlayMessage", at = @At("HEAD"))
 	*///?}
+	//? if <26.4 {
 	private void aio$actionbarPush(GuiGraphics context, DeltaTracker tickCounter, CallbackInfo ci) {
+	//?} else {
+	/*private void aio$actionbarPush(GuiGraphics context, CallbackInfo ci) {
+	*///?}
 		aio$push(context, Modules.HUD_TWEAKER.actionbar, context.guiWidth() / 2.0F, context.guiHeight() - 68.0F);
 	}
 
@@ -145,25 +157,41 @@ public class InGameHudMixin {
 	//?} else {
 	/*@Inject(method = "extractOverlayMessage", at = @At("RETURN"))
 	*///?}
+	//? if <26.4 {
 	private void aio$actionbarPop(GuiGraphics context, DeltaTracker tickCounter, CallbackInfo ci) {
+	//?} else {
+	/*private void aio$actionbarPop(GuiGraphics context, CallbackInfo ci) {
+	*///?}
 		context.pose().popMatrix();
 	}
 
 	//? if <26.1.2 {
 	@Inject(method = "renderScoreboardSidebar(Lnet/minecraft/client/gui/GuiGraphics;Lnet/minecraft/client/DeltaTracker;)V", at = @At("HEAD"))
-	//?} else {
+	//?} else if <26.4 {
 	/*@Inject(method = "extractScoreboardSidebar(Lnet/minecraft/client/gui/GuiGraphics;Lnet/minecraft/client/DeltaTracker;)V", at = @At("HEAD"))
+	*///?} else {
+	/*@Inject(method = "extractScoreboardSidebar(Lnet/minecraft/client/gui/GuiGraphics;)V", at = @At("HEAD"))
 	*///?}
+	//? if <26.4 {
 	private void aio$scoreboardPush(GuiGraphics context, DeltaTracker tickCounter, CallbackInfo ci) {
+	//?} else {
+	/*private void aio$scoreboardPush(GuiGraphics context, CallbackInfo ci) {
+	*///?}
 		aio$push(context, Modules.HUD_TWEAKER.scoreboard, context.guiWidth(), context.guiHeight() / 2.0F);
 	}
 
 	//? if <26.1.2 {
 	@Inject(method = "renderScoreboardSidebar(Lnet/minecraft/client/gui/GuiGraphics;Lnet/minecraft/client/DeltaTracker;)V", at = @At("RETURN"))
-	//?} else {
+	//?} else if <26.4 {
 	/*@Inject(method = "extractScoreboardSidebar(Lnet/minecraft/client/gui/GuiGraphics;Lnet/minecraft/client/DeltaTracker;)V", at = @At("RETURN"))
+	*///?} else {
+	/*@Inject(method = "extractScoreboardSidebar(Lnet/minecraft/client/gui/GuiGraphics;)V", at = @At("RETURN"))
 	*///?}
+	//? if <26.4 {
 	private void aio$scoreboardPop(GuiGraphics context, DeltaTracker tickCounter, CallbackInfo ci) {
+	//?} else {
+	/*private void aio$scoreboardPop(GuiGraphics context, CallbackInfo ci) {
+	*///?}
 		context.pose().popMatrix();
 	}
 
@@ -172,7 +200,11 @@ public class InGameHudMixin {
 	//?} else {
 	/*@Inject(method = "extractBossOverlay", at = @At("HEAD"))
 	*///?}
+	//? if <26.4 {
 	private void aio$bossbarPush(GuiGraphics context, DeltaTracker tickCounter, CallbackInfo ci) {
+	//?} else {
+	/*private void aio$bossbarPush(GuiGraphics context, CallbackInfo ci) {
+	*///?}
 		aio$push(context, Modules.HUD_TWEAKER.bossbar, context.guiWidth() / 2.0F, 0.0F);
 	}
 
@@ -181,27 +213,43 @@ public class InGameHudMixin {
 	//?} else {
 	/*@Inject(method = "extractBossOverlay", at = @At("RETURN"))
 	*///?}
+	//? if <26.4 {
 	private void aio$bossbarPop(GuiGraphics context, DeltaTracker tickCounter, CallbackInfo ci) {
+	//?} else {
+	/*private void aio$bossbarPop(GuiGraphics context, CallbackInfo ci) {
+	*///?}
 		context.pose().popMatrix();
 	}
 
+	//? if <26.4 {
 	//? if <26.1.2 {
 	@Inject(method = "renderTabList", at = @At("HEAD"))
 	//?} else {
 	/*@Inject(method = "extractTabList", at = @At("HEAD"))
 	*///?}
+	//? if <26.4 {
 	private void aio$tabListPush(GuiGraphics context, DeltaTracker tickCounter, CallbackInfo ci) {
+	//?} else {
+	/*private void aio$tabListPush(GuiGraphics context, CallbackInfo ci) {
+	*///?}
 		aio$push(context, Modules.HUD_TWEAKER.tablist, context.guiWidth() / 2.0F, 0.0F);
 	}
+	//?}
 
+	//? if <26.4 {
 	//? if <26.1.2 {
 	@Inject(method = "renderTabList", at = @At("RETURN"))
 	//?} else {
 	/*@Inject(method = "extractTabList", at = @At("RETURN"))
 	*///?}
+	//? if <26.4 {
 	private void aio$tabListPop(GuiGraphics context, DeltaTracker tickCounter, CallbackInfo ci) {
+	//?} else {
+	/*private void aio$tabListPop(GuiGraphics context, CallbackInfo ci) {
+	*///?}
 		context.pose().popMatrix();
 	}
+	//?}
 
 	/** Czy w tej klatce podnieśliśmy dolny pasek (żeby RETURN zdjął dokładnie to, co włożył HEAD). */
 	private boolean aio$lifted;
@@ -212,7 +260,11 @@ public class InGameHudMixin {
 	//?} else {
 	/*@Inject(method = "extractHotbarAndDecorations", at = @At("HEAD"))
 	*///?}
+	//? if <26.4 {
 	private void aio$liftStart(GuiGraphics context, DeltaTracker tickCounter, CallbackInfo ci) {
+	//?} else {
+	/*private void aio$liftStart(GuiGraphics context, CallbackInfo ci) {
+	*///?}
 		int lift = Modules.HUD_TWEAKER.hotbarLift();
 		this.aio$lifted = lift > 0;
 		if (this.aio$lifted) {
@@ -226,7 +278,11 @@ public class InGameHudMixin {
 	//?} else {
 	/*@Inject(method = "extractHotbarAndDecorations", at = @At("RETURN"))
 	*///?}
+	//? if <26.4 {
 	private void aio$liftEnd(GuiGraphics context, DeltaTracker tickCounter, CallbackInfo ci) {
+	//?} else {
+	/*private void aio$liftEnd(GuiGraphics context, CallbackInfo ci) {
+	*///?}
 		if (this.aio$lifted) {
 			context.pose().popMatrix();
 		}
@@ -281,7 +337,11 @@ public class InGameHudMixin {
 	//?} else {
 	/*@Inject(method = "extractEffects", at = @At("HEAD"), cancellable = true)
 	*///?}
+	//? if <26.4 {
 	private void aio$hideVanillaEffects(GuiGraphics context, DeltaTracker tickCounter, CallbackInfo ci) {
+	//?} else {
+	/*private void aio$hideVanillaEffects(GuiGraphics context, CallbackInfo ci) {
+	*///?}
 		// Potion Status zastępuje ikony vanilla w prawym górnym rogu, więc obie naraz to duplikat.
 		if (Modules.POTION_STATUS.on()) {
 			ci.cancel();

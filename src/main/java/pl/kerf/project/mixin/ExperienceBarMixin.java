@@ -54,9 +54,13 @@ public class ExperienceBarMixin {
 	//? if <26.1.2 {
 	@Inject(method = "render", at = @At("HEAD"))
 	private void aio$locatorOnXp(GuiGraphics context, DeltaTracker tickCounter, CallbackInfo ci) {
-	//?} else {
+	//?} else if <26.4 {
 	/*@Inject(method = "extractRenderState", at = @At("HEAD"))
 	private void aio$locatorOnXp(GuiGraphics graphics, DeltaTracker deltaTracker, CallbackInfo ci) {
+	*///?} else {
+	/*@Inject(method = "extractRenderState", at = @At("HEAD"))
+	private void aio$locatorOnXp(GuiGraphics graphics, CallbackInfo ci) {
+		DeltaTracker deltaTracker = graphics.deltaTracker();
 	*///?}
 		Minecraft client = Minecraft.getInstance();
 		if (Modules.LOCATOR_BAR.on() && Modules.LOCATOR_BAR.xpBar.on() && client.player != null
