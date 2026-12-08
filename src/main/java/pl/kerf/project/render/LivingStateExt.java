@@ -17,4 +17,9 @@ public interface LivingStateExt {
 	boolean aio$attackHit();
 
 	void aio$setAttackHit(boolean attackHit);
+
+	/** Enemy Info: gotowy wiersz przy nicku (tarcza, jabłko, efekty) albo null. */
+	net.minecraft.network.chat.Component aio$enemyInfo();
+
+	void aio$setEnemyInfo(net.minecraft.network.chat.Component info);
 }

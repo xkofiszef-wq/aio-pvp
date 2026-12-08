@@ -4,6 +4,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.protocol.game.ClientboundDamageEventPacket;
 import net.minecraft.network.protocol.game.ClientboundEntityEventPacket;
+import net.minecraft.network.protocol.game.ClientboundSoundEntityPacket;
+import net.minecraft.network.protocol.game.ClientboundSoundPacket;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -28,10 +30,39 @@ public class ClientPlayNetworkHandlerMixin {
 			Modules.BREEDING_TIMER.loveStarted(packet.getEntity(client.level));
 		} else if (packet.getEventId() == 35) {
 			FightTracker.totemPop(packet.getEntity(client.level));
+		} else if (packet.getEventId() == 30) {
+			// Status 30 = tarcza wyłączona (siekierą); Enemy Info pokazuje ją na czerwono.
+			if (Modules.ENEMY_INFO.on()) {
+				Modules.ENEMY_INFO.shieldDisabled(packet.getEntity(client.level));
+			}
 		} else if (packet.getEventId() == 3) {
 			// Status 3 = śmierć (serwer wysyła go zawsze, nawet gdy nie podaje prawdziwego HP innych graczy).
 			FightTracker.died(packet.getEntity(client.level));
+			Modules.ENEMY_INFO.forget(packet.getEntity(client.level));
 			pl.kerf.project.hud.ToolsStatsHud.died(packet.getEntity(client.level));
+		}
+	}
+
+	/**
+	 * Enemy Info: dźwięk zbicia tarczy przy graczu. Nowsze wersje grają go jako zwykły dźwięk w świecie zamiast statusu 30,
+	 * więc łapiemy oba. Porównujemy po nazwie dźwięku, bo typ stałej różni się między wersjami.
+	 */
+	@Inject(method = "handleSoundEvent", at = @At("TAIL"))
+	private void aio$shieldBreakSound(ClientboundSoundPacket packet, CallbackInfo ci) {
+		Minecraft client = Minecraft.getInstance();
+		if (client.level != null && Modules.ENEMY_INFO.on()
+			&& "item.shield.break".equals(packet.getSound().value().location().getPath())) {
+			Modules.ENEMY_INFO.shieldSound(client, packet.getX(), packet.getY(), packet.getZ());
+		}
+	}
+
+	/** Enemy Info: ten sam dźwięk, gdy serwer przypina go do encji (wtedy znamy gracza od razu). */
+	@Inject(method = "handleSoundEntityEvent", at = @At("TAIL"))
+	private void aio$shieldBreakEntitySound(ClientboundSoundEntityPacket packet, CallbackInfo ci) {
+		Minecraft client = Minecraft.getInstance();
+		if (client.level != null && Modules.ENEMY_INFO.on()
+			&& "item.shield.break".equals(packet.getSound().value().location().getPath())) {
+			Modules.ENEMY_INFO.shieldDisabled(client.level.getEntity(packet.getId()));
 		}
 	}
 

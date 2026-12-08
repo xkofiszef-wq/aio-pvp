@@ -106,4 +106,49 @@ public class PlayerEntityRendererMixin {
 			HealthLabel.submitting = false;
 		}
 	}
+
+	/**
+	 * Enemy Info: wiersz z tarczą, jabłkiem i efektami. Stoi o wiersz dalej od nicku niż serca, gdy serca są po tej samej stronie,
+	 * żeby się nie nakładały.
+	 */
+	@Inject(
+		//? if <26.1.2 {
+		method = "submitNameTag(Lnet/minecraft/client/renderer/entity/state/AvatarRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/state/CameraRenderState;)V",
+		//?} else {
+		/*method = "submitNameDisplay(Lnet/minecraft/client/renderer/entity/state/AvatarRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/state/level/CameraRenderState;)V",
+		*///?}
+		at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/vertex/PoseStack;popPose()V")
+	)
+	private void aio$enemyInfo(AvatarRenderState state, PoseStack matrices, SubmitNodeCollector queue, CameraRenderState camera, CallbackInfo ci) {
+		net.minecraft.network.chat.Component info = ((LivingStateExt) state).aio$enemyInfo();
+		if (info == null || state.nameTag == null) {
+			return;
+		}
+
+		Modules.Health health = Modules.HEALTH;
+		boolean above = Modules.ENEMY_INFO.position.is(0);
+		// Serca po tej samej stronie i w zasięgu: przesuwamy się o kolejny wiersz, razem z ich własnym przesunięciem.
+		boolean hearts = health.on() && health.position.is(0) == above
+			&& state.distanceToCameraSq <= health.distance.get() * health.distance.get();
+		//? if <26.1.2 {
+		int below = state.scoreText != null ? 20 : 10;
+		int y = (state.showExtraEars ? -10 : 0) + (above ? (hearts ? -20 : -10) : (hearts ? below + 10 : below)) + (hearts ? health.offset.i() : 0) + Modules.ENEMY_INFO.offset.i();
+		//?} else {
+		/*int top = state.scoreText != null ? -20 : -10;
+		int y = (state.showExtraEars ? -10 : 0) + (above ? (hearts ? top - 10 : top) : (hearts ? 20 : 10)) + (hearts ? health.offset.i() : 0) + Modules.ENEMY_INFO.offset.i();
+		*///?}
+		HealthLabel.submitting = true;
+		try {
+			queue.submitNameTag(
+				matrices, state.nameTagAttachment, y, info,
+				//? if <26.2 {
+				!state.isDiscrete, state.lightCoords, state.distanceToCameraSq, camera
+				//?} else {
+				/*!state.isDiscrete, state.lightCoords, camera
+				*///?}
+			);
+		} finally {
+			HealthLabel.submitting = false;
+		}
+	}
 }

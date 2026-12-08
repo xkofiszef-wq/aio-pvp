@@ -68,6 +68,7 @@ public class AioPvp implements ClientModInitializer {
 			MediaSession.tick(client, Modules.MEDIA.on());
 			ModuleKeys.tick(client);
 			FightTracker.tick(client);
+			Modules.ENEMY_INFO.tick(client);
 			LagDetectorHud.tick(client);
 			Modules.FREELOOK.tick(client);
 			Modules.ZOOM.tick(client);
@@ -93,6 +94,7 @@ public class AioPvp implements ClientModInitializer {
 		AttackEntityCallback.EVENT.register((player, world, hand, entity, hitResult) -> {
 			if (world.isClientSide()) {
 				FightTracker.attack(Minecraft.getInstance(), entity);
+				Modules.ENEMY_INFO.attacked(entity);
 				pl.kerf.project.hud.ReachHud.attack(Minecraft.getInstance(), entity);
 				Modules.INSTANT_HIT.onAttack(Minecraft.getInstance(), entity);
 			}

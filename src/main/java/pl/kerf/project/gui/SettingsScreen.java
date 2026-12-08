@@ -152,6 +152,12 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 		query = "";
 	}
 
+	/** Do testu: otwiera menu na liście jednej kategorii. */
+	public static void selectCategory(Module.Category entry) {
+		select(null);
+		category = entry;
+	}
+
 	/** Otwiera ekran jako stronę w tym oknie (pod górnym paskiem, obok paska bocznego). */
 	private void embed(Screen child) {
 		this.closeEmbedded();

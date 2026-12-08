@@ -53,8 +53,17 @@ public final class FightTracker {
 	 */
 	public record Report(
 		String opponent, Outcome outcome, int ticks, int attempts, int landed, int taken, float damage,
-		int bestCombo, double averageDistance, int totems, int armorLost, PlayerSkin opponentSkin
+		int bestCombo, double averageDistance, int totems, int armorLost, PlayerSkin opponentSkin,
+		int sprintHits, int crits, int fullCharge, int swapHits
 	) {
+		/** Raport bez statystyk treningowych (sprint, kryty, cooldown, swapy). */
+		public Report(
+			String opponent, Outcome outcome, int ticks, int attempts, int landed, int taken, float damage,
+			int bestCombo, double averageDistance, int totems, int armorLost, PlayerSkin opponentSkin
+		) {
+			this(opponent, outcome, ticks, attempts, landed, taken, damage, bestCombo, averageDistance, totems, armorLost, opponentSkin, 0, 0, 0, 0);
+		}
+
 		public float damagePerHit() {
 			return this.landed == 0 ? 0.0F : this.damage / this.landed;
 		}
@@ -83,6 +92,16 @@ public final class FightTracker {
 	private static PlayerSkin opponentSkin;
 	private static int pendingTick = -1;
 	private static double pendingDistance;
+	/** Trener: czy oczekujący cios miał sprint knockback i czy był krytykiem (liczone dopiero, gdy wejdzie). */
+	private static boolean pendingSprint;
+	private static boolean pendingCrit;
+	private static int sprintHits;
+	private static int crits;
+	/** Ciosy z naładowanym paskiem ataku (>= 90%) i ciosy zadane w tym samym ticku co zmiana slotu. */
+	private static int fullCharge;
+	private static int swapHits;
+	/** Slot hotbara na koniec poprzedniego ticku: inny przy ataku = zmiana slotu w tym samym ticku. */
+	private static int lastSlot = -1;
 	private static int ownHurt;
 	private static int armorStart;
 	private static int armorLost;
@@ -165,6 +184,20 @@ public final class FightTracker {
 		}
 
 		attempts++;
+		// Pasek ataku jeszcze nie jest zresetowany (zdarzenie leci przed atakiem), więc widać, z jaką siłą idzie cios.
+		boolean charged = player.getAttackStrengthScale(0.5F) > 0.9F;
+		if (charged) {
+			fullCharge++;
+		}
+
+		if (lastSlot >= 0 && player.getInventory().getSelectedSlot() != lastSlot) {
+			swapHits++;
+		}
+
+		// Warunki vanilla: sprint knockback przy pełnym ciosie w sprincie, krytyk przy spadaniu bez sprintu.
+		pendingSprint = charged && player.isSprinting();
+		pendingCrit = charged && player.fallDistance > 0 && !player.onGround() && !player.onClimbable() && !player.isInWater()
+			&& !player.hasEffect(net.minecraft.world.effect.MobEffects.BLINDNESS) && !player.isPassenger() && !player.isSprinting();
 		lastAttackTick = ticks;
 		pendingTick = ticks;
 		pendingDistance = Math.sqrt(living.getBoundingBox().distanceToSqr(player.getEyePosition()));
@@ -181,6 +214,14 @@ public final class FightTracker {
 		}
 
 		landed++;
+		if (pendingSprint) {
+			sprintHits++;
+		}
+
+		if (pendingCrit) {
+			crits++;
+		}
+
 		combo++;
 		comboTick = ticks;
 		bestCombo = Math.max(bestCombo, combo);
@@ -256,6 +297,10 @@ public final class FightTracker {
 		combo = 0;
 		bestCombo = 0;
 		totems = 0;
+		sprintHits = 0;
+		crits = 0;
+		fullCharge = 0;
+		swapHits = 0;
 		distanceSum = 0.0;
 		damage = 0.0F;
 		opponentHp = hp(living);
@@ -292,8 +337,11 @@ public final class FightTracker {
 			opponent = null;
 			RECENT_HURTS.clear();
 			ownHurt = 0;
+			lastSlot = -1;
 			return;
 		}
+
+		lastSlot = player.getInventory().getSelectedSlot();
 
 		// hurtTime skacze w górę przy każdych przyjętych obrażeniach (potem maleje co tick).
 		boolean gotHit = player.hurtTime > ownHurt;
@@ -354,7 +402,7 @@ public final class FightTracker {
 
 		addToHistory(new Report(
 			opponentName, outcome, ticks - startTick, attempts, landed, taken, damage, bestCombo,
-			landed == 0 ? 0.0 : distanceSum / landed, totems, armorLost, opponentSkin
+			landed == 0 ? 0.0 : distanceSum / landed, totems, armorLost, opponentSkin, sprintHits, crits, fullCharge, swapHits
 		));
 		// Raport zawsze trafia do historii (/fightreport); wiadomość na czacie da się wyłączyć.
 		if (Modules.FIGHT_REPORT.chat.on()) {

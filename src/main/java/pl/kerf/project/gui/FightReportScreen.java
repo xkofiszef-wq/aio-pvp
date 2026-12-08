@@ -47,8 +47,8 @@ public final class FightReportScreen extends Screen {
 
 	/** Wartość wiersza zależy od postępu animacji 0..1 (liczby rosną od zera); hearts = ikona serca za wartością. */
 	private record Row(String label, DoubleFunction<String> value, boolean hearts, DoubleFunction<String> note) {
-		int height() {
-			return this.note == null ? ROW : ROW + 10;
+		int height(boolean notes) {
+			return notes && this.note != null ? ROW + 10 : ROW;
 		}
 	}
 
@@ -79,6 +79,22 @@ public final class FightReportScreen extends Screen {
 		this.rows.add(new Row("Średni dystans hitu", p -> report.landed() == 0 ? Lang.t("brak") : String.format(Locale.ROOT, "%.2f m", report.averageDistance() * p), false, null));
 		this.rows.add(new Row("Totemy przeciwnika", p -> String.valueOf(Math.round(report.totems() * p)), false, null));
 		this.rows.add(new Row("Zużycie twojej zbroi", p -> Math.round(report.armorLost() * p) + Lang.t(" pkt"), false, null));
+		// Trener: jak bijesz, a nie tylko ile. Wskazówka pod wartością tylko wtedy, gdy jest co poprawić.
+		int landed = report.landed();
+		this.rows.add(new Row("Hity ze sprintem (W-tap)", p -> share(report.sprintHits(), landed, p), false,
+			landed >= 3 && report.sprintHits() * 2 < landed ? p -> Lang.t("puszczaj W na chwilę między hitami") : null));
+		this.rows.add(new Row("Kryty", p -> share(report.crits(), landed, p), false, null));
+		this.rows.add(new Row("Ciosy z pełnym paskiem", p -> share(report.fullCharge(), attempts, p), false,
+			attempts >= 3 && report.fullCharge() * 10 < attempts * 7 ? p -> Lang.t("klikasz za szybko, czekaj na pełny pasek") : null));
+		if (report.swapHits() > 0) {
+			this.rows.add(new Row("Swap i cios w tym samym ticku", p -> String.valueOf(Math.round(report.swapHits() * p)), false,
+				p -> Lang.t("na serwerach 26.2+ taki swap nie działa")));
+		}
+	}
+
+	/** "3 z 10 (30%)" z animacją nabijania; bez prób "brak". */
+	private static String share(int part, int total, double p) {
+		return total == 0 ? Lang.t("brak") : Math.round(part * p) + Lang.t(" z ") + total + " (" + Math.round(100.0 * part / total * p) + "%)";
 	}
 
 	/** Punkty zdrowia jako serca: 17 -> "8.5". */
@@ -91,12 +107,21 @@ public final class FightReportScreen extends Screen {
 	}
 
 	private int cardH() {
+		return this.cardH(this.notes());
+	}
+
+	private int cardH(boolean notes) {
 		int h = ROWS_TOP + 8;
 		for (Row row : this.rows) {
-			h += row.height();
+			h += row.height(notes);
 		}
 
 		return h;
+	}
+
+	/** Podpowiedzi pod wierszami tylko wtedy, gdy karta z nimi mieści się w oknie (małe okno albo duża skala GUI: bez nich). */
+	private boolean notes() {
+		return this.cardH(true) <= this.height - 4;
 	}
 
 	private int cardX() {
@@ -105,7 +130,7 @@ public final class FightReportScreen extends Screen {
 	}
 
 	private int cardY() {
-		return (this.height - this.cardH()) / 2;
+		return Math.max(2, (this.height - this.cardH()) / 2);
 	}
 
 	private int histX() {
@@ -240,6 +265,7 @@ public final class FightReportScreen extends Screen {
 
 		// Wiersze wjeżdżają po kolei.
 		int ry = y + ROWS_TOP;
+		boolean notes = this.notes();
 		for (int i = 0; i < this.rows.size(); i++) {
 			Row row = this.rows.get(i);
 			float in = this.phase(420 + i * 45L, 240);
@@ -253,7 +279,7 @@ public final class FightReportScreen extends Screen {
 			}
 
 			this.text(context, value, right - font.width(value), ry, Theme.TEXT, in);
-			String note = row.note == null ? null : row.note.apply(p);
+			String note = !notes || row.note == null ? null : row.note.apply(p);
 			if (note != null) {
 				// Podtekst pod wartością, mniejszy i cichszy.
 				int noteW = Math.round(font.width(note) * 0.75F);
@@ -264,7 +290,7 @@ public final class FightReportScreen extends Screen {
 				context.pose().popMatrix();
 			}
 
-			ry += row.height();
+			ry += row.height(notes);
 		}
 
 		context.pose().popMatrix();

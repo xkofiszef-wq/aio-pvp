@@ -18,6 +18,18 @@ public class LivingEntityRenderStateMixin implements LivingStateExt {
 	private float aio$absorption;
 	@Unique
 	private boolean aio$attackHit;
+	@Unique
+	private net.minecraft.network.chat.Component aio$enemyInfo;
+
+	@Override
+	public net.minecraft.network.chat.Component aio$enemyInfo() {
+		return this.aio$enemyInfo;
+	}
+
+	@Override
+	public void aio$setEnemyInfo(net.minecraft.network.chat.Component info) {
+		this.aio$enemyInfo = info;
+	}
 
 	@Override
 	public float aio$hurtProgress() {

@@ -34,6 +34,17 @@ public class LivingEntityRendererMixin {
 
 		((LivingStateExt) state).aio$set(hurtProgress, entity.getHealth(), entity.getMaxHealth(), entity.getAbsorptionAmount());
 		((LivingStateExt) state).aio$setAttackHit(HitTracker.recent(entity));
+		// Wiersz Enemy Info składamy tylko dla graczy w zasięgu; reszta encji dostaje null (nic się nie rysuje).
+		net.minecraft.network.chat.Component info = null;
+		if (Modules.ENEMY_INFO.on() && entity instanceof net.minecraft.world.entity.Avatar) {
+			Minecraft client = Minecraft.getInstance();
+			double max = Modules.ENEMY_INFO.distance.get();
+			if (client.player != null && entity.distanceToSqr(client.player) <= max * max) {
+				info = Modules.ENEMY_INFO.label(entity);
+			}
+		}
+
+		((LivingStateExt) state).aio$setEnemyInfo(info);
 	}
 
 	/**

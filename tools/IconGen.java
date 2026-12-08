@@ -97,6 +97,7 @@ public final class IconGen {
 		icons.put("hitboxes", x -> { dashedBox(12, 8, 40, 48); person(32, 26, 7); });
 		icons.put("hit_color", x -> { sword(12, 52, 40, 24); for (int i = 0; i < 4; i++) { double a = -Math.PI / 4 + Math.PI / 6 * i - 0.6; line(46 + Math.cos(a) * 6, 18 + Math.sin(a) * 6, 46 + Math.cos(a) * 14, 18 + Math.sin(a) * 14); } });
 		icons.put("health", x -> heart());
+		icons.put("enemy_info", x -> { path(p -> { p.moveTo(26, 8); p.lineTo(42, 14); p.lineTo(42, 28); p.curveTo(42, 40, 34, 47, 26, 52); p.curveTo(18, 47, 10, 40, 10, 28); p.lineTo(10, 14); p.closePath(); }); circle(46, 46, 10); dot(46, 46, 3); });
 		icons.put("fight_report", x -> { box(12, 8, 40, 48, 4); bar(20, 36, 6, 12); bar(29, 26, 6, 22); bar(38, 30, 6, 18); });
 		icons.put("instant_hit", x -> path(p -> { p.moveTo(36, 6); p.lineTo(16, 36); p.lineTo(30, 36); p.lineTo(26, 58); p.lineTo(48, 26); p.lineTo(34, 26); p.closePath(); }));
 		icons.put("damage_calc", x -> { box(14, 8, 36, 48, 5); box(20, 14, 24, 10, 2); dot(24, 34, 3); dot(32, 34, 3); dot(40, 34, 3); dot(24, 44, 3); dot(32, 44, 3); dot(40, 44, 3); });

@@ -126,6 +126,7 @@ public final class Modules {
 	public static final HitColor HIT_COLOR = new HitColor();
 	public static final Health HEALTH = new Health();
 	public static final FightReport FIGHT_REPORT = new FightReport();
+	public static final EnemyInfo ENEMY_INFO = new EnemyInfo();
 	public static final PvpLook.DamageTint DAMAGE_TINT = new PvpLook.DamageTint();
 	public static final InstantHit INSTANT_HIT = new InstantHit();
 	public static final BlockClicker BLOCK_CLICKER = new BlockClicker();
@@ -228,7 +229,7 @@ public final class Modules {
 	public static final List<Module> ALL = List.of(
 		ARMOR_HUD, ITEM_PREVIEW, POTION_STATUS, KEY_OVERLAY, COMBO, SPEEDOMETER, SERVER_ADDRESS, STOPWATCH, DEATH_COUNTER, SLEEP_TIMER, INVENTORY_VIEWER, ELYTRA_PITCH, BOW_PITCH,
 		COORDINATES, FPS, PING, CPS, REACH, DAY, CLOCK, SPRINT_STATUS, LAG_DETECTOR, COMPASS, MEDIA, PARTY_VOTE, NOTES, PARTY_LIST, HUD_TWEAKER, SATURATION, LOCATOR_BAR,
-		CROSSHAIR, HITBOXES, HIT_COLOR, HEALTH, FIGHT_REPORT, DAMAGE_TINT, INSTANT_HIT, BLOCK_CLICKER, DAMAGE_CALC, COOLDOWN_FIX,
+		CROSSHAIR, HITBOXES, HIT_COLOR, HEALTH, ENEMY_INFO, FIGHT_REPORT, DAMAGE_TINT, INSTANT_HIT, BLOCK_CLICKER, DAMAGE_CALC, COOLDOWN_FIX,
 		LOW_FIRE, NO_POTION_PARTICLES, NO_EXPLOSION_PARTICLES, HIDE, WORLD_COLOR, FOG, TIME_WEATHER, LIGHT_OVERLAY, TNT_TIMER, INVENTORY_BLUR, FULLBRIGHT, BLOCK_OUTLINE, NAMETAGS, OWN_NAME, NO_JUMP_DELAY, NO_CAMERA_SHAKE, MOTION_BLUR, CLEAR_VIEW, FREELOOK,
 		VIEW_MODEL, SHIELD, TOTEM, BOAT_VIEW, FAST_XP, ITEM_PHYSICS, INVISIBLE_HAND, OLD_ANIMATIONS,
 		CHAT_HISTORY, CHAT_TWEAKS, NO_SIGN_GUI, INVENTORY_SEARCH, SHULKER_PREVIEW, AUTO_RECONNECT, WAYPOINTS, MARKERS, PARTY, SOUNDS, ENTITY_DISTANCE, UNFOCUSED_FPS, OPTIMIZATION, COMMAND_KEYS, GUI_THEME,
@@ -241,7 +242,7 @@ public final class Modules {
 	);
 
 	/** Kolejność dodawania modułów od najstarszego (tylko te dodane w nowszych wersjach); reszta ma rangę 0. Służy do sortowania "najnowsze". */
-	private static final List<String> ADDED_ORDER = List.of("waypoints", "markers", "party", "sounds", "optimization", "locator_bar", "reach_display", "party_notes", "motion_blur", "party_list", "inventory_search", "shulker_preview", "auto_reconnect", "auto_clicker", "no_jump_delay", "lock_items", "anti_break", "shulker_glow", "anti_amethyst", "elder_guardian", "anti_strip", "death_counter", "tools_stats", "inventory_viewer", "breeding_timer", "zoom", "hide_foliage", "fishing_line", "clear_glass", "custom_health", "custom_hunger", "custom_xp", "combo", "speedometer", "server_address", "stopwatch", "hide", "world_color", "fog", "time_weather", "light_overlay", "damage_tint", "item_physics", "tnt_timer", "inventory_blur", "entity_distance", "unfocused_fps", "survival", "inventory_move", "sleep_timer");
+	private static final List<String> ADDED_ORDER = List.of("waypoints", "markers", "party", "sounds", "optimization", "locator_bar", "reach_display", "party_notes", "motion_blur", "party_list", "inventory_search", "shulker_preview", "auto_reconnect", "auto_clicker", "no_jump_delay", "lock_items", "anti_break", "shulker_glow", "anti_amethyst", "elder_guardian", "anti_strip", "death_counter", "tools_stats", "inventory_viewer", "breeding_timer", "zoom", "hide_foliage", "fishing_line", "clear_glass", "custom_health", "custom_hunger", "custom_xp", "combo", "speedometer", "server_address", "stopwatch", "hide", "world_color", "fog", "time_weather", "light_overlay", "damage_tint", "item_physics", "tnt_timer", "inventory_blur", "entity_distance", "unfocused_fps", "survival", "inventory_move", "sleep_timer", "enemy_info");
 
 	public static int addedRank(Module module) {
 		return ADDED_ORDER.indexOf(module.id) + 1;

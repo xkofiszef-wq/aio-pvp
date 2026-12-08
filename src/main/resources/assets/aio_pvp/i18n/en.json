@@ -969,5 +969,22 @@
   "tak": "yes",
   "nie": "no",
   "Wiadomość za długa": "Message too long",
-  "Za szybko: wiadomość nie poszła": "Too fast: message not sent"
+  "Za szybko: wiadomość nie poszła": "Too fast: message not sent",
+  "Tarcza (przeciwnika i własna) zielona albo czerwona po zbiciu siekierą, a przy nicku timer zjedzonego złotego jabłka i efekty mikstur odczytane z cząsteczek.": "Shields (an opponent's and your own) turn green when ready and red after an axe disables them; next to an opponent's name, a timer for an eaten golden apple and potion effects read from particles.",
+  "Kolor tarczy wroga": "Enemy shield colour",
+  "Kolor własnej tarczy": "Own shield colour",
+  "Tarcza świeci (pełne światło)": "Shield glows (full brightness)",
+  "Kolor gotowej": "Ready colour",
+  "Kolor zbitej": "Disabled colour",
+  "Odliczanie zbitej tarczy przy nicku": "Disabled shield countdown at the name",
+  "Tarcza ": "Shield ",
+  "Timer złotego jabłka": "Golden apple timer",
+  "Efekty z cząsteczek": "Effects from particles",
+  "Hity ze sprintem (W-tap)": "Sprint hits (W-tap)",
+  "Kryty": "Crits",
+  "Ciosy z pełnym paskiem": "Fully charged hits",
+  "Swap i cios w tym samym ticku": "Swap and hit in the same tick",
+  "puszczaj W na chwilę między hitami": "let go of W briefly between hits",
+  "klikasz za szybko, czekaj na pełny pasek": "clicking too fast, wait for a full bar",
+  "na serwerach 26.2+ taki swap nie działa": "this swap doesn't work on 26.2+ servers"
 }

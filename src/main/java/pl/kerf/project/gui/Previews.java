@@ -56,6 +56,7 @@ public final class Previews {
 		/*icon(Modules.HIT_COLOR, Items.DYE.pick(net.minecraft.world.item.DyeColor.RED));
 		*///?}
 		icon(Modules.HEALTH, Items.GOLDEN_APPLE);
+		icon(Modules.ENEMY_INFO, Items.ENCHANTED_GOLDEN_APPLE);
 		icon(Modules.LOW_FIRE, Items.FLINT_AND_STEEL);
 		icon(Modules.NO_POTION_PARTICLES, Items.GLASS_BOTTLE);
 		icon(Modules.NO_EXPLOSION_PARTICLES, Items.END_CRYSTAL);

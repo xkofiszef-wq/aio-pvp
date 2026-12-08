@@ -95,6 +95,29 @@ public class AioPvpClientTest implements FabricClientGameTest {
 		}
 	}
 
+	/** Kolor, jaki mixin daje tarczy w lewej ręce gracza w pierwszej osobie (ta sama metoda, którą woła renderer ręki). */
+	private static int ownShieldTint(net.minecraft.client.Minecraft client) {
+		var state = new net.minecraft.client.renderer.item.ItemStackRenderState();
+		client.getItemModelResolver().updateForTopItem(state, client.player.getOffhandItem(), net.minecraft.world.item.ItemDisplayContext.FIRST_PERSON_LEFT_HAND, client.level, client.player, 0);
+		return ((pl.kerf.project.render.ItemTintExt) state).aio$tint();
+	}
+
+	/** Tekst wiersza z ikonami (obiektami) zamienionymi na "o". */
+	private static String labelShape(net.minecraft.network.chat.Component component) {
+		StringBuilder out = new StringBuilder();
+		if (component.getContents() instanceof net.minecraft.network.chat.contents.ObjectContents) {
+			out.append('o');
+		} else if (component.getContents() instanceof net.minecraft.network.chat.contents.PlainTextContents plain) {
+			out.append(plain.text());
+		}
+
+		for (net.minecraft.network.chat.Component sibling : component.getSiblings()) {
+			out.append(labelShape(sibling));
+		}
+
+		return out.toString();
+	}
+
 	private static void check(boolean ok, String message) {
 		if (!ok) {
 			throw new AssertionError("gui/lib: " + message);
@@ -2109,6 +2132,196 @@ public class AioPvpClientTest implements FabricClientGameTest {
 			if (statusWin == null || !"Rywal2_".equals(statusWin.opponent()) || statusWin.outcome() != pl.kerf.project.module.FightTracker.Outcome.WIN) {
 				throw new AssertionError("Fight Report: smierc ze statusu 3 nie dala wygranej: " + statusWin);
 			}
+
+			// Fight Report trener: ciosy bez sprintu i bez spadania nie liczą się jako sprint ani kryt.
+			if (report.sprintHits() != 0 || report.crits() != 0 || report.fullCharge() < 1 || report.fullCharge() > report.attempts()) {
+				throw new AssertionError("Fight Report: zle statystyki trenera: " + report);
+			}
+
+			// Enemy Info: manekin z tarczą i siłą przed graczem. Efekt z cząsteczek, zielona tarcza, potem zbita i zjedzone jabłko.
+			server.runCommand("execute at @p run summon mannequin ^ ^ ^4 {CustomName:\"Rywal3_\",CustomNameVisible:1b,equipment:{offhand:{id:\"minecraft:shield\",count:1}}}");
+			server.runCommand("effect give @e[type=mannequin,name=Rywal3_] strength 60 0");
+			// Przodem do gracza, żeby tarcza w lewej ręce była widoczna na zrzucie.
+			server.runCommand("execute as @e[type=mannequin,name=Rywal3_] at @s run tp @s ~ ~ ~ facing entity @p");
+			// Kamera prosto na manekina i ukryty czat, żeby nie zasłaniał tarczy (F1 chowa też nicki, więc nie on).
+			float[] enemyPitch = new float[1];
+			var chatWas = new net.minecraft.world.entity.player.ChatVisiblity[1];
+			boolean[] markersWas = new boolean[1];
+			context.runOnClient(client -> {
+				enemyPitch[0] = client.player.getXRot();
+				client.player.setXRot(0.0F);
+				chatWas[0] = client.options.chatVisibility().get();
+				client.options.chatVisibility().set(net.minecraft.world.entity.player.ChatVisiblity.HIDDEN);
+				markersWas[0] = Modules.MARKERS.on();
+				Modules.MARKERS.setEnabled(false);
+			});
+			context.waitTicks(15);
+			int rivalId = context.computeOnClient(client -> {
+				Modules.ENEMY_INFO.setEnabled(true);
+				net.minecraft.world.entity.LivingEntity rival = null;
+				for (net.minecraft.world.entity.Entity entity : client.level.entitiesForRendering()) {
+					if ("Rywal3_".equals(entity.getName().getString()) && entity instanceof net.minecraft.world.entity.LivingEntity living) {
+						rival = living;
+					}
+				}
+
+				if (rival == null) {
+					throw new AssertionError("Enemy Info: brak manekina Rywal3_");
+				}
+
+				var effects = pl.kerf.project.module.EnemyInfo.effects(rival);
+				if (!effects.contains(net.minecraft.world.effect.MobEffects.STRENGTH)) {
+					throw new AssertionError("Enemy Info: nie wykryto siły z cząsteczek: " + effects);
+				}
+
+				// Gotowa tarcza: zielony model i nic przy nicku (bez efektów i jabłka wiersz jest pusty).
+				Modules.ENEMY_INFO.buffs.set(false);
+				if (Modules.ENEMY_INFO.shieldTint(rival, rival.getOffhandItem()) != Modules.ENEMY_INFO.ready.argb()) {
+					throw new AssertionError("Enemy Info: gotowa tarcza nie jest zielona: " + Integer.toHexString(Modules.ENEMY_INFO.shieldTint(rival, rival.getOffhandItem())));
+				}
+
+				if (Modules.ENEMY_INFO.label(rival) != null) {
+					throw new AssertionError("Enemy Info: wiersz przy nicku bez jabłka i efektów: " + Modules.ENEMY_INFO.label(rival).getString());
+				}
+
+				Modules.ENEMY_INFO.buffs.set(true);
+				return rival.getId();
+			});
+			context.waitTicks(5);
+			context.takeScreenshot("07n_enemy_shield_ready");
+			context.runOnClient(client -> {
+				var rival = (net.minecraft.world.entity.LivingEntity) client.level.getEntity(rivalId);
+				Modules.ENEMY_INFO.buffs.set(false);
+				Modules.ENEMY_INFO.shieldDisabled(rival);
+				Modules.ENEMY_INFO.ate(rival, false);
+				if (Modules.ENEMY_INFO.shieldLeft(rival) < 90 || Modules.ENEMY_INFO.gappleLeft(rival) < 2300) {
+					throw new AssertionError("Enemy Info: brak odliczania tarczy albo jabłka");
+				}
+
+				if (Modules.ENEMY_INFO.shieldTint(rival, rival.getOffhandItem()) != Modules.ENEMY_INFO.disabled.argb()) {
+					throw new AssertionError("Enemy Info: zbita tarcza nie jest czerwona: " + Integer.toHexString(Modules.ENEMY_INFO.shieldTint(rival, rival.getOffhandItem())));
+				}
+
+				// Jabłko i regeneracja to ikony (o = obiekt), za nimi czas.
+				String text = labelShape(Modules.ENEMY_INFO.label(rival));
+				if (!text.equals("o2:00 o5.0s")) {
+					throw new AssertionError("Enemy Info: zla etykieta po zbiciu tarczy i jabłku: " + text);
+				}
+
+				// Odliczanie tarczy przy nicku jest opcjonalne (domyślnie wyłączone).
+				Modules.ENEMY_INFO.shield.set(true);
+				text = labelShape(Modules.ENEMY_INFO.label(rival));
+				Modules.ENEMY_INFO.shield.set(false);
+				if (!text.equals(pl.kerf.project.Lang.t("Tarcza ") + "5.0s o2:00 o5.0s")) {
+					throw new AssertionError("Enemy Info: zle odliczanie tarczy przy nicku: " + text);
+				}
+
+				// Wyłączony moduł nie zbiera stanu (status 30 i dźwięk), a śmierć kasuje jabłko i tarczę.
+				Modules.ENEMY_INFO.setEnabled(false);
+				Modules.ENEMY_INFO.forget(rival);
+				Modules.ENEMY_INFO.shieldDisabled(rival);
+				Modules.ENEMY_INFO.setEnabled(true);
+				if (Modules.ENEMY_INFO.shieldLeft(rival) != 0) {
+					throw new AssertionError("Enemy Info: wyłączony moduł zapisał zbitą tarczę");
+				}
+
+				Modules.ENEMY_INFO.shieldDisabled(rival);
+				Modules.ENEMY_INFO.ate(rival, true);
+				Modules.ENEMY_INFO.forget(rival);
+				if (Modules.ENEMY_INFO.shieldLeft(rival) != 0 || Modules.ENEMY_INFO.gappleLeft(rival) != 0) {
+					throw new AssertionError("Enemy Info: stan został po śmierci gracza");
+				}
+
+				// Na nowo jak przed sprawdzeniem, żeby zrzut 07m pokazał czerwoną tarczę i wiersz.
+				Modules.ENEMY_INFO.shieldDisabled(rival);
+				Modules.ENEMY_INFO.ate(rival, false);
+
+				// Kolory cząsteczek: wspólne kolory w rejestrze nie mogą zabrać efektów ważnych w PvP.
+				java.util.Map<Integer, java.util.List<String>> colors = new java.util.HashMap<>();
+				net.minecraft.core.registries.BuiltInRegistries.MOB_EFFECT.listElements().forEach(holder -> colors
+					.computeIfAbsent(holder.value().getColor() & 0xFFFFFF, c -> new java.util.ArrayList<>()).add(holder.getRegisteredName()));
+				colors.forEach((color, names) -> {
+					if (names.size() > 1) {
+						System.out.println("[AIO PvP test] Enemy Info: wspólny kolor " + Integer.toHexString(color) + ": " + names);
+					}
+				});
+				for (var effect : pl.kerf.project.module.EnemyInfo.PVP_EFFECTS) {
+					if (pl.kerf.project.module.EnemyInfo.effectForColor(effect.value().getColor()) != effect) {
+						throw new AssertionError("Enemy Info: kolor efektu PvP wskazuje inny efekt: " + effect.getRegisteredName());
+					}
+				}
+
+				Modules.ENEMY_INFO.buffs.set(true);
+			});
+			context.waitTicks(5);
+			context.takeScreenshot("07m_enemy_info");
+			// Własna tarcza w lewej ręce: zielona gotowa, czerwona na cooldownie; sprawdzone na tej samej ścieżce, co rysowanie w 1. osobie.
+			// Bez manekina (jego czerwona tarcza myliłaby zrzut zielonej własnej).
+			server.runCommand("kill @e[type=mannequin,name=Rywal3_]");
+			// Tarcza w lewej ręce jest od wcześniejszych testów. Animacja śmierci manekina i dym po niej znikają po około 3 s.
+			context.waitTicks(60);
+			context.runOnClient(client -> {
+				int tint = ownShieldTint(client);
+				if (tint != Modules.ENEMY_INFO.ready.argb()) {
+					throw new AssertionError("Enemy Info: własna gotowa tarcza nie jest zielona: " + Integer.toHexString(tint));
+				}
+			});
+			context.takeScreenshot("07q_own_shield_ready");
+			context.runOnClient(client -> {
+				client.player.getCooldowns().addCooldown(client.player.getOffhandItem(), 100);
+				int tint = ownShieldTint(client);
+				if (tint != Modules.ENEMY_INFO.disabled.argb()) {
+					throw new AssertionError("Enemy Info: własna tarcza na cooldownie nie jest czerwona: " + Integer.toHexString(tint));
+				}
+
+				// Trzecia osoba (F5) idzie przez updateForLiving.
+				var third = new net.minecraft.client.renderer.item.ItemStackRenderState();
+				client.getItemModelResolver().updateForLiving(third, client.player.getOffhandItem(), net.minecraft.world.item.ItemDisplayContext.THIRD_PERSON_LEFT_HAND, client.player);
+				if (((pl.kerf.project.render.ItemTintExt) third).aio$tint() != Modules.ENEMY_INFO.disabled.argb()) {
+					throw new AssertionError("Enemy Info: własna tarcza w trzeciej osobie bez koloru");
+				}
+
+				Modules.ENEMY_INFO.own.set(false);
+				tint = ownShieldTint(client);
+				Modules.ENEMY_INFO.own.set(true);
+				if (tint != 0) {
+					throw new AssertionError("Enemy Info: własna tarcza barwiona mimo wyłączonej opcji: " + Integer.toHexString(tint));
+				}
+			});
+			context.waitTicks(2);
+			context.takeScreenshot("07r_own_shield_disabled");
+			// Cooldown z powrotem prawie do zera, żeby kolejne zrzuty miały zwykłą tarczę.
+			context.runOnClient(client -> client.player.getCooldowns().addCooldown(client.player.getOffhandItem(), 1));
+			context.waitTicks(2);
+			context.runOnClient(client -> {
+				client.player.setXRot(enemyPitch[0]);
+				client.options.chatVisibility().set(chatWas[0]);
+				Modules.MARKERS.setEnabled(markersWas[0]);
+			});
+			// Ustawienia Enemy Info (przewinięte pod podgląd) i ikona na liście modułów walki.
+			context.setScreen(() -> {
+				SettingsScreen.select(Modules.ENEMY_INFO);
+				return new SettingsScreen(null);
+			});
+			context.waitTicks(2);
+			int[] enemyWin = context.computeOnClient(client -> new int[] {client.getWindow().getScreenWidth(), client.getWindow().getScreenHeight()});
+			context.getInput().setCursorPos(enemyWin[0] * 0.6, enemyWin[1] * 0.6);
+			context.getInput().scroll(-3);
+			context.waitTicks(10);
+			context.takeScreenshot("07o_enemy_info_settings");
+			context.setScreen(() -> {
+				SettingsScreen.selectCategory(pl.kerf.project.module.Module.Category.COMBAT);
+				return new SettingsScreen(null);
+			});
+			context.waitTicks(3);
+			context.takeScreenshot("07p_combat_module_list");
+			context.setScreen(() -> {
+				SettingsScreen.select(null);
+				return null;
+			});
+			context.waitTicks(2);
+			context.runOnClient(client -> Modules.ENEMY_INFO.setEnabled(false));
+			context.waitTicks(5);
 
 			context.takeScreenshot("07h_fight_report_chat");
 			context.runOnClient(client -> client.player.connection.sendCommand(pl.kerf.project.module.FightTracker.COMMAND));
