@@ -135,6 +135,7 @@ public final class IconGen {
 		icons.put("sounds", x -> { path(p -> { p.moveTo(8, 24); p.lineTo(18, 24); p.lineTo(30, 12); p.lineTo(30, 52); p.lineTo(18, 40); p.lineTo(8, 40); p.closePath(); }); arc(30, 32, 12, -50, 100); arc(30, 32, 22, -50, 100); });
 		icons.put("command_keys", x -> { box(6, 18, 52, 30, 5); for (int i = 0; i < 4; i++) { dot(16 + i * 11, 28, 2.5); } line(20, 38, 44, 38); });
 		icons.put("gui_theme", x -> gear());
+		icons.put("item_tracker", x -> { line(32, 4, 32, 22); path(p -> { p.moveTo(32, 24); p.lineTo(46, 38); p.lineTo(32, 56); p.lineTo(18, 38); p.closePath(); }); line(18, 38, 46, 38); line(8, 14, 14, 20); line(56, 14, 50, 20); });
 
 		File out = new File(args.length > 0 ? args[0] : "src/main/resources/assets/aio_pvp/textures/gui/icons");
 		out.mkdirs();

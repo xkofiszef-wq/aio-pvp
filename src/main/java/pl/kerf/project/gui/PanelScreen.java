@@ -230,6 +230,8 @@ public class PanelScreen extends Screen implements MenuScale.Scaled {
 			this.rows.add(Row.action("Otwórz menu party", () -> this.go(new PartyScreen(this))));
 		} else if (module == Modules.SOUNDS) {
 			this.rows.add(Row.action("Otwórz listę dźwięków", () -> this.go(new SoundsScreen(this))));
+		} else if (module == Modules.ITEM_TRACKER) {
+			this.rows.add(Row.action("Otwórz listę itemów", () -> this.go(new ItemTrackerScreen(this))));
 		} else if (module == Modules.WAYPOINTS) {
 			this.rows.add(Row.action("Otwórz menu waypointów", () -> this.go(new WaypointScreen(this))));
 		} else if (module == Modules.FIGHT_REPORT) {

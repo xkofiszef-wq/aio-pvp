@@ -32,7 +32,7 @@ public final class WorldOverlays {
 
 	/** Wywoływane raz na klatkę, zanim renderer świata zbierze gizmo. */
 	public static void submit(Minecraft client) {
-		if (client.level == null || client.player == null || !(Modules.BLOCK_OUTLINE.on() || Modules.WAYPOINTS.on() || Modules.MARKERS.on() && Modules.MARKERS.beacon.on() || Modules.LIGHT_OVERLAY.on() || Modules.TNT_TIMER.on())) {
+		if (client.level == null || client.player == null || !(Modules.BLOCK_OUTLINE.on() || Modules.WAYPOINTS.on() || Modules.MARKERS.on() && Modules.MARKERS.beacon.on() || Modules.LIGHT_OVERLAY.on() || Modules.TNT_TIMER.on() || Modules.ITEM_TRACKER.on())) {
 			return;
 		}
 
@@ -59,6 +59,10 @@ public final class WorldOverlays {
 
 			if (Modules.MARKERS.on() && Modules.MARKERS.beacon.on()) {
 				Modules.MARKERS.submit(client);
+			}
+
+			if (Modules.ITEM_TRACKER.on()) {
+				Modules.ITEM_TRACKER.submit(client);
 			}
 		}
 	}

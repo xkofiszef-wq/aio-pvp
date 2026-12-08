@@ -139,6 +139,20 @@ public final class ScreenExtras {
 				highlight(context, screen, accessor);
 			}
 
+			// Item Tracker: itemy z listy dostają ramkę i delikatne tło w kolorze swojego wpisu.
+			if (Modules.ITEM_TRACKER.on() && Modules.ITEM_TRACKER.containers.on()) {
+				for (Slot slot : screen.getMenu().slots) {
+					var entry = slot.hasItem() ? Modules.ITEM_TRACKER.match(slot.getItem()) : null;
+					if (entry != null) {
+						int x = accessor.aio$left() + slot.x;
+						int y = accessor.aio$top() + slot.y;
+						int rgb = entry.color.rgb();
+						context.fill(x, y, x + 16, y + 16, 0x50000000 | rgb);
+						Draw.outlineExact(context, x - 1, y - 1, 18, 18, 0, 0xFF000000 | rgb);
+					}
+				}
+			}
+
 			if (search != null) {
 				Draw.outlineExact(context, search.getX() - 1, search.getY() - 1, search.getWidth() + 2, search.getHeight() + 2, 4, search.isFocused() ? Theme.ACCENT : Theme.BORDER_STRONG);
 			}

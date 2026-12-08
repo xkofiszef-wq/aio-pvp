@@ -80,6 +80,7 @@ public final class Previews {
 		icon(Modules.INVISIBLE_HAND, Items.FERMENTED_SPIDER_EYE);
 		icon(Modules.NO_SIGN_GUI, Items.OAK_HANGING_SIGN);
 		icon(Modules.COMMAND_KEYS, Items.COMMAND_BLOCK);
+		icon(Modules.ITEM_TRACKER, Items.DIAMOND_SWORD);
 		icon(Modules.SPRINT_STATUS, Items.LEATHER_BOOTS);
 		icon(Modules.FIGHT_REPORT, Items.PAPER);
 		icon(Modules.LAG_DETECTOR, Items.REDSTONE_TORCH);

@@ -684,6 +684,16 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 			*///?}
 		}
 
+		if (module == Modules.ITEM_TRACKER) {
+			this.controls.add(new ActionControl("Otwórz listę itemów", () -> {
+				//? if <26.2 {
+				this.minecraft.setScreen(new ItemTrackerScreen(this));
+				//?} else {
+				/*this.minecraft.gui.setScreen(new ItemTrackerScreen(this));
+				*///?}
+			}));
+		}
+
 		if (module == Modules.WAYPOINTS) {
 			//? if <26.2 {
 			this.controls.add(new ActionControl("Otwórz menu waypointów", () -> this.embed(new WaypointScreen(this))));

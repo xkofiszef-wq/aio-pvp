@@ -79,6 +79,7 @@ public class AioPvp implements ClientModInitializer {
 			Modules.BLOCK_CLICKER.tick(client);
 			Modules.WAYPOINTS.tick(client);
 			Modules.MARKERS.tick(client);
+			Modules.ITEM_TRACKER.tick(client);
 			Modules.PARTY.tick(client);
 			Modules.OPTIMIZATION.tick(client);
 			Modules.GUI_THEME.sync();

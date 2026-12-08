@@ -118,6 +118,12 @@ public class AioPvpClientTest implements FabricClientGameTest {
 		return out.toString();
 	}
 
+	private static void expect(boolean ok, String message) {
+		if (!ok) {
+			throw new AssertionError(message);
+		}
+	}
+
 	private static void check(boolean ok, String message) {
 		if (!ok) {
 			throw new AssertionError("gui/lib: " + message);
@@ -415,7 +421,7 @@ public class AioPvpClientTest implements FabricClientGameTest {
 				"give @p splash_potion[potion_contents={potion:\"minecraft:strong_healing\"}] 5",
 				"give @p tnt 16", "give @p flint_and_steel", "give @p compass", "give @p clock",
 				"effect give @p strength 3600 1", "effect give @p speed 3600 1",
-				"execute at @p run summon husk ^ ^ ^4 {NoAI:1b}", "execute at @p run summon zombie ^3 ^ ^4 {NoAI:1b}",
+				"execute at @p run summon husk ^ ^ ^4 {NoAI:1b}", "execute at @p run summon husk ^3 ^ ^4 {NoAI:1b}",
 				"execute at @p run summon pig ^-3 ^ ^4", "execute at @p run summon mannequin ^ ^ ^8 {CustomName:\"Cel_PvP\",CustomNameVisible:1b}",
 				"execute at @p run summon mannequin ^5 ^ ^8 {CustomName:\"Cel_2\",CustomNameVisible:1b}",
 				"execute at @p run summon armor_stand ^-5 ^ ^6"
@@ -1122,6 +1128,127 @@ public class AioPvpClientTest implements FabricClientGameTest {
 			context.takeScreenshot("06g5_waypoint_far");
 			server.runCommand("execute at @p run tp @p ~-300 ~ ~-300");
 			context.waitTicks(20);
+			// Item Tracker: diamentowy miecz z Sharpness V i custom item z serwera (nazwa + model). Pasujące itemy na ziemi świecą
+			// i mają wiązkę z kryształem; miecz z Sharpness III nie pasuje i nie świeci.
+			context.runOnClient(client -> {
+				var tracker = Modules.ITEM_TRACKER;
+				tracker.setEnabled(true);
+				tracker.throughWalls.set(true);
+				tracker.entries().clear();
+				var sword = tracker.add("minecraft:diamond_sword", "", "", null);
+				sword.enchants.put("minecraft:sharpness", 5);
+				var key = tracker.add("minecraft:paper", "Klucz do skrzyni", "minecraft:tripwire_hook", null);
+				key.color.set(0xFFFF40C0);
+				tracker.save();
+				client.player.setXRot(20.0F);
+			});
+			String sharp5 = "{PickupDelay:32767s,Age:-32768s,Item:{id:\"minecraft:diamond_sword\",count:1,components:{\"minecraft:enchantments\":{\"minecraft:sharpness\":5}}}}";
+			server.runCommand("execute at @p run summon item ^-1.2 ^ ^4 " + sharp5);
+			server.runCommand("execute at @p run summon item ^-1.5 ^ ^4.3 " + sharp5);
+			server.runCommand("execute at @p run summon item ^1.5 ^ ^4 {PickupDelay:32767s,Age:-32768s,Item:{id:\"minecraft:diamond_sword\",count:1,components:{\"minecraft:enchantments\":{\"minecraft:sharpness\":3}}}}");
+			server.runCommand("execute at @p run summon item ^0 ^ ^6 {PickupDelay:32767s,Age:-32768s,Item:{id:\"minecraft:paper\",count:3,components:{\"minecraft:custom_name\":\"Klucz do skrzyni\",\"minecraft:item_model\":\"minecraft:tripwire_hook\"}}}");
+			// Trzymane itemy: husk z mieczem Sharpness V w ręce świeci w kolorze wpisu, husk z Sharpness III nie.
+			server.runCommand("execute at @p run summon husk ^3 ^ ^7 {NoAI:1b,Silent:1b,Tags:[\"aio_held\"],equipment:{mainhand:{id:\"minecraft:diamond_sword\",count:1,components:{\"minecraft:enchantments\":{\"minecraft:sharpness\":5}}}}}");
+			server.runCommand("execute at @p run summon husk ^-3 ^ ^7 {NoAI:1b,Silent:1b,Tags:[\"aio_held\"],equipment:{mainhand:{id:\"minecraft:diamond_sword\",count:1,components:{\"minecraft:enchantments\":{\"minecraft:sharpness\":3}}}}}");
+			context.waitTicks(30);
+			context.runOnClient(client -> {
+				var tracker = Modules.ITEM_TRACKER;
+				int heldLit = 0;
+				int heldWrong = 0;
+				for (var entity : client.level.entitiesForRendering()) {
+					if (entity instanceof net.minecraft.world.entity.LivingEntity living && living != client.player) {
+						boolean sharp5held = pl.kerf.project.module.ItemTracker.level(living.getMainHandItem(), "minecraft:sharpness") == 5;
+						boolean lit = tracker.glowColor(living) >= 0 && living.isCurrentlyGlowing();
+						if (sharp5held && lit) {
+							heldLit++;
+						} else if (lit) {
+							heldWrong++;
+						}
+					}
+				}
+
+				expect(heldLit == 1, "Item Tracker: zombie z mieczem Sharpness V w rece ma swiecic, swieci " + heldLit);
+				expect(heldWrong == 0, "Item Tracker: swieci ktos bez itemu z listy (zombie z Sharpness III?)");
+			});
+			context.runOnClient(client -> {
+				var tracker = Modules.ITEM_TRACKER;
+				int glowing = 0;
+				int sharp3 = 0;
+				for (var entity : client.level.entitiesForRendering()) {
+					if (entity instanceof net.minecraft.world.entity.item.ItemEntity item) {
+						boolean lit = tracker.glowColor(item) >= 0;
+						if (lit) {
+							glowing++;
+						}
+
+						if (pl.kerf.project.module.ItemTracker.level(item.getItem(), "minecraft:sharpness") == 3 && lit) {
+							sharp3++;
+						}
+					}
+				}
+
+				expect(glowing == 3, "Item Tracker: maja swiecic 3 itemy (2 miecze Sharpness V i klucz), swieci " + glowing);
+				expect(sharp3 == 0, "Item Tracker: miecz z Sharpness III nie powinien swiecic");
+				expect(tracker.clusterCount() == 2, "Item Tracker: maja byc 2 skupiska (miecze razem, klucz osobno), jest " + tracker.clusterCount());
+				expect(tracker.seen().stream().anyMatch(seen -> seen.name().equals("Klucz do skrzyni") && seen.model().equals("minecraft:tripwire_hook")),
+					"Item Tracker: custom item z serwera nie zostal zapamietany");
+			});
+			context.takeScreenshot("06t_item_tracker_world");
+			context.setScreen(() -> new pl.kerf.project.gui.ItemTrackerScreen(null));
+			context.waitTicks(3);
+			context.takeScreenshot("06t2_item_tracker_list");
+			for (int pickMode = 1; pickMode <= 2; pickMode++) {
+				int shown = pickMode;
+				context.runOnClient(client -> {
+					//? if <26.2 {
+					var screen = (pl.kerf.project.gui.ItemTrackerScreen) client.screen;
+					//?} else {
+					/*var screen = (pl.kerf.project.gui.ItemTrackerScreen) client.gui.screen();
+					*///?}
+					screen.openForTest(shown);
+				});
+				context.waitTicks(3);
+				context.takeScreenshot(shown == 1 ? "06t3_item_tracker_pick_item" : "06t4_item_tracker_pick_enchant");
+			}
+
+			context.runOnClient(client -> {
+				//? if <26.2 {
+				var screen = (pl.kerf.project.gui.ItemTrackerScreen) client.screen;
+				//?} else {
+				/*var screen = (pl.kerf.project.gui.ItemTrackerScreen) client.gui.screen();
+				*///?}
+				screen.openForTest(3);
+			});
+			context.waitTicks(3);
+			context.takeScreenshot("06t5_item_tracker_axe_enchants");
+			// Ramka w ekwipunku na mieczu z listy i item w ramce na ścianie (np. sklep na serwerze) świecący jak item na ziemi.
+			server.runCommand("give @p diamond_sword[enchantments={sharpness:5}]");
+			server.runCommand("execute at @p run summon item_frame ^ ^1 ^3 {Fixed:1b,Facing:2b,Item:{id:\"minecraft:diamond_sword\",count:1,components:{\"minecraft:enchantments\":{\"minecraft:sharpness\":5}}}}");
+			context.waitTicks(5);
+			context.runOnClient(client -> {
+				boolean frameLit = false;
+				for (var entity : client.level.entitiesForRendering()) {
+					if (entity instanceof net.minecraft.world.entity.decoration.ItemFrame frame && Modules.ITEM_TRACKER.glowColor(frame) >= 0) {
+						frameLit = true;
+					}
+				}
+
+				expect(frameLit, "Item Tracker: ramka z mieczem Sharpness V powinna swiecic");
+			});
+			context.setScreen(() -> new net.minecraft.client.gui.screens.inventory.InventoryScreen(net.minecraft.client.Minecraft.getInstance().player));
+			context.waitTicks(3);
+			context.takeScreenshot("06t6_item_tracker_inventory");
+			server.runCommand("kill @e[type=item_frame]");
+			server.runCommand("clear @p diamond_sword[enchantments={sharpness:5}]");
+
+			context.setScreen(() -> null);
+			server.runCommand("kill @e[type=item]");
+			server.runCommand("kill @e[tag=aio_held]");
+			context.runOnClient(client -> {
+				Modules.ITEM_TRACKER.setEnabled(false);
+				client.player.setXRot(5.0F);
+			});
+			context.waitTicks(2);
 			// Notatki bez party: notatka osobista powstaje, nie idzie do nikogo i od razu zapisuje się w ustawieniach.
 			context.runOnClient(client -> {
 				var party = Modules.PARTY;
