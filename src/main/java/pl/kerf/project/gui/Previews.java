@@ -68,6 +68,7 @@ public final class Previews {
 		icon(Modules.BOAT_VIEW, Items.OAK_BOAT);
 		icon(Modules.FAST_XP, Items.EXPERIENCE_BOTTLE);
 		icon(Modules.CHAT_HISTORY, Items.WRITABLE_BOOK);
+		icon(Modules.CHAT_TWEAKS, Items.OAK_SIGN);
 		icon(Modules.COOLDOWN_FIX, Items.IRON_AXE);
 		icon(Modules.OWN_NAME, Items.PLAYER_HEAD);
 		icon(Modules.CLEAR_VIEW, Items.CARVED_PUMPKIN);

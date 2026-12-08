@@ -2622,6 +2622,45 @@ public class AioPvpClientTest implements FabricClientGameTest {
 			context.waitTicks(3);
 			context.takeScreenshot("22_calc_chat");
 
+			// Chat Tweaks: trzy takie same wiadomości dają jeden wpis "(x3)" z godziną, wiadomość z nickiem gracza
+			// dostaje pasek wzmianki, a własna wiadomość (nick jako nadawca) nie.
+			context.runOnClient(client -> {
+				//? if <26.2 {
+				var chat = client.gui.getChat();
+				//?} else {
+				/*var chat = client.gui.hud.getChat();
+				*///?}
+				String name = client.getUser().getName();
+				var tweaks = Modules.CHAT_TWEAKS;
+				tweaks.setEnabled(true);
+				chat.clearMessages(false);
+				for (String text : new String[] {"Spam", "Spam", "Spam", "<Alice> hej " + name + ", chodz tu", "<" + name + "> moja wiadomosc"}) {
+					//? if <26.1.2 {
+					chat.addMessage(net.minecraft.network.chat.Component.literal(text));
+					//?} else {
+					/*chat.addClientSystemMessage(net.minecraft.network.chat.Component.literal(text));
+					*///?}
+				}
+
+				try {
+					var field = net.minecraft.client.gui.components.ChatComponent.class.getDeclaredField("allMessages");
+					field.setAccessible(true);
+					@SuppressWarnings("unchecked")
+					var all = (java.util.List<net.minecraft.client.GuiMessage>) field.get(chat);
+					String spam = all.size() == 3 ? all.get(2).content().getString() : "";
+					boolean mention = all.size() == 3 && all.get(1).tag() != null && "Mention".equals(all.get(1).tag().logTag());
+					boolean own = all.size() == 3 && (all.get(0).tag() == null || !"Mention".equals(all.get(0).tag().logTag()));
+					if (all.size() != 3 || !spam.startsWith("[") || !spam.endsWith("Spam (x3)") || !mention || !own) {
+						throw new AssertionError("Chat Tweaks: wpisow = " + all.size() + ", powtorka = '" + spam + "', wzmianka = " + mention + ", wlasna bez wzmianki = " + own);
+					}
+				} catch (ReflectiveOperationException e) {
+					throw new IllegalStateException(e);
+				}
+			});
+			context.waitTicks(3);
+			context.takeScreenshot("22b_chat_tweaks");
+			context.runOnClient(client -> Modules.CHAT_TWEAKS.setEnabled(false));
+
 			// GUI Theme: menu w motywie "Las", potem z własnym (pomarańczowym) akcentem; na koniec domyślny.
 			context.runOnClient(client -> SettingsScreen.select(Modules.GUI_THEME));
 			context.setScreen(() -> new SettingsScreen(null));

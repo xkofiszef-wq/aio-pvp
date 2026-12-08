@@ -7,6 +7,7 @@
         "GlyphRenderStateMixin",
         "CameraMixin",
         "ChatHudMixin",
+        "ChatTweaksMixin",
         "ClientConnectionMixin",
         "ClientPlayNetworkHandlerMixin",
         "ClientPlayerEntityMixin",

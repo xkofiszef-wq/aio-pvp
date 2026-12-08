@@ -179,6 +179,7 @@ A "Survival" card in the menu with small modules inside.
 |---|---|
 | Command Keys | Bind a key or mouse button to a command (`/spawn`) or a chat message. |
 | More Chat History | Keeps more chat messages than vanilla's 100. |
+| Chat Tweaks | Time next to each chat message (14:05, with seconds or 12-hour), repeated messages merged into one line with a counter (x2, x3...), and messages with your name or your own words highlighted with a colored bar and a sound. Off by default. |
 | No Sign GUI | Placed signs don't open the edit screen. |
 | Waypoints | Save places with a name, color and icon, with a key or /waypoint; a beam, name and distance show in the world, also far away and underground. The eye button in the list hides a single waypoint. In a party, the share button sends a waypoint to everyone; it stays on the server where it was shared and shows "(party)" next to its name. |
 | Markers | Middle mouse button places a marker where you look (block icon, distance, coordinates); people in your client-side party see it too (`/mparty invite`). |
