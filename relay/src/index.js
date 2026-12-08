@@ -10,8 +10,13 @@ const ROOM = /^[0-9a-f]{32}$/;
 const SID = /^[0-9a-f]{16,64}$/;
 const MAX_MEMBERS = 64;
 const MAX_MESSAGE = 700;
-/** Wiadomości party (zaproszenia, skład, notatki) między członkami pokoju: najwyżej tyle jedna po drugiej. */
+/**
+ * Wiadomości party (zaproszenia, skład, notatki): wiadro żetonów zamiast sztywnego odstępu. Klient wysyła jedną na tick (50 ms),
+ * ale sieć potrafi skleić kilka ramek w jedną paczkę i wtedy przychodzą w tej samej milisekundzie; sztywny odstęp je gubił.
+ * Do PM_BURST naraz, potem jedna na PM_GAP_MS.
+ */
 const PM_GAP_MS = 30;
+const PM_BURST = 20;
 /** Najwyżej 5 wiadomości na sekundę od jednego gracza; nadmiar jest ignorowany. */
 const MIN_GAP_MS = 200;
 /** Paczka z pozycjami wychodzi najwyżej co tyle ms, niezależnie od liczby wiadomości. */
@@ -100,6 +105,19 @@ async function profile(env, name, sid) {
 	}
 }
 
+/** Wiadro żetonów wiadomości party w załączniku połączenia: false = limit przekroczony. */
+function takeToken(attachment, now) {
+	const tokens = Math.min(PM_BURST, (attachment.tokens ?? PM_BURST) + (now - (attachment.pm ?? 0)) / PM_GAP_MS);
+	attachment.pm = now;
+	if (tokens < 1) {
+		attachment.tokens = tokens;
+		return false;
+	}
+
+	attachment.tokens = tokens - 1;
+	return true;
+}
+
 export class Room extends DurableObject {
 	constructor(ctx, env) {
 		super(ctx, env);
@@ -113,7 +131,7 @@ export class Room extends DurableObject {
 			return new Response("bad request", { status: 400 });
 		}
 
-		const sockets = this.ctx.getWebSockets();
+		const sockets = this.open();
 		const same = sockets.filter((ws) => ws.deserializeAttachment()?.name === name);
 		if (sockets.length - same.length >= MAX_MEMBERS) {
 			return new Response("room full", { status: 429 });
@@ -121,13 +139,14 @@ export class Room extends DurableObject {
 
 		// Ten sam gracz łączy się ponownie (np. po zerwaniu): stare połączenie zamykamy.
 		for (const ws of same) {
+			ws.serializeAttachment({ ...ws.deserializeAttachment(), closed: true });
 			ws.close(1000, "replaced");
 		}
 
 		const pair = new WebSocketPair();
 		const [client, server] = Object.values(pair);
 		this.ctx.acceptWebSocket(server);
-		server.serializeAttachment({ name, last: 0, hello: 0, pos: null, pm: 0 });
+		server.serializeAttachment({ name, last: 0, hello: 0, pos: null, pm: 0, tokens: PM_BURST });
 		// Lista członków w paczce się zmieniła: rozsyłamy ją od razu.
 		this.schedule();
 		return new Response(null, { status: 101, webSocket: client });
@@ -158,13 +177,12 @@ export class Room extends DurableObject {
 			attachment.pos = { x: data.x, y: data.y, z: data.z, d: String(data.d ?? "").slice(0, 32), t: now };
 			ws.serializeAttachment(attachment);
 			this.schedule();
-		} else if (data.t === "pm" && now - attachment.pm >= PM_GAP_MS && typeof data.m === "string" && data.m.length <= 600) {
+		} else if (data.t === "pm" && typeof data.m === "string" && data.m.length <= 600 && takeToken(attachment, now)) {
 			// Wiadomość party do jednego członka (to) albo do wszystkich pozostałych; nadawca zawsze z weryfikacji, nie od klienta.
-			attachment.pm = now;
 			ws.serializeAttachment(attachment);
 			const to = typeof data.to === "string" ? data.to.toLowerCase() : null;
 			const payload = JSON.stringify({ t: "pm", from: attachment.name, m: data.m });
-			for (const other of this.ctx.getWebSockets()) {
+			for (const other of this.open()) {
 				const name = other.deserializeAttachment()?.name;
 				if (other !== ws && name !== attachment.name && (to === null || name?.toLowerCase() === to)) {
 					try {
@@ -202,6 +220,28 @@ export class Room extends DurableObject {
 	}
 
 	async webSocketClose(ws) {
+		this.gone(ws);
+	}
+
+	async webSocketError(ws) {
+		this.gone(ws);
+	}
+
+	/**
+	 * Gracz się rozłączył: lista członków musi go zgubić od razu. W tym handlerze getWebSockets() wciąż zwraca zamykane połączenie,
+	 * więc oznaczamy je w załączniku i pomijamy w paczce; inaczej inni dalej wysyłali mu wiadomości party przez serwer (w próżnię).
+	 */
+	gone(ws) {
+		try {
+			const a = ws.deserializeAttachment();
+			if (a) {
+				a.closed = true;
+				ws.serializeAttachment(a);
+			}
+		} catch {
+			// już zamknięte
+		}
+
 		try {
 			ws.close();
 		} catch {
@@ -211,10 +251,21 @@ export class Room extends DurableObject {
 		this.schedule();
 	}
 
+	/** Otwarte połączenia pokoju (bez tych, które właśnie się zamykają). */
+	open() {
+		return this.ctx.getWebSockets().filter((ws) => {
+			try {
+				return !ws.deserializeAttachment()?.closed;
+			} catch {
+				return false;
+			}
+		});
+	}
+
 	snapshot(now) {
 		const players = {};
 		const members = [];
-		for (const ws of this.ctx.getWebSockets()) {
+		for (const ws of this.open()) {
 			const a = ws.deserializeAttachment();
 			if (a?.name && !members.includes(a.name)) {
 				members.push(a.name);
@@ -234,7 +285,7 @@ export class Room extends DurableObject {
 		const now = Date.now();
 		this.lastFlush = now;
 		const text = this.snapshot(now);
-		for (const ws of this.ctx.getWebSockets()) {
+		for (const ws of this.open()) {
 			try {
 				ws.send(text);
 			} catch {
