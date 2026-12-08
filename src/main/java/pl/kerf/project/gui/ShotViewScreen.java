@@ -6,6 +6,12 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import pl.kerf.project.Lang;
+import pl.kerf.project.gui.lib.Flow;
+import pl.kerf.project.gui.lib.Insets;
+import pl.kerf.project.gui.lib.Label;
+import pl.kerf.project.gui.lib.Leaf;
+import pl.kerf.project.gui.lib.Node;
+import pl.kerf.project.gui.lib.Stack;
 import pl.kerf.project.gui.theme.Theme;
 import pl.kerf.project.module.Modules;
 import pl.kerf.project.module.PartyShots;
@@ -14,11 +20,22 @@ import pl.kerf.project.module.PartyShots;
 public class ShotViewScreen extends Screen implements MenuScale.Scaled {
 	private final Screen parent;
 	private final PartyShots.Shot shot;
+	private Node root;
+	private Label caption;
+	/** Miejsce na obraz: cały ekran bez marginesu 12 px i bez pasa podpisu. */
+	private Flow.Rect area = new Flow.Rect(0, 0, 0, 0);
 
 	public ShotViewScreen(Screen parent, PartyShots.Shot shot) {
 		super(Component.literal(Lang.t("Screen od ") + shot.from()));
 		this.parent = parent;
 		this.shot = shot;
+	}
+
+	@Override
+	protected void init() {
+		this.caption = Label.line(this.font, "", Theme.TEXT_2).centered();
+		this.root = Stack.column(0, Leaf.of(r -> this.area = r).margin(new Insets(0, 0, 0, 7)), this.caption).padding(Insets.all(12));
+		this.root.layout(0, 0, this.width, this.height);
 	}
 
 	@Override
@@ -39,21 +56,19 @@ public class ShotViewScreen extends Screen implements MenuScale.Scaled {
 		super.extractRenderState(context, mouseX, mouseY, deltaTicks);
 	*///?}
 		PartyShots.Image image = Modules.PARTY.shots.image(this.shot.file());
-		int margin = 12;
-		int footer = 16;
 		if (image != null) {
-			float scale = Math.min((float) (this.width - 2 * margin) / image.width(), (float) (this.height - 2 * margin - footer) / image.height());
+			float scale = Math.min((float) this.area.w() / image.width(), (float) this.area.h() / image.height());
 			int w = Math.round(image.width() * scale);
 			int h = Math.round(image.height() * scale);
 			context.pose().pushMatrix();
-			context.pose().translate((this.width - w) / 2.0F, margin + (this.height - 2 * margin - footer - h) / 2.0F);
+			context.pose().translate(this.area.x() + (this.area.w() - w) / 2.0F, this.area.y() + (this.area.h() - h) / 2.0F);
 			context.pose().scale(scale, scale);
 			context.blit(RenderPipelines.GUI_TEXTURED, image.texture(), 0, 0, 0.0F, 0.0F, image.width(), image.height(), image.width(), image.height());
 			context.pose().popMatrix();
 		}
 
-		String caption = Lang.t("od ") + this.shot.from() + "  " + PartyScreen.ago(System.currentTimeMillis() - this.shot.time()) + "   " + Lang.t("Klik albo Esc zamyka");
-		context.drawString(this.font, caption, (this.width - this.font.width(caption)) / 2, this.height - margin - 9, Theme.TEXT_2, false);
+		this.caption.set(Lang.t("od ") + this.shot.from() + "  " + PartyScreen.ago(System.currentTimeMillis() - this.shot.time()) + "   " + Lang.t("Klik albo Esc zamyka"), Theme.TEXT_2);
+		this.root.render(context);
 	}
 
 	@Override

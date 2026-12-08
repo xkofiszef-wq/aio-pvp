@@ -12,6 +12,9 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
+import pl.kerf.project.gui.lib.Leaf;
+import pl.kerf.project.gui.lib.Node;
+import pl.kerf.project.gui.lib.Stack;
 import pl.kerf.project.gui.theme.FlatButton;
 import pl.kerf.project.config.ConfigManager;
 import pl.kerf.project.config.Setting;
@@ -141,24 +144,32 @@ public class ColorScreen extends Screen implements MenuScale.Scaled {
 
 		this.presetsY = hexY + 24;
 		int presetX = inner + (content - (PRESETS.length * 20 - 2)) / 2;
+		Node[] swatches = new Node[PRESETS.length];
 		for (int i = 0; i < PRESETS.length; i++) {
 			int rgb = PRESETS[i];
-			this.addRenderableWidget(FlatButton.builder(Component.empty(), button -> this.applyArgb(this.setting.get() & 0xFF000000 | rgb))
-				.dimensions(presetX + i * 20, this.presetsY, 18, 18)
+			FlatButton swatch = FlatButton.builder(Component.empty(), button -> this.applyArgb(this.setting.get() & 0xFF000000 | rgb))
+				.dimensions(0, 0, 18, 18)
 				.tooltip(Tooltip.create(Component.literal(Lang.t(PRESET_NAMES[i]))))
-				.build());
+				.build();
+			this.addRenderableWidget(swatch);
+			swatches[i] = Leaf.widget(swatch).w(18).h(18);
 		}
+
+		Stack.row(2, swatches).layout(presetX, this.presetsY, PRESETS.length * 20 - 2, 18);
 
 		int buttonsY = this.height - Ui.PAD - 26;
 		int half = (this.panelW - 20) / 2;
-		this.addRenderableWidget(FlatButton.builder(Component.literal(Lang.t("Domyślny")), button -> {
+		FlatButton reset = FlatButton.builder(Component.literal(Lang.t("Domyślny")), button -> {
 			int current = this.setting.get();
 			this.setting.reset();
 			int def = this.setting.get();
 			this.setting.set(current);
 			this.applyArgb(def);
-		}).dimensions(this.panelX + 8, buttonsY, half, 20).build());
-		this.addRenderableWidget(FlatButton.builder(CommonComponents.GUI_DONE, button -> this.onClose()).dimensions(this.panelX + 12 + half, buttonsY, half, 20).style(FlatButton.Style.PRIMARY).build());
+		}).dimensions(0, 0, half, 20).build();
+		FlatButton done = FlatButton.builder(CommonComponents.GUI_DONE, button -> this.onClose()).dimensions(0, 0, half, 20).style(FlatButton.Style.PRIMARY).build();
+		this.addRenderableWidget(reset);
+		this.addRenderableWidget(done);
+		Stack.row(4, Leaf.widget(reset).w(half), Leaf.widget(done).w(half)).layout(this.panelX + 8, buttonsY, 2 * half + 4, 20);
 	}
 
 	private void applyArgb(int argb) {

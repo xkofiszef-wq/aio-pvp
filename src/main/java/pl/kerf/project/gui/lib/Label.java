@@ -14,6 +14,7 @@ public final class Label extends Node {
 	private final boolean wrap;
 	private String text;
 	private int color;
+	private boolean centered;
 	private String shown = "";
 	private List<FormattedCharSequence> lines = List.of();
 
@@ -36,7 +37,18 @@ public final class Label extends Node {
 		return new Label(font, text, color, true);
 	}
 
+	/** Linia wyśrodkowana w pudełku. */
+	public Label centered() {
+		this.centered = true;
+		this.w = FILL;
+		return this;
+	}
+
 	public void set(String text, int color) {
+		if (text.equals(this.text) && color == this.color) {
+			return;
+		}
+
 		this.text = text;
 		this.color = color;
 		this.place(this.box);
@@ -70,7 +82,7 @@ public final class Label extends Node {
 				context.drawString(this.font, this.lines.get(i), this.box.x(), this.box.y() + 9 * i, this.color, false);
 			}
 		} else {
-			context.drawString(this.font, this.shown, this.box.x(), this.box.y(), this.color, false);
+			context.drawString(this.font, this.shown, this.centered ? this.box.x() + (this.box.w() - this.font.width(this.shown)) / 2 : this.box.x(), this.box.y(), this.color, false);
 		}
 	}
 }

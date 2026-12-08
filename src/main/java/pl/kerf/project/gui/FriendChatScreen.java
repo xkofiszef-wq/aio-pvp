@@ -106,24 +106,20 @@ public class FriendChatScreen extends Screen implements MenuScale.Scaled {
 
 		// Drzewo układu: nagłówek (przyciski przy prawej krawędzi), historia (reszta miejsca), rząd wpisywania.
 		Node root = Stack.column(0,
-			Stack.row(4, Leaf.spacer(), widget(invite).w(84).h(16).margin(new Insets(0, 10, 0, 0)), widget(close).w(56).h(16).margin(new Insets(0, 10, 0, 0))).h(36),
+			Stack.row(4, Leaf.spacer(), Leaf.widget(invite).w(84).h(16).margin(new Insets(0, 10, 0, 0)), Leaf.widget(close).w(56).h(16).margin(new Insets(0, 10, 0, 0))).h(36),
 			Leaf.of(r -> {
 				this.histTop = r.y();
 				this.histBottom = r.y() + r.h();
 			}).margin(new Insets(0, 6, 0, 8)),
 			Stack.row(4,
 				Leaf.of(r -> this.field.setRectangle(Size.atLeast(r.w() - 12, 0), 10, r.x() + 6, r.y() + 5)),
-				widget(shot).w(64), widget(send).w(64)).h(18)
+				Leaf.widget(shot).w(64), Leaf.widget(send).w(64)).h(18)
 		).padding(new Insets(10, 0, 10, 10));
 		root.layout(this.panelX, Ui.PAD, this.panelW, this.height - 2 * Ui.PAD);
 		this.seenVersion = this.friends().version();
 	}
 
 	/** Węzeł, który ustawia prostokąt widżetu (rozmiar z drzewa, nie z konstruktora). */
-	private static Node widget(net.minecraft.client.gui.components.AbstractWidget w) {
-		return Leaf.of(r -> w.setRectangle(r.w(), r.h(), r.x(), r.y()));
-	}
-
 	private void send() {
 		FriendsClient.Entry e = this.entry();
 		if (!this.text.isBlank() && e != null && e.online()) {

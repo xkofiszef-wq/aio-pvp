@@ -14,6 +14,11 @@ public final class Leaf extends Node {
 		return new Leaf(onPlace);
 	}
 
+	/** Węzeł ustawiający prostokąt widżetu (rozmiar z drzewa, nie z konstruktora). */
+	public static Leaf widget(net.minecraft.client.gui.components.AbstractWidget widget) {
+		return new Leaf(r -> widget.setRectangle(r.w(), r.h(), r.x(), r.y()));
+	}
+
 	/** Pusty odstęp. */
 	public static Leaf spacer() {
 		return new Leaf(r -> {

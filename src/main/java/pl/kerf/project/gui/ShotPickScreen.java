@@ -18,8 +18,13 @@ import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
-import net.minecraft.util.FormattedCharSequence;
 import pl.kerf.project.Lang;
+import pl.kerf.project.gui.lib.Insets;
+import pl.kerf.project.gui.lib.Label;
+import pl.kerf.project.gui.lib.Leaf;
+import pl.kerf.project.gui.lib.Node;
+import pl.kerf.project.gui.lib.Size;
+import pl.kerf.project.gui.lib.Stack;
 import pl.kerf.project.gui.theme.Draw;
 import pl.kerf.project.gui.theme.FlatButton;
 import pl.kerf.project.gui.theme.Theme;
@@ -45,6 +50,7 @@ public class ShotPickScreen extends Screen implements MenuScale.Scaled {
 	private int listTop;
 	private int listBottom;
 	private FlatButton send;
+	private Node root;
 
 	/** Uuid znajomego, któremu wysyłamy (null = party). */
 	private final String friend;
@@ -88,27 +94,34 @@ public class ShotPickScreen extends Screen implements MenuScale.Scaled {
 
 	@Override
 	protected void init() {
-		this.panelW = Math.min(this.width - 12, 440);
+		this.panelW = Size.atLeast(Math.min(this.width - 12, 440), 0);
 		this.panelX = (this.width - this.panelW) / 2;
 		this.listW = Math.min(170, this.panelW * 42 / 100);
-		this.listTop = Ui.PAD + 24;
-		this.listBottom = this.height - Ui.PAD - 60;
-		int by = this.height - Ui.PAD - 26;
-		int inner = this.panelX + 8;
-		int content = this.panelW - 16;
 		java.lang.reflect.Method dialog = fileDialog();
-		int third = (content - 8) / 3;
+		Node pick = Leaf.spacer();
 		if (dialog != null) {
-			this.addRenderableWidget(FlatButton.builder(Component.literal(Lang.t("Plik z dysku...")), button -> this.pickFile(dialog))
-				.dimensions(inner, by, third, 20).build());
+			FlatButton file = FlatButton.builder(Component.literal(Lang.t("Plik z dysku...")), button -> this.pickFile(dialog)).dimensions(0, 0, 10, 20).build();
+			this.addRenderableWidget(file);
+			pick = Leaf.widget(file);
 		}
 
-		this.addRenderableWidget(FlatButton.builder(Component.literal(Lang.t("Anuluj")), button -> this.onClose())
-			.dimensions(inner + third + 4, by, third, 20).build());
+		FlatButton cancel = FlatButton.builder(Component.literal(Lang.t("Anuluj")), button -> this.onClose()).dimensions(0, 0, 10, 20).build();
+		this.addRenderableWidget(cancel);
 		this.send = FlatButton.builder(Component.literal(Lang.t("Wyślij")), button -> this.upload(this.files.get(this.selected)))
-			.dimensions(inner + 2 * (third + 4), by, content - 2 * (third + 4), 20).style(FlatButton.Style.PRIMARY).build();
+			.dimensions(0, 0, 10, 20).style(FlatButton.Style.PRIMARY).build();
 		this.send.active = this.selected >= 0;
 		this.addRenderableWidget(this.send);
+		// Tytuł, lista z podglądem (reszta miejsca), ostrzeżenie o catbox (3 wiersze), rząd trzech przycisków.
+		this.root = Stack.column(0,
+			Label.line(this.font, this.title.getString(), Theme.TEXT),
+			Leaf.of(r -> {
+				this.listTop = r.y();
+				this.listBottom = r.y() + r.h();
+			}).margin(new Insets(0, 7, 0, 6)),
+			Label.paragraph(this.font, Lang.t("Screen trafi na catbox.moe (darmowy hosting bez konta), a party dostanie tylko kod pliku. Każdy, kto zna link, może go zobaczyć."), Theme.TEXT_3).h(28),
+			Stack.row(4, pick, Leaf.widget(cancel), Leaf.widget(this.send)).h(20)
+		).padding(new Insets(8, 8, 8, 6));
+		this.root.layout(this.panelX, Ui.PAD, this.panelW, this.height - 2 * Ui.PAD);
 	}
 
 	private void pickFile(java.lang.reflect.Method dialog) {
@@ -175,7 +188,7 @@ public class ShotPickScreen extends Screen implements MenuScale.Scaled {
 	*///?}
 		int inner = this.panelX + 8;
 		int content = this.panelW - 16;
-		context.drawString(this.font, this.title, inner, Ui.PAD + 8, Theme.TEXT, false);
+		this.root.render(context);
 		if (this.files.isEmpty()) {
 			context.drawString(this.font, Ui.ellipsis(this.font, Lang.t("Brak screenów w folderze screenshots (F2 robi screena)."), content), inner, this.listTop + 4, Theme.TEXT_3, false);
 		}
@@ -212,13 +225,6 @@ public class ShotPickScreen extends Screen implements MenuScale.Scaled {
 				Draw.icon(context, Draw.Icon.IMAGE, px + pw / 2 - 4, this.listTop + ph / 2 - 14, Theme.TEXT_4);
 				context.drawString(this.font, hint, px + (pw - this.font.width(hint)) / 2, this.listTop + ph / 2, Theme.TEXT_3, false);
 			}
-		}
-
-		int ny = this.listBottom + 6;
-		for (FormattedCharSequence line : this.font.split(Component.literal(Lang.t(
-			"Screen trafi na catbox.moe (darmowy hosting bez konta), a party dostanie tylko kod pliku. Każdy, kto zna link, może go zobaczyć.")), content)) {
-			context.drawString(this.font, line, inner, ny, Theme.TEXT_3, false);
-			ny += 9;
 		}
 
 		//? if <26.1.2 {
