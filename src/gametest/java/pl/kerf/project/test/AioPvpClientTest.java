@@ -646,6 +646,23 @@ public class AioPvpClientTest implements FabricClientGameTest {
 		});
 		context.waitTicks(3);
 		context.takeScreenshot("01j_menu_big_module");
+		// Pasek szybkiego wyboru po lewej: trzy moduły, jeden z nich otwarty.
+		context.runOnClient(client -> {
+			Modules.GUI_THEME.toggleQuick(Modules.ARMOR_HUD);
+			Modules.GUI_THEME.toggleQuick(Modules.HIT_COLOR);
+			Modules.GUI_THEME.toggleQuick(Modules.CROSSHAIR);
+		});
+		context.setScreen(() -> {
+			SettingsScreen.select(Modules.ARMOR_HUD);
+			return new SettingsScreen(null);
+		});
+		context.waitTicks(3);
+		context.takeScreenshot("01j2_menu_quick_bar");
+		context.runOnClient(client -> {
+			Modules.GUI_THEME.toggleQuick(Modules.ARMOR_HUD);
+			Modules.GUI_THEME.toggleQuick(Modules.HIT_COLOR);
+			Modules.GUI_THEME.toggleQuick(Modules.CROSSHAIR);
+		});
 		// Inne ekrany (tu dźwięki) otwierają się jako strona w tym samym oknie, a nie osobne okno.
 		context.setScreen(() -> {
 			SettingsScreen.select(null);

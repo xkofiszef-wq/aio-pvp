@@ -734,6 +734,47 @@ public final class Modules {
 		}
 
 
+		/** Moduły z paska szybkiego wyboru (id po przecinku, w kolejności dodania). Ukryte, zapisywane w configu. */
+		private final Setting.Str quick = this.add(new Setting.Str("quick", "Szybki wybór", "")).hide();
+
+		/** Zbiór id z ostatnio widzianej wartości ustawienia: isQuick woła się co klatkę, więc nie dzieli napisu za każdym razem. */
+		private String quickSeen = "";
+		private java.util.Set<String> quickIds = java.util.Set.of();
+
+		public boolean isQuick(Module module) {
+			String value = this.quick.get();
+			if (!value.equals(this.quickSeen)) {
+				this.quickSeen = value;
+				this.quickIds = new java.util.HashSet<>(java.util.Arrays.asList(value.split(",")));
+			}
+
+			return this.quickIds.contains(module.id);
+		}
+
+		public void toggleQuick(Module module) {
+			java.util.List<String> ids = new java.util.ArrayList<>(java.util.Arrays.asList(this.quick.get().split(",")));
+			ids.removeIf(String::isBlank);
+			if (!ids.remove(module.id)) {
+				ids.add(module.id);
+			}
+
+			this.quick.set(String.join(",", ids));
+		}
+
+		/** Moduły z paska szybkiego wyboru w kolejności dodania; nieistniejące id (stary config) są pomijane. */
+		public java.util.List<Module> quickModules() {
+			java.util.List<Module> list = new java.util.ArrayList<>();
+			for (String id : this.quick.get().split(",")) {
+				for (Module module : ALL) {
+					if (module.id.equals(id) && module != this) {
+						list.add(module);
+					}
+				}
+			}
+
+			return list;
+		}
+
 		public boolean isFavorite(Module module) {
 			return java.util.Arrays.asList(this.favorites.get().split(",")).contains(module.id);
 		}

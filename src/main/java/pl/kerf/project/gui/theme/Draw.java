@@ -31,6 +31,50 @@ public final class Draw {
 		roundExact(context, x, y, w, h, r < 3 ? 0 : r, color);
 	}
 
+	/**
+	 * Półprzezroczyste kwadraty na tle okna (w jego prostokącie, pod treścią): stały wzór liczony z hasha komórki siatki, więc nic nie miga, nie trzeba nic
+	 * zapamiętywać i pasuje do każdego rozmiaru ekranu. Co czwarta komórka ma kwadrat, część pełna, część sam obrys.
+	 */
+	public static void backdrop(GuiGraphics context, int rx, int ry, int w, int h, int color) {
+		final int cell = 56;
+		context.enableScissor(rx + 1, ry + 1, rx + w - 1, ry + h - 1);
+		for (int cy = 0; cy * cell < h; cy++) {
+			for (int cx = 0; cx * cell < w; cx++) {
+				int hash = cx * 73856093 ^ cy * 19349663;
+				hash ^= hash >>> 13;
+				hash *= 0x5BD1E995;
+				hash ^= hash >>> 15;
+				if ((hash & 3) != 0) {
+					continue;
+				}
+
+				int size = 14 + (hash >>> 4 & 15);
+				int x = rx + cx * cell + (hash >>> 8 & 0xFF) % (cell - size);
+				int y = ry + cy * cell + (hash >>> 16 & 0xFF) % (cell - size);
+				// Lekko przewrócone: kąt 4-32 stopni w lewo albo w prawo.
+				int tilt = 4 * ((hash >>> 25 & 7) + 1);
+				float angle = (float) Math.toRadians((hash >>> 28 & 1) == 0 ? -tilt : tilt);
+				context.pose().pushMatrix();
+				context.pose().translate(x + size / 2.0F, y + size / 2.0F);
+				context.pose().rotate(angle);
+				int half = size / 2;
+				if ((hash >>> 24 & 1) == 0) {
+					context.fill(-half, -half, half, half, Theme.alpha(color, 0x12));
+				} else {
+					int edge = Theme.alpha(color, 0x2A);
+					context.fill(-half, -half, half, -half + 1, edge);
+					context.fill(-half, half - 1, half, half, edge);
+					context.fill(-half, -half + 1, -half + 1, half - 1, edge);
+					context.fill(half - 1, -half + 1, half, half - 1, edge);
+				}
+
+				context.pose().popMatrix();
+			}
+		}
+
+		context.disableScissor();
+	}
+
 	/** Jak {@link #round}, ale bez progu: zaokrągla też małe promienie (przyciski i przełącznik z projektu w Figmie). */
 	public static void roundExact(GuiGraphics context, int x, int y, int w, int h, int r, int color) {
 		if (w <= 0 || h <= 0) {

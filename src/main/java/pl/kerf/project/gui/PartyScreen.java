@@ -518,6 +518,11 @@ public class PartyScreen extends Screen implements MenuScale.Scaled {
 	private Label coordsLabel;
 	private Label permLabel;
 	private Label voteLabel;
+	/** Co ostatnio wpisano do etykiet (null = jeszcze nic), żeby napisy budować tylko przy zmianie. */
+	private Boolean coordsShown;
+	private Boolean permShown;
+	private Party.Vote voteShown;
+	private long voteSeconds;
 
 	private void initMembers() {
 		Minecraft client = Minecraft.getInstance();
@@ -525,6 +530,9 @@ public class PartyScreen extends Screen implements MenuScale.Scaled {
 		int content = this.rightW - 16;
 		List<Node> column = new ArrayList<>();
 		this.voteLabel = null;
+		this.coordsShown = null;
+		this.permShown = null;
+		this.voteShown = null;
 		if (this.party().canInvite(client)) {
 			// Pole bez vanillowej ramki: tło w stylu menu rysuje render().
 			EditBox field = Fields.plain(this.font, "Nick gracza", "Nick gracza", 16);
@@ -726,13 +734,27 @@ public class PartyScreen extends Screen implements MenuScale.Scaled {
 	private void renderMembersRight(GuiGraphics context, Minecraft client) {
 		context.drawString(this.font, Lang.t("Ustawienia party"), this.rightX + 8, this.top + 8, Theme.TEXT, false);
 		// Teksty zależne od stanu; Label ustawia się tylko przy zmianie.
-		this.coordsLabel.set(Lang.t("Koordynaty członków: ") + Lang.t(this.party().coordsEnabled() ? "Wł." : "Wył."), Theme.TEXT);
-		this.permLabel.set(Lang.t("Rodzaj party: ") + Lang.t(this.party().permanent() ? "stałe" : "tymczasowe"), Theme.TEXT);
+		boolean coords = this.party().coordsEnabled();
+		if (this.coordsShown == null || this.coordsShown != coords) {
+			this.coordsShown = coords;
+			this.coordsLabel.set(Lang.t("Koordynaty członków: ") + Lang.t(coords ? "Wł." : "Wył."), Theme.TEXT);
+		}
+
+		boolean permanent = this.party().permanent();
+		if (this.permShown == null || this.permShown != permanent) {
+			this.permShown = permanent;
+			this.permLabel.set(Lang.t("Rodzaj party: ") + Lang.t(permanent ? "stałe" : "tymczasowe"), Theme.TEXT);
+		}
+
 		Party.Vote vote = this.party().vote();
 		if (vote != null && this.voteLabel != null) {
 			long seconds = Math.max(0, (vote.expires - System.currentTimeMillis()) / 1000L);
-			String what = Lang.t(vote.permanent() ? " chce zrobić stałe party " : " chce włączyć koordynaty ");
-			this.voteLabel.set(vote.proposer.equals(client.player.getName().getString()) ? Lang.t("Czekanie na głosy... ") + seconds + "s" : vote.proposer + what + seconds + "s", Theme.WARNING);
+			if (this.voteShown != vote || this.voteSeconds != seconds) {
+				this.voteShown = vote;
+				this.voteSeconds = seconds;
+				String what = Lang.t(vote.permanent() ? " chce zrobić stałe party " : " chce włączyć koordynaty ");
+				this.voteLabel.set(vote.proposer.equals(client.player.getName().getString()) ? Lang.t("Czekanie na głosy... ") + seconds + "s" : vote.proposer + what + seconds + "s", Theme.WARNING);
+			}
 		}
 
 		this.membersRoot.render(context);

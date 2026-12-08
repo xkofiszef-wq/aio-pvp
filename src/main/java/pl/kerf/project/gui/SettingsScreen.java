@@ -53,6 +53,10 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 	private static final int LIST_H = 30;
 	private static final int CARD_H = 40;
 	private static final int GRID_GAP = 8;
+	/** Pasek szybkiego wyboru po lewej stronie okna: szerokość, odstęp od okna i wysokość przycisku. */
+	private static final int QUICK_W = 26;
+	private static final int QUICK_GAP = 4;
+	private static final int QUICK_ITEM = 22;
 
 	/** Zapamiętane między otwarciami: kategoria (null = wszystkie), otwarta strona modułu, wyszukiwanie i filtry. */
 	private static Module.Category category;
@@ -78,6 +82,7 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 	private final Anim tabW = new Anim(0.0F, 18.0F);
 	private final Map<Integer, Anim> tabHover = new HashMap<>();
 	private final Map<Integer, Anim> toolHover = new HashMap<>();
+	private final Map<Module, Anim> quickHover = new HashMap<>();
 	private double cardScrollTarget;
 	private double panelScrollTarget;
 	/** Przeciągany pasek przewijania (0 = żaden) i odstęp kursora od góry uchwytu. */
@@ -115,6 +120,8 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 	private boolean english;
 	private int scaleSetting;
 	private final List<SideEntry> side = new ArrayList<>();
+	/** Moduły z paska szybkiego wyboru (odświeżane przy budowie ekranu i zmianie ustawienia). */
+	private List<Module> quick = List.of();
 	/** Ekran otwarty jako strona w oknie menu (party, waypointy, dźwięki, kolor...), zamiast osobnego okna. */
 	private Screen embedded;
 	/** Przejście między stronami: treść wjeżdża kilka pikseli z dołu i wyłania się z tła okna. */
@@ -198,9 +205,12 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 	protected void init() {
 		// Jedno okno na ok. 92% ekranu; w większym oknie gry rośnie razem ze skalą menu (MenuScale).
 		// Proporcje jak w OneClient: ok. 72% szerokości i 66% wysokości ekranu, w małym oknie prawie cały ekran.
-		this.ww = Math.min(this.width - 12, Math.max(380, Math.round(this.width * 0.72F)));
+		this.quick = Modules.GUI_THEME.quickModules();
 		this.wh = Math.min(this.height - 12, Math.max(220, Math.round(this.height * 0.66F)));
-		this.wx = (this.width - this.ww) / 2;
+		// Pasek szybkiego wyboru stoi po lewej, więc okno z paskiem jest wyśrodkowane razem (miejsce tylko, gdy pasek się pokazuje).
+		int bar = this.quickShown() == 0 ? 0 : QUICK_W + QUICK_GAP;
+		this.ww = Math.min(this.width - 12 - bar, Math.max(380, Math.round(this.width * 0.72F)));
+		this.wx = (this.width - this.ww - bar) / 2 + bar;
 		this.wy = (this.height - this.wh) / 2;
 		this.contentX = this.wx;
 		this.contentW = this.ww;
@@ -631,6 +641,17 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 		if (module != Modules.GUI_THEME) {
 			this.controls.add(new ToggleControl(Component.literal(Lang.t("Włączona")), module::on, module::toggle));
 			this.controls.add(new KeybindControl(module));
+			this.controls.add(new ToggleControl(Component.literal(Lang.t("Szybki wybór (pasek po lewej)")), () -> Modules.GUI_THEME.isQuick(module), () -> {
+				Modules.GUI_THEME.toggleQuick(module);
+				ConfigManager.save();
+				// Pasek zmienia ułożenie okna, więc przebuduj ekran jak przy zmianie rozmiaru, zostając w tym samym miejscu strony.
+				double scroll = this.panelScrollTarget;
+				com.mojang.blaze3d.platform.Window window = this.minecraft.getWindow();
+				this.resize(window.getGuiScaledWidth(), window.getGuiScaledHeight());
+				this.panelScrollTarget = scroll;
+				this.panelScroll.set((float) scroll);
+				this.pageAnim.set(1.0F);
+			}));
 		}
 
 		if (module == Modules.CROSSHAIR) {
@@ -801,6 +822,15 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 		//?} else {
 		/*int button = ModuleKeys.button(click.button());
 		*///?}
+
+		int quickIndex = button == 0 && this.dropdown == null ? this.quickAt(mx, my) : -1;
+		if (quickIndex >= 0) {
+			this.capturingMenuKey = false;
+			this.closeEmbedded();
+			this.buildPanel(this.quick.get(quickIndex));
+			Ui.click();
+			return true;
+		}
 
 		if (this.dropdown != null) {
 			if (!this.dropdown.clickList(mx, my)) {
@@ -1218,6 +1248,57 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 		context.fill(0, 0, this.width, this.height, 0x18000000);
 	}
 
+	// --- pasek szybkiego wyboru ---
+
+	private int quickX() {
+		return this.wx - QUICK_GAP - QUICK_W;
+	}
+
+	/** Ile przycisków mieści się obok okna (reszta po prostu się nie pokazuje). */
+	private int quickShown() {
+		return Math.min(this.quick.size(), Math.max(0, (this.wh - 8) / QUICK_ITEM));
+	}
+
+	private int quickAt(double mx, double my) {
+		for (int i = 0; i < this.quickShown(); i++) {
+			if (inside(mx, my, this.quickX() + 2, this.wy + 4 + i * QUICK_ITEM, QUICK_W - 4, QUICK_ITEM - 2)) {
+				return i;
+			}
+		}
+
+		return -1;
+	}
+
+	private void renderQuick(GuiGraphics context, int mouseX, int mouseY) {
+		int shown = this.quickShown();
+		if (shown == 0) {
+			return;
+		}
+
+		int x = this.quickX();
+		int h = shown * QUICK_ITEM + 6;
+		Draw.shadow(context, x, this.wy, QUICK_W, h, 6, 4);
+		Draw.card(context, x, this.wy, QUICK_W, h, 6, Theme.BASE, Theme.BORDER);
+		int hovered = this.quickAt(mouseX, mouseY);
+		for (int i = 0; i < shown; i++) {
+			Module module = this.quick.get(i);
+			int y = this.wy + 4 + i * QUICK_ITEM;
+			boolean active = this.panelOpen() && this.panelModule == module && this.embedded == null;
+			float hover = this.quickHover.computeIfAbsent(module, m -> new Anim(0.0F, 18.0F)).to(hovered == i);
+			if (active) {
+				Draw.roundExact(context, x + 2, y, QUICK_W - 4, QUICK_ITEM - 2, 4, Theme.ACCENT);
+			} else if (hover > 0.01F) {
+				Draw.roundExact(context, x + 2, y, QUICK_W - 4, QUICK_ITEM - 2, 4, Theme.alpha(Theme.SURFACE_HOVER, Math.round((Theme.SURFACE_HOVER >>> 24) * hover)));
+			}
+
+			int color = active ? 0xFFFFFFFF : Theme.mix(module.on() ? Theme.mix(Theme.ACCENT, 0xFFFFFFFF, 0.35F) : Theme.TEXT_3, Theme.TEXT, hover);
+			ModuleIcons.draw(context, module, x + (QUICK_W - 16) / 2, y + (QUICK_ITEM - 2 - 16) / 2, color);
+			if (hovered == i) {
+				Tip.offer(module.name);
+			}
+		}
+	}
+
 	@Override
 	//? if <26.1.2 {
 	public void render(GuiGraphics context, int mouseX, int mouseY, float deltaTicks) {
@@ -1266,6 +1347,12 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 		// Okno: jedno kryjące tło; górny pasek oddzielony linią od treści.
 		Draw.shadow(context, this.wx, this.wy, this.ww, this.wh, 8, 6);
 		Draw.card(context, this.wx, this.wy, this.ww, this.wh, 8, Theme.BASE, Theme.BORDER);
+		// Scissor nie skaluje się z animacją otwarcia, więc kwadraty pojawiają się dopiero po niej.
+		if (!opening) {
+			Draw.backdrop(context, this.wx, this.wy, this.ww, this.wh, Theme.ACCENT);
+		}
+
+		this.renderQuick(context, mouseX, mouseY);
 
 		this.renderTop(context, mouseX, mouseY);
 		boolean page = this.embedded == null && this.panel.get() > 0.5F && this.panelModule != null;
