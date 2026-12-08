@@ -24,6 +24,11 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
 import net.minecraft.util.FormattedCharSequence;
 import pl.kerf.project.Lang;
+import pl.kerf.project.gui.lib.Fields;
+import pl.kerf.project.gui.lib.Leaf;
+import pl.kerf.project.gui.lib.Node;
+import pl.kerf.project.gui.lib.Stack;
+import pl.kerf.project.gui.lib.Tabs;
 import pl.kerf.project.gui.theme.Draw;
 import pl.kerf.project.gui.theme.FlatButton;
 import pl.kerf.project.gui.theme.Theme;
@@ -122,22 +127,20 @@ public class PartyScreen extends Screen implements MenuScale.Scaled {
 		this.listTop = this.top + 20;
 		this.editor = null;
 		String[] names = {Lang.t("Członkowie"), Lang.t("Notatki"), Lang.t("Screeny"), Lang.t("Znajomi")};
-		int tx = x0;
-		for (int i = 0; i < names.length; i++) {
-			int index = i;
-			int w = this.font.width(names[i]) + 20;
-			this.addRenderableWidget(FlatButton.builder(Component.literal(names[i]), button -> this.switchTab(index))
-				.dimensions(tx, Ui.PAD, w, TAB_H).style(tab == i ? FlatButton.Style.PRIMARY : FlatButton.Style.SECONDARY).build());
-			tx += w + 4;
-		}
-
+		// Nagłówek: zakładki z lewej, "Logi" i "Gotowe" przy prawej krawędzi.
+		List<Node> header = new ArrayList<>(Tabs.create(this.font, names, tab, TAB_H, this::switchTab, this::addRenderableWidget));
+		header.add(Leaf.spacer());
+		FlatButton logs = FlatButton.builder(Component.literal(Lang.t("Logi")), button -> pl.kerf.project.ModLog.openFolder())
+			.dimensions(0, 0, 10, TAB_H).tooltip(tip("Otwiera folder z plikiem aio-pvp.log. Wyślij go, gdy coś w party nie działa.")).build();
+		this.addRenderableWidget(logs);
+		header.add(Leaf.widget(logs).w(this.font.width(Lang.t("Logi")) + 16));
 		if (!page) {
-			this.addRenderableWidget(FlatButton.builder(CommonComponents.GUI_DONE, button -> this.onClose()).dimensions(x0 + total - 60, Ui.PAD, 60, TAB_H).build());
+			FlatButton done = FlatButton.builder(CommonComponents.GUI_DONE, button -> this.onClose()).dimensions(0, 0, 60, TAB_H).build();
+			this.addRenderableWidget(done);
+			header.add(Leaf.widget(done).w(60));
 		}
 
-		int logsW = this.font.width(Lang.t("Logi")) + 16;
-		this.addRenderableWidget(FlatButton.builder(Component.literal(Lang.t("Logi")), button -> pl.kerf.project.ModLog.openFolder())
-			.dimensions(x0 + total - (page ? 0 : 64) - logsW, Ui.PAD, logsW, TAB_H).tooltip(tip("Otwiera folder z plikiem aio-pvp.log. Wyślij go, gdy coś w party nie działa.")).build());
+		Stack.row(4, header.toArray(new Node[0])).layout(x0, Ui.PAD, total, TAB_H);
 		if (Minecraft.getInstance().player == null) {
 			// Menu otwarte z menu głównego (Mod Menu): bez świata nie ma party.
 			return;
@@ -215,11 +218,9 @@ public class PartyScreen extends Screen implements MenuScale.Scaled {
 		}
 
 		int y = this.top + 22;
-		EditBox field = new EditBox(this.font, inner + 5, y + 5, content - 10, 10, Component.literal(Lang.t("Nick gracza")));
-		field.setBordered(false);
-		field.setMaxLength(16);
+		EditBox field = Fields.plain(this.font, "Nick gracza", "Nick gracza", 16);
 		field.setValue(this.friendName);
-		field.setHint(Component.literal(Lang.t("Nick gracza")).withColor(Theme.TEXT_4 & 0xFFFFFF));
+		Fields.place(field, inner + 5, y + 5, content - 10, 10);
 		field.setResponder(text -> this.friendName = text);
 		this.friendField = field;
 		this.addRenderableWidget(field);
@@ -256,11 +257,9 @@ public class PartyScreen extends Screen implements MenuScale.Scaled {
 			this.msgScroll = 0;
 			this.rebuildWidgets();
 		}).dimensions(inner + content - 60, this.top + 8, 60, 16).tooltip(tip("Wróć do dodawania znajomych i ustawień.")).build());
-		EditBox message = new EditBox(this.font, inner + 5, fieldY + 5, content - 10, 10, Component.literal(Lang.t("Wiadomość")));
-		message.setBordered(false);
-		message.setMaxLength(200);
+		EditBox message = Fields.plain(this.font, "Wiadomość", online ? "Napisz wiadomość..." : "Znajomy jest offline", 200);
 		message.setValue(this.messageText);
-		message.setHint(Component.literal(Lang.t(online ? "Napisz wiadomość..." : "Znajomy jest offline")).withColor(Theme.TEXT_4 & 0xFFFFFF));
+		Fields.place(message, inner + 5, fieldY + 5, content - 10, 10);
 		message.setResponder(text -> this.messageText = text);
 		this.messageField = message;
 		message.active = online;
@@ -519,11 +518,9 @@ public class PartyScreen extends Screen implements MenuScale.Scaled {
 		int y = this.top + 20;
 		if (this.party().canInvite(client)) {
 			// Pole bez vanillowej ramki: tło w stylu menu rysuje render().
-			EditBox field = new EditBox(this.font, inner + 5, y + 5, content - 10, 10, Component.literal(Lang.t("Nick gracza")));
-			field.setBordered(false);
-			field.setMaxLength(16);
+			EditBox field = Fields.plain(this.font, "Nick gracza", "Nick gracza", 16);
 			field.setValue(this.inviteName);
-			field.setHint(Component.literal(Lang.t("Nick gracza")).withColor(Theme.TEXT_4 & 0xFFFFFF));
+			Fields.place(field, inner + 5, y + 5, content - 10, 10);
 			this.inviteField = field;
 			field.setResponder(text -> this.inviteName = text);
 			this.addRenderableWidget(field);
