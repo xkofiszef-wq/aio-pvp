@@ -18,7 +18,7 @@ Works with Sodium, Iris, ImmediatelyFast and many other popular mods. See [Compa
 
 Tested on all four versions with Fabric Loader 0.20.1: Minecraft 1.21.11 (Fabric API 0.141.6), 26.1.2 (0.155.3), 26.2 (0.161.0) and 26.3 (0.166.2). In each test the game started with the listed mods and with every AIO PvP module turned on. No crash or mixin error came from AIO PvP.
 
-Minecraft 26.4 (26.4-rc-2, Fabric API 0.169.2) has passed the full AIO PvP test on its own, without other mods, on the OpenGL renderer. The new Vulkan renderer of 26.4 has not been tested yet: in the test setup the game itself crashed on Vulkan (`VK_ERROR_DEVICE_LOST`), even with AIO PvP doing nothing. If 26.4 crashes for you on start, switch Graphics API to OpenGL in the video settings.
+Minecraft 26.4 (26.4-rc-2, Fabric API 0.169.2) has passed the full AIO PvP test with only Fabric API and Mod Menu, on the OpenGL renderer. The new Vulkan renderer of 26.4 has not been tested yet: in the test setup the game crashed on Vulkan (`VK_ERROR_DEVICE_LOST`). If 26.4 crashes for you on Vulkan, switch Graphics API to OpenGL in the video settings. If it crashes before the menu opens, set `preferredGraphicsBackend:"opengl"` in `options.txt` or start the game with the launch argument `--graphicsBackend opengl`.
 
 Not every mod has a 26.x version yet. Hit Color Plus and Old Combat have none, Exordium and Health Indicators have none for 26.2 and 26.3, and Nametag Tweaks and Crosshair Indicator have none for 26.3.
 
