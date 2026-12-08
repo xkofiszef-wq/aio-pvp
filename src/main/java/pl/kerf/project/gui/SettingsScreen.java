@@ -25,6 +25,7 @@ import org.lwjgl.glfw.GLFW;
 *///?}
 import pl.kerf.project.config.ConfigManager;
 import pl.kerf.project.config.Setting;
+import pl.kerf.project.gui.lib.Fields;
 import pl.kerf.project.gui.theme.Anim;
 import pl.kerf.project.gui.theme.Draw;
 import pl.kerf.project.gui.theme.FlatButton;
@@ -209,10 +210,9 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 		this.buildSide();
 
 		int sw = this.searchW();
-		this.search = new EditBox(this.font, this.searchX() + 16, this.wy + 11, sw - 20, 10, Component.literal(Lang.t("Szukaj")));
-		this.search.setBordered(false);
-		this.search.setHint(Component.literal(Lang.t("Szukaj funkcji…")).withColor(Theme.TEXT_4 & 0xFFFFFF));
+		this.search = Fields.plain(this.font, "Szukaj", "Szukaj funkcji…", 32);
 		this.search.setValue(query);
+		Fields.place(this.search, this.searchX() + 16, this.wy + 11, sw - 20, 10);
 		this.search.setResponder(text -> {
 			if (!text.isBlank() && this.panelOpen()) {
 				this.closePanel();
@@ -2253,12 +2253,10 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 
 		BindControl(Modules.CommandKeys.Bind bind) {
 			this.bind = bind;
-			this.field = new EditBox(SettingsScreen.this.font, 0, 0, 100, 12, Component.literal(Lang.t("Komenda")));
-			this.field.setBordered(false);
-			this.field.setMaxLength(Modules.CommandKeys.MAX_LENGTH);
+			this.field = Fields.plain(SettingsScreen.this.font, "Komenda", "/spawn", Modules.CommandKeys.MAX_LENGTH);
+			this.field.setRectangle(100, 12, 0, 0);
 			this.field.setValue(bind.command);
 			this.field.moveCursorToStart(false);
-			this.field.setHint(Component.literal(Lang.t("/spawn")).withColor(Theme.TEXT_4 & 0xFFFFFF));
 			this.field.setResponder(text -> bind.command = text);
 		}
 

@@ -17,6 +17,7 @@ import pl.kerf.project.AioPvp;
 import pl.kerf.project.Lang;
 import pl.kerf.project.config.ConfigManager;
 import pl.kerf.project.config.Setting;
+import pl.kerf.project.gui.lib.Fields;
 import pl.kerf.project.gui.theme.Anim;
 import pl.kerf.project.gui.theme.Draw;
 import pl.kerf.project.gui.theme.Theme;
@@ -92,10 +93,9 @@ public class PanelScreen extends Screen implements MenuScale.Scaled {
 		this.wy = (this.height - this.wh) / 2;
 
 		int sw = Math.min(130, this.ww - SIDE_W - 3 * 74 - 40);
-		this.search = new EditBox(this.font, this.searchX() + 16, this.tabY() + 4, sw - 20, 10, Component.literal(Lang.t("Szukaj")));
-		this.search.setBordered(false);
-		this.search.setHint(Component.literal(Lang.t("Szukaj...")).withColor(Theme.TEXT_4 & 0xFFFFFF));
+		this.search = Fields.plain(this.font, "Szukaj", "Szukaj...", 32);
 		this.search.setValue(query);
+		Fields.place(this.search, this.searchX() + 16, this.tabY() + 4, sw - 20, 10);
 		this.search.setResponder(text -> {
 			query = text;
 			this.page = null;
@@ -105,9 +105,8 @@ public class PanelScreen extends Screen implements MenuScale.Scaled {
 		});
 		this.addRenderableWidget(this.search);
 
-		this.editor = new EditBox(this.font, 0, 0, 100, 10, Component.literal(""));
-		this.editor.setBordered(false);
-		this.editor.setMaxLength(256);
+		this.editor = Fields.plain(this.font, "", null, 256);
+		this.editor.setRectangle(100, 10, 0, 0);
 		this.editor.visible = false;
 		this.addRenderableWidget(this.editor);
 		this.refresh();

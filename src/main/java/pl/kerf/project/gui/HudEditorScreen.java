@@ -17,6 +17,7 @@ import org.lwjgl.glfw.GLFW;
 /*import com.mojang.blaze3d.platform.InputConstants;
 *///?}
 import pl.kerf.project.config.ConfigManager;
+import pl.kerf.project.gui.lib.Fields;
 import pl.kerf.project.gui.theme.Draw;
 import pl.kerf.project.gui.theme.Theme;
 import pl.kerf.project.module.HudModule;
@@ -84,9 +85,8 @@ public class HudEditorScreen extends Screen {
 		this.elements.add(new EditorElement.TabList());
 
 		String query = this.search == null ? "" : this.search.getValue();
-		this.search = new EditBox(this.font, 0, 0, 100, 12, Component.literal(Lang.t("Szukaj")));
-		this.search.setBordered(false);
-		this.search.setHint(Component.literal(Lang.t("Szukaj HUD-ów…")).withColor(Theme.TEXT_4 & 0xFFFFFF));
+		this.search = Fields.plain(this.font, "Szukaj", "Szukaj HUD-ów…", 32);
+		this.search.setRectangle(100, 12, 0, 0);
 		this.search.setValue(query);
 		this.search.setResponder(text -> this.pickerScroll = 0.0);
 		this.addRenderableWidget(this.search);
