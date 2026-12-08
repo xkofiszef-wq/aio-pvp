@@ -450,6 +450,16 @@ public class AioPvpClientTest implements FabricClientGameTest {
 			context.waitTicks(3);
 			context.takeScreenshot("01f_friend_chat_msgs_s" + scale);
 			context.runOnClient(client -> seedChat("00000000000000000000000000000000", false));
+			// Małe ekrany przeniesione na gui/lib: te same zrzuty przed i po porcie.
+			context.setScreen(() -> new pl.kerf.project.gui.ShotPickScreen(null, "00000000000000000000000000000000"));
+			context.waitTicks(3);
+			context.takeScreenshot("01f_shot_pick_s" + scale);
+			context.setScreen(() -> new pl.kerf.project.gui.ShotViewScreen(null, new pl.kerf.project.module.PartyShots.Shot("Gracz", "x.png", System.currentTimeMillis())));
+			context.waitTicks(3);
+			context.takeScreenshot("01f_shot_view_s" + scale);
+			context.setScreen(() -> new ColorScreen(null, Modules.HIT_COLOR.color, Modules.HIT_COLOR));
+			context.waitTicks(3);
+			context.takeScreenshot("01f_color_s" + scale);
 		}
 
 		context.runOnClient(client -> {
