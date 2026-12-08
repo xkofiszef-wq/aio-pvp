@@ -24,6 +24,32 @@ import pl.kerf.project.module.Modules;
  * Sam fakt dojścia do końca potwierdza, że mixiny się nałożyły i render nie wywala gry.
  */
 public class AioPvpClientTest implements FabricClientGameTest {
+	/** Otwiera ekran przy skali GUI 2, 4 i 6 i robi zrzut każdej; na końcu wraca do skali 2. */
+	private static void scaleShots(ClientGameTestContext context, String name, java.util.function.Supplier<net.minecraft.client.gui.screens.Screen> screen) {
+		for (int scale : new int[] {2, 4, 6}) {
+			context.runOnClient(client -> {
+				client.options.guiScale().set(scale);
+				//? if <26.1.2 {
+				client.resizeDisplay();
+				//?} else {
+				/*client.resizeGui();
+				*///?}
+			});
+			context.setScreen(screen::get);
+			context.waitTicks(3);
+			context.takeScreenshot("01h_" + name + "_s" + scale);
+		}
+
+		context.runOnClient(client -> {
+			client.options.guiScale().set(2);
+			//? if <26.1.2 {
+			client.resizeDisplay();
+			//?} else {
+			/*client.resizeGui();
+			*///?}
+		});
+	}
+
 	/** Układ nigdy nie daje ujemnych rozmiarów, a tekst nigdy nie wychodzi z własnego pudełka (losowe wejścia, także absurdalnie małe). */
 	private static void libChecks() {
 		var rnd = new java.util.Random(7);
@@ -510,6 +536,7 @@ public class AioPvpClientTest implements FabricClientGameTest {
 			mid.put("profiles", () -> new pl.kerf.project.gui.ProfilesScreen(null));
 			mid.put("sounds", () -> new pl.kerf.project.gui.SoundsScreen(null));
 			mid.put("wpicon", () -> new pl.kerf.project.gui.WaypointIconScreen(null, "", value -> { }));
+			mid.put("gallery", () -> new pl.kerf.project.gui.GalleryScreen(null));
 			mid.put("fightreport", () -> new pl.kerf.project.gui.FightReportScreen(null, pl.kerf.project.module.FightTracker.last()));
 			for (var entry : mid.entrySet()) {
 				context.setScreen(entry.getValue()::get);
@@ -1467,6 +1494,24 @@ public class AioPvpClientTest implements FabricClientGameTest {
 			context.setScreen(() -> new pl.kerf.project.gui.PartyScreen(null));
 			context.waitTicks(3);
 			context.takeScreenshot("06q_party_menu");
+			// Ekrany z treścią zależną od świata (party, waypointy, celownik) przy skali GUI 2/4/6: baza do porównań przy portach na gui/lib.
+			for (int tabIndex = 0; tabIndex < 4; tabIndex++) {
+				int tabValue = tabIndex;
+				scaleShots(context, "party_tab" + tabIndex, () -> {
+					try {
+						var tab = pl.kerf.project.gui.PartyScreen.class.getDeclaredField("tab");
+						tab.setAccessible(true);
+						tab.setInt(null, tabValue);
+					} catch (ReflectiveOperationException e) {
+						throw new IllegalStateException(e);
+					}
+
+					return new pl.kerf.project.gui.PartyScreen(null);
+				});
+			}
+
+			scaleShots(context, "waypoints", () -> new pl.kerf.project.gui.WaypointScreen(null));
+			scaleShots(context, "crosshair", () -> new pl.kerf.project.gui.CrosshairEditorScreen(null));
 			// Motyw "Ocean": ekrany party i waypointów mają brać kolory z ustawień motywu.
 			context.runOnClient(client -> {
 				Modules.GUI_THEME.theme.set(5);
