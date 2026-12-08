@@ -35,7 +35,9 @@ import net.minecraft.client.renderer.RenderPipelines;
 import org.joml.Matrix3x2f;
 //?} else {
 /*import net.minecraft.client.renderer.state.gui.GuiRenderState;
-import pl.kerf.project.mixin.GuiGraphicsAccessor;
+*///?}
+//? if >=26.1.2 <26.4 {
+/*import pl.kerf.project.mixin.GuiGraphicsAccessor;
 *///?}
 import pl.kerf.project.module.Modules;
 
@@ -68,6 +70,11 @@ public final class HudCache {
 	}
 
 	public static boolean active(Minecraft client) {
+		//? if >=26.4 {
+		/*if (true) {
+			return false; // 26.4: GuiRenderer ma nowy konstruktor, cache HUD-u nieprzeniesiony
+		}
+		*///?}
 		//? if <26.2 {
 		return Modules.OPTIMIZATION.active(Modules.OPTIMIZATION.hudCaching) && client.screen == null && !client.options.hideGui
 		//?} else {
@@ -137,8 +144,7 @@ public final class HudCache {
 		}
 
 		// Tekstura bufora ma początek na dole, więc v idzie od 1 do 0 (tak samo robi vanilla przy obrazkach w GUI).
-		((GuiGraphicsAccessor) graphics).aio$innerBlit(pl.kerf.project.render.Pipelines.GUI_TEXTURED_PREMULTIPLIED_ALPHA, cache.getColorTextureView(),
-			RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST), 0, 0, graphics.guiWidth(), graphics.guiHeight(), 0.0F, 1.0F, V_TOP, V_BOTTOM, -1);
+		blitCache(graphics);
 		Modules.MARKERS.render(graphics, client);
 		Modules.PARTY.renderHeads(graphics, client);
 			*///?}
@@ -194,4 +200,16 @@ public final class HudCache {
 			cache = null;
 		}
 	}
+
+	//? if >=26.1.2 <26.4 {
+	/*private static void blitCache(GuiGraphics graphics) {
+		((GuiGraphicsAccessor) graphics).aio$innerBlit(pl.kerf.project.render.Pipelines.GUI_TEXTURED_PREMULTIPLIED_ALPHA, cache.getColorTextureView(),
+		RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST), 0, 0, graphics.guiWidth(), graphics.guiHeight(), 0.0F, 1.0F, V_TOP, V_BOTTOM, -1);
+	}
+	*///?}
+	//? if >=26.4 {
+	/*private static void blitCache(GuiGraphics graphics) {
+		// 26.4: cache HUD-u wyłączony (active() == false), więc tu nic się nie rysuje
+	}
+	*///?}
 }

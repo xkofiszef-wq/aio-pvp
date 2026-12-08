@@ -12,8 +12,10 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 //? if <26.3 {
 import com.mojang.blaze3d.pipeline.RenderPipeline;
-//?} else {
+//?} else if <26.4 {
 /*import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+*///?} else {
+/*import net.minecraft.client.gui.GuiPipeline;
 *///?}
 import net.minecraft.resources.Identifier;
 import org.spongepowered.asm.mixin.Mixin;
@@ -36,7 +38,11 @@ public class ExperienceBarMixin {
 	//?} else {
 	/*@WrapOperation(method = "extractBackground", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;blitSprite", ordinal = 1))
 	*///?}
+	//? if <26.4 {
 	private void aio$xpColor(GuiGraphics graphics, RenderPipeline pipeline, Identifier sprite, int textureW, int textureH, int u, int v, int x, int y, int w, int h, Operation<Void> original) {
+	//?} else {
+	/*private void aio$xpColor(GuiGraphics graphics, GuiPipeline pipeline, Identifier sprite, int textureW, int textureH, int u, int v, int x, int y, int w, int h, Operation<Void> original) {
+	*///?}
 		Identifier own = pl.kerf.project.render.HudColors.xp(sprite);
 		if (own != null) {
 			graphics.blitSprite(pipeline, own, textureW, textureH, u, v, x, y, w, h, Modules.CUSTOM_XP.color.argb());

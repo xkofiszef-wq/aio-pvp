@@ -5,8 +5,10 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 //? if <26.3 {
 import com.mojang.blaze3d.pipeline.RenderPipeline;
-//?} else {
+//?} else if <26.4 {
 /*import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+*///?} else {
+/*import net.minecraft.client.gui.GuiPipeline;
 *///?}
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
@@ -248,11 +250,17 @@ public class InGameHudMixin {
 		*///?}
 		//? if <26.3 {
 		at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphics;blitSprite(Lcom/mojang/blaze3d/pipeline/RenderPipeline;Lnet/minecraft/resources/Identifier;IIII)V", ordinal = 0)
-		//?} else {
+		//?} else if <26.4 {
 		/*at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphics;blitSprite(Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;Lnet/minecraft/resources/Identifier;IIII)V", ordinal = 0)
+		*///?} else {
+		/*at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphics;blitSprite(Lnet/minecraft/client/gui/GuiPipeline;Lnet/minecraft/resources/Identifier;IIII)V", ordinal = 0)
 		*///?}
 	)
+	//? if <26.4 {
 	private void aio$foodIcon(GuiGraphics context, RenderPipeline pipeline, Identifier sprite, int x, int y, int w, int h, Operation<Void> original) {
+	//?} else {
+	/*private void aio$foodIcon(GuiGraphics context, GuiPipeline pipeline, Identifier sprite, int x, int y, int w, int h, Operation<Void> original) {
+	*///?}
 		SaturationOutline.iconAt(x, y);
 		original.call(context, pipeline, sprite, x, y, w, h);
 	}
@@ -291,13 +299,19 @@ public class InGameHudMixin {
 			value = "INVOKE",
 			//? if <26.3 {
 			target = "Lnet/minecraft/client/gui/GuiGraphics;blitSprite(Lcom/mojang/blaze3d/pipeline/RenderPipeline;Lnet/minecraft/resources/Identifier;IIII)V",
-			//?} else {
+			//?} else if <26.4 {
 			/*target = "Lnet/minecraft/client/gui/GuiGraphics;blitSprite(Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;Lnet/minecraft/resources/Identifier;IIII)V",
+			*///?} else {
+			/*target = "Lnet/minecraft/client/gui/GuiGraphics;blitSprite(Lnet/minecraft/client/gui/GuiPipeline;Lnet/minecraft/resources/Identifier;IIII)V",
 			*///?}
 			ordinal = 0
 		)
 	)
+	//? if <26.4 {
 	private void aio$crosshairColor(GuiGraphics context, RenderPipeline pipeline, Identifier sprite, int x, int y, int width, int height, Operation<Void> original) {
+	//?} else {
+	/*private void aio$crosshairColor(GuiGraphics context, GuiPipeline pipeline, Identifier sprite, int x, int y, int width, int height, Operation<Void> original) {
+	*///?}
 		Modules.Crosshair module = Modules.CROSSHAIR;
 		boolean onTarget = module.on() && this.aio$onTarget();
 		if (module.on() && module.custom.on()) {

@@ -2,8 +2,10 @@ package pl.kerf.project.render;
 
 import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.client.Minecraft;
+//? if <26.4 {
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import pl.kerf.project.mixin.OverlayTextureAccessor;
+//?}
 import pl.kerf.project.module.Modules;
 
 /**
@@ -32,6 +34,11 @@ public final class HitColorTexture {
 		return FADE_ROWS[level - 1];
 	}
 
+	//? if >=26.4 {
+	/*/^* 26.4: tekstura overlay nie trzyma już pikseli po stronie CPU (tylko GpuTextureView), więc kolor trafienia jest vanillowy. ^/
+	public static void sync(Minecraft client) {
+	}
+	*///?} else {
 	/** Wywoływane co tick; teksturę wysyła do GPU tylko po zmianie ustawień. */
 	public static void sync(Minecraft client) {
 		Modules.HitColor module = Modules.HIT_COLOR;
@@ -68,4 +75,5 @@ public final class HitColorTexture {
 
 		texture.upload();
 	}
+	//?}
 }

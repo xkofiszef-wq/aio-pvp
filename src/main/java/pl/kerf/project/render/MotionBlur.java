@@ -1,5 +1,19 @@
 package pl.kerf.project.render;
 
+//? if >=26.4 {
+/*import net.minecraft.world.phys.Vec3;
+import org.joml.Matrix4fc;
+
+/^* 26.4: Vulkan i nowe RenderPassLayout/potoki. Rozmycie ruchu i korekta kolorów świata nie są jeszcze przeniesione, więc nic nie robi. ^/
+public final class MotionBlur {
+	private MotionBlur() {
+	}
+
+	public static void apply(Matrix4fc modelView, Matrix4fc projection, Vec3 camera) {
+	}
+}
+*///?} else {
+
 import com.mojang.blaze3d.buffers.Std140Builder;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -234,3 +248,4 @@ public final class MotionBlur {
 		}
 	}
 }
+//?}

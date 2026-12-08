@@ -1,3 +1,4 @@
+//? if <26.4 {
 package pl.kerf.project.mixin;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
@@ -37,3 +38,4 @@ public class GuiRendererMixin {
 		*///?}
 	}
 }
+//?}

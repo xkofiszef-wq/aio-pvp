@@ -1,4 +1,4 @@
-//? if >=26.1.2 {
+//? if >=26.1.2 <26.4 {
 /*package pl.kerf.project.mixin;
 
 *///?}
@@ -7,12 +7,12 @@
 import com.mojang.blaze3d.textures.GpuSampler;
 import com.mojang.blaze3d.textures.GpuTextureView;
 *///?}
-//? if >=26.3 {
+//? if >=26.3 <26.4 {
 /*import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import com.mojang.renderpearl.api.textures.GpuSampler;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
 *///?}
-//? if >=26.1.2 {
+//? if >=26.1.2 <26.4 {
 /*import net.minecraft.client.gui.GuiGraphics;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Invoker;

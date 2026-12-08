@@ -1,3 +1,4 @@
+//? if <26.4 {
 package pl.kerf.project.mixin;
 
 //? if <26.2 {
@@ -181,3 +182,4 @@ public class GameRendererHudMixin {
 			*///?}
 	}
 }
+//?}
