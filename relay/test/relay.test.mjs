@@ -57,6 +57,13 @@ assert.ok(carol.messages.some((m) => m.t === "pm" && m.m === "[aio]all ~Bob"), "
 assert.ok(!bob.messages.some((m) => m.t === "pm"), "nadawca nie dostaje własnego pm");
 assert.ok(lastSnap(bob).m.includes("Alice"), "paczka ma listę członków");
 
+// Kilka wiadomości party sklejonych przez sieć (ta sama chwila na serwerze) nie ginie.
+for (let i = 0; i < 10; i++) {
+	bob.send(JSON.stringify({ t: "pm", to: "alice", m: `[aio]burst${i} ~Bob` }));
+}
+await wait(400);
+assert.strictEqual(alice.messages.filter((m) => m.t === "pm" && m.m.startsWith("[aio]burst")).length, 10, "seria wiadomości party dochodzi w całości");
+
 // Śmieci nie psują pokoju.
 alice.send("nie json");
 alice.send(JSON.stringify({ t: "pos", x: "abc", y: 1, z: 1 }));
@@ -72,6 +79,11 @@ assert.deepStrictEqual(lastSnap(other).p, {}, "inny pokój jest pusty");
 await assert.rejects(open("zły nick!"), /HTTP 400/);
 await assert.rejects(open("Eve", "xyz"), /HTTP 400/);
 
+// Wyjście gracza znika z listy członków od razu, bez czekania na czyjąś pozycję (inaczej wiadomości party szły do niego w próżnię).
+carol.close();
+await wait(1200);
+assert.ok(!lastSnap(bob).m.includes("Carol"), "po wyjściu Carol nie ma jej na liście członków");
+
 // Wyjście gracza usuwa jego pozycję.
 alice.close();
 await wait(1500);
@@ -79,6 +91,6 @@ bob.send(JSON.stringify({ t: "pos", x: 5, y: 5, z: 5, d: "overworld" }));
 await wait(1200);
 assert.ok(!lastSnap(bob).p.Alice, "po wyjściu Alice nie ma w paczce");
 
-for (const ws of [bob, carol, other]) ws.close();
+for (const ws of [bob, other]) ws.close();
 console.log("RELAY TESTS OK");
 process.exit(0);
