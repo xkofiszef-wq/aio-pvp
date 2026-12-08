@@ -4,10 +4,6 @@ pluginManagement {
             name = 'Fabric'
             url = 'https://maven.fabricmc.net/'
         }
-        maven {
-            name = 'KikuGie'
-            url = 'https://maven.kikugie.dev/releases'
-        }
         gradlePluginPortal()
     }
 }
