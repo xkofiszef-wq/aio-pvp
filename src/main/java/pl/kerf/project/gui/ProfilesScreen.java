@@ -8,6 +8,12 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import pl.kerf.project.Lang;
 import pl.kerf.project.config.Profiles;
+import pl.kerf.project.gui.lib.Buttons;
+import pl.kerf.project.gui.lib.Fields;
+import pl.kerf.project.gui.lib.Leaf;
+import pl.kerf.project.gui.lib.Node;
+import pl.kerf.project.gui.lib.Size;
+import pl.kerf.project.gui.lib.Stack;
 import pl.kerf.project.gui.theme.Draw;
 import pl.kerf.project.gui.theme.FlatButton;
 import pl.kerf.project.gui.theme.Theme;
@@ -46,74 +52,67 @@ public class ProfilesScreen extends Screen implements MenuScale.Scaled {
 			this.selected = Profiles.active();
 		}
 
-		int right = this.width - PAD;
-		Component importLabel = Component.literal(Lang.t("Importuj kod"));
-		int iw = this.font.width(importLabel) + 16;
-		this.addRenderableWidget(FlatButton.builder(importLabel, button -> {
+		int rowW = this.width - 2 * PAD;
+		FlatButton importButton = Buttons.create("Importuj kod", this.importing ? FlatButton.Style.PRIMARY : FlatButton.Style.SECONDARY, () -> {
 			this.importing = !this.importing;
 			this.rebuildWidgets();
-		}).dimensions(right - iw, 8, iw, 16).style(this.importing ? FlatButton.Style.PRIMARY : FlatButton.Style.SECONDARY).build());
+		});
+		this.addRenderableWidget(importButton);
+		Stack.row(0, Leaf.spacer(), Leaf.widget(importButton).w(Buttons.fittedWidth(this.font, "Importuj kod"))).layout(PAD, 8, rowW, 16);
 
 		if (this.importing) {
-			int y = 30;
-			Component add = Component.literal(Lang.t("Dodaj"));
-			int aw = this.font.width(add) + 16;
-			this.code = new EditBox(this.font, PAD + 6, y + 4, this.width - 2 * PAD - aw - 16, 10, Component.literal(Lang.t("Kod profilu")));
-			this.code.setBordered(false);
-			this.code.setMaxLength(65536);
-			this.code.setHint(Component.literal(Lang.t("Wklej kod profilu (AIO2-...)")).withColor(Theme.TEXT_4 & 0xFFFFFF));
+			this.code = Fields.plain(this.font, "Kod profilu", "Wklej kod profilu (AIO2-...)", 65536);
 			this.addRenderableWidget(this.code);
 			this.setFocused(this.code);
-			this.addRenderableWidget(FlatButton.builder(add, button -> this.doImport())
-				.dimensions(right - aw, y, aw, 18).style(FlatButton.Style.PRIMARY).build());
+			FlatButton add = Buttons.create("Dodaj", FlatButton.Style.PRIMARY, this::doImport);
+			this.addRenderableWidget(add);
+			Stack.row(0, Leaf.of(r -> Fields.place(this.code, r.x() + 6, r.y() + 4, Size.atLeast(r.w() - 16, 0), 10)), Leaf.widget(add).w(Buttons.fittedWidth(this.font, "Dodaj"))).layout(PAD, 30, rowW, 18);
 		}
 
 		if (this.selected != null) {
-			int by = this.height - 26;
-			this.name = new EditBox(this.font, PAD + 6, by + 5, 110, 10, Component.literal(Lang.t("Nazwa profilu")));
-			this.name.setBordered(false);
-			this.name.setMaxLength(24);
+			this.name = Fields.plain(this.font, "Nazwa profilu", null, 24);
 			this.name.setValue(this.selected.name);
 			this.addRenderableWidget(this.name);
-			int x = PAD + 128;
-			x = this.action(x, by, "Zmień nazwę", FlatButton.Style.SECONDARY, true, () -> {
-				Profiles.rename(this.selected, this.name.getValue());
-				this.say(Lang.t("Nazwa zapisana."), Theme.SUCCESS);
-				this.rebuildWidgets();
-			});
 			boolean active = this.selected == Profiles.active();
-			x = this.action(x, by, active ? "Aktywny" : "Wczytaj", FlatButton.Style.PRIMARY, !active, () -> {
-				Profiles.switchTo(this.selected);
-				this.say(Lang.t("Wczytano profil: ") + this.selected.name, Theme.SUCCESS);
-				this.rebuildWidgets();
-			});
-			x = this.action(x, by, "Kopiuj kod", FlatButton.Style.SECONDARY, true, () -> {
-				String text = Profiles.export(this.selected);
-				//? if <26.2 {
-				this.minecraft.keyboardHandler.setClipboard(text);
-				//?} else {
-				/*this.minecraft.keyboardHandler.setClipboard(text);
-				*///?}
-				this.say(Lang.t("Kod skopiowany do schowka (") + text.length() + Lang.t(" znaków). Wyślij go znajomemu."), Theme.SUCCESS);
-			});
-			this.action(x, by, "Usuń", FlatButton.Style.SECONDARY, Profiles.all().size() > 1, () -> {
-				String gone = this.selected.name;
-				if (Profiles.delete(this.selected)) {
-					this.selected = Profiles.active();
-					this.say(Lang.t("Usunięto profil: ") + gone, Theme.WARNING);
+			Stack.row(6,
+				Leaf.of(r -> Fields.place(this.name, r.x() + 6, r.y() + 5, 110, 10)).w(122),
+				this.action("Zmień nazwę", FlatButton.Style.SECONDARY, true, () -> {
+					Profiles.rename(this.selected, this.name.getValue());
+					this.say(Lang.t("Nazwa zapisana."), Theme.SUCCESS);
 					this.rebuildWidgets();
-				}
-			});
+				}),
+				this.action(active ? "Aktywny" : "Wczytaj", FlatButton.Style.PRIMARY, !active, () -> {
+					Profiles.switchTo(this.selected);
+					this.say(Lang.t("Wczytano profil: ") + this.selected.name, Theme.SUCCESS);
+					this.rebuildWidgets();
+				}),
+				this.action("Kopiuj kod", FlatButton.Style.SECONDARY, true, () -> {
+					String text = Profiles.export(this.selected);
+					//? if <26.2 {
+					this.minecraft.keyboardHandler.setClipboard(text);
+					//?} else {
+					/*this.minecraft.keyboardHandler.setClipboard(text);
+					*///?}
+					this.say(Lang.t("Kod skopiowany do schowka (") + text.length() + Lang.t(" znaków). Wyślij go znajomemu."), Theme.SUCCESS);
+				}),
+				this.action("Usuń", FlatButton.Style.SECONDARY, Profiles.all().size() > 1, () -> {
+					String gone = this.selected.name;
+					if (Profiles.delete(this.selected)) {
+						this.selected = Profiles.active();
+						this.say(Lang.t("Usunięto profil: ") + gone, Theme.WARNING);
+						this.rebuildWidgets();
+					}
+				})
+			).layout(PAD, this.height - 26, rowW, 18);
 		}
 	}
 
-	private int action(int x, int y, String label, FlatButton.Style style, boolean enabled, Runnable run) {
-		Component text = Component.literal(Lang.t(label));
-		int w = this.font.width(text) + 16;
-		FlatButton button = FlatButton.builder(text, b -> run.run()).dimensions(x, y, w, 18).style(style).build();
+	/** Przycisk akcji o szerokości etykiety; zwraca węzeł do rzędu. */
+	private Node action(String label, FlatButton.Style style, boolean enabled, Runnable run) {
+		FlatButton button = Buttons.create(label, style, run);
 		button.active = enabled;
 		this.addRenderableWidget(button);
-		return x + w + 6;
+		return Leaf.widget(button).w(Buttons.fittedWidth(this.font, label));
 	}
 
 	private void say(String text, int color) {

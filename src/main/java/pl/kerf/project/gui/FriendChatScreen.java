@@ -15,6 +15,7 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
+import pl.kerf.project.gui.lib.Fields;
 import pl.kerf.project.gui.lib.Insets;
 import pl.kerf.project.gui.lib.Leaf;
 import pl.kerf.project.gui.lib.Node;
@@ -82,11 +83,8 @@ public class FriendChatScreen extends Screen implements MenuScale.Scaled {
 		invite.active = canInvite;
 		this.addRenderableWidget(invite);
 
-		this.field = new EditBox(this.font, 0, 0, 10, 10, Component.literal(Lang.t("Wiadomość")));
-		this.field.setBordered(false);
-		this.field.setMaxLength(200);
+		this.field = Fields.plain(this.font, "Wiadomość", online ? "Napisz wiadomość..." : "Znajomy jest offline", 200);
 		this.field.setValue(this.text);
-		this.field.setHint(Component.literal(Lang.t(online ? "Napisz wiadomość..." : "Znajomy jest offline")).withColor(Theme.TEXT_4 & 0xFFFFFF));
 		this.field.setResponder(value -> this.text = value);
 		this.field.active = online;
 		this.addRenderableWidget(this.field);
@@ -112,7 +110,7 @@ public class FriendChatScreen extends Screen implements MenuScale.Scaled {
 				this.histBottom = r.y() + r.h();
 			}).margin(new Insets(0, 6, 0, 8)),
 			Stack.row(4,
-				Leaf.of(r -> this.field.setRectangle(Size.atLeast(r.w() - 12, 0), 10, r.x() + 6, r.y() + 5)),
+				Fields.inFrame(this.field),
 				Leaf.widget(shot).w(64), Leaf.widget(send).w(64)).h(18)
 		).padding(new Insets(10, 0, 10, 10));
 		root.layout(this.panelX, Ui.PAD, this.panelW, this.height - 2 * Ui.PAD);

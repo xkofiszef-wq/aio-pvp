@@ -19,6 +19,9 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import pl.kerf.project.Lang;
+import pl.kerf.project.gui.lib.Fields;
+import pl.kerf.project.gui.lib.Leaf;
+import pl.kerf.project.gui.lib.Stack;
 import pl.kerf.project.gui.theme.FlatButton;
 import pl.kerf.project.gui.theme.Theme;
 import pl.kerf.project.module.Modules;
@@ -61,18 +64,20 @@ public class SoundsScreen extends Screen implements MenuScale.Scaled {
 		this.left = (this.width - this.panelW) / 2;
 		int inner = this.left + 8;
 		int sw = Math.max(90, Math.min(170, (this.panelW - 16) / 2));
-		this.search = new EditBox(this.font, inner + this.panelW - 16 - sw + 16, Ui.PAD + 10, sw - 20, 10, Component.literal(Lang.t("Szukaj dźwięku...")));
-		this.search.setBordered(false);
-		this.search.setHint(Component.literal(Lang.t("Szukaj dźwięku...")).withColor(Theme.TEXT_4 & 0xFFFFFF));
+		this.search = Fields.plain(this.font, "Szukaj dźwięku...", "Szukaj dźwięku...", 32);
 		this.search.setValue(this.query);
 		this.search.setResponder(text -> {
 			this.query = text;
 			this.filter();
 		});
 		this.addRenderableWidget(this.search);
+		// Pole wyszukiwania przy prawej krawędzi nagłówka: ramka sw szerokości, pole z wcięciem 16 px od lewej.
+		Stack.row(0, Leaf.spacer(), Leaf.of(r -> Fields.place(this.search, r.x() + 16, r.y(), sw - 20, 10)).w(sw)).layout(inner, Ui.PAD + 10, this.panelW - 16, 10);
 		this.listTop = Ui.PAD + 32;
 		if (!page) {
-			this.addRenderableWidget(FlatButton.builder(CommonComponents.GUI_DONE, button -> this.onClose()).dimensions(inner, this.height - Ui.PAD - 26, this.panelW - 16, 20).build());
+			FlatButton done = FlatButton.builder(CommonComponents.GUI_DONE, button -> this.onClose()).dimensions(0, 0, 10, 20).build();
+			this.addRenderableWidget(done);
+			Stack.row(0, Leaf.widget(done)).layout(inner, this.height - Ui.PAD - 26, this.panelW - 16, 20);
 		}
 	}
 

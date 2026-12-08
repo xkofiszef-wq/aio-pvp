@@ -13,6 +13,8 @@ import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import pl.kerf.project.Lang;
 import pl.kerf.project.config.PixelGrid;
+import pl.kerf.project.gui.lib.Leaf;
+import pl.kerf.project.gui.lib.Stack;
 import pl.kerf.project.gui.theme.FlatButton;
 import pl.kerf.project.gui.theme.Theme;
 
@@ -58,8 +60,11 @@ public class WaypointIconScreen extends Screen {
 		this.addRenderableWidget(this.picker.hexField(this.font, hexX, this.canvasY, 64));
 		this.recentY = this.canvasY + 28;
 		int by = this.canvasY + PICKER + 8;
-		this.addRenderableWidget(FlatButton.builder(Component.literal(Lang.t("Wyczyść")), button -> java.util.Arrays.fill(this.grid, 0)).dimensions(this.sideX, by, 90, 20).build());
-		this.addRenderableWidget(FlatButton.builder(CommonComponents.GUI_DONE, button -> this.onClose()).dimensions(this.sideX + 94, by, 90, 20).style(FlatButton.Style.PRIMARY).build());
+		FlatButton clear = FlatButton.builder(Component.literal(Lang.t("Wyczyść")), button -> java.util.Arrays.fill(this.grid, 0)).dimensions(0, 0, 90, 20).build();
+		FlatButton done = FlatButton.builder(CommonComponents.GUI_DONE, button -> this.onClose()).dimensions(0, 0, 90, 20).style(FlatButton.Style.PRIMARY).build();
+		this.addRenderableWidget(clear);
+		this.addRenderableWidget(done);
+		Stack.row(4, Leaf.widget(clear).w(90), Leaf.widget(done).w(90)).layout(this.sideX, by, 184, 20);
 	}
 
 	@Override

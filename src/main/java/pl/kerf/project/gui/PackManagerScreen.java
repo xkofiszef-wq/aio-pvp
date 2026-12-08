@@ -23,6 +23,7 @@ import org.lwjgl.glfw.GLFW;
 /*import com.mojang.blaze3d.platform.InputConstants;
 *///?}
 import pl.kerf.project.Lang;
+import pl.kerf.project.gui.lib.Fields;
 import pl.kerf.project.gui.theme.Anim;
 import pl.kerf.project.gui.theme.Draw;
 import pl.kerf.project.gui.theme.Theme;
@@ -87,10 +88,8 @@ public class PackManagerScreen extends Screen implements MenuScale.Scaled {
 
 	@Override
 	protected void init() {
-		this.search = new EditBox(this.font, PAD + 22, 36, this.width - 2 * PAD - 22 - 130, 10, Component.literal(Lang.t("Szukaj")));
-		this.search.setBordered(false);
-		this.search.setMaxLength(60);
-		this.search.setHint(Component.literal(Lang.t("Szukaj na Modrinth…")).withColor(Theme.TEXT_4 & 0xFFFFFF));
+		this.search = Fields.plain(this.font, "Szukaj", "Szukaj na Modrinth…", 60);
+		Fields.place(this.search, PAD + 22, 36, this.width - 2 * PAD - 22 - 130, 10);
 		this.search.visible = this.tab == TAB_MODRINTH;
 		this.addRenderableWidget(this.search);
 		this.loadResourcePacks();
