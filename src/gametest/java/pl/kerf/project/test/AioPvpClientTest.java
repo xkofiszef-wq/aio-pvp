@@ -2645,8 +2645,13 @@ public class AioPvpClientTest implements FabricClientGameTest {
 				try {
 					var field = net.minecraft.client.gui.components.ChatComponent.class.getDeclaredField("allMessages");
 					field.setAccessible(true);
+					//? if <26.1.2 {
 					@SuppressWarnings("unchecked")
 					var all = (java.util.List<net.minecraft.client.GuiMessage>) field.get(chat);
+					//?} else {
+					/*@SuppressWarnings("unchecked")
+					var all = (java.util.List<net.minecraft.client.multiplayer.chat.GuiMessage>) field.get(chat);
+					*///?}
 					String spam = all.size() == 3 ? all.get(2).content().getString() : "";
 					boolean mention = all.size() == 3 && all.get(1).tag() != null && "Mention".equals(all.get(1).tag().logTag());
 					boolean own = all.size() == 3 && (all.get(0).tag() == null || !"Mention".equals(all.get(0).tag().logTag()));

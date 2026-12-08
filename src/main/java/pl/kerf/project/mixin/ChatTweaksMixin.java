@@ -1,8 +1,14 @@
 package pl.kerf.project.mixin;
 
 import java.util.List;
+//? if <26.1.2 {
 import net.minecraft.client.GuiMessage;
 import net.minecraft.client.GuiMessageTag;
+//?} else {
+/*import net.minecraft.client.multiplayer.chat.GuiMessage;
+import net.minecraft.client.multiplayer.chat.GuiMessageSource;
+import net.minecraft.client.multiplayer.chat.GuiMessageTag;
+*///?}
 import net.minecraft.client.gui.components.ChatComponent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MessageSignature;
@@ -29,6 +35,7 @@ public abstract class ChatTweaksMixin {
 	@Unique
 	private boolean aio$adding;
 
+	//? if <26.1.2 {
 	@Shadow
 	public abstract void addMessage(Component message, MessageSignature signature, GuiMessageTag tag);
 
@@ -37,6 +44,15 @@ public abstract class ChatTweaksMixin {
 		at = @At("HEAD"), cancellable = true
 	)
 	private void aio$tweak(Component message, MessageSignature signature, GuiMessageTag tag, CallbackInfo ci) {
+	//?} else {
+	/*// Od 26.1.2 wszystkie wiadomości (gracza, serwera, klienta) idą przez prywatne addMessage ze źródłem.
+	@Shadow
+	private void addMessage(Component message, MessageSignature signature, GuiMessageSource source, GuiMessageTag tag) {
+	}
+
+	@Inject(method = "addMessage", at = @At("HEAD"), cancellable = true)
+	private void aio$tweak(Component message, MessageSignature signature, GuiMessageSource source, GuiMessageTag tag, CallbackInfo ci) {
+	*///?}
 		ChatTweaks tweaks = Modules.CHAT_TWEAKS;
 		if (this.aio$adding || !tweaks.on()) {
 			return;
@@ -49,14 +65,21 @@ public abstract class ChatTweaksMixin {
 			ChatTweaks.removeNewestLines(this.trimmedMessages);
 		}
 
+		// Wiadomość ukryta filtrem czatu nic nie dodaje: wtedy nie ma wpisu, który następna powtórka mogłaby podmienić.
+		GuiMessage before = this.allMessages.isEmpty() ? null : this.allMessages.get(0);
 		ci.cancel();
 		this.aio$adding = true;
 		try {
+			//? if <26.1.2 {
 			this.addMessage(result.message(), signature, result.tag());
+			//?} else {
+			/*this.addMessage(result.message(), signature, source, result.tag());
+			*///?}
 		} finally {
 			this.aio$adding = false;
 		}
 
-		tweaks.added(this.allMessages.isEmpty() ? null : this.allMessages.get(0));
+		GuiMessage after = this.allMessages.isEmpty() ? null : this.allMessages.get(0);
+		tweaks.added(after != before ? after : null);
 	}
 }
