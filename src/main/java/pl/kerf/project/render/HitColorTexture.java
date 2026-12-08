@@ -34,11 +34,6 @@ public final class HitColorTexture {
 		return FADE_ROWS[level - 1];
 	}
 
-	//? if >=26.4 {
-	/*/^* 26.4: tekstura overlay nie trzyma już pikseli po stronie CPU (tylko GpuTextureView), więc kolor trafienia jest vanillowy. ^/
-	public static void sync(Minecraft client) {
-	}
-	*///?} else {
 	/** Wywoływane co tick; teksturę wysyła do GPU tylko po zmianie ustawień. */
 	public static void sync(Minecraft client) {
 		Modules.HitColor module = Modules.HIT_COLOR;
@@ -48,11 +43,16 @@ public final class HitColorTexture {
 		}
 
 		applied = signature;
+		//? if <26.4 {
 		DynamicTexture texture = ((OverlayTextureAccessor) client.gameRenderer.overlayTexture()).aio$getTexture();
 		NativeImage image = texture.getPixels();
 		if (image == null) {
 			return;
 		}
+		//?} else {
+		/*// 26.4: tekstura nie trzyma pikseli na CPU, więc 8 górnych wierszy składamy od nowa i wysyłamy (OverlayTextureMixin trzyma ją otwartą).
+		try (NativeImage image = new NativeImage(16, 8, false)) {
+		*///?}
 
 		for (int row = 0; row < 8; row++) {
 			int pixel = VANILLA;
@@ -73,7 +73,12 @@ public final class HitColorTexture {
 			}
 		}
 
+		//? if <26.4 {
 		texture.upload();
+		//?} else {
+		/*com.mojang.renderpearl.api.textures.GpuTexture gpu = client.gameRenderer.overlayTexture().getTextureView().texture();
+		image.writeToGpuTexture(com.mojang.blaze3d.systems.RenderSystem.getDevice().createCommandEncoder(), gpu, 0, 0, 0, 0);
+		}
+		*///?}
 	}
-	//?}
 }

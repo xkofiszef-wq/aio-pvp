@@ -79,7 +79,7 @@ public class GameRendererMixin {
 	}
 	*///?}
 
-	//? if >=26.3 <26.4 {
+	//? if =26.3 {
 	/*@com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation(
 		method = "renderLevel",
 		at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/LevelRenderer;render(Lcom/mojang/blaze3d/resource/GraphicsResourceAllocator;ZLnet/minecraft/client/renderer/state/level/CameraRenderState;Lcom/mojang/renderpearl/api/buffers/GpuBufferSlice;Lorg/joml/Vector4f;ZZ)V")
@@ -88,6 +88,19 @@ public class GameRendererMixin {
 		CameraRenderState camera, com.mojang.renderpearl.api.buffers.GpuBufferSlice fog, org.joml.Vector4f fogColor, boolean sky, boolean other,
 		com.llamalad7.mixinextras.injector.wrapoperation.Operation<Void> original) {
 		original.call(level, allocator, outline, camera, fog, fogColor, sky, other);
+		pl.kerf.project.render.MotionBlur.apply(camera.viewRotationMatrix, camera.projectionMatrix, camera.pos);
+	}
+	*///?}
+
+	//? if >=26.4 {
+	/*@com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation(
+		method = "renderLevel",
+		at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/LevelRenderer;render(Lcom/mojang/blaze3d/resource/GraphicsResourceAllocator;ZLnet/minecraft/client/renderer/state/level/CameraRenderState;Lcom/mojang/renderpearl/api/buffers/GpuBufferSlice;Z)V")
+	)
+	private void aio$motionBlur(net.minecraft.client.renderer.LevelRenderer level, com.mojang.blaze3d.resource.GraphicsResourceAllocator allocator, boolean outline,
+		CameraRenderState camera, com.mojang.renderpearl.api.buffers.GpuBufferSlice fog, boolean consistentDepth,
+		com.llamalad7.mixinextras.injector.wrapoperation.Operation<Void> original) {
+		original.call(level, allocator, outline, camera, fog, consistentDepth);
 		pl.kerf.project.render.MotionBlur.apply(camera.viewRotationMatrix, camera.projectionMatrix, camera.pos);
 	}
 	*///?}

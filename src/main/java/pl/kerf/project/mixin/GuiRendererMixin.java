@@ -1,4 +1,3 @@
-//? if <26.4 {
 package pl.kerf.project.mixin;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
@@ -10,7 +9,7 @@ import com.mojang.blaze3d.pipeline.RenderTarget;
 //? if <26.2 {
 import net.minecraft.client.Minecraft;
 //?}
-//? if =1.21.11 || =26.2 || =26.3 {
+//? if =1.21.11 || >=26.2 {
 import net.minecraft.client.gui.render.GuiRenderer;
 //?}
 //? if >=26.2 {
@@ -38,4 +37,3 @@ public class GuiRendererMixin {
 		*///?}
 	}
 }
-//?}

@@ -227,29 +227,31 @@ public class InGameHudMixin {
 	//?} else {
 	/*@Inject(method = "extractTabList", at = @At("HEAD"))
 	*///?}
-	//? if <26.4 {
 	private void aio$tabListPush(GuiGraphics context, DeltaTracker tickCounter, CallbackInfo ci) {
-	//?} else {
-	/*private void aio$tabListPush(GuiGraphics context, CallbackInfo ci) {
-	*///?}
 		aio$push(context, Modules.HUD_TWEAKER.tablist, context.guiWidth() / 2.0F, 0.0F);
 	}
-	//?}
 
-	//? if <26.4 {
 	//? if <26.1.2 {
 	@Inject(method = "renderTabList", at = @At("RETURN"))
 	//?} else {
 	/*@Inject(method = "extractTabList", at = @At("RETURN"))
 	*///?}
-	//? if <26.4 {
 	private void aio$tabListPop(GuiGraphics context, DeltaTracker tickCounter, CallbackInfo ci) {
-	//?} else {
-	/*private void aio$tabListPop(GuiGraphics context, CallbackInfo ci) {
-	*///?}
 		context.pose().popMatrix();
 	}
-	//?}
+	//?} else {
+	/*/^* 26.4: Hud nie ma już extractTabList, rysowanie przeszło do PlayerTabOverlay, więc owijamy jego wywołanie. ^/
+	@WrapOperation(method = "extractRenderState", at = @At(value = "INVOKE",
+		target = "Lnet/minecraft/client/gui/components/PlayerTabOverlay;extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V"))
+	private void aio$tabList(net.minecraft.client.gui.components.PlayerTabOverlay tabList, GuiGraphics context, Operation<Void> original) {
+		aio$push(context, Modules.HUD_TWEAKER.tablist, context.guiWidth() / 2.0F, 0.0F);
+		try {
+			original.call(tabList, context);
+		} finally {
+			context.pose().popMatrix();
+		}
+	}
+	*///?}
 
 	/** Czy w tej klatce podnieśliśmy dolny pasek (żeby RETURN zdjął dokładnie to, co włożył HEAD). */
 	private boolean aio$lifted;

@@ -24,6 +24,7 @@
         "MinecraftClientMixin",
         "MouseMixin",
         "OverlayTextureAccessor",
+        "OverlayTextureMixin",
         "ParticleManagerMixin",
         "KeyMappingAccessor",
         "AbstractArrowAccessor",

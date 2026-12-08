@@ -1,25 +1,13 @@
 package pl.kerf.project.render;
 
-//? if >=26.4 {
-/*import net.minecraft.world.phys.Vec3;
-import org.joml.Matrix4fc;
-
-/^* 26.4: Vulkan i nowe RenderPassLayout/potoki. Rozmycie ruchu i korekta kolorów świata nie są jeszcze przeniesione, więc nic nie robi. ^/
-public final class MotionBlur {
-	private MotionBlur() {
-	}
-
-	public static void apply(Matrix4fc modelView, Matrix4fc projection, Vec3 camera) {
-	}
-}
-*///?} else {
-
 import com.mojang.blaze3d.buffers.Std140Builder;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
+//? if <26.3 || >=26.4 {
+import com.mojang.blaze3d.pipeline.RenderPipeline;
+//?}
 //? if <26.3 {
 import com.mojang.blaze3d.buffers.GpuBuffer;
-import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.shaders.UniformType;
 import com.mojang.blaze3d.systems.CommandEncoder;
 import com.mojang.blaze3d.systems.GpuDevice;
@@ -29,7 +17,6 @@ import com.mojang.blaze3d.textures.GpuTexture;
 import com.mojang.blaze3d.textures.GpuTextureView;
 //?} else {
 /*import com.mojang.renderpearl.api.buffers.GpuBuffer;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import com.mojang.renderpearl.api.pipeline.UniformType;
 import com.mojang.renderpearl.api.commands.CommandEncoder;
 import com.mojang.renderpearl.api.device.GpuDevice;
@@ -37,6 +24,13 @@ import com.mojang.renderpearl.api.commands.RenderPass;
 import com.mojang.renderpearl.api.textures.FilterMode;
 import com.mojang.renderpearl.api.textures.GpuTexture;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
+*///?}
+//? if =26.3 {
+/*import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+*///?}
+//? if >=26.4 {
+/*import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
+import net.minecraft.client.renderer.RenderPassLayouts;
 *///?}
 //? if <26.2 {
 import com.mojang.blaze3d.textures.TextureFormat;
@@ -71,9 +65,17 @@ import pl.kerf.project.module.Modules;
  * postać, która idzie przed stojącą kamerą, smugi nie dostaje.
  */
 public final class MotionBlur {
+	//? if <26.4 {
 	private static final RenderPipeline PIPELINE = RenderPipeline.builder(RenderPipelines.POST_PROCESSING_SNIPPET)
 		.withLocation(Identifier.fromNamespaceAndPath(AioPvp.MOD_ID, "pipeline/motion_blur"))
 		.withVertexShader("core/screenquad")
+	//?} else {
+	/*// 26.4: bez POST_PROCESSING_SNIPPET i core/screenquad; tak samo jak vanilla'owy PostChain.createPass.
+	private static final RenderPipeline PIPELINE = RenderPipeline.builder(RenderPipelines.GLOBALS_SNIPPET)
+		.withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
+		.withLocation(Identifier.fromNamespaceAndPath(AioPvp.MOD_ID, "pipeline/motion_blur"))
+		.withVertexShader("core/screentriangle")
+	*///?}
 		//? if <26.3 {
 		.withFragmentShader(Identifier.fromNamespaceAndPath(AioPvp.MOD_ID, "post/motion_blur"))
 		//?} else {
@@ -212,16 +214,23 @@ public final class MotionBlur {
 			encoder.copyTextureToTexture(target.getColorTexture(), copy, 0, 0, 0, 0, 0, width, height);
 			//? if <26.2 {
 			try (RenderPass pass = encoder.createRenderPass(() -> "AIO motion blur", target.getColorTextureView(), OptionalInt.empty())) {
-			//?} else {
+			//?} else if <26.4 {
 			/*try (RenderPass pass = encoder.createRenderPass(() -> "AIO motion blur", target.getColorTextureView(), Optional.empty())) {
+			*///?} else {
+			/*try (RenderPass pass = encoder.createRenderPass(() -> "AIO motion blur", RenderPassLayouts.COLOR_ONLY, target.getColorTextureView())) {
 			*///?}
 				//? if <26.3 {
 				pass.setPipeline(PIPELINE);
 				pass.bindTexture("InSampler", copyView, RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
 				pass.bindTexture("DepthSampler", target.getDepthTextureView(), RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
-				//?} else {
+				//?} else if <26.4 {
 				/*pass.setPipeline(RenderSystem.getCompiledPipeline(PIPELINE));
-				pass.setUniform("InSampler", copyView, RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
+				*///?} else {
+				/*pass.setPipeline(RenderSystem.getCompiledPipeline(PIPELINE, pass.activeSubpass()));
+				RenderSystem.bindDefaultUniforms(pass);
+				*///?}
+				//? if >=26.3 {
+				/*pass.setUniform("InSampler", copyView, RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
 				pass.setUniform("DepthSampler", target.getDepthTextureView(), RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
 				*///?}
 				pass.setUniform("MotionBlurInfo", info);
@@ -248,4 +257,3 @@ public final class MotionBlur {
 		}
 	}
 }
-//?}

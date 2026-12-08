@@ -1854,6 +1854,27 @@ public class AioPvpClientTest implements FabricClientGameTest {
 
 			context.runOnClient(client -> client.player.setYRot(client.player.getYRot() + 6.0F));
 			context.takeScreenshot("06y2_motion_blur_off");
+			// HUD Tweaker -> Tab List: lista przesunięta w dół i powiększona. W singlu z jednym graczem lista się nie pokazuje,
+			// chyba że scoreboard ma cel na liście, więc dodajemy go na chwilę.
+			server.runCommand("scoreboard objectives add aio_tab dummy");
+			server.runCommand("scoreboard objectives setdisplay list aio_tab");
+			boolean[] tweakerWas = new boolean[1];
+			context.runOnClient(client -> {
+				tweakerWas[0] = Modules.HUD_TWEAKER.on();
+				Modules.HUD_TWEAKER.setEnabled(true);
+				Modules.HUD_TWEAKER.tablist.y.set(60.0);
+				Modules.HUD_TWEAKER.tablist.scale.set(1.5);
+				client.options.keyPlayerList.setDown(true);
+			});
+			context.waitTicks(3);
+			context.takeScreenshot("06z_tab_list_tweaked");
+			context.runOnClient(client -> {
+				client.options.keyPlayerList.setDown(false);
+				Modules.HUD_TWEAKER.tablist.y.reset();
+				Modules.HUD_TWEAKER.tablist.scale.reset();
+				Modules.HUD_TWEAKER.setEnabled(tweakerWas[0]);
+			});
+			server.runCommand("scoreboard objectives remove aio_tab");
 			// Powrot do party po rozlaczeniu: pamietany czlonek moze przyslac opis party bez zaproszenia, obcy nie.
 			context.runOnClient(client -> {
 				try {
@@ -2043,6 +2064,26 @@ public class AioPvpClientTest implements FabricClientGameTest {
 			server.runCommand("damage @e[type=husk,limit=1] 1");
 			context.waitTicks(3);
 			context.takeScreenshot("07_hit_color");
+			// Hit Color z bliska: osobny mob tuż przed kamerą, kolor na 100%, żeby było widać, że tekstura overlay się podmieniła.
+			float[] pitchWas = new float[1];
+			context.runOnClient(client -> {
+				pitchWas[0] = client.player.getXRot();
+				Modules.HIT_COLOR.setEnabled(true);
+				Modules.HIT_COLOR.color.set(0xFF2060FF);
+				Modules.HIT_COLOR.opacity.set(100.0);
+				Modules.HIT_COLOR.behavior.set(0);
+				client.player.setXRot(10.0F);
+			});
+			server.runCommand("execute at @p run summon zombie ^ ^ ^3 {NoAI:1b,PersistenceRequired:1b,Tags:[\"aio_hit\"],Rotation:[180f,0f]}");
+			context.waitTicks(3);
+			server.runCommand("damage @e[tag=aio_hit,limit=1] 1 minecraft:player_attack by @p");
+			context.waitTicks(2);
+			context.takeScreenshot("07h_hit_color_close");
+			server.runCommand("kill @e[tag=aio_hit]");
+			context.runOnClient(client -> {
+				Modules.HIT_COLOR.opacity.set(60.0);
+				client.player.setXRot(pitchWas[0]);
+			});
 
 			// Fight Report liczy tylko graczy: walka z mobem (golem za plecami, husk z przodu zostaje do zrzutów hitboxów)
 			// nie może dać raportu.
