@@ -25,12 +25,17 @@ import pl.kerf.project.module.Modules;
  */
 public class AioPvpClientTest implements FabricClientGameTest {
 	/** Wkłada do rozmowy kilka długich wiadomości i screena, żeby okno miało co zawijać i przewijać. */
-	private static void seedChat(String uuid) {
+	private static void seedChat(String uuid, boolean on) {
 		try {
 			var field = pl.kerf.project.module.FriendsClient.class.getDeclaredField("chats");
 			field.setAccessible(true);
 			@SuppressWarnings("unchecked")
 			var map = (java.util.Map<String, java.util.List<pl.kerf.project.module.FriendsClient.Chat>>) field.get(Modules.PARTY.friends());
+			if (!on) {
+				map.remove(uuid);
+				return;
+			}
+
 			var list = new java.util.concurrent.CopyOnWriteArrayList<pl.kerf.project.module.FriendsClient.Chat>();
 			for (int i = 0; i < 14; i++) {
 				boolean shot = i == 5;
@@ -440,10 +445,11 @@ public class AioPvpClientTest implements FabricClientGameTest {
 			context.waitTicks(3);
 			context.takeScreenshot("01f_friend_chat_s" + scale);
 			// Ta sama rozmowa z długą historią: zawijanie, suwak i dymki przy każdej skali.
-			context.runOnClient(client -> seedChat("00000000000000000000000000000000"));
+			context.runOnClient(client -> seedChat("00000000000000000000000000000000", true));
 			context.setScreen(() -> new pl.kerf.project.gui.FriendChatScreen(null, "00000000000000000000000000000000"));
 			context.waitTicks(3);
 			context.takeScreenshot("01f_friend_chat_msgs_s" + scale);
+			context.runOnClient(client -> seedChat("00000000000000000000000000000000", false));
 		}
 
 		context.runOnClient(client -> {

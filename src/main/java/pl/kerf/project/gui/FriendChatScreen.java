@@ -15,6 +15,13 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
+import pl.kerf.project.gui.lib.Insets;
+import pl.kerf.project.gui.lib.Leaf;
+import pl.kerf.project.gui.lib.Node;
+import pl.kerf.project.gui.lib.ScrollArea;
+import pl.kerf.project.gui.lib.Size;
+import pl.kerf.project.gui.lib.Stack;
+import pl.kerf.project.gui.lib.Text;
 import pl.kerf.project.Lang;
 import pl.kerf.project.gui.theme.Draw;
 import pl.kerf.project.gui.theme.FlatButton;
@@ -29,7 +36,6 @@ import pl.kerf.project.module.PartyShots;
  */
 public class FriendChatScreen extends Screen implements MenuScale.Scaled {
 	private static final int ONLINE_GREEN = 0xFF4CAF50;
-	private static final int BAR_W = 5;
 	private final Screen parent;
 	private final String uuid;
 	private EditBox field;
@@ -38,10 +44,8 @@ public class FriendChatScreen extends Screen implements MenuScale.Scaled {
 	private int panelW;
 	private int histTop;
 	private int histBottom;
-	/** Przewinięcie w pikselach od najnowszej wiadomości (0 = dół). */
-	private int scroll;
-	private int maxScroll;
-	private boolean draggingBar;
+	/** Przewinięcie liczone od najnowszej wiadomości (0 = dół). */
+	private final ScrollArea scroll = new ScrollArea(true);
 	private int seenVersion = -1;
 	private final List<int[]> shotHits = new ArrayList<>();
 	private final List<String> shotHitFiles = new ArrayList<>();
@@ -62,31 +66,23 @@ public class FriendChatScreen extends Screen implements MenuScale.Scaled {
 
 	@Override
 	protected void init() {
-		this.panelW = Math.min(this.width - 12, 460);
+		this.panelW = Size.atLeast(Math.min(this.width - 12, 460), 0);
 		this.panelX = (this.width - this.panelW) / 2;
-		int inner = this.panelX + 10;
-		int content = this.panelW - 20;
 		this.friends().openChat = this.uuid;
 		this.friends().markRead(this.uuid);
 		FriendsClient.Entry e = this.entry();
 		boolean online = e != null && e.online();
-		int headerH = 36;
-		this.histTop = Ui.PAD + headerH + 6;
-		int inputY = this.height - Ui.PAD - 10 - 18;
-		this.histBottom = Math.max(this.histTop + 24, inputY - 8);
-		this.addRenderableWidget(FlatButton.builder(Component.literal(Lang.t("Zamknij")), button -> this.onClose())
-			.dimensions(inner + content - 56, Ui.PAD + 10, 56, 16).build());
+		FlatButton close = FlatButton.builder(Component.literal(Lang.t("Zamknij")), button -> this.onClose()).dimensions(0, 0, 56, 16).build();
+		this.addRenderableWidget(close);
 		boolean canInvite = online && Modules.PARTY.on() && Minecraft.getInstance().player != null && Modules.PARTY.canInvite(Minecraft.getInstance());
 		FlatButton invite = FlatButton.builder(Component.literal(Lang.t("Zaproś do party")), button -> {
 			Modules.PARTY.invite(e.name());
 			this.rebuildWidgets();
-		}).dimensions(inner + content - 56 - 4 - 84, Ui.PAD + 10, 84, 16).build();
+		}).dimensions(0, 0, 84, 16).build();
 		invite.active = canInvite;
 		this.addRenderableWidget(invite);
 
-		int shotW = 64;
-		int sendW = 64;
-		this.field = new EditBox(this.font, inner + 6, inputY + 5, content - shotW - sendW - 8 - 12, 10, Component.literal(Lang.t("Wiadomość")));
+		this.field = new EditBox(this.font, 0, 0, 10, 10, Component.literal(Lang.t("Wiadomość")));
 		this.field.setBordered(false);
 		this.field.setMaxLength(200);
 		this.field.setValue(this.text);
@@ -101,13 +97,31 @@ public class FriendChatScreen extends Screen implements MenuScale.Scaled {
 			//?} else {
 			/*this.minecraft.gui.setScreen(new ShotPickScreen(this, this.uuid));
 			*///?}
-		}).dimensions(inner + content - shotW - sendW - 4, inputY, shotW, 18).build();
+		}).dimensions(0, 0, 64, 18).build();
 		shot.active = online && !Modules.PARTY.shots.uploading();
 		this.addRenderableWidget(shot);
-		FlatButton send = FlatButton.builder(Component.literal(Lang.t("Wyślij")), button -> this.send()).dimensions(inner + content - sendW, inputY, sendW, 18).style(FlatButton.Style.PRIMARY).build();
+		FlatButton send = FlatButton.builder(Component.literal(Lang.t("Wyślij")), button -> this.send()).dimensions(0, 0, 64, 18).style(FlatButton.Style.PRIMARY).build();
 		send.active = online;
 		this.addRenderableWidget(send);
+
+		// Drzewo układu: nagłówek (przyciski przy prawej krawędzi), historia (reszta miejsca), rząd wpisywania.
+		Node root = Stack.column(0,
+			Stack.row(4, Leaf.spacer(), widget(invite).w(84).h(16).margin(new Insets(0, 10, 0, 0)), widget(close).w(56).h(16).margin(new Insets(0, 10, 0, 0))).h(36),
+			Leaf.of(r -> {
+				this.histTop = r.y();
+				this.histBottom = r.y() + r.h();
+			}).margin(new Insets(0, 6, 0, 8)),
+			Stack.row(4,
+				Leaf.of(r -> this.field.setRectangle(Size.atLeast(r.w() - 12, 0), 10, r.x() + 6, r.y() + 5)),
+				widget(shot).w(64), widget(send).w(64)).h(18)
+		).padding(new Insets(10, 0, 10, 10));
+		root.layout(this.panelX, Ui.PAD, this.panelW, this.height - 2 * Ui.PAD);
 		this.seenVersion = this.friends().version();
+	}
+
+	/** Węzeł, który ustawia prostokąt widżetu (rozmiar z drzewa, nie z konstruktora). */
+	private static Node widget(net.minecraft.client.gui.components.AbstractWidget w) {
+		return Leaf.of(r -> w.setRectangle(r.w(), r.h(), r.x(), r.y()));
 	}
 
 	private void send() {
@@ -115,7 +129,7 @@ public class FriendChatScreen extends Screen implements MenuScale.Scaled {
 		if (!this.text.isBlank() && e != null && e.online()) {
 			this.friends().message(this.uuid, this.text.strip());
 			this.text = "";
-			this.scroll = 0;
+			this.scroll.jumpToAnchor();
 			this.rebuildWidgets();
 		}
 	}
@@ -190,28 +204,27 @@ public class FriendChatScreen extends Screen implements MenuScale.Scaled {
 
 	private void renderHistory(GuiGraphics context, int inner, int content, int mouseX, int mouseY) {
 		var chat = List.copyOf(this.friends().chat(this.uuid));
-		int viewW = content - BAR_W - 6;
+		int viewW = content - ScrollArea.BAR_W - 6;
 		Ui.inset(context, inner, this.histTop, content, this.histBottom - this.histTop);
 		int maxText = Math.max(60, viewW * 7 / 10);
 		int total = 4;
 		List<List<FormattedCharSequence>> wrapped = new ArrayList<>();
 		for (var entry : chat) {
-			List<FormattedCharSequence> lines = entry.shot() ? List.of() : this.font.split(Component.literal(entry.text()), maxText);
+			List<FormattedCharSequence> lines = entry.shot() ? List.of() : Text.wrap(this.font, entry.text(), maxText);
 			wrapped.add(lines);
 			total += (entry.shot() ? 30 : lines.size() * 9 + 8) + 4;
 		}
 
 		int view = this.histBottom - this.histTop;
-		this.maxScroll = Math.max(0, total - view);
-		this.scroll = Math.max(0, Math.min(this.scroll, this.maxScroll));
+		this.scroll.layout(inner, this.histTop, content, view, total);
 		this.shotHits.clear();
 		this.shotHitFiles.clear();
 		if (chat.isEmpty()) {
 			context.drawString(this.font, Lang.t("Brak wiadomości. Napisz pierwszy."), inner + 8, this.histTop + 8, Theme.TEXT_4, false);
 		}
 
-		context.enableScissor(inner + 1, this.histTop + 1, inner + content - 1, this.histBottom - 1);
-		int y = this.histBottom - 4 + this.scroll;
+		this.scroll.begin(context);
+		int y = this.scroll.contentTop() + total - 4;
 		for (int i = chat.size() - 1; i >= 0; i--) {
 			var entry = chat.get(i);
 			var lines = wrapped.get(i);
@@ -225,7 +238,7 @@ public class FriendChatScreen extends Screen implements MenuScale.Scaled {
 				continue;
 			}
 
-			int w = entry.shot() ? 110 : Math.min(maxText + 12, lines.stream().mapToInt(this.font::width).max().orElse(0) + 12);
+			int w = entry.shot() ? 110 : Math.min(maxText + 12, Text.widest(this.font, lines) + 12);
 			int x = entry.mine() ? inner + viewW - w - 2 : inner + 6;
 			Draw.roundExact(context, x, y, w, h, 4, entry.mine() ? Theme.ACCENT : Theme.SURFACE_3);
 			int textColor = entry.mine() ? 0xFF0C1020 : Theme.TEXT;
@@ -244,32 +257,8 @@ public class FriendChatScreen extends Screen implements MenuScale.Scaled {
 			}
 		}
 
-		context.disableScissor();
-		if (this.maxScroll > 0) {
-			int bx = inner + content - BAR_W - 3;
-			int by = this.histTop + 3;
-			int bh = view - 6;
-			context.fill(bx, by, bx + BAR_W, by + bh, Theme.SURFACE_2);
-			int thumb = Math.max(16, bh * view / total);
-			int ty = by + Math.round((float) (this.maxScroll - this.scroll) / this.maxScroll * (bh - thumb));
-			boolean hot = this.draggingBar || Ui.inside(mouseX, mouseY, bx - 2, by, BAR_W + 4, bh);
-			context.fill(bx, ty, bx + BAR_W, ty + thumb, hot ? Theme.TEXT_3 : Theme.TEXT_4);
-		}
-	}
-
-	/** Ustawia przewinięcie według położenia myszy na suwaku (góra suwaka = najstarsze wiadomości). */
-	private void dragBar(double mouseY) {
-		int view = this.histBottom - this.histTop;
-		int bh = view - 6;
-		int thumb = Math.max(16, bh * view / Math.max(1, this.maxScroll + view));
-		double ratio = (mouseY - (this.histTop + 3) - thumb / 2.0) / Math.max(1, bh - thumb);
-		this.scroll = (int) Math.round((1.0 - Math.max(0.0, Math.min(1.0, ratio))) * this.maxScroll);
-	}
-
-	private boolean onBar(double x, double y) {
-		int inner = this.panelX + 10;
-		int content = this.panelW - 20;
-		return this.maxScroll > 0 && Ui.inside(x, y, inner + content - BAR_W - 6, this.histTop, BAR_W + 6, this.histBottom - this.histTop);
+		this.scroll.end(context);
+		this.scroll.bar(context, mouseX, mouseY);
 	}
 
 	@Override
@@ -288,9 +277,7 @@ public class FriendChatScreen extends Screen implements MenuScale.Scaled {
 			return true;
 		}
 
-		if (this.onBar(click.x(), click.y())) {
-			this.draggingBar = true;
-			this.dragBar(click.y());
+		if (this.scroll.mouseClicked(click.x(), click.y())) {
 			return true;
 		}
 
@@ -318,8 +305,7 @@ public class FriendChatScreen extends Screen implements MenuScale.Scaled {
 
 	@Override
 	public boolean mouseDragged(MouseButtonEvent click, double offsetX, double offsetY) {
-		if (this.draggingBar) {
-			this.dragBar(click.y());
+		if (this.scroll.mouseDragged(click.y())) {
 			return true;
 		}
 
@@ -328,14 +314,13 @@ public class FriendChatScreen extends Screen implements MenuScale.Scaled {
 
 	@Override
 	public boolean mouseReleased(MouseButtonEvent click) {
-		this.draggingBar = false;
+		this.scroll.mouseReleased();
 		return super.mouseReleased(click);
 	}
 
 	@Override
 	public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
-		this.scroll += (int) Math.signum(verticalAmount) * 18;
-		this.scroll = Math.max(0, Math.min(this.scroll, this.maxScroll));
+		this.scroll.mouseScrolled(verticalAmount);
 		return true;
 	}
 
