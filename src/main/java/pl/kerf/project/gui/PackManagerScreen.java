@@ -89,7 +89,7 @@ public class PackManagerScreen extends Screen implements MenuScale.Scaled {
 	protected void init() {
 		this.search = Fields.plain(this.font, "Szukaj", "Szukaj na Modrinth…", 60);
 		Fields.place(this.search, PAD + 22, 36, this.width - 2 * PAD - 22 - 130, 10);
-		this.search.visible = this.tab == TAB_MODRINTH;
+		pl.kerf.project.render.Compat.visible(this.search, this.tab == TAB_MODRINTH);
 		this.addRenderableWidget(this.search);
 		this.loadResourcePacks();
 		if (this.tab == TAB_MODRINTH && this.hits.isEmpty() && !this.searching) {
@@ -231,8 +231,11 @@ public class PackManagerScreen extends Screen implements MenuScale.Scaled {
 	@Override
 	//? if <26.1.2 {
 	public void render(GuiGraphics context, int mouseX, int mouseY, float deltaTicks) {
-	//?} else {
+	//?} else if <26.4 {
 	/*public void extractRenderState(GuiGraphics context, int mouseX, int mouseY, float deltaTicks) {
+	*///?} else {
+	/*public void extractRenderState(GuiGraphics context) {
+		int mouseX = context.mouseX(), mouseY = context.mouseY(); float deltaTicks = context.partialTicks();
 	*///?}
 		Anim.frame();
 		this.mouseX = mouseX;
@@ -261,7 +264,7 @@ public class PackManagerScreen extends Screen implements MenuScale.Scaled {
 
 		int top = this.listTop();
 		int bottom = this.listBottom();
-		this.search.visible = this.tab == TAB_MODRINTH;
+		pl.kerf.project.render.Compat.visible(this.search, this.tab == TAB_MODRINTH);
 		context.enableScissor(0, top, this.width, bottom);
 		int y = top - Math.round(this.scroll.get());
 		int shown = this.count();
@@ -283,8 +286,10 @@ public class PackManagerScreen extends Screen implements MenuScale.Scaled {
 		this.renderFooter(context, mouseX, mouseY);
 		//? if <26.1.2 {
 		super.render(context, mouseX, mouseY, deltaTicks);
-		//?} else {
+		//?} else if <26.4 {
 		/*super.extractRenderState(context, mouseX, mouseY, deltaTicks);
+		*///?} else {
+		/*super.extractRenderState(context);
 		*///?}
 		Tip.render(context, mouseX, mouseY);
 	}
@@ -426,7 +431,7 @@ public class PackManagerScreen extends Screen implements MenuScale.Scaled {
 			return;
 		}
 
-		context.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, icon.texture(), x, y, 0.0F, 0.0F, 24, 24, icon.w(), icon.h(), icon.w(), icon.h());
+		context.blit(pl.kerf.project.render.Pipelines.GUI_TEXTURED, icon.texture(), x, y, 0.0F, 0.0F, 24, 24, icon.w(), icon.h(), icon.w(), icon.h());
 		Draw.outlineExact(context, x, y, 24, 24, 4, Theme.BORDER);
 	}
 
@@ -455,7 +460,7 @@ public class PackManagerScreen extends Screen implements MenuScale.Scaled {
 				com.mojang.blaze3d.platform.NativeImage image = com.mojang.blaze3d.platform.NativeImage.read(in);
 				net.minecraft.resources.Identifier texture = net.minecraft.resources.Identifier.fromNamespaceAndPath(pl.kerf.project.AioPvp.MOD_ID, "packicon/" + Integer.toHexString(id.hashCode()) + "_" + System.nanoTime());
 				PackIcon icon = new PackIcon(texture, image.getWidth(), image.getHeight());
-				this.minecraft.getTextureManager().register(texture, new net.minecraft.client.renderer.texture.DynamicTexture(() -> "AIO PvP pack icon", image));
+				pl.kerf.project.render.Textures.register(texture, () -> "AIO PvP pack icon", image);
 				this.packIcons.put(id, icon);
 				return icon;
 			}
@@ -477,7 +482,7 @@ public class PackManagerScreen extends Screen implements MenuScale.Scaled {
 		}
 
 		int pixels = 32 * this.iconScale();
-		context.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, texture, x, y, 0.0F, 0.0F, 32, 32, pixels, pixels, pixels, pixels);
+		context.blit(pl.kerf.project.render.Pipelines.GUI_TEXTURED, texture, x, y, 0.0F, 0.0F, 32, 32, pixels, pixels, pixels, pixels);
 		Draw.outlineExact(context, x, y, 32, 32, 6, Theme.BORDER);
 	}
 
@@ -511,7 +516,7 @@ public class PackManagerScreen extends Screen implements MenuScale.Scaled {
 			}
 
 			net.minecraft.resources.Identifier id = net.minecraft.resources.Identifier.fromNamespaceAndPath(pl.kerf.project.AioPvp.MOD_ID, "modrinth/" + Integer.toHexString(icon.id().hashCode()) + "_" + System.nanoTime());
-			this.minecraft.getTextureManager().register(id, new net.minecraft.client.renderer.texture.DynamicTexture(() -> "AIO PvP Modrinth icon", image));
+			pl.kerf.project.render.Textures.register(id, () -> "AIO PvP Modrinth icon", image);
 			this.icons.put(icon.id(), id);
 		}
 	}
@@ -568,7 +573,7 @@ public class PackManagerScreen extends Screen implements MenuScale.Scaled {
 				this.tab = i;
 				this.scrollTarget = 0.0;
 				this.scroll.set(0.0F);
-				this.search.visible = i == TAB_MODRINTH;
+				pl.kerf.project.render.Compat.visible(this.search, i == TAB_MODRINTH);
 				if (i == TAB_MODRINTH && this.hits.isEmpty() && !this.searching) {
 					this.runSearch();
 				}

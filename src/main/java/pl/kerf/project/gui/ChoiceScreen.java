@@ -65,9 +65,13 @@ public class ChoiceScreen extends Screen implements MenuScale.Scaled {
 	//? if <26.1.2 {
 	public void renderBackground(GuiGraphics context, int mouseX, int mouseY, float deltaTicks) {
 		super.renderBackground(context, mouseX, mouseY, deltaTicks);
-	//?} else {
+	//?} else if <26.4 {
 	/*public void extractBackground(GuiGraphics context, int mouseX, int mouseY, float deltaTicks) {
 		super.extractBackground(context, mouseX, mouseY, deltaTicks);
+	*///?} else {
+	/*public void extractBackground(GuiGraphics context) {
+		int mouseX = context.mouseX(), mouseY = context.mouseY(); float deltaTicks = context.partialTicks();
+		super.extractBackground(context);
 	*///?}
 		Ui.panel(context, this.panelX, this.panelY, this.panelW, this.panelH);
 	}
@@ -77,10 +81,15 @@ public class ChoiceScreen extends Screen implements MenuScale.Scaled {
 	public void render(GuiGraphics context, int mouseX, int mouseY, float deltaTicks) {
 		this.root.render(context);
 		super.render(context, mouseX, mouseY, deltaTicks);
-	//?} else {
+	//?} else if <26.4 {
 	/*public void extractRenderState(GuiGraphics context, int mouseX, int mouseY, float deltaTicks) {
 		this.root.render(context);
 		super.extractRenderState(context, mouseX, mouseY, deltaTicks);
+	*///?} else {
+	/*public void extractRenderState(GuiGraphics context) {
+		int mouseX = context.mouseX(), mouseY = context.mouseY(); float deltaTicks = context.partialTicks();
+		this.root.render(context);
+		super.extractRenderState(context);
 	*///?}
 	}
 

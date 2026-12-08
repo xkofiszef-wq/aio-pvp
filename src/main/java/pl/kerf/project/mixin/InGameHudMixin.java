@@ -5,8 +5,10 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 //? if <26.3 {
 import com.mojang.blaze3d.pipeline.RenderPipeline;
-//?} else {
+//?} else if <26.4 {
 /*import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+*///?} else {
+/*import net.minecraft.client.gui.GuiPipeline;
 *///?}
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
@@ -16,7 +18,11 @@ import net.minecraft.client.gui.Gui;
 /*import net.minecraft.client.gui.Hud;
 *///?}
 import net.minecraft.client.gui.GuiGraphics;
+//? if <26.4 {
 import net.minecraft.client.renderer.RenderPipelines;
+//?} else {
+/*import net.minecraft.client.renderer.pipeline.RenderPipelines;
+*///?}
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Avatar;
 import net.minecraft.world.entity.Entity;
@@ -112,7 +118,11 @@ public class InGameHudMixin {
 	//?} else {
 	/*@Inject(method = "extractTitle", at = @At("HEAD"))
 	*///?}
+	//? if <26.4 {
 	private void aio$titlePush(GuiGraphics context, DeltaTracker tickCounter, CallbackInfo ci) {
+	//?} else {
+	/*private void aio$titlePush(GuiGraphics context, CallbackInfo ci) {
+	*///?}
 		aio$push(context, Modules.HUD_TWEAKER.title, context.guiWidth() / 2.0F, context.guiHeight() / 2.0F);
 	}
 
@@ -121,7 +131,11 @@ public class InGameHudMixin {
 	//?} else {
 	/*@Inject(method = "extractTitle", at = @At("RETURN"))
 	*///?}
+	//? if <26.4 {
 	private void aio$titlePop(GuiGraphics context, DeltaTracker tickCounter, CallbackInfo ci) {
+	//?} else {
+	/*private void aio$titlePop(GuiGraphics context, CallbackInfo ci) {
+	*///?}
 		context.pose().popMatrix();
 	}
 
@@ -130,7 +144,11 @@ public class InGameHudMixin {
 	//?} else {
 	/*@Inject(method = "extractOverlayMessage", at = @At("HEAD"))
 	*///?}
+	//? if <26.4 {
 	private void aio$actionbarPush(GuiGraphics context, DeltaTracker tickCounter, CallbackInfo ci) {
+	//?} else {
+	/*private void aio$actionbarPush(GuiGraphics context, CallbackInfo ci) {
+	*///?}
 		aio$push(context, Modules.HUD_TWEAKER.actionbar, context.guiWidth() / 2.0F, context.guiHeight() - 68.0F);
 	}
 
@@ -139,25 +157,41 @@ public class InGameHudMixin {
 	//?} else {
 	/*@Inject(method = "extractOverlayMessage", at = @At("RETURN"))
 	*///?}
+	//? if <26.4 {
 	private void aio$actionbarPop(GuiGraphics context, DeltaTracker tickCounter, CallbackInfo ci) {
+	//?} else {
+	/*private void aio$actionbarPop(GuiGraphics context, CallbackInfo ci) {
+	*///?}
 		context.pose().popMatrix();
 	}
 
 	//? if <26.1.2 {
 	@Inject(method = "renderScoreboardSidebar(Lnet/minecraft/client/gui/GuiGraphics;Lnet/minecraft/client/DeltaTracker;)V", at = @At("HEAD"))
-	//?} else {
+	//?} else if <26.4 {
 	/*@Inject(method = "extractScoreboardSidebar(Lnet/minecraft/client/gui/GuiGraphics;Lnet/minecraft/client/DeltaTracker;)V", at = @At("HEAD"))
+	*///?} else {
+	/*@Inject(method = "extractScoreboardSidebar(Lnet/minecraft/client/gui/GuiGraphics;)V", at = @At("HEAD"))
 	*///?}
+	//? if <26.4 {
 	private void aio$scoreboardPush(GuiGraphics context, DeltaTracker tickCounter, CallbackInfo ci) {
+	//?} else {
+	/*private void aio$scoreboardPush(GuiGraphics context, CallbackInfo ci) {
+	*///?}
 		aio$push(context, Modules.HUD_TWEAKER.scoreboard, context.guiWidth(), context.guiHeight() / 2.0F);
 	}
 
 	//? if <26.1.2 {
 	@Inject(method = "renderScoreboardSidebar(Lnet/minecraft/client/gui/GuiGraphics;Lnet/minecraft/client/DeltaTracker;)V", at = @At("RETURN"))
-	//?} else {
+	//?} else if <26.4 {
 	/*@Inject(method = "extractScoreboardSidebar(Lnet/minecraft/client/gui/GuiGraphics;Lnet/minecraft/client/DeltaTracker;)V", at = @At("RETURN"))
+	*///?} else {
+	/*@Inject(method = "extractScoreboardSidebar(Lnet/minecraft/client/gui/GuiGraphics;)V", at = @At("RETURN"))
 	*///?}
+	//? if <26.4 {
 	private void aio$scoreboardPop(GuiGraphics context, DeltaTracker tickCounter, CallbackInfo ci) {
+	//?} else {
+	/*private void aio$scoreboardPop(GuiGraphics context, CallbackInfo ci) {
+	*///?}
 		context.pose().popMatrix();
 	}
 
@@ -166,7 +200,11 @@ public class InGameHudMixin {
 	//?} else {
 	/*@Inject(method = "extractBossOverlay", at = @At("HEAD"))
 	*///?}
+	//? if <26.4 {
 	private void aio$bossbarPush(GuiGraphics context, DeltaTracker tickCounter, CallbackInfo ci) {
+	//?} else {
+	/*private void aio$bossbarPush(GuiGraphics context, CallbackInfo ci) {
+	*///?}
 		aio$push(context, Modules.HUD_TWEAKER.bossbar, context.guiWidth() / 2.0F, 0.0F);
 	}
 
@@ -175,10 +213,15 @@ public class InGameHudMixin {
 	//?} else {
 	/*@Inject(method = "extractBossOverlay", at = @At("RETURN"))
 	*///?}
+	//? if <26.4 {
 	private void aio$bossbarPop(GuiGraphics context, DeltaTracker tickCounter, CallbackInfo ci) {
+	//?} else {
+	/*private void aio$bossbarPop(GuiGraphics context, CallbackInfo ci) {
+	*///?}
 		context.pose().popMatrix();
 	}
 
+	//? if <26.4 {
 	//? if <26.1.2 {
 	@Inject(method = "renderTabList", at = @At("HEAD"))
 	//?} else {
@@ -196,6 +239,19 @@ public class InGameHudMixin {
 	private void aio$tabListPop(GuiGraphics context, DeltaTracker tickCounter, CallbackInfo ci) {
 		context.pose().popMatrix();
 	}
+	//?} else {
+	/*/^* 26.4: Hud nie ma już extractTabList, rysowanie przeszło do PlayerTabOverlay, więc owijamy jego wywołanie. ^/
+	@WrapOperation(method = "extractRenderState", at = @At(value = "INVOKE",
+		target = "Lnet/minecraft/client/gui/components/PlayerTabOverlay;extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V"))
+	private void aio$tabList(net.minecraft.client.gui.components.PlayerTabOverlay tabList, GuiGraphics context, Operation<Void> original) {
+		aio$push(context, Modules.HUD_TWEAKER.tablist, context.guiWidth() / 2.0F, 0.0F);
+		try {
+			original.call(tabList, context);
+		} finally {
+			context.pose().popMatrix();
+		}
+	}
+	*///?}
 
 	/** Czy w tej klatce podnieśliśmy dolny pasek (żeby RETURN zdjął dokładnie to, co włożył HEAD). */
 	private boolean aio$lifted;
@@ -206,7 +262,11 @@ public class InGameHudMixin {
 	//?} else {
 	/*@Inject(method = "extractHotbarAndDecorations", at = @At("HEAD"))
 	*///?}
+	//? if <26.4 {
 	private void aio$liftStart(GuiGraphics context, DeltaTracker tickCounter, CallbackInfo ci) {
+	//?} else {
+	/*private void aio$liftStart(GuiGraphics context, CallbackInfo ci) {
+	*///?}
 		int lift = Modules.HUD_TWEAKER.hotbarLift();
 		this.aio$lifted = lift > 0;
 		if (this.aio$lifted) {
@@ -220,7 +280,11 @@ public class InGameHudMixin {
 	//?} else {
 	/*@Inject(method = "extractHotbarAndDecorations", at = @At("RETURN"))
 	*///?}
+	//? if <26.4 {
 	private void aio$liftEnd(GuiGraphics context, DeltaTracker tickCounter, CallbackInfo ci) {
+	//?} else {
+	/*private void aio$liftEnd(GuiGraphics context, CallbackInfo ci) {
+	*///?}
 		if (this.aio$lifted) {
 			context.pose().popMatrix();
 		}
@@ -244,11 +308,17 @@ public class InGameHudMixin {
 		*///?}
 		//? if <26.3 {
 		at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphics;blitSprite(Lcom/mojang/blaze3d/pipeline/RenderPipeline;Lnet/minecraft/resources/Identifier;IIII)V", ordinal = 0)
-		//?} else {
+		//?} else if <26.4 {
 		/*at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphics;blitSprite(Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;Lnet/minecraft/resources/Identifier;IIII)V", ordinal = 0)
+		*///?} else {
+		/*at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphics;blitSprite(Lnet/minecraft/client/gui/GuiPipeline;Lnet/minecraft/resources/Identifier;IIII)V", ordinal = 0)
 		*///?}
 	)
+	//? if <26.4 {
 	private void aio$foodIcon(GuiGraphics context, RenderPipeline pipeline, Identifier sprite, int x, int y, int w, int h, Operation<Void> original) {
+	//?} else {
+	/*private void aio$foodIcon(GuiGraphics context, GuiPipeline pipeline, Identifier sprite, int x, int y, int w, int h, Operation<Void> original) {
+	*///?}
 		SaturationOutline.iconAt(x, y);
 		original.call(context, pipeline, sprite, x, y, w, h);
 	}
@@ -269,7 +339,11 @@ public class InGameHudMixin {
 	//?} else {
 	/*@Inject(method = "extractEffects", at = @At("HEAD"), cancellable = true)
 	*///?}
+	//? if <26.4 {
 	private void aio$hideVanillaEffects(GuiGraphics context, DeltaTracker tickCounter, CallbackInfo ci) {
+	//?} else {
+	/*private void aio$hideVanillaEffects(GuiGraphics context, CallbackInfo ci) {
+	*///?}
 		// Potion Status zastępuje ikony vanilla w prawym górnym rogu, więc obie naraz to duplikat.
 		if (Modules.POTION_STATUS.on()) {
 			ci.cancel();
@@ -287,20 +361,26 @@ public class InGameHudMixin {
 			value = "INVOKE",
 			//? if <26.3 {
 			target = "Lnet/minecraft/client/gui/GuiGraphics;blitSprite(Lcom/mojang/blaze3d/pipeline/RenderPipeline;Lnet/minecraft/resources/Identifier;IIII)V",
-			//?} else {
+			//?} else if <26.4 {
 			/*target = "Lnet/minecraft/client/gui/GuiGraphics;blitSprite(Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;Lnet/minecraft/resources/Identifier;IIII)V",
+			*///?} else {
+			/*target = "Lnet/minecraft/client/gui/GuiGraphics;blitSprite(Lnet/minecraft/client/gui/GuiPipeline;Lnet/minecraft/resources/Identifier;IIII)V",
 			*///?}
 			ordinal = 0
 		)
 	)
+	//? if <26.4 {
 	private void aio$crosshairColor(GuiGraphics context, RenderPipeline pipeline, Identifier sprite, int x, int y, int width, int height, Operation<Void> original) {
+	//?} else {
+	/*private void aio$crosshairColor(GuiGraphics context, GuiPipeline pipeline, Identifier sprite, int x, int y, int width, int height, Operation<Void> original) {
+	*///?}
 		Modules.Crosshair module = Modules.CROSSHAIR;
 		boolean onTarget = module.on() && this.aio$onTarget();
 		if (module.on() && module.custom.on()) {
 			// Własny rysunek: osobny dla "bez celu" i "na celu".
 			CustomCrosshairRenderer.drawInGame(context, onTarget);
 		} else if (onTarget && module.recolor.on()) {
-			context.blitSprite(RenderPipelines.GUI_TEXTURED, sprite, x, y, width, height, module.color.argb());
+			context.blitSprite(pl.kerf.project.render.Pipelines.GUI_TEXTURED, sprite, x, y, width, height, module.color.argb());
 		} else {
 			original.call(context, pipeline, sprite, x, y, width, height);
 		}

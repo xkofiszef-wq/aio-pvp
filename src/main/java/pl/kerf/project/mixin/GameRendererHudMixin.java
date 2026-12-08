@@ -71,7 +71,7 @@ public class GameRendererHudMixin {
 	//? if <26.1.2 {
 	private SubmitNodeStorage submitNodeStorage;
 	//?}
-	//? if =26.1.2 || =26.3 {
+	//? if =26.1.2 || >=26.3 {
 	/*private FeatureRenderDispatcher featureRenderDispatcher;
 	*///?}
 	//? if <26.2 {
@@ -91,7 +91,7 @@ public class GameRendererHudMixin {
 	//? if <26.1.2 {
 	private GuiRenderState aio$cacheState;
 	//?}
-	//? if =1.21.11 || =26.1.2 || =26.3 {
+	//? if =1.21.11 || =26.1.2 || >=26.3 {
 	@Unique
 	//?}
 	private GuiRenderer aio$cacheRenderer;

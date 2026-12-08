@@ -12,7 +12,11 @@ import net.minecraft.client.gui.components.PlayerFaceRenderer;
 /*import net.minecraft.client.gui.components.PlayerFaceExtractor;
 *///?}
 import net.minecraft.client.multiplayer.PlayerInfo;
+//? if <26.4 {
 import net.minecraft.client.renderer.RenderPipelines;
+//?} else {
+/*import net.minecraft.client.renderer.pipeline.RenderPipelines;
+*///?}
 import net.minecraft.client.resources.WaypointStyle;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.ARGB;
@@ -123,9 +127,9 @@ public final class LocatorBarHud {
 				*///?}
 				float distance = Mth.sqrt((float) waypoint.distanceSquared(entity));
 				//? if <26.1.2 {
-				context.blitSprite(RenderPipelines.GUI_TEXTURED, style.sprite(distance), x, barY - 2, 9, 9, color);
+				context.blitSprite(pl.kerf.project.render.Pipelines.GUI_TEXTURED, style.sprite(distance), x, barY - 2, 9, 9, color);
 				//?} else {
-				/*graphics.blitSprite(RenderPipelines.GUI_TEXTURED, style.sprite(distance), x, barY - 2, 9, 9, color);
+				/*graphics.blitSprite(pl.kerf.project.render.Pipelines.GUI_TEXTURED, style.sprite(distance), x, barY - 2, 9, 9, color);
 				*///?}
 			}
 
@@ -137,9 +141,9 @@ public final class LocatorBarHud {
 			if (pitch != TrackedWaypoint.PitchDirection.NONE) {
 				boolean down = pitch == TrackedWaypoint.PitchDirection.DOWN;
 				//? if <26.1.2 {
-				context.blitSprite(RenderPipelines.GUI_TEXTURED, down ? ARROW_DOWN : ARROW_UP, x + 1, barY + (down ? 6 : -6), 7, 5);
+				context.blitSprite(pl.kerf.project.render.Pipelines.GUI_TEXTURED, down ? ARROW_DOWN : ARROW_UP, x + 1, barY + (down ? 6 : -6), 7, 5);
 				//?} else {
-				/*graphics.blitSprite(RenderPipelines.GUI_TEXTURED, down ? ARROW_DOWN : ARROW_UP, x + 1, barY + (down ? 6 : -6), 7, 5);
+				/*graphics.blitSprite(pl.kerf.project.render.Pipelines.GUI_TEXTURED, down ? ARROW_DOWN : ARROW_UP, x + 1, barY + (down ? 6 : -6), 7, 5);
 				*///?}
 			}
 

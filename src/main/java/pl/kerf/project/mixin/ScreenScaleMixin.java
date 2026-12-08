@@ -41,7 +41,11 @@ public class ScreenScaleMixin {
 	//?} else {
 	/*@Inject(method = "extractBackground", at = @At("HEAD"), cancellable = true)
 	*///?}
+	//? if <26.4 {
 	private void aio$childBackground(GuiGraphics context, int mouseX, int mouseY, float delta, CallbackInfo info) {
+	//?} else {
+	/*private void aio$childBackground(GuiGraphics context, CallbackInfo info) {
+	*///?}
 		if (pl.kerf.project.gui.Ui.childBackground) {
 			info.cancel();
 		}
@@ -52,7 +56,11 @@ public class ScreenScaleMixin {
 	//?} else {
 	/*@Inject(method = "extractRenderStateWithTooltipAndSubtitles", at = @At("HEAD"))
 	*///?}
+	//? if <26.4 {
 	private void aio$scaleUp(GuiGraphics context, int mouseX, int mouseY, float delta, CallbackInfo info) {
+	//?} else {
+	/*private void aio$scaleUp(GuiGraphics context, CallbackInfo info) {
+	*///?}
 		// HUD jest już narysowany: zerujemy licznik "czcionka HUD", żeby ewentualny wyciek nie zamieniał napisów menu na pikselowe.
 		pl.kerf.project.gui.MenuFont.suspended = 0;
 		float factor = MenuScale.factor((Screen) (Object) this);
@@ -66,7 +74,11 @@ public class ScreenScaleMixin {
 	//?} else {
 	/*@Inject(method = "extractRenderStateWithTooltipAndSubtitles", at = @At("RETURN"))
 	*///?}
+	//? if <26.4 {
 	private void aio$scaleDown(GuiGraphics context, int mouseX, int mouseY, float delta, CallbackInfo info) {
+	//?} else {
+	/*private void aio$scaleDown(GuiGraphics context, CallbackInfo info) {
+	*///?}
 		context.pose().popMatrix();
 		MenuScale.drawing = 1.0F;
 	}

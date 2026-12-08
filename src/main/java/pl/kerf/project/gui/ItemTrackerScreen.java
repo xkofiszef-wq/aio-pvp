@@ -119,10 +119,10 @@ public class ItemTrackerScreen extends Screen implements MenuScale.Scaled {
 		this.target = target;
 		this.scroll = 0;
 		boolean list = mode == MODE_LIST;
-		this.addButton.visible = list;
-		this.handButton.visible = list;
-		this.backButton.visible = !list;
-		this.search.visible = !list;
+		pl.kerf.project.render.Compat.visible(this.addButton, list);
+		pl.kerf.project.render.Compat.visible(this.handButton, list);
+		pl.kerf.project.render.Compat.visible(this.backButton, !list);
+		pl.kerf.project.render.Compat.visible(this.search, !list);
 		if (list) {
 			this.setFocused(null);
 		} else {
@@ -245,9 +245,12 @@ public class ItemTrackerScreen extends Screen implements MenuScale.Scaled {
 	//? if <26.1.2 {
 	public void renderBackground(GuiGraphics context, int mouseX, int mouseY, float deltaTicks) {
 		super.renderBackground(context, mouseX, mouseY, deltaTicks);
-	//?} else {
+	//?} else if <26.4 {
 	/*public void extractBackground(GuiGraphics context, int mouseX, int mouseY, float deltaTicks) {
 		super.extractBackground(context, mouseX, mouseY, deltaTicks);
+	*///?} else {
+	/*public void extractBackground(GuiGraphics context) {
+		super.extractBackground(context);
 	*///?}
 		if (!Ui.embedded(this, this.parent)) {
 			Ui.panel(context, this.left, Ui.PAD, this.panelW, this.height - 2 * Ui.PAD);
@@ -257,8 +260,11 @@ public class ItemTrackerScreen extends Screen implements MenuScale.Scaled {
 	@Override
 	//? if <26.1.2 {
 	public void render(GuiGraphics context, int mouseX, int mouseY, float deltaTicks) {
-	//?} else {
+	//?} else if <26.4 {
 	/*public void extractRenderState(GuiGraphics context, int mouseX, int mouseY, float deltaTicks) {
+	*///?} else {
+	/*public void extractRenderState(GuiGraphics context) {
+		int mouseX = context.mouseX(), mouseY = context.mouseY(); float deltaTicks = context.partialTicks();
 	*///?}
 		int inner = this.left + 8;
 		int innerW = this.panelW - 16;
@@ -279,8 +285,10 @@ public class ItemTrackerScreen extends Screen implements MenuScale.Scaled {
 
 		//? if <26.1.2 {
 		super.render(context, mouseX, mouseY, deltaTicks);
-		//?} else {
+		//?} else if <26.4 {
 		/*super.extractRenderState(context, mouseX, mouseY, deltaTicks);
+		*///?} else {
+		/*super.extractRenderState(context);
 		*///?}
 		if (!Ui.embedded(this, this.parent)) {
 			Tip.render(context, mouseX, mouseY);

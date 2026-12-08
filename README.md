@@ -6,7 +6,7 @@ Client side only. It works on any server and in singleplayer.
 
 ## Requirements
 
-- Minecraft 1.21.11, 26.1.2, 26.2 or 26.3. Each version has its own jar, so download the one that matches your game.
+- Minecraft 1.21.11, 26.1.2, 26.2, 26.3 or 26.4. Each version has its own jar, so download the one that matches your game.
 - Fabric Loader 0.15 or newer
 - Fabric API
 - Java 21 for Minecraft 1.21.11, Java 25 for 26.x
@@ -17,6 +17,8 @@ Works with Sodium, Iris, ImmediatelyFast and many other popular mods. See [Compa
 ## Compatibility
 
 Tested on all four versions with Fabric Loader 0.20.1: Minecraft 1.21.11 (Fabric API 0.141.6), 26.1.2 (0.155.3), 26.2 (0.161.0) and 26.3 (0.166.2). In each test the game started with the listed mods and with every AIO PvP module turned on. No crash or mixin error came from AIO PvP.
+
+Minecraft 26.4 (Fabric API 0.169.2) has passed the full AIO PvP test with only Fabric API and Mod Menu, on the OpenGL renderer. The new Vulkan renderer of 26.4 has not been tested yet: in the test setup the game crashed on Vulkan (`VK_ERROR_DEVICE_LOST`). If 26.4 crashes for you on Vulkan, switch Graphics API to OpenGL in the video settings. If it crashes before the menu opens, set `preferredGraphicsBackend:"opengl"` in `options.txt` or start the game with the launch argument `--graphicsBackend opengl`.
 
 Not every mod has a 26.x version yet. Hit Color Plus and Old Combat have none, Exordium and Health Indicators have none for 26.2 and 26.3, and Nametag Tweaks and Crosshair Indicator have none for 26.3.
 
@@ -297,9 +299,9 @@ The script stops when you turn the module off or when the game closes (it checks
 ./gradlew build
 ```
 
-This builds all four Minecraft versions from one source tree, using [Stonecutter](https://codeberg.org/stonecutter/stonecutter). Each jar is written to `versions/<minecraft version>/build/libs/aio-pvp-<version>+<minecraft version>.jar`. Upload that file, not the `-sources` one. To build one version only, run `./gradlew :26.2:build` (or another version). Gradle needs Java 21 and Java 25 installed: 1.21.11 is compiled for Java 21, 26.x for Java 25.
+This builds all five Minecraft versions from one source tree, using [Stonecutter](https://codeberg.org/stonecutter/stonecutter). Each jar is written to `versions/<minecraft version>/build/libs/aio-pvp-<version>+<minecraft version>.jar`. Upload that file, not the `-sources` one. To build one version only, run `./gradlew :26.2:build` (or another version). Gradle needs Java 21 and Java 25 installed: 1.21.11 is compiled for Java 21, 26.x for Java 25.
 
-The code in `src/` is written for 1.21.11 with Mojang names. Lines that differ between versions sit in `//? if` comment blocks, and the settings of each version are in `versions/<minecraft version>/gradle.properties`. To edit the code as another version sees it, run `./gradlew "stonecutterSwitchTo26.2"`, and switch back with `./gradlew "stonecutterSwitchTo1.21.11"` before committing. GitHub Actions builds all four on every push.
+The code in `src/` is written for 1.21.11 with Mojang names. Lines that differ between versions sit in `//? if` comment blocks, and the settings of each version are in `versions/<minecraft version>/gradle.properties`. To edit the code as another version sees it, run `./gradlew "stonecutterSwitchTo26.2"`, and switch back with `./gradlew "stonecutterSwitchTo1.21.11"` before committing. GitHub Actions builds all five on every push.
 
 ## License
 

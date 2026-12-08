@@ -410,7 +410,7 @@ public final class FightTracker {
 		}
 
 		if (Modules.FIGHT_REPORT.sound.on()) {
-			client.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.0F));
+			client.getSoundManager().play(pl.kerf.project.render.Compat.forUI(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.0F));
 		}
 	}
 

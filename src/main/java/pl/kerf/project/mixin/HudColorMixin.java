@@ -10,8 +10,10 @@ import net.minecraft.client.gui.Gui;
 *///?}
 //? if <26.3 {
 import com.mojang.blaze3d.pipeline.RenderPipeline;
-//?} else {
+//?} else if <26.4 {
 /*import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+*///?} else {
+/*import net.minecraft.client.gui.GuiPipeline;
 *///?}
 import net.minecraft.resources.Identifier;
 import org.spongepowered.asm.mixin.Mixin;
@@ -31,7 +33,11 @@ public class HudColorMixin {
 	//?} else {
 	/*@WrapOperation(method = "extractHeart", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;blitSprite"))
 	*///?}
+	//? if <26.4 {
 	private void aio$heart(GuiGraphics graphics, RenderPipeline pipeline, Identifier sprite, int x, int y, int w, int h, Operation<Void> original) {
+	//?} else {
+	/*private void aio$heart(GuiGraphics graphics, GuiPipeline pipeline, Identifier sprite, int x, int y, int w, int h, Operation<Void> original) {
+	*///?}
 		Identifier own = HudColors.heart(sprite);
 		if (own != null) {
 			graphics.blitSprite(pipeline, own, x, y, w, h, Modules.CUSTOM_HEALTH.color.argb());
@@ -45,7 +51,11 @@ public class HudColorMixin {
 	//?} else {
 	/*@WrapOperation(method = "extractFood", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;blitSprite"))
 	*///?}
+	//? if <26.4 {
 	private void aio$food(GuiGraphics graphics, RenderPipeline pipeline, Identifier sprite, int x, int y, int w, int h, Operation<Void> original) {
+	//?} else {
+	/*private void aio$food(GuiGraphics graphics, GuiPipeline pipeline, Identifier sprite, int x, int y, int w, int h, Operation<Void> original) {
+	*///?}
 		Identifier own = HudColors.food(sprite);
 		if (own != null) {
 			graphics.blitSprite(pipeline, own, x, y, w, h, Modules.CUSTOM_HUNGER.color.argb());

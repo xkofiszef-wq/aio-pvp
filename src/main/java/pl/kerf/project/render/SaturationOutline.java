@@ -3,8 +3,11 @@ package pl.kerf.project.render;
 import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+//? if <26.4 {
 import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.client.renderer.texture.DynamicTexture;
+//?} else {
+/*import net.minecraft.client.renderer.pipeline.RenderPipelines;
+*///?}
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.component.DataComponents;
@@ -101,7 +104,7 @@ public final class SaturationOutline {
 			int x = x(j, right);
 			int y = y(j, top);
 			if (food < j * 2 + 2 && newFood >= j * 2 + 1) {
-				context.blitSprite(RenderPipelines.GUI_TEXTURED, SPRITES[set][newFood >= j * 2 + 2 ? 1 : 2], x, y, 9, 9, color);
+				context.blitSprite(pl.kerf.project.render.Pipelines.GUI_TEXTURED, SPRITES[set][newFood >= j * 2 + 2 ? 1 : 2], x, y, 9, 9, color);
 			}
 
 			// Obwódka, której jeszcze nie ma: cała ikonka albo połówka, gdy obecna saturacja jej nie pokrywa.
@@ -140,7 +143,7 @@ public final class SaturationOutline {
 		matrices.pushMatrix();
 		matrices.translate(x, y);
 		matrices.scale(9.0F / w, 9.0F / h);
-		context.blit(RenderPipelines.GUI_TEXTURED, OUTLINES[set][part], -1, -1, 0.0F, 0.0F, w + 2, h + 2, w + 2, h + 2, w + 2, h + 2, color);
+		context.blit(pl.kerf.project.render.Pipelines.GUI_TEXTURED, OUTLINES[set][part], -1, -1, 0.0F, 0.0F, w + 2, h + 2, w + 2, h + 2, w + 2, h + 2, color);
 		matrices.popMatrix();
 	}
 
@@ -253,7 +256,7 @@ public final class SaturationOutline {
 	}
 
 	private static void register(Identifier id, NativeImage image) {
-		Minecraft.getInstance().getTextureManager().register(id, new DynamicTexture(() -> "AIO PvP saturation outline", image));
+		pl.kerf.project.render.Textures.register(id, () -> "AIO PvP saturation outline", image);
 	}
 
 	/** Piksele pierwszej klatki ikonki (ARGB, 0 poza obrazkiem). */

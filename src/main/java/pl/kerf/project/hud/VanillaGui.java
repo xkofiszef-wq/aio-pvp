@@ -6,8 +6,11 @@ import java.util.HashMap;
 import java.util.Map;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+//? if <26.4 {
 import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.client.renderer.texture.DynamicTexture;
+//?} else {
+/*import net.minecraft.client.renderer.pipeline.RenderPipelines;
+*///?}
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.PackType;
 import net.minecraft.server.packs.resources.IoSupplier;
@@ -76,9 +79,9 @@ public final class VanillaGui {
 	private static void region(GuiGraphics context, boolean pack, int u, int x, int y, int width) {
 		Identifier pure = pack ? null : pure(HOTBAR);
 		if (pure == null) {
-			context.blitSprite(RenderPipelines.GUI_TEXTURED, HOTBAR, HOTBAR_W, HOTBAR_H, u, 0, x, y, width, HOTBAR_H);
+			context.blitSprite(pl.kerf.project.render.Pipelines.GUI_TEXTURED, HOTBAR, HOTBAR_W, HOTBAR_H, u, 0, x, y, width, HOTBAR_H);
 		} else {
-			context.blit(RenderPipelines.GUI_TEXTURED, pure, x, y, u, 0.0F, width, HOTBAR_H, HOTBAR_W, HOTBAR_H);
+			context.blit(pl.kerf.project.render.Pipelines.GUI_TEXTURED, pure, x, y, u, 0.0F, width, HOTBAR_H, HOTBAR_W, HOTBAR_H);
 		}
 	}
 
@@ -87,15 +90,15 @@ public final class VanillaGui {
 		Identifier sprite = ambient ? EFFECT_PANEL_AMBIENT : EFFECT_PANEL;
 		Identifier pure = pack ? null : pure(sprite);
 		if (pure == null) {
-			context.blitSprite(RenderPipelines.GUI_TEXTURED, sprite, x, y, width, height);
+			context.blitSprite(pl.kerf.project.render.Pipelines.GUI_TEXTURED, sprite, x, y, width, height);
 			return;
 		}
 
 		// Ramka 4 px z lewej i prawej, środek rozciągnięty (w oryginale jest jednolity).
 		int b = PANEL_BORDER;
-		context.blit(RenderPipelines.GUI_TEXTURED, pure, x, y, 0.0F, 0.0F, b, height, b, PANEL, PANEL, PANEL);
-		context.blit(RenderPipelines.GUI_TEXTURED, pure, x + b, y, b, 0.0F, width - 2 * b, height, PANEL - 2 * b, PANEL, PANEL, PANEL);
-		context.blit(RenderPipelines.GUI_TEXTURED, pure, x + width - b, y, PANEL - b, 0.0F, b, height, b, PANEL, PANEL, PANEL);
+		context.blit(pl.kerf.project.render.Pipelines.GUI_TEXTURED, pure, x, y, 0.0F, 0.0F, b, height, b, PANEL, PANEL, PANEL);
+		context.blit(pl.kerf.project.render.Pipelines.GUI_TEXTURED, pure, x + b, y, b, 0.0F, width - 2 * b, height, PANEL - 2 * b, PANEL, PANEL, PANEL);
+		context.blit(pl.kerf.project.render.Pipelines.GUI_TEXTURED, pure, x + width - b, y, PANEL - b, 0.0F, b, height, b, PANEL, PANEL, PANEL);
 	}
 
 	/** Oryginalna tekstura sprite'a prosto z wbudowanych zasobów gry (pomija texture packi); null, gdy jej nie ma. */
@@ -114,7 +117,7 @@ public final class VanillaGui {
 
 			try (InputStream in = supplier.get()) {
 				Identifier id = Identifier.fromNamespaceAndPath(AioPvp.MOD_ID, "vanilla_gui/" + key.getPath());
-				client.getTextureManager().register(id, new DynamicTexture(() -> "AIO PvP " + id, NativeImage.read(in)));
+				pl.kerf.project.render.Textures.register(id, () -> "AIO PvP " + id, NativeImage.read(in));
 				return id;
 			} catch (Exception e) {
 				AioPvp.LOGGER.warn("Nie udało się wczytać oryginalnej tekstury {}", file, e);

@@ -15,7 +15,6 @@ import net.minecraft.client.GuiMessageTag;
 import net.minecraft.client.multiplayer.chat.GuiMessageTag;
 *///?}
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
@@ -150,9 +149,9 @@ public final class ChatTweaks extends Module {
 	private void playSound() {
 		Minecraft client = Minecraft.getInstance();
 		if (this.mentionSound.is(1)) {
-			client.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.0F));
+			client.getSoundManager().play(pl.kerf.project.render.Compat.forUI(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.0F));
 		} else if (this.mentionSound.is(2)) {
-			client.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_PLING.value(), 1.5F));
+			client.getSoundManager().play(pl.kerf.project.render.Compat.forUI(SoundEvents.NOTE_BLOCK_PLING.value(), 1.5F));
 		}
 	}
 }

@@ -113,7 +113,7 @@ public final class ScreenExtras {
 		ScreenKeyboardEvents.allowKeyPress(screen).register((current, event) -> {
 			if (Modules.LOCK_ITEMS.on() && pl.kerf.project.module.LockItems.key != null && pl.kerf.project.module.LockItems.key.matches(event)
 				&& (search == null || !search.isFocused())) {
-				Slot hovered = accessor.aio$hoveredSlot();
+				Slot hovered = pl.kerf.project.render.Compat.hoveredSlot(accessor);
 				if (hovered != null && Modules.LOCK_ITEMS.toggle(hovered)) {
 					return false;
 				}
@@ -126,7 +126,12 @@ public final class ScreenExtras {
 		//?} else {
 		/*ScreenEvents.afterExtract(screen).register(
 		*///?}
+			//? if <26.4 {
 			(current, context, mouseX, mouseY, delta) -> {
+			//?} else {
+			/*(current, context) -> {
+				int mouseX = context.mouseX(), mouseY = context.mouseY(); float delta = context.partialTicks();
+			*///?}
 			if (Modules.LOCK_ITEMS.on()) {
 				for (Slot slot : screen.getMenu().slots) {
 					if (Modules.LOCK_ITEMS.locked(slot)) {
@@ -158,7 +163,7 @@ public final class ScreenExtras {
 			}
 
 			if (Modules.SHULKER_PREVIEW.on() && altDown()) {
-				Slot hovered = accessor.aio$hoveredSlot();
+				Slot hovered = pl.kerf.project.render.Compat.hoveredSlot(accessor);
 				if (hovered != null && hovered.hasItem()) {
 					drawShulker(client, context, hovered.getItem(), mouseX, mouseY);
 				}
@@ -289,7 +294,12 @@ public final class ScreenExtras {
 		//?} else {
 		/*ScreenEvents.afterExtract(screen).register(
 		*///?}
+			//? if <26.4 {
 			(current, context, mouseX, mouseY, delta) -> {
+			//?} else {
+			/*(current, context) -> {
+				int mouseX = context.mouseX(), mouseY = context.mouseY(); float delta = context.partialTicks();
+			*///?}
 			String text = cancelled[0] ? Lang.t("Auto Reconnect anulowany.")
 				: Lang.t("Łączę ponownie za ") + Math.max(0, (at - System.currentTimeMillis() + 999) / 1000) + " s ("
 					+ (attempts + 1) + "/" + Modules.AUTO_RECONNECT.attempts.i() + Lang.t("), Esc albo klik anuluje");

@@ -2,8 +2,10 @@ package pl.kerf.project.render;
 
 import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.client.Minecraft;
+//? if <26.4 {
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import pl.kerf.project.mixin.OverlayTextureAccessor;
+//?}
 import pl.kerf.project.module.Modules;
 
 /**
@@ -41,11 +43,16 @@ public final class HitColorTexture {
 		}
 
 		applied = signature;
+		//? if <26.4 {
 		DynamicTexture texture = ((OverlayTextureAccessor) client.gameRenderer.overlayTexture()).aio$getTexture();
 		NativeImage image = texture.getPixels();
 		if (image == null) {
 			return;
 		}
+		//?} else {
+		/*// 26.4: tekstura nie trzyma pikseli na CPU, więc 8 górnych wierszy składamy od nowa i wysyłamy (OverlayTextureMixin trzyma ją otwartą).
+		try (NativeImage image = new NativeImage(16, 8, false)) {
+		*///?}
 
 		for (int row = 0; row < 8; row++) {
 			int pixel = VANILLA;
@@ -66,6 +73,12 @@ public final class HitColorTexture {
 			}
 		}
 
+		//? if <26.4 {
 		texture.upload();
+		//?} else {
+		/*com.mojang.renderpearl.api.textures.GpuTexture gpu = client.gameRenderer.overlayTexture().getTextureView().texture();
+		image.writeToGpuTexture(com.mojang.blaze3d.systems.RenderSystem.getDevice().createCommandEncoder(), gpu, 0, 0, 0, 0);
+		}
+		*///?}
 	}
 }

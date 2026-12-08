@@ -25,9 +25,13 @@ public class LocatorBarMixin {
 	//? if <26.1.2 {
 	@Inject(method = "render", at = @At("HEAD"), cancellable = true)
 	private void aio$draw(GuiGraphics context, DeltaTracker tickCounter, CallbackInfo ci) {
-	//?} else {
+	//?} else if <26.4 {
 	/*@Inject(method = "extractRenderState", at = @At("HEAD"), cancellable = true)
 	private void aio$draw(GuiGraphics graphics, DeltaTracker deltaTracker, CallbackInfo ci) {
+	*///?} else {
+	/*@Inject(method = "extractRenderState", at = @At("HEAD"), cancellable = true)
+	private void aio$draw(GuiGraphics graphics, CallbackInfo ci) {
+		DeltaTracker deltaTracker = graphics.deltaTracker();
 	*///?}
 		if (Modules.LOCATOR_BAR.on()) {
 			//? if <26.1.2 {

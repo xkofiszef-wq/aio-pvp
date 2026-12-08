@@ -1,3 +1,4 @@
+//? if <26.4 {
 package pl.kerf.project.mixin;
 
 import net.minecraft.client.renderer.texture.DynamicTexture;
@@ -10,3 +11,4 @@ public interface OverlayTextureAccessor {
 	@Accessor("texture")
 	DynamicTexture aio$getTexture();
 }
+//?}

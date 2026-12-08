@@ -16,7 +16,11 @@ import net.minecraft.client.gui.components.PlayerFaceRenderer;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
+//? if <26.4 {
 import net.minecraft.client.renderer.RenderPipelines;
+//?} else {
+/*import net.minecraft.client.renderer.pipeline.RenderPipelines;
+*///?}
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.PlayerSkin;
@@ -170,7 +174,7 @@ public final class FightReportScreen extends Screen {
 	}
 
 	private static void heart(GuiGraphics context, int x, int y, float alpha) {
-		context.blitSprite(RenderPipelines.GUI_TEXTURED, HEART, x, y, 9, 9, fade(0xFFFFFFFF, alpha));
+		context.blitSprite(pl.kerf.project.render.Pipelines.GUI_TEXTURED, HEART, x, y, 9, 9, fade(0xFFFFFFFF, alpha));
 	}
 
 	/** Główka: twarz ze skina gracza (ten sam skin co w grze); bez skina szare pole z pierwszą literą nicku. */
@@ -192,8 +196,11 @@ public final class FightReportScreen extends Screen {
 	@Override
 	//? if <26.1.2 {
 	public void render(GuiGraphics context, int mouseX, int mouseY, float deltaTicks) {
-	//?} else {
+	//?} else if <26.4 {
 	/*public void extractRenderState(GuiGraphics context, int mouseX, int mouseY, float deltaTicks) {
+	*///?} else {
+	/*public void extractRenderState(GuiGraphics context) {
+		int mouseX = context.mouseX(), mouseY = context.mouseY(); float deltaTicks = context.partialTicks();
 	*///?}
 		Font font = this.font;
 		int x = this.cardX();
@@ -300,8 +307,10 @@ public final class FightReportScreen extends Screen {
 
 		//? if <26.1.2 {
 		super.render(context, mouseX, mouseY, deltaTicks);
-		//?} else {
+		//?} else if <26.4 {
 		/*super.extractRenderState(context, mouseX, mouseY, deltaTicks);
+		*///?} else {
+		/*super.extractRenderState(context);
 		*///?}
 	}
 

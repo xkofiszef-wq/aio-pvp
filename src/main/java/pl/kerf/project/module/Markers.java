@@ -223,7 +223,7 @@ public final class Markers extends Module {
 		float volume = this.soundVolume.f();
 		var sound = net.minecraft.sounds.SoundEvents.NOTE_BLOCK_BELL.value();
 		if (own) {
-			client.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(sound, 1.4F, volume));
+			client.getSoundManager().play(pl.kerf.project.render.Compat.forUI(sound, 1.4F, volume));
 			return;
 		}
 
@@ -236,7 +236,7 @@ public final class Markers extends Module {
 
 	private void playSound(Minecraft client, Vec3 pos, float volume) {
 		var sound = net.minecraft.sounds.SoundEvents.NOTE_BLOCK_BELL.value();
-		client.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(sound, 0.7F, volume * this.soundVolume.f()));
+		client.getSoundManager().play(pl.kerf.project.render.Compat.forUI(sound, 0.7F, volume * this.soundVolume.f()));
 	}
 
 	private void ping(Minecraft client) {

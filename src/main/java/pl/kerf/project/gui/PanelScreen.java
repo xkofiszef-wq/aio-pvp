@@ -10,7 +10,11 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
+//? if <26.4 {
 import net.minecraft.client.renderer.RenderPipelines;
+//?} else {
+/*import net.minecraft.client.renderer.pipeline.RenderPipelines;
+*///?}
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import pl.kerf.project.AioPvp;
@@ -107,7 +111,7 @@ public class PanelScreen extends Screen implements MenuScale.Scaled {
 
 		this.editor = Fields.plain(this.font, "", null, 256);
 		this.editor.setRectangle(100, 10, 0, 0);
-		this.editor.visible = false;
+		pl.kerf.project.render.Compat.visible(this.editor, false);
 		this.addRenderableWidget(this.editor);
 		this.refresh();
 		if (pending != null) {
@@ -317,8 +321,11 @@ public class PanelScreen extends Screen implements MenuScale.Scaled {
 	@Override
 	//? if <26.1.2 {
 	public void render(GuiGraphics context, int mouseX, int mouseY, float deltaTicks) {
-	//?} else {
+	//?} else if <26.4 {
 	/*public void extractRenderState(GuiGraphics context, int mouseX, int mouseY, float deltaTicks) {
+	*///?} else {
+	/*public void extractRenderState(GuiGraphics context) {
+		int mouseX = context.mouseX(), mouseY = context.mouseY(); float deltaTicks = context.partialTicks();
 	*///?}
 		if (Modules.GUI_THEME.theme.get() != THEME) {
 			// Motyw zmieniony na inny w zakładce Ustawienia: klasyczne okno od razu.
@@ -364,8 +371,10 @@ public class PanelScreen extends Screen implements MenuScale.Scaled {
 
 		//? if <26.1.2 {
 		super.render(context, mouseX, mouseY, deltaTicks);
-		//?} else {
+		//?} else if <26.4 {
 		/*super.extractRenderState(context, mouseX, mouseY, deltaTicks);
+		*///?} else {
+		/*super.extractRenderState(context);
 		*///?}
 		Tip.render(context, mouseX, mouseY);
 	}
@@ -576,7 +585,7 @@ public class PanelScreen extends Screen implements MenuScale.Scaled {
 		int top = this.listTop();
 		int bottom = this.bodyBottom();
 		float ry = top - this.scroll.get();
-		this.editor.visible = false;
+		pl.kerf.project.render.Compat.visible(this.editor, false);
 		context.enableScissor(x0 - 6, top, x0 + this.mainW(), bottom);
 		for (Row row : this.rows) {
 			int h = row.height();
@@ -670,7 +679,7 @@ public class PanelScreen extends Screen implements MenuScale.Scaled {
 					this.editor.setX(bx + 4);
 					this.editor.setY(y + 5);
 					this.editor.setWidth(bw - 8);
-					this.editor.visible = true;
+					pl.kerf.project.render.Compat.visible(this.editor, true);
 				} else {
 					context.drawString(font, Draw.fit(font, str.get(), bw - 8), bx + 4, y + 5, Theme.TEXT_2, false);
 				}
@@ -812,7 +821,7 @@ public class PanelScreen extends Screen implements MenuScale.Scaled {
 		context.pose().pushMatrix();
 		context.pose().translate(x, y);
 		context.pose().scale(size / ICON_SIZE, size / ICON_SIZE);
-		context.blit(RenderPipelines.GUI_TEXTURED, id, 0, 0, 0.0F, 0.0F, ICON_SIZE, ICON_SIZE, ICON_SIZE, ICON_SIZE, color);
+		context.blit(pl.kerf.project.render.Pipelines.GUI_TEXTURED, id, 0, 0, 0.0F, 0.0F, ICON_SIZE, ICON_SIZE, ICON_SIZE, ICON_SIZE, color);
 		context.pose().popMatrix();
 	}
 
@@ -1064,7 +1073,7 @@ public class PanelScreen extends Screen implements MenuScale.Scaled {
 				Ui.click();
 				this.editing = row;
 				this.editor.setValue(((Setting.Str) row.setting).get());
-				this.editor.visible = true;
+				pl.kerf.project.render.Compat.visible(this.editor, true);
 				this.setFocused(this.editor);
 			}
 			default -> {
@@ -1090,7 +1099,7 @@ public class PanelScreen extends Screen implements MenuScale.Scaled {
 		}
 
 		if (this.editor != null) {
-			this.editor.visible = false;
+			pl.kerf.project.render.Compat.visible(this.editor, false);
 			if (this.getFocused() == this.editor) {
 				this.setFocused(null);
 			}

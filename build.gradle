@@ -106,6 +106,14 @@ fabricApi {
     }
 }
 
+// 26.4 domyślnie startuje na Vulkanie, a w teście kończy się to VK_ERROR_DEVICE_LOST (także bez moda), więc gra testowa
+// dostaje argument --graphicsBackend opengl (options.txt nie wystarczy: gra testowa zapisuje go od nowa z domyślnymi).
+if (stonecutter.current.parsed.matches('>=26.4')) {
+    tasks.named('runClientGameTest') {
+        args '--graphicsBackend', 'opengl'
+    }
+}
+
 // Test zgodności z modami wydajnościowymi (Sodium, ImmediatelyFast z run/perf-mods, pobrane z Modrinth):
 // ./gradlew :1.21.11:runClientGameTest -Pperf. Fabric sam przemapowuje te jary w grze testowej; bez -Pperf ich nie ma.
 if (project.hasProperty('perf')) {

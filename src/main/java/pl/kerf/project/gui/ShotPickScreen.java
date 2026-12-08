@@ -14,8 +14,11 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
+//? if <26.4 {
 import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.client.renderer.texture.DynamicTexture;
+//?} else {
+/*import net.minecraft.client.renderer.pipeline.RenderPipelines;
+*///?}
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import pl.kerf.project.Lang;
@@ -156,7 +159,7 @@ public class ShotPickScreen extends Screen implements MenuScale.Scaled {
 			NativeImage image = NativeImage.read(in);
 			this.previewW = image.getWidth();
 			this.previewH = image.getHeight();
-			Minecraft.getInstance().getTextureManager().register(PREVIEW, new DynamicTexture(() -> "AIO PvP screenshot preview", image));
+			pl.kerf.project.render.Textures.register(PREVIEW, () -> "AIO PvP screenshot preview", image);
 			this.previewReady = true;
 		} catch (IOException | RuntimeException e) {
 			this.previewReady = false;
@@ -173,9 +176,13 @@ public class ShotPickScreen extends Screen implements MenuScale.Scaled {
 	//? if <26.1.2 {
 	public void renderBackground(GuiGraphics context, int mouseX, int mouseY, float deltaTicks) {
 		super.renderBackground(context, mouseX, mouseY, deltaTicks);
-	//?} else {
+	//?} else if <26.4 {
 	/*public void extractBackground(GuiGraphics context, int mouseX, int mouseY, float deltaTicks) {
 		super.extractBackground(context, mouseX, mouseY, deltaTicks);
+	*///?} else {
+	/*public void extractBackground(GuiGraphics context) {
+		int mouseX = context.mouseX(), mouseY = context.mouseY(); float deltaTicks = context.partialTicks();
+		super.extractBackground(context);
 	*///?}
 		Ui.panel(context, this.panelX, Ui.PAD, this.panelW, this.height - 2 * Ui.PAD);
 	}
@@ -183,8 +190,11 @@ public class ShotPickScreen extends Screen implements MenuScale.Scaled {
 	@Override
 	//? if <26.1.2 {
 	public void render(GuiGraphics context, int mouseX, int mouseY, float deltaTicks) {
-	//?} else {
+	//?} else if <26.4 {
 	/*public void extractRenderState(GuiGraphics context, int mouseX, int mouseY, float deltaTicks) {
+	*///?} else {
+	/*public void extractRenderState(GuiGraphics context) {
+		int mouseX = context.mouseX(), mouseY = context.mouseY(); float deltaTicks = context.partialTicks();
 	*///?}
 		int inner = this.panelX + 8;
 		int content = this.panelW - 16;
@@ -218,7 +228,7 @@ public class ShotPickScreen extends Screen implements MenuScale.Scaled {
 				context.pose().pushMatrix();
 				context.pose().translate(px + (pw - w) / 2.0F, this.listTop + (ph - h) / 2.0F);
 				context.pose().scale(scale, scale);
-				context.blit(RenderPipelines.GUI_TEXTURED, PREVIEW, 0, 0, 0.0F, 0.0F, this.previewW, this.previewH, this.previewW, this.previewH);
+				context.blit(pl.kerf.project.render.Pipelines.GUI_TEXTURED, PREVIEW, 0, 0, 0.0F, 0.0F, this.previewW, this.previewH, this.previewW, this.previewH);
 				context.pose().popMatrix();
 			} else {
 				String hint = Lang.t(this.selected < 0 ? "Wybierz screena z listy" : "Nie da się wczytać podglądu");
@@ -229,8 +239,10 @@ public class ShotPickScreen extends Screen implements MenuScale.Scaled {
 
 		//? if <26.1.2 {
 		super.render(context, mouseX, mouseY, deltaTicks);
-		//?} else {
+		//?} else if <26.4 {
 		/*super.extractRenderState(context, mouseX, mouseY, deltaTicks);
+		*///?} else {
+		/*super.extractRenderState(context);
 		*///?}
 	}
 

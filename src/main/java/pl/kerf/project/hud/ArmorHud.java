@@ -199,7 +199,7 @@ public final class ArmorHud extends HudModule {
 				float volume = this.volume.f() / 100.0F;
 				if (volume > 0.0F) {
 					// Dźwięk z Durability Viewer (Guntram Blohm, licencja MIT); przy zniszczeniu części niżej.
-					client.getSoundManager().play(SimpleSoundInstance.forUI(TOOL_BREAKING, broke ? 0.8F : 1.0F, volume));
+					client.getSoundManager().play(pl.kerf.project.render.Compat.forUI(TOOL_BREAKING, broke ? 0.8F : 1.0F, volume));
 				}
 			}
 

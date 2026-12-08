@@ -4,7 +4,11 @@ import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
+//? if <26.4 {
 import net.minecraft.client.renderer.RenderPipelines;
+//?} else {
+/*import net.minecraft.client.renderer.pipeline.RenderPipelines;
+*///?}
 import pl.kerf.project.Lang;
 import pl.kerf.project.config.Setting;
 import pl.kerf.project.gui.theme.Draw;
@@ -80,7 +84,7 @@ public final class MediaHud extends HudModule {
 				context.pose().pushMatrix();
 				context.pose().translate(5, ay);
 				context.pose().scale(ART / 64.0F, ART / 64.0F);
-				context.blit(RenderPipelines.GUI_TEXTURED, MediaSession.ART, 0, 0, 0.0F, 0.0F, 64, 64, 64, 64);
+				context.blit(pl.kerf.project.render.Pipelines.GUI_TEXTURED, MediaSession.ART, 0, 0, 0.0F, 0.0F, 64, 64, 64, 64);
 				context.pose().popMatrix();
 			} else {
 				context.fill(5, ay, 5 + ART, ay + ART, 0xFF26262E);

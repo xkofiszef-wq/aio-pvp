@@ -7,8 +7,11 @@ import java.util.HashMap;
 import java.util.Map;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+//? if <26.4 {
 import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.client.renderer.texture.DynamicTexture;
+//?} else {
+/*import net.minecraft.client.renderer.pipeline.RenderPipelines;
+*///?}
 import net.minecraft.resources.Identifier;
 import pl.kerf.project.AioPvp;
 import pl.kerf.project.module.Module;
@@ -51,7 +54,7 @@ public final class ModuleIcons {
 		int pixels = size * scale;
 		Identifier texture = CACHE.computeIfAbsent(source + "@" + pixels, key -> resample(source, pixels));
 		if (texture != null) {
-			context.blit(RenderPipelines.GUI_TEXTURED, texture, x, y, 0.0F, 0.0F, size, size, pixels, pixels, pixels, pixels, color);
+			context.blit(pl.kerf.project.render.Pipelines.GUI_TEXTURED, texture, x, y, 0.0F, 0.0F, size, size, pixels, pixels, pixels, pixels, color);
 		}
 	}
 
@@ -75,7 +78,7 @@ public final class ModuleIcons {
 		}
 
 		Identifier id = Identifier.fromNamespaceAndPath(AioPvp.MOD_ID, "ui_icon/" + source.getPath().replace('/', '_').replace(".png", "").toLowerCase(java.util.Locale.ROOT) + "_" + pixels);
-		Minecraft.getInstance().getTextureManager().register(id, new DynamicTexture(() -> "AIO PvP icon " + id, target));
+		pl.kerf.project.render.Textures.register(id, () -> "AIO PvP icon " + id, target);
 		return id;
 	}
 
