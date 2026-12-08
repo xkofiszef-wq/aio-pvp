@@ -501,6 +501,30 @@ public class AioPvpClientTest implements FabricClientGameTest {
 				new pl.kerf.project.gui.ChoiceScreen.Choice("Usuń", () -> { }, true), new pl.kerf.project.gui.ChoiceScreen.Choice("Zachowaj", () -> { }, false))));
 			context.waitTicks(3);
 			context.takeScreenshot("01f_choice_s" + scale);
+			// Ekrany średniej wielkości przeniesione na gui/lib w fazie 3.
+			context.runOnClient(client -> pl.kerf.project.module.FightTracker.addToHistory(new pl.kerf.project.module.FightTracker.Report(
+				"Kerfuss_", pl.kerf.project.module.FightTracker.Outcome.LOSS, 20 * 47, 15, 12, 9, 31.0F, 5, 2.74, 2, 37, null)));
+			java.util.Map<String, java.util.function.Supplier<net.minecraft.client.gui.screens.Screen>> mid = new java.util.LinkedHashMap<>();
+			mid.put("packs", () -> new pl.kerf.project.gui.PackManagerScreen(null));
+			mid.put("preset", () -> new pl.kerf.project.gui.PresetScreen(null));
+			mid.put("profiles", () -> new pl.kerf.project.gui.ProfilesScreen(null));
+			mid.put("sounds", () -> new pl.kerf.project.gui.SoundsScreen(null));
+			mid.put("wpicon", () -> new pl.kerf.project.gui.WaypointIconScreen(null, "", value -> { }));
+			mid.put("fightreport", () -> new pl.kerf.project.gui.FightReportScreen(null, pl.kerf.project.module.FightTracker.last()));
+			for (var entry : mid.entrySet()) {
+				context.setScreen(entry.getValue()::get);
+				context.waitTicks(entry.getKey().equals("fightreport") ? 70 : 3);
+				context.takeScreenshot("01g_" + entry.getKey() + "_s" + scale);
+			}
+			context.runOnClient(client -> {
+				try {
+					var history = pl.kerf.project.module.FightTracker.class.getDeclaredField("HISTORY");
+					history.setAccessible(true);
+					((java.util.List<?>) history.get(null)).clear();
+				} catch (ReflectiveOperationException e) {
+					throw new IllegalStateException(e);
+				}
+			});
 		}
 
 		context.runOnClient(client -> {
