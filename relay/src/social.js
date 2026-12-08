@@ -91,8 +91,20 @@ export class User extends DurableObject {
 	/** Zmiana listy: świeży odczyt i zapis bez żadnego oczekiwania na inne obiekty pomiędzy, żeby nic nie zgubić. */
 	async mutate(fn) {
 		const s = await this.load();
+		const keys = ["friends", "in", "out", "pres", "blocked"];
+		const before = keys.map((k) => JSON.stringify(s[k]));
 		const result = fn(s);
-		await this.ctx.storage.put({ friends: s.friends, in: s.in, out: s.out, pres: s.pres, blocked: s.blocked });
+		// Zapisujemy tylko to, co się zmieniło: wiersze zapisu to limit darmowego planu.
+		const changed = {};
+		keys.forEach((k, i) => {
+			if (JSON.stringify(s[k]) !== before[i]) {
+				changed[k] = s[k];
+			}
+		});
+		if (Object.keys(changed).length > 0) {
+			await this.ctx.storage.put(changed);
+		}
+
 		return result;
 	}
 
@@ -212,6 +224,7 @@ export class User extends DurableObject {
 
 	async webSocketMessage(ws, message) {
 		if (typeof message !== "string" || message.length > MAX_MESSAGE) {
+			this.note(ws, "Wiadomość za długa");
 			return;
 		}
 
@@ -230,7 +243,12 @@ export class User extends DurableObject {
 
 		// Limit osobno dla każdego typu: seria różnych wiadomości (show + server tuż po połączeniu) nie może się wzajemnie wycinać.
 		const type = String(data?.t);
-		if (now - (a.last?.[type] ?? 0) < (type === "msg" || type === "shot" || type === "pinv" ? MSG_GAP_MS : MIN_GAP_MS)) {
+		const chatty = type === "msg" || type === "shot" || type === "pinv";
+		if (now - (a.last?.[type] ?? 0) < (chatty ? MSG_GAP_MS : MIN_GAP_MS)) {
+			if (chatty) {
+				this.note(ws, "Za szybko: wiadomość nie poszła");
+			}
+
 			return;
 		}
 
@@ -251,8 +269,11 @@ export class User extends DurableObject {
 				break;
 			}
 			case "show":
-				await this.ctx.storage.put("show", data.v === true);
-				await this.announce();
+				if (data.v === true !== (await this.load()).show) {
+					await this.ctx.storage.put("show", data.v === true);
+					await this.announce();
+				}
+
 				break;
 			case "add":
 				await this.add(ws, data.name);

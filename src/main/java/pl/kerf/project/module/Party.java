@@ -159,7 +159,7 @@ public final class Party extends Module {
 
 	/** Czy adresata osiągniemy przez serwer: jest w moim pokoju albo niedawno napisał tą drogą. */
 	private boolean viaRelay(String name) {
-		return this.relay.hasMember(name) || !this.relay.knowsRoom() && System.currentTimeMillis() - this.relayHeard.getOrDefault(name.toLowerCase(java.util.Locale.ROOT), 0L) < RELAY_HEARD_MS && this.relay.connected();
+		return this.relay.hasMember(name) || this.relay.hasOldMember(name) || !this.relay.knowsRoom() && System.currentTimeMillis() - this.relayHeard.getOrDefault(name.toLowerCase(java.util.Locale.ROOT), 0L) < RELAY_HEARD_MS && this.relay.connected();
 	}
 
 	/** Leader (albo zapraszający) ma pokój od razu: przez niego idą wiadomości party i pozycje. */
@@ -1949,7 +1949,8 @@ public final class Party extends Module {
 			}
 
 			String name = line.substring(0, space);
-			if (this.viaRelay(name) && this.relay.sendPm(name, line.substring(space + 1))) {
+			String text = line.substring(space + 1);
+			if (this.viaRelay(name) && (this.relay.hasMember(name) || !this.relay.hasOldMember(name) ? this.relay.sendPm(name, text) : this.relay.sendPmOld(name, text))) {
 				it.remove();
 				pl.kerf.project.ModLog.log("send", "relay " + line);
 				// Relay odrzuca wiadomości party bliższe niż 30 ms: jedna na tick (50 ms), reszta w następnych.

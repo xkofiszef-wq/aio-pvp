@@ -950,5 +950,7 @@
   "Łączy z serwerem relay. Wtedy znajomi widzą, że jesteś online. Wyłączone = nic nie wysyłasz.": "Connects to the relay server so friends see you online. Off = nothing is sent.",
   " zaprasza cię do party. Kliknij Dołącz w menu party (albo wpisz /mparty accept ": " invites you to a party. Click Join in the party menu (or type /mparty accept ",
   "tak": "yes",
-  "nie": "no"
+  "nie": "no",
+  "Wiadomość za długa": "Message too long",
+  "Za szybko: wiadomość nie poszła": "Too fast: message not sent"
 }

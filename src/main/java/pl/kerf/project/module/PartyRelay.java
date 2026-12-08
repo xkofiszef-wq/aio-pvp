@@ -25,6 +25,7 @@ final class PartyRelay {
 	private static final long SEND_GAP_MS = 1000L;
 	private static final long KEEPALIVE_MS = 15_000L;
 	private static final long RETRY_MS = 30_000L;
+	private static final long RETIRE_MS = 3000L;
 	private static final double MIN_MOVE_SQ = 0.25 * 0.25;
 
 	private final HttpClient http = HttpClient.newHttpClient();
@@ -40,6 +41,10 @@ final class PartyRelay {
 	private volatile java.util.Set<String> inRoom = java.util.Set.of();
 	/** Wszyscy połączeni z pokojem (także ci, którzy nie wysyłają pozycji). */
 	private volatile java.util.Set<String> members = java.util.Set.of();
+	/** Poprzedni pokój chwilę po zmianie: wiadomości o nowym pokoju (kick, nowy token) muszą jeszcze dojść starą drogą. */
+	private volatile WebSocket oldSocket;
+	private volatile java.util.Set<String> oldMembers = java.util.Set.of();
+	private volatile long oldUntil;
 	private final java.util.concurrent.ConcurrentLinkedQueue<String[]> pms = new java.util.concurrent.ConcurrentLinkedQueue<>();
 	private String key = "";
 	private long retryAt;
@@ -81,6 +86,25 @@ final class PartyRelay {
 		return this.open && this.members.contains(name.toLowerCase(Locale.ROOT));
 	}
 
+	/** Czy ten gracz był w poprzednim pokoju, który jeszcze nie jest zamknięty. */
+	boolean hasOldMember(String name) {
+		return this.oldSocket != null && System.currentTimeMillis() < this.oldUntil && this.oldMembers.contains(name.toLowerCase(Locale.ROOT));
+	}
+
+	/** Wiadomość do członka poprzedniego pokoju (przed jego zamknięciem). */
+	boolean sendPmOld(String to, String text) {
+		WebSocket ws = this.oldSocket;
+		if (ws == null || System.currentTimeMillis() >= this.oldUntil) {
+			return false;
+		}
+
+		JsonObject o = new JsonObject();
+		o.addProperty("t", "pm");
+		o.addProperty("to", to);
+		o.addProperty("m", text);
+		return this.sender.send(ws, o.toString());
+	}
+
 	/** Wysyła wiadomość party do jednego członka; false = nie poszła (brak połączenia). */
 	boolean sendPm(String to, String text) {
 		WebSocket ws = this.socket;
@@ -103,6 +127,13 @@ final class PartyRelay {
 	void close() {
 		this.generation++;
 		WebSocket old = this.socket;
+		if (this.open && old != null) {
+			// Stary pokój żyje jeszcze chwilę tylko do wysyłania; odbioru z niego już nie czytamy (patrz Listener).
+			this.oldSocket = old;
+			this.oldMembers = this.members;
+			this.oldUntil = System.currentTimeMillis() + RETIRE_MS;
+		}
+
 		this.socket = null;
 		this.open = false;
 		this.key = "";
@@ -112,7 +143,17 @@ final class PartyRelay {
 		this.pms.clear();
 		this.lastPos = null;
 		if (old != null) {
-			old.sendClose(WebSocket.NORMAL_CLOSURE, "bye");
+			java.util.concurrent.CompletableFuture.delayedExecutor(RETIRE_MS, java.util.concurrent.TimeUnit.MILLISECONDS).execute(() -> {
+				try {
+					old.sendClose(WebSocket.NORMAL_CLOSURE, "bye");
+				} catch (RuntimeException ignored) {
+					// już zamknięte
+				}
+
+				if (this.oldSocket == old) {
+					this.oldSocket = null;
+				}
+			});
 		}
 	}
 
@@ -208,7 +249,9 @@ final class PartyRelay {
 			if (last) {
 				String full = this.text.toString();
 				this.text.setLength(0);
-				PartyRelay.this.parse(full);
+				if (this.attempt == PartyRelay.this.generation) {
+					PartyRelay.this.parse(full);
+				}
 			}
 
 			ws.request(1);

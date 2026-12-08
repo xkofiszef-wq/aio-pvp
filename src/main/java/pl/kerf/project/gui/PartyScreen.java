@@ -98,6 +98,11 @@ public class PartyScreen extends Screen implements MenuScale.Scaled {
 		return Modules.PARTY;
 	}
 
+	/** Ekran, do którego wracają okna potomne: gdy ta strona siedzi w menu, jest to menu, nie ona sama. */
+	private Screen host() {
+		return Ui.embedded(this, this.parent) ? this.parent : this;
+	}
+
 	@Override
 	protected void init() {
 		this.inviteField = null;
@@ -267,9 +272,9 @@ public class PartyScreen extends Screen implements MenuScale.Scaled {
 		this.addRenderableWidget(send);
 		FlatButton shot = FlatButton.builder(Component.literal(Lang.t("Screen")), button -> {
 			//? if <26.2 {
-			this.minecraft.setScreen(new ShotPickScreen(this, selectedFriend));
+			this.minecraft.setScreen(new ShotPickScreen(this.host(), selectedFriend));
 			//?} else {
-			/*this.minecraft.gui.setScreen(new ShotPickScreen(this, selectedFriend));
+			/*this.minecraft.gui.setScreen(new ShotPickScreen(this.host(), selectedFriend));
 			*///?}
 		}).dimensions(inner + half + 4, row2, half, 18).tooltip(tip("Wysyła znajomemu screena (hosting catbox.moe, link zna tylko on).")).build();
 		shot.active = online && !this.shots().uploading();
@@ -491,9 +496,9 @@ public class PartyScreen extends Screen implements MenuScale.Scaled {
 			if (row.kind() == 0 && Ui.inside(click.x(), click.y(), rx, ry, this.leftW - 12, FRIEND_ROW - 4)) {
 				Ui.click();
 				//? if <26.2 {
-				this.minecraft.setScreen(new FriendChatScreen(this, e.uuid()));
+				this.minecraft.setScreen(new FriendChatScreen(this.host(), e.uuid()));
 				//?} else {
-				/*this.minecraft.gui.setScreen(new FriendChatScreen(this, e.uuid()));
+				/*this.minecraft.gui.setScreen(new FriendChatScreen(this.host(), e.uuid()));
 				*///?}
 				return true;
 			}
@@ -1197,9 +1202,9 @@ public class PartyScreen extends Screen implements MenuScale.Scaled {
 		int bottom = this.height - Ui.PAD - 26;
 		FlatButton send = FlatButton.builder(Component.literal(Lang.t("Wyślij screena")), button -> {
 			//? if <26.2 {
-			this.minecraft.setScreen(new ShotPickScreen(this));
+			this.minecraft.setScreen(new ShotPickScreen(this.host()));
 			//?} else {
-			/*this.minecraft.gui.setScreen(new ShotPickScreen(this));
+			/*this.minecraft.gui.setScreen(new ShotPickScreen(this.host()));
 			*///?}
 		}).dimensions(this.leftX + 8, bottom, this.leftW - 16, 20).style(FlatButton.Style.PRIMARY).build();
 		send.active = this.party().inParty() && !this.shots().uploading();
@@ -1228,9 +1233,9 @@ public class PartyScreen extends Screen implements MenuScale.Scaled {
 	private void openShot(PartyShots.Shot shot) {
 		if (this.shots().status(shot.file()) == PartyShots.Status.READY) {
 			//? if <26.2 {
-			this.minecraft.setScreen(new ShotViewScreen(this, shot));
+			this.minecraft.setScreen(new ShotViewScreen(this.host(), shot));
 			//?} else {
-			/*this.minecraft.gui.setScreen(new ShotViewScreen(this, shot));
+			/*this.minecraft.gui.setScreen(new ShotViewScreen(this.host(), shot));
 			*///?}
 		}
 	}

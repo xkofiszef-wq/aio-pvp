@@ -187,8 +187,12 @@ export class Room extends DurableObject {
 		if (now - this.lastFlush >= FLUSH_MS) {
 			this.flush();
 		} else if (!this.alarmPending) {
+			// Licznik w pamięci zamiast alarmu: alarm to zapis do magazynu, a darmowy plan liczy wiersze zapisu.
 			this.alarmPending = true;
-			this.ctx.storage.setAlarm(this.lastFlush + FLUSH_MS);
+			setTimeout(() => {
+				this.alarmPending = false;
+				this.flush();
+			}, this.lastFlush + FLUSH_MS - now);
 		}
 	}
 
