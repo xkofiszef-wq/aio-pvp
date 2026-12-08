@@ -108,7 +108,7 @@ public class FriendChatScreen extends Screen implements MenuScale.Scaled {
 			Leaf.of(r -> {
 				this.histTop = r.y();
 				this.histBottom = r.y() + r.h();
-			}).margin(new Insets(0, 6, 0, 8)),
+			}).min(0, 24).margin(new Insets(0, 6, 0, 8)),
 			Stack.row(4,
 				Fields.inFrame(this.field),
 				Leaf.widget(shot).w(64), Leaf.widget(send).w(64)).h(18)

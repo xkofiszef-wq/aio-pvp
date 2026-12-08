@@ -28,7 +28,6 @@ import pl.kerf.project.config.Setting;
 import pl.kerf.project.gui.lib.Fields;
 import pl.kerf.project.gui.theme.Anim;
 import pl.kerf.project.gui.theme.Draw;
-import pl.kerf.project.gui.theme.FlatButton;
 import pl.kerf.project.gui.theme.Theme;
 import pl.kerf.project.gui.theme.Tip;
 import pl.kerf.project.module.FightTracker;

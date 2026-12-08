@@ -13,6 +13,8 @@ public abstract class Node {
 	int w = FILL;
 	int h = FILL;
 	Insets margin = Insets.NONE;
+	int minW;
+	int minH;
 	Flow.Rect box = new Flow.Rect(0, 0, 0, 0);
 
 	public Node w(int w) {
@@ -22,6 +24,13 @@ public abstract class Node {
 
 	public Node h(int h) {
 		this.h = h;
+		return this;
+	}
+
+	/** Najmniejszy rozmiar, gdy element jest FILL w osi głównej (wypełnienie nie zejdzie poniżej, nawet gdy brakuje miejsca). */
+	public Node min(int minW, int minH) {
+		this.minW = minW;
+		this.minH = minH;
 		return this;
 	}
 

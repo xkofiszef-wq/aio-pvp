@@ -25,6 +25,8 @@ import net.minecraft.network.chat.Style;
 import net.minecraft.util.FormattedCharSequence;
 import pl.kerf.project.Lang;
 import pl.kerf.project.gui.lib.Fields;
+import pl.kerf.project.gui.lib.Insets;
+import pl.kerf.project.gui.lib.Label;
 import pl.kerf.project.gui.lib.Leaf;
 import pl.kerf.project.gui.lib.Node;
 import pl.kerf.project.gui.lib.Stack;
@@ -511,60 +513,85 @@ public class PartyScreen extends Screen implements MenuScale.Scaled {
 	/** Pole nicku do zaproszenia (tło rysuje render(), bo pole jest bez ramki). */
 	private EditBox inviteField;
 
+	/** Drzewo prawego panelu członków (budowane w initMembers, rysowane w renderMembersRight) i jego etykiety zależne od stanu. */
+	private Node membersRoot;
+	private Label coordsLabel;
+	private Label permLabel;
+	private Label voteLabel;
+
 	private void initMembers() {
 		Minecraft client = Minecraft.getInstance();
 		int inner = this.rightX + 8;
 		int content = this.rightW - 16;
-		int y = this.top + 20;
+		List<Node> column = new ArrayList<>();
+		this.voteLabel = null;
 		if (this.party().canInvite(client)) {
 			// Pole bez vanillowej ramki: tło w stylu menu rysuje render().
 			EditBox field = Fields.plain(this.font, "Nick gracza", "Nick gracza", 16);
 			field.setValue(this.inviteName);
-			Fields.place(field, inner + 5, y + 5, content - 10, 10);
 			this.inviteField = field;
 			field.setResponder(text -> this.inviteName = text);
 			this.addRenderableWidget(field);
-			this.addRenderableWidget(FlatButton.builder(Component.literal(Lang.t("Zaproś")), button -> {
+			FlatButton invite = FlatButton.builder(Component.literal(Lang.t("Zaproś")), button -> {
 				if (!this.inviteName.isBlank() && this.party().invite(this.inviteName.strip())) {
 					this.inviteName = "";
 					this.rebuildWidgets();
 				}
-			}).dimensions(inner, y + 22, content, 18).style(FlatButton.Style.PRIMARY).build());
+			}).dimensions(0, 0, 10, 18).style(FlatButton.Style.PRIMARY).build();
+			this.addRenderableWidget(invite);
+			column.add(Stack.column(4, Fields.inFrame(field, 5).h(18), Leaf.widget(invite).h(18)).h(46));
+		} else {
+			column.add(Stack.column(0, Label.line(this.font, "Zapraszać może leader i inviter.", Theme.TEXT_3).margin(new Insets(0, 4, 0, 0))).h(46));
 		}
 
-		y += 46;
 		boolean leader = this.party().isLeader(client);
+		this.coordsLabel = Label.line(this.font, "", Theme.TEXT);
+		this.coordsLabel.w(Node.FILL);
+		Node coordsButton = Leaf.spacer().h(18);
 		if (leader) {
 			String label = this.party().coordsEnabled() ? Lang.t("Wyłącz koordynaty") : Lang.t("Włącz koordynaty (głosowanie)");
 			FlatButton coords = FlatButton.builder(Component.literal(label), button -> {
 				this.party().setCoords(!this.party().coordsEnabled());
 				this.rebuildWidgets();
-			}).dimensions(inner, y + 12, content, 18).build();
+			}).dimensions(0, 0, 10, 18).build();
 			coords.active = this.party().vote() == null;
 			this.addRenderableWidget(coords);
+			coordsButton = Leaf.widget(coords).h(18);
 		}
 
-		y += 36;
+		column.add(Stack.column(0, this.coordsLabel.margin(new Insets(0, 2, 0, 1)), coordsButton).h(36));
+		this.permLabel = Label.line(this.font, "", Theme.TEXT);
+		this.permLabel.w(Node.FILL);
+		Node permButton = Leaf.spacer().h(18);
 		if (leader) {
 			String label = this.party().permanent() ? Lang.t("Zrób party tymczasowe") : Lang.t("Zrób stałe party (głosowanie)");
 			FlatButton perm = FlatButton.builder(Component.literal(label), button -> {
 				this.party().setPermanent(!this.party().permanent());
 				this.rebuildWidgets();
-			}).dimensions(inner, y + 12, content, 18).tooltip(tip(PERM_INFO)).build();
+			}).dimensions(0, 0, 10, 18).tooltip(tip(PERM_INFO)).build();
 			perm.active = this.party().vote() == null && this.party().inParty();
 			this.addRenderableWidget(perm);
+			permButton = Leaf.widget(perm).h(18);
 		}
 
-		y += 34 + 9 * this.permLines().size() + 4;
+		column.add(Stack.column(0, this.permLabel.margin(new Insets(0, 2, 0, 1)), permButton).h(34));
+		// Opis stałego party: tyle wierszy, ile się mieści nad przyciskiem wyjścia (cały opis jest też w podpowiedzi przycisku).
+		column.add(Label.paragraph(this.font, Lang.t(PERM_INFO), Theme.TEXT_3).h(9 * this.permLines().size()).margin(new Insets(0, 0, 0, 4)));
 		Party.Vote vote = this.party().vote();
-		if (vote != null && !vote.proposer.equals(client.player.getName().getString()) && vote.myAnswer == null) {
-			int half = (content - 4) / 2;
-			this.addRenderableWidget(FlatButton.builder(Component.literal(Lang.t("Tak")), button -> this.party().answer(true)).dimensions(inner, y + 12, half, 16).style(FlatButton.Style.PRIMARY).build());
-			this.addRenderableWidget(FlatButton.builder(Component.literal(Lang.t("Nie")), button -> this.party().answer(false)).dimensions(inner + half + 4, y + 12, half, 16).build());
-		}
-
 		if (vote != null) {
-			y += 34;
+			this.voteLabel = Label.line(this.font, "", Theme.WARNING);
+			this.voteLabel.w(Node.FILL);
+			Node answer = Leaf.spacer().h(16);
+			if (!vote.proposer.equals(client.player.getName().getString()) && vote.myAnswer == null) {
+				int half = (content - 4) / 2;
+				FlatButton yes = FlatButton.builder(Component.literal(Lang.t("Tak")), button -> this.party().answer(true)).dimensions(0, 0, half, 16).style(FlatButton.Style.PRIMARY).build();
+				FlatButton no = FlatButton.builder(Component.literal(Lang.t("Nie")), button -> this.party().answer(false)).dimensions(0, 0, half, 16).build();
+				this.addRenderableWidget(yes);
+				this.addRenderableWidget(no);
+				answer = Stack.row(4, Leaf.widget(yes).w(half), Leaf.widget(no).w(half)).h(16);
+			}
+
+			column.add(Stack.column(0, this.voteLabel.margin(new Insets(0, 1, 0, 2)), answer).h(34));
 		}
 
 		int shown = 0;
@@ -574,19 +601,24 @@ public class PartyScreen extends Screen implements MenuScale.Scaled {
 			}
 
 			String from = invite.getKey();
-			this.addRenderableWidget(FlatButton.builder(Component.literal(Lang.t("Dołącz")), button -> {
+			FlatButton join = FlatButton.builder(Component.literal(Lang.t("Dołącz")), button -> {
 				this.party().accept(from);
 				this.rebuildWidgets();
-			}).dimensions(inner + content - 56, y, 56, 16).style(FlatButton.Style.PRIMARY).build());
-			y += 20;
+			}).dimensions(0, 0, 56, 16).style(FlatButton.Style.PRIMARY).build();
+			this.addRenderableWidget(join);
+			column.add(Stack.row(0, Label.line(this.font, from + Lang.t(" zaprasza"), Theme.TEXT).w(Node.FILL).margin(new Insets(0, 4, 4, 0)), Leaf.widget(join).w(56).h(16)).h(20));
 		}
+
+		this.membersRoot = Stack.column(0, column.toArray(new Node[0]));
+		this.membersRoot.layout(inner, this.top + 20, content, Math.max(0, this.height - Ui.PAD - 30 - (this.top + 20)));
 
 		FlatButton leave = FlatButton.builder(Component.literal(Lang.t("Opuść party")), button -> {
 			this.party().leave();
 			this.rebuildWidgets();
-		}).dimensions(inner, this.height - Ui.PAD - 26, content, 20).build();
+		}).dimensions(0, 0, 10, 20).build();
 		leave.active = this.party().inParty();
 		this.addRenderableWidget(leave);
+		Stack.row(0, Leaf.widget(leave)).layout(inner, this.height - Ui.PAD - 26, content, 20);
 	}
 
 	private static final String PERM_INFO = "Stałe party nie znika, gdy wszyscy wyjdą z gry: zostaje zapisane u każdego razem z notatkami i wraca samo, gdy znów spotkacie się na serwerze. Tymczasowe znika 30 minut po rozłączeniu.";
@@ -692,45 +724,18 @@ public class PartyScreen extends Screen implements MenuScale.Scaled {
 	}
 
 	private void renderMembersRight(GuiGraphics context, Minecraft client) {
-		int inner = this.rightX + 8;
-		int content = this.rightW - 16;
-		context.drawString(this.font, Lang.t("Ustawienia party"), inner, this.top + 8, Theme.TEXT, false);
-		int y = this.top + 20;
-		if (!this.party().canInvite(client)) {
-			context.drawString(this.font, Ui.ellipsis(this.font, Lang.t("Zapraszać może leader i inviter."), content), inner, y + 4, Theme.TEXT_3, false);
-		}
-
-		y += 46;
-		String coords = Lang.t("Koordynaty członków: ") + Lang.t(this.party().coordsEnabled() ? "Wł." : "Wył.");
-		context.drawString(this.font, Ui.ellipsis(this.font, coords, content), inner, y + 2, Theme.TEXT, false);
-		y += 36;
-		String perm = Lang.t("Rodzaj party: ") + Lang.t(this.party().permanent() ? "stałe" : "tymczasowe");
-		context.drawString(this.font, Ui.ellipsis(this.font, perm, content), inner, y + 2, Theme.TEXT, false);
-		int ly = y + 34;
-		for (FormattedCharSequence line : this.permLines()) {
-			context.drawString(this.font, line, inner, ly, Theme.TEXT_3, false);
-			ly += 9;
-		}
-
-		y = ly + 4;
+		context.drawString(this.font, Lang.t("Ustawienia party"), this.rightX + 8, this.top + 8, Theme.TEXT, false);
+		// Teksty zależne od stanu; Label ustawia się tylko przy zmianie.
+		this.coordsLabel.set(Lang.t("Koordynaty członków: ") + Lang.t(this.party().coordsEnabled() ? "Wł." : "Wył."), Theme.TEXT);
+		this.permLabel.set(Lang.t("Rodzaj party: ") + Lang.t(this.party().permanent() ? "stałe" : "tymczasowe"), Theme.TEXT);
 		Party.Vote vote = this.party().vote();
-		if (vote != null) {
+		if (vote != null && this.voteLabel != null) {
 			long seconds = Math.max(0, (vote.expires - System.currentTimeMillis()) / 1000L);
 			String what = Lang.t(vote.permanent() ? " chce zrobić stałe party " : " chce włączyć koordynaty ");
-			String text = vote.proposer.equals(client.player.getName().getString()) ? Lang.t("Czekanie na głosy... ") + seconds + "s" : vote.proposer + what + seconds + "s";
-			context.drawString(this.font, Ui.ellipsis(this.font, text, content), inner, y + 1, Theme.WARNING, false);
-			y += 34;
+			this.voteLabel.set(vote.proposer.equals(client.player.getName().getString()) ? Lang.t("Czekanie na głosy... ") + seconds + "s" : vote.proposer + what + seconds + "s", Theme.WARNING);
 		}
 
-		int shown = 0;
-		for (Map.Entry<String, Long> invite : this.party().pendingInvites().entrySet()) {
-			if (shown++ >= 2) {
-				break;
-			}
-
-			context.drawString(this.font, Ui.ellipsis(this.font, invite.getKey() + Lang.t(" zaprasza"), content - 60), inner, y + 4, Theme.TEXT, false);
-			y += 20;
-		}
+		this.membersRoot.render(context);
 	}
 
 	private boolean clickMembers(MouseButtonEvent click) {

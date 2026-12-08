@@ -4,6 +4,7 @@ import java.util.List;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.util.FormattedCharSequence;
+import pl.kerf.project.Lang;
 
 /**
  * Tekst, który sam pilnuje swojego pudełka: jedna linia ze skróceniem "…" albo zawinięty akapit przycięty do wysokości.
@@ -12,6 +13,8 @@ import net.minecraft.util.FormattedCharSequence;
 public final class Label extends Node {
 	private final Font font;
 	private final boolean wrap;
+	/** Tekst tak, jak podał go ekran (do wykrywania zmian); text to jego tłumaczenie. */
+	private String raw;
 	private String text;
 	private int color;
 	private boolean centered;
@@ -20,7 +23,8 @@ public final class Label extends Node {
 
 	private Label(Font font, String text, int color, boolean wrap) {
 		this.font = font;
-		this.text = text;
+		this.raw = text;
+		this.text = Lang.t(text);
 		this.color = color;
 		this.wrap = wrap;
 		this.h = CONTENT;
@@ -45,11 +49,12 @@ public final class Label extends Node {
 	}
 
 	public void set(String text, int color) {
-		if (text.equals(this.text) && color == this.color) {
+		if (text.equals(this.raw) && color == this.color) {
 			return;
 		}
 
-		this.text = text;
+		this.raw = text;
+		this.text = Lang.t(text);
 		this.color = color;
 		this.place(this.box);
 	}

@@ -39,6 +39,11 @@ public final class Fields {
 
 	/** Węzeł układu dla pola wpisanego w ramkę Ui.field: pole z wcięciem 6 px po bokach i 5 px od góry, wysokość 10. */
 	public static Node inFrame(EditBox box) {
-		return Leaf.of(r -> place(box, r.x() + 6, r.y() + 5, Size.atLeast(r.w() - 12, 0), 10));
+		return inFrame(box, 6);
+	}
+
+	/** Jak wyżej, z własnym wcięciem na boki (ramka w PartyScreen ma 5 px). */
+	public static Node inFrame(EditBox box, int inset) {
+		return Leaf.of(r -> place(box, r.x() + inset, r.y() + 5, Size.atLeast(r.w() - 2 * inset, 0), 10));
 	}
 }

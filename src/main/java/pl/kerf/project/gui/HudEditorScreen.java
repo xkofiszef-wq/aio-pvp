@@ -44,7 +44,6 @@ public class HudEditorScreen extends Screen {
 	/** Zaznaczone elementy (Shift+klik dodaje); selected to główny z nich, do którego należą narożniki rozmiaru. */
 	private final Selection<EditorElement> picked = new Selection<>();
 	private EditorElement selected;
-	private boolean shiftDown;
 	private EditorElement dragging;
 	private float grabX;
 	private float grabY;
@@ -438,7 +437,7 @@ public class HudEditorScreen extends Screen {
 		}
 
 		EditorElement element = this.at(mx, my);
-		if (element != null && this.shiftDown) {
+		if (element != null && click.hasShiftDown()) {
 			this.picked.shiftClick(element);
 			this.selected = this.picked.primary();
 			return true;
@@ -560,21 +559,7 @@ public class HudEditorScreen extends Screen {
 	}
 
 	@Override
-	public boolean keyReleased(KeyEvent input) {
-		// 340 / 344 = lewy i prawy Shift (te same kody w GLFW i InputConstants).
-		if (input.key() == 340 || input.key() == 344) {
-			this.shiftDown = false;
-		}
-
-		return super.keyReleased(input);
-	}
-
-	@Override
 	public boolean keyPressed(KeyEvent input) {
-		if (input.key() == 340 || input.key() == 344) {
-			this.shiftDown = true;
-		}
-
 		if (this.getFocused() == this.search && this.search.visible) {
 			//? if <26.3 {
 			if (input.key() == GLFW.GLFW_KEY_ESCAPE) {

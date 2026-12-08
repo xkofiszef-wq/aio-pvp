@@ -59,14 +59,16 @@ public final class Stack extends Node {
 		int w = Size.atLeast(r.w() - this.padding.horizontal(), 0);
 		int h = Size.atLeast(r.h() - this.padding.vertical(), 0);
 		int[] sizes = new int[this.kids.size()];
+		int[] mins = new int[sizes.length];
 		for (int i = 0; i < sizes.length; i++) {
 			Node kid = this.kids.get(i);
 			int mode = this.horizontal ? kid.w : kid.h;
 			// FILL zostaje FILL (margines liczymy po podziale), reszta to piksele razem z marginesem.
 			sizes[i] = mode == FILL ? FILL : this.horizontal ? kid.prefW() : kid.prefH(w);
+			mins[i] = this.horizontal ? kid.minW + kid.margin.horizontal() : kid.minH + kid.margin.vertical();
 		}
 
-		Flow.Rect[] slots = this.horizontal ? Flow.row(x, y, w, h, this.gap, sizes) : Flow.column(x, y, w, h, this.gap, sizes);
+		Flow.Rect[] slots = this.horizontal ? Flow.row(x, y, w, h, this.gap, sizes, mins) : Flow.column(x, y, w, h, this.gap, sizes, mins);
 		for (int i = 0; i < sizes.length; i++) {
 			Node kid = this.kids.get(i);
 			Flow.Rect s = slots[i];

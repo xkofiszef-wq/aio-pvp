@@ -15,7 +15,12 @@ public final class Flow {
 
 	/** Kolumna: elementy jeden pod drugim w prostokącie x,y,w,h; sizes to wysokości. */
 	public static Rect[] column(int x, int y, int w, int h, int gap, int... sizes) {
-		int[] pos = split(h, gap, sizes);
+		return column(x, y, w, h, gap, sizes, new int[sizes.length]);
+	}
+
+	/** Jak wyżej; mins[i] to najmniejszy rozmiar elementu FILL (wypełnienie nie schodzi poniżej, nawet gdy brakuje miejsca). */
+	public static Rect[] column(int x, int y, int w, int h, int gap, int[] sizes, int[] mins) {
+		int[] pos = split(h, gap, sizes, mins);
 		Rect[] out = new Rect[sizes.length];
 		for (int i = 0; i < sizes.length; i++) {
 			out[i] = new Rect(x, y + pos[2 * i], Size.atLeast(w, 0), pos[2 * i + 1]);
@@ -26,7 +31,11 @@ public final class Flow {
 
 	/** Rząd: elementy obok siebie; sizes to szerokości. */
 	public static Rect[] row(int x, int y, int w, int h, int gap, int... sizes) {
-		int[] pos = split(w, gap, sizes);
+		return row(x, y, w, h, gap, sizes, new int[sizes.length]);
+	}
+
+	public static Rect[] row(int x, int y, int w, int h, int gap, int[] sizes, int[] mins) {
+		int[] pos = split(w, gap, sizes, mins);
 		Rect[] out = new Rect[sizes.length];
 		for (int i = 0; i < sizes.length; i++) {
 			out[i] = new Rect(x + pos[2 * i], y, pos[2 * i + 1], Size.atLeast(h, 0));
@@ -36,7 +45,7 @@ public final class Flow {
 	}
 
 	/** Zwraca pary (przesunięcie, rozmiar) dla każdego elementu. */
-	private static int[] split(int total, int gap, int[] sizes) {
+	private static int[] split(int total, int gap, int[] sizes, int[] mins) {
 		int fixed = 0;
 		int fills = 0;
 		for (int s : sizes) {
@@ -55,7 +64,7 @@ public final class Flow {
 			int size;
 			if (sizes[i] == FILL) {
 				// Reszta z dzielenia trafia do ostatniego wypełnienia, żeby suma zgadzała się co do piksela.
-				size = free / fills + (++fillIndex == fills ? free % fills : 0);
+				size = Math.max(mins[i], free / fills + (++fillIndex == fills ? free % fills : 0));
 			} else {
 				size = Size.atLeast(sizes[i], 0);
 			}
