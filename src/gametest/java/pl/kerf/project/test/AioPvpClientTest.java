@@ -333,6 +333,17 @@ public class AioPvpClientTest implements FabricClientGameTest {
 		return out.toString();
 	}
 
+	/** Miecz Sharpness V z ręki huska do testu Item Trackera (pusty, gdy go nie ma). */
+	private static net.minecraft.world.item.ItemStack living5(net.minecraft.client.Minecraft client) {
+		for (var entity : client.level.entitiesForRendering()) {
+			if (entity instanceof net.minecraft.world.entity.LivingEntity living && pl.kerf.project.module.ItemTracker.level(living.getMainHandItem(), "minecraft:sharpness") == 5) {
+				return living.getMainHandItem();
+			}
+		}
+
+		return net.minecraft.world.item.ItemStack.EMPTY;
+	}
+
 	private static void expect(boolean ok, String message) {
 		if (!ok) {
 			throw new AssertionError(message);
@@ -1379,6 +1390,9 @@ public class AioPvpClientTest implements FabricClientGameTest {
 				sword.enchants.put("minecraft:sharpness", 5);
 				var key = tracker.add("minecraft:paper", "Klucz do skrzyni", "minecraft:tripwire_hook", null);
 				key.color.set(0xFFFF40C0);
+				var chestplate = tracker.add("minecraft:diamond_chestplate", "", "", null);
+				chestplate.color.set(0xFF40E0FF);
+				tracker.heldMode.set(0);
 				tracker.save();
 				client.player.setXRot(20.0F);
 			});
@@ -1390,7 +1404,48 @@ public class AioPvpClientTest implements FabricClientGameTest {
 			// Trzymane itemy: husk z mieczem Sharpness V w ręce świeci w kolorze wpisu, husk z Sharpness III nie.
 			server.runCommand("execute at @p run summon husk ^3 ^ ^7 {NoAI:1b,Silent:1b,Tags:[\"aio_held\"],equipment:{mainhand:{id:\"minecraft:diamond_sword\",count:1,components:{\"minecraft:enchantments\":{\"minecraft:sharpness\":5}}}}}");
 			server.runCommand("execute at @p run summon husk ^-3 ^ ^7 {NoAI:1b,Silent:1b,Tags:[\"aio_held\"],equipment:{mainhand:{id:\"minecraft:diamond_sword\",count:1,components:{\"minecraft:enchantments\":{\"minecraft:sharpness\":3}}}}}");
+			// Husk w diamentowym napierśniku z listy: w trybie "tylko przedmiot" świeci sam napierśnik.
+			server.runCommand("execute at @p run summon husk ^0 ^ ^8 {NoAI:1b,Silent:1b,Tags:[\"aio_held\"],equipment:{chest:{id:\"minecraft:diamond_chestplate\",count:1}}}");
 			context.waitTicks(30);
+			context.runOnClient(client -> {
+				var tracker = Modules.ITEM_TRACKER;
+				int swordParts = 0;
+				int chestParts = 0;
+				int wrong = 0;
+				for (var entity : client.level.entitiesForRendering()) {
+					if (entity instanceof net.minecraft.world.entity.LivingEntity living && living != client.player) {
+						int[] parts = tracker.partGlow(living);
+						boolean sharp5held = pl.kerf.project.module.ItemTracker.level(living.getMainHandItem(), "minecraft:sharpness") == 5;
+						boolean chest = living.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST).is(net.minecraft.world.item.Items.DIAMOND_CHESTPLATE);
+						expect(!living.isCurrentlyGlowing(), "Item Tracker (tylko przedmiot): cala postac nie powinna swiecic");
+						if (sharp5held && parts != null && parts[pl.kerf.project.module.ItemTracker.PART_RIGHT_HAND] != 0 && parts[pl.kerf.project.module.ItemTracker.PART_CHEST] == 0) {
+							swordParts++;
+						} else if (chest && parts != null && parts[pl.kerf.project.module.ItemTracker.PART_CHEST] != 0 && parts[pl.kerf.project.module.ItemTracker.PART_RIGHT_HAND] == 0) {
+							chestParts++;
+						} else if (parts != null) {
+							wrong++;
+						}
+					}
+				}
+
+				expect(swordParts == 1, "Item Tracker (tylko przedmiot): miecz Sharpness V w rece ma swiecic sam, swieci u " + swordParts);
+				expect(chestParts == 1, "Item Tracker (tylko przedmiot): napiersnik z listy ma swiecic sam, swieci u " + chestParts);
+				expect(wrong == 0, "Item Tracker (tylko przedmiot): swieci ktos bez itemu z listy");
+				// Wpis przypisany do innego serwera nie działa tutaj, przypisany do tego serwera tak.
+				var sword = tracker.entries().get(0);
+				sword.server = "inny.serwer.example";
+				expect(tracker.match(living5(client)) == null, "Item Tracker: wpis z innego serwera nie powinien pasowac");
+				sword.server = pl.kerf.project.module.ItemTracker.server(client);
+				expect(tracker.match(living5(client)) == sword, "Item Tracker: wpis z tego serwera powinien pasowac");
+				sword.server = "";
+				var copy = tracker.duplicate(sword);
+				expect(tracker.entries().indexOf(copy) == 1 && copy.enchants.equals(sword.enchants), "Item Tracker: duplikat ma byc zaraz pod oryginalem, z enchantami");
+				tracker.remove(copy);
+			});
+			context.takeScreenshot("06t8_item_tracker_part_glow");
+			context.runOnClient(client -> Modules.ITEM_TRACKER.heldMode.set(1));
+			context.waitTicks(2);
+			context.takeScreenshot("06t9_item_tracker_whole_glow");
 			context.runOnClient(client -> {
 				var tracker = Modules.ITEM_TRACKER;
 				int heldLit = 0;
@@ -1401,7 +1456,7 @@ public class AioPvpClientTest implements FabricClientGameTest {
 						boolean lit = tracker.glowColor(living) >= 0 && living.isCurrentlyGlowing();
 						if (sharp5held && lit) {
 							heldLit++;
-						} else if (lit) {
+						} else if (lit && !living.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST).is(net.minecraft.world.item.Items.DIAMOND_CHESTPLATE)) {
 							heldWrong++;
 						}
 					}
@@ -1409,6 +1464,7 @@ public class AioPvpClientTest implements FabricClientGameTest {
 
 				expect(heldLit == 1, "Item Tracker: zombie z mieczem Sharpness V w rece ma swiecic, swieci " + heldLit);
 				expect(heldWrong == 0, "Item Tracker: swieci ktos bez itemu z listy (zombie z Sharpness III?)");
+				tracker.heldMode.set(0);
 			});
 			context.runOnClient(client -> {
 				var tracker = Modules.ITEM_TRACKER;

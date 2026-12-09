@@ -57,11 +57,15 @@ public final class ItemTracker extends Module {
 	public final Setting.Bool glow = this.add(new Setting.Bool("glow", "Obrys (świecenie)", true));
 	public final Setting.Bool containers = this.add(new Setting.Bool("containers", "Ramka w skrzyniach i ekwipunku", true));
 	public final Setting.Bool notify = this.add(new Setting.Bool("notify", "Powiadomienie, gdy item się pojawi", true));
-	public final Setting.Bool held = this.add(new Setting.Bool("held", "Świeć graczy trzymających item", true));
+	public final Setting.Bool held = this.add(new Setting.Bool("held", "Świeć graczy z itemem (ręka i zbroja)", true));
+	/** Co świeci u gracza z itemem z listy: sam item (w ręce albo element zbroi) albo cała postać. */
+	public final Setting.Mode heldMode = this.add(new Setting.Mode("held_mode", "Co świeci u gracza", 0, "Tylko przedmiot", "Cały gracz"));
 	public final Setting.Bool beam = this.add(new Setting.Bool("beam", "Wiązka nad itemami", true));
 	public final Setting.Bool labels = this.add(new Setting.Bool("labels", "Nazwa i liczba nad wiązką", true));
 	public final Setting.Bool throughWalls = this.add(new Setting.Bool("through_walls", "Wiązka przez ściany", false));
 	public final Setting.Num maxDistance = this.add(new Setting.Num("max_distance", "Zasięg", 48.0, 8.0, 128.0, 4.0, " bl"));
+	/** Nowe wpisy od razu tylko dla serwera, na którym się je dodaje (zamiast dla wszystkich serwerów). */
+	public final Setting.Bool perServer = this.add(new Setting.Bool("per_server", "Nowe itemy tylko dla tego serwera", false));
 	public final Setting.Bool rememberCustom = this.add(new Setting.Bool("remember_custom", "Zapamiętuj custom itemy z serwera", true));
 	private final Setting.Str data = this.add(new Setting.Str("data", "Itemy", "[]")).hide();
 	private final Setting.Str seenData = this.add(new Setting.Str("seen", "Custom itemy", "[]")).hide();
@@ -70,6 +74,16 @@ public final class ItemTracker extends Module {
 	private List<Seen> seen;
 	/** Id encji (item na ziemi albo trzymający item z listy) -> kolor obrysu (RGB), przeliczane co tick. */
 	private final Map<Integer, Integer> glowing = new HashMap<>();
+	/** Tryb "tylko przedmiot": id encji -> kolory części (RGB, 0 = nie świeci), indeksy PART_*. */
+	private final Map<Integer, int[]> parts = new HashMap<>();
+	/** Serwer, na którym jest gracz (przeliczany co tick), do wpisów przypisanych do serwera. */
+	private String currentServer = "";
+	public static final int PART_RIGHT_HAND = 0;
+	public static final int PART_LEFT_HAND = 1;
+	public static final int PART_HEAD = 2;
+	public static final int PART_CHEST = 3;
+	public static final int PART_LEGS = 4;
+	public static final int PART_FEET = 5;
 	private final List<Cluster> clusters = new ArrayList<>();
 	private int scanTick;
 	/** Itemy na ziemi, o których już było powiadomienie (żeby nie powtarzać co tick). */
@@ -87,6 +101,8 @@ public final class ItemTracker extends Module {
 		public final Map<String, Integer> enchants = new LinkedHashMap<>();
 		public final Setting.Color color;
 		public boolean enabled = true;
+		/** Serwer (adres jak na liście serwerów), na którym wpis działa; pusty = wszystkie serwery. */
+		public String server = "";
 		/** Rozkodowany {@link #stack} (albo zbudowany z pól), trzymany do zmiany świata. */
 		private ItemStack icon;
 		private Object iconWorld;
@@ -165,6 +181,7 @@ public final class ItemTracker extends Module {
 					JsonObject o = element.getAsJsonObject();
 					Entry entry = new Entry(o.get("item").getAsString(), str(o, "name"), str(o, "model"), o.get("stack"), o.has("color") ? o.get("color").getAsInt() : 0xFFFFD040);
 					entry.enabled = !o.has("on") || o.get("on").getAsBoolean();
+					entry.server = str(o, "server");
 					if (o.has("ench") && o.get("ench").isJsonObject()) {
 						for (Map.Entry<String, JsonElement> e : o.getAsJsonObject("ench").entrySet()) {
 							entry.enchants.put(e.getKey(), Math.max(1, e.getValue().getAsInt()));
@@ -205,6 +222,10 @@ public final class ItemTracker extends Module {
 	/** Nowy wpis z itemu (z ręki, z listy zapamiętanych albo z listy itemów gry). */
 	public Entry add(String item, String name, String model, JsonElement stack) {
 		Entry entry = new Entry(item, name, model, stack, nextColor(this.entries().size()));
+		if (this.perServer.on()) {
+			entry.server = server(Minecraft.getInstance());
+		}
+
 		this.entries().add(entry);
 		this.save();
 		return entry;
@@ -219,6 +240,24 @@ public final class ItemTracker extends Module {
 
 		this.save();
 		return entry;
+	}
+
+	/** Kopia wpisu (ten sam item, enchanty, kolor i serwer) zaraz pod oryginałem. */
+	public Entry duplicate(Entry entry) {
+		Entry copy = new Entry(entry.item, entry.name, entry.model, entry.stack, entry.color.get());
+		copy.enchants.putAll(entry.enchants);
+		copy.enabled = entry.enabled;
+		copy.server = entry.server;
+		List<Entry> list = this.entries();
+		int index = list.indexOf(entry);
+		list.add(index < 0 ? list.size() : index + 1, copy);
+		this.save();
+		return copy;
+	}
+
+	/** Czy wpis działa na serwerze, na którym jest gracz. */
+	public boolean activeHere(Entry entry) {
+		return entry.server.isEmpty() || entry.server.equals(this.currentServer);
 	}
 
 	public void remove(Entry entry) {
@@ -271,6 +310,10 @@ public final class ItemTracker extends Module {
 				o.addProperty("on", false);
 			}
 
+			if (!entry.server.isEmpty()) {
+				o.addProperty("server", entry.server);
+			}
+
 			entry.dropIcon();
 			array.add(o);
 		}
@@ -299,6 +342,7 @@ public final class ItemTracker extends Module {
 		this.entries = null;
 		this.seen = null;
 		this.glowing.clear();
+		this.parts.clear();
 		this.clusters.clear();
 	}
 
@@ -421,7 +465,7 @@ public final class ItemTracker extends Module {
 	/** Pierwszy pasujący wpis albo null. */
 	public Entry match(ItemStack stack) {
 		for (Entry entry : this.entries()) {
-			if (matches(entry, stack)) {
+			if (this.activeHere(entry) && matches(entry, stack)) {
 				return entry;
 			}
 		}
@@ -439,11 +483,29 @@ public final class ItemTracker extends Module {
 		return color == null ? -1 : color;
 	}
 
+	/**
+	 * Tryb "tylko przedmiot": kolory części encji (indeksy PART_*, 0 = nie świeci) albo null, gdy encja nie ma itemu z listy.
+	 * Wołane przy wyciąganiu stanu renderowania; warstwy ręki i zbroi podają kolor jako obrys tylko swojej części.
+	 */
+	public int[] partGlow(Entity entity) {
+		if (!this.on() || !this.glow.on()) {
+			return null;
+		}
+
+		return this.parts.get(entity.getId());
+	}
+
+	private static int color(Entry entry) {
+		return entry == null ? 0 : 0xFF000000 | entry.color.rgb();
+	}
+
 	// ---------- co tick ----------
 
 	public void tick(Minecraft client) {
 		this.glowing.clear();
+		this.parts.clear();
 		this.clusters.clear();
+		this.currentServer = client.level == null ? "" : server(client);
 		if (!this.on() || client.level == null || client.player == null) {
 			// Id encji zaczynają się od nowa w nowym świecie: stare "już powiadomione" zablokowałyby nowe itemy.
 			this.announced.clear();
@@ -478,14 +540,31 @@ public final class ItemTracker extends Module {
 					this.glowing.put(entity.getId(), entry.color.rgb());
 				}
 			} else if (this.held.on() && entity instanceof LivingEntity living && entity != client.player && entity.distanceToSqr(client.player) <= maxSq) {
-				// Serwer wysyła klientowi przedmioty w rękach innych (z enchantami), więc świeci ten, kto trzyma item z listy.
-				Entry entry = this.match(living.getMainHandItem());
-				if (entry == null) {
-					entry = this.match(living.getOffhandItem());
+				// Serwer wysyła klientowi przedmioty w rękach i zbroję innych (z enchantami), więc świeci ten, kto ma item z listy:
+				// w trybie "tylko przedmiot" sam ten item (ręka albo element zbroi), w trybie "cały gracz" cała postać.
+				Entry main = this.match(living.getMainHandItem());
+				Entry off = this.match(living.getOffhandItem());
+				Entry head = this.match(living.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD));
+				Entry chest = this.match(living.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST));
+				Entry legs = this.match(living.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.LEGS));
+				Entry feet = this.match(living.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.FEET));
+				Entry any = main != null ? main : off != null ? off : head != null ? head : chest != null ? chest : legs != null ? legs : feet;
+				if (any == null) {
+					continue;
 				}
 
-				if (entry != null) {
-					this.glowing.put(entity.getId(), entry.color.rgb());
+				if (this.heldMode.is(1)) {
+					this.glowing.put(entity.getId(), any.color.rgb());
+				} else {
+					boolean rightMain = living.getMainArm() == net.minecraft.world.entity.HumanoidArm.RIGHT;
+					int[] part = new int[6];
+					part[PART_RIGHT_HAND] = color(rightMain ? main : off);
+					part[PART_LEFT_HAND] = color(rightMain ? off : main);
+					part[PART_HEAD] = color(head);
+					part[PART_CHEST] = color(chest);
+					part[PART_LEGS] = color(legs);
+					part[PART_FEET] = color(feet);
+					this.parts.put(entity.getId(), part);
 				}
 			}
 		}

@@ -382,12 +382,26 @@ public class ItemTrackerScreen extends Screen implements MenuScale.Scaled {
 		boolean custom = !entry.name.isEmpty() || !entry.model.isEmpty();
 		String badge = custom ? Lang.t("serwer") : "";
 		int badgeW = custom ? this.font.width(badge) + 8 : 0;
-		String name = Ui.ellipsis(this.font, entry.displayName(), nameW - badgeW - 4);
-		context.drawString(this.font, name, tx, y + 7, entry.enabled ? Theme.TEXT : Theme.TEXT_3, false);
+		// Wpis przypisany do jednego serwera: chip z adresem (przygaszony, gdy to inny serwer niż ten, na którym jesteś).
+		boolean bound = !entry.server.isEmpty();
+		boolean here = !bound || Modules.ITEM_TRACKER.activeHere(entry);
+		String where = bound ? Ui.ellipsis(this.font, entry.server, Math.max(30, nameW / 3)) : "";
+		int whereW = bound ? this.font.width(where) + 8 : 0;
+		String name = Ui.ellipsis(this.font, entry.displayName(), nameW - badgeW - whereW - 8);
+		context.drawString(this.font, name, tx, y + 7, entry.enabled && here ? Theme.TEXT : Theme.TEXT_3, false);
+		int bx = tx + this.font.width(name) + 5;
 		if (custom) {
-			int bx = tx + this.font.width(name) + 5;
 			Draw.roundExact(context, bx, y + 5, badgeW, 11, 3, Theme.alpha(Theme.ACCENT, 0x40));
 			context.drawString(this.font, badge, bx + 4, y + 7, Theme.ACCENT, false);
+			bx += badgeW + 4;
+		}
+
+		if (bound) {
+			Draw.roundExact(context, bx, y + 5, whereW, 11, 3, here ? Theme.SURFACE_3 : Theme.SURFACE_2);
+			context.drawString(this.font, where, bx + 4, y + 7, here ? Theme.TEXT_2 : Theme.TEXT_4, false);
+			if (Ui.inside(mouseX, mouseY, bx, y + 5, whereW, 11)) {
+				Tip.offer(Lang.t("Działa tylko na serwerze: ") + entry.server + (here ? "" : " (" + Lang.t("inny serwer") + ")"));
+			}
 		}
 
 		// Kolor podświetlenia (z lewej od pola enchantów).
@@ -714,13 +728,30 @@ public class ItemTrackerScreen extends Screen implements MenuScale.Scaled {
 		}));
 		items.add(ContextMenu.Entry.of("Zmień kolor", () -> this.openColor(entry)));
 		items.add(new ContextMenu.Entry("Dodaj enchant", () -> this.open(MODE_ENCHANTS, entry), enchantable(entry)));
-		items.add(new ContextMenu.Entry("Duplikuj", () -> {
-			ItemTracker.Entry copy = Modules.ITEM_TRACKER.add(entry.item, entry.name, entry.model, entry.stack);
-			copy.enchants.putAll(entry.enchants);
-			copy.color.set(entry.color.get());
-			copy.enabled = entry.enabled;
-			Modules.ITEM_TRACKER.save();
-		}, entries.size() < ItemTracker.ENTRIES_MAX));
+		boolean room = entries.size() < ItemTracker.ENTRIES_MAX;
+		items.add(new ContextMenu.Entry("Duplikuj", () -> Modules.ITEM_TRACKER.duplicate(entry), room));
+		// Wpis może działać na wszystkich serwerach albo tylko na jednym (np. inne itemy na każdym serwerze).
+		String here = ItemTracker.server(this.minecraft);
+		boolean inWorld = this.minecraft.level != null;
+		if (entry.server.isEmpty()) {
+			items.add(new ContextMenu.Entry("Tylko na tym serwerze", () -> {
+				entry.server = here;
+				Modules.ITEM_TRACKER.save();
+			}, inWorld));
+		} else {
+			items.add(ContextMenu.Entry.of("Na wszystkich serwerach", () -> {
+				entry.server = "";
+				Modules.ITEM_TRACKER.save();
+			}));
+			if (inWorld && !entry.server.equals(here)) {
+				items.add(ContextMenu.Entry.of("Przenieś na ten serwer", () -> {
+					entry.server = here;
+					Modules.ITEM_TRACKER.save();
+				}));
+				items.add(new ContextMenu.Entry("Duplikuj na ten serwer", () -> Modules.ITEM_TRACKER.duplicate(entry).server = here, room));
+			}
+		}
+
 		items.add(new ContextMenu.Entry("Przesuń w górę", () -> this.move(entry, -1), index > 0));
 		items.add(new ContextMenu.Entry("Przesuń w dół", () -> this.move(entry, 1), index >= 0 && index < entries.size() - 1));
 		items.add(ContextMenu.Entry.of("Usuń", () -> Modules.ITEM_TRACKER.remove(entry)));

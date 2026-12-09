@@ -45,6 +45,8 @@ public class LivingEntityRendererMixin {
 		}
 
 		((LivingStateExt) state).aio$setEnemyInfo(info);
+		// Item Tracker "tylko przedmiot": kolory części tylko, gdy encja nie świeci już cała (np. efekt Glowing).
+		((LivingStateExt) state).aio$setPartGlow(state.outlineColor == 0 ? Modules.ITEM_TRACKER.partGlow(entity) : null);
 	}
 
 	/**

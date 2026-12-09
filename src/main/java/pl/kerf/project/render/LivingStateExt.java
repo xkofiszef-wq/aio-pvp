@@ -22,4 +22,9 @@ public interface LivingStateExt {
 	net.minecraft.network.chat.Component aio$enemyInfo();
 
 	void aio$setEnemyInfo(net.minecraft.network.chat.Component info);
+
+	/** Item Tracker, tryb "tylko przedmiot": kolory części (ItemTracker.PART_*) albo null. */
+	int[] aio$partGlow();
+
+	void aio$setPartGlow(int[] colors);
 }
