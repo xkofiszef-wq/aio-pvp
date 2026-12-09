@@ -59,7 +59,9 @@ public final class Waypoints extends Module {
 	public final Setting.Num beamWidth = this.add(new Setting.Num("beam_width", "Grubość wiązki", 0.0, 0.0, 1.5, 0.05, " bl"));
 	public final Setting.Num opacity = this.add(new Setting.Num("opacity", "Przezroczystość waypointów", 100.0, 10.0, 100.0, 5.0, "%"));
 	public final Setting.Bool alwaysNames = this.add(new Setting.Bool("always_names", "Zawsze pokazuj nazwy", false));
-	public final Setting.Bool deathWaypoint = this.add(new Setting.Bool("death_waypoint", "Waypoint po śmierci", false));
+	public final Setting.Bool deathWaypoint = this.add(new Setting.Bool("death_waypoint", "Waypoint po śmierci", true));
+	public final Setting.Bool deathTimer = this.add(new Setting.Bool("death_timer", "Punkt śmierci: odliczanie 5:00 i znika po dojściu", true));
+	public final Setting.Bool deathShare = this.add(new Setting.Bool("death_share", "Punkt śmierci: udostępnij party", false));
 	public final Setting.Bool labelBackground = this.add(new Setting.Bool("label_background", "Tło napisu", true));
 	public final Setting.Color labelBackgroundColor = this.add(new Setting.Color("label_background_color", "Kolor tła napisu", 0x80000000, true));
 	private final Setting.Str data = this.add(new Setting.Str("data", "Punkty", "[]")).hide();
@@ -130,6 +132,9 @@ public final class Waypoints extends Module {
 	/** Klawisze; wołane co tick. */
 	public void tick(Minecraft client) {
 		this.trackDeath(client);
+		if (this.on()) {
+			this.expireDeaths(client);
+		}
 		while (key != null && key.consumeClick()) {
 			//? if <26.2 {
 			if (this.on() && client.player != null && client.screen == null) {
@@ -168,13 +173,59 @@ public final class Waypoints extends Module {
 		} else if (this.wasAlive) {
 			this.wasAlive = false;
 			if (this.on() && this.deathWaypoint.on() && this.lastAlivePos != null) {
-				String name = "Death";
+				String base = Lang.t("Śmierć") + " " + java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"));
+				String name = base;
 				for (int i = 2; this.find(client, name) != null; i++) {
-					name = "Death " + i;
+					name = base + " (" + i + ")";
 				}
 
 				this.create(client, name, this.lastAlivePos.getX(), this.lastAlivePos.getY(), this.lastAlivePos.getZ(), 0xFFFF3030, "");
+				Point point = this.find(client, name);
+				if (point != null) {
+					this.markDeath(point);
+					if (this.deathShare.on() && Modules.PARTY.inParty()) {
+						this.share(point);
+					}
+				}
 				this.say(null, Lang.t("Dodano waypoint: ") + name);
+			}
+		}
+	}
+
+	/** Punkty śmierci z odliczaniem: klucz punktu -> kiedy (czas systemowy) itemy znikną. Tylko w pamięci, bo po restarcie gry itemów i tak już nie ma. */
+	private final java.util.Map<String, Long> deathUntil = new java.util.HashMap<>();
+	/** Itemy na ziemi znikają po 5 minutach. */
+	public static final long DEATH_MILLIS = 5 * 60 * 1000L;
+
+	public void markDeath(Point point) {
+		if (this.deathTimer.on()) {
+			this.deathUntil.put(key(point), System.currentTimeMillis() + DEATH_MILLIS);
+		}
+	}
+
+	/** Ile ms zostało do zniknięcia itemów z tego punktu śmierci; -1 = to nie punkt z odliczaniem. */
+	public long deathLeft(Point point) {
+		Long until = this.deathUntil.get(key(point));
+		return until == null ? -1 : Math.max(0, until - System.currentTimeMillis());
+	}
+
+	/** Usuwa punkt śmierci, gdy czas minął albo do niego doszedłeś (3 bloki). */
+	private void expireDeaths(Minecraft client) {
+		if (this.deathUntil.isEmpty() || client.player == null || !client.player.isAlive()) {
+			return;
+		}
+
+		for (Point point : List.copyOf(this.here(client))) {
+			long left = this.deathLeft(point);
+			if (left < 0) {
+				continue;
+			}
+
+			boolean reached = client.player.distanceToSqr(point.x() + 0.5, point.y(), point.z() + 0.5) < 9.0;
+			if (left == 0 || reached) {
+				this.deathUntil.remove(key(point));
+				this.delete(point);
+				this.say(null, Lang.t(reached ? "Doszedłeś do punktu śmierci: " : "Itemy już zniknęły: ") + point.name());
 			}
 		}
 	}
@@ -635,7 +686,7 @@ public final class Waypoints extends Module {
 			return;
 		}
 
-		if (point.name().regionMatches(true, 0, "Death", 0, 5)) {
+		if (point.name().regionMatches(true, 0, "Death", 0, 5) || point.name().startsWith("Śmierć") || this.deathLeft(point) >= 0) {
 			int pad = Math.max(3, size / 4);
 			for (int i = 0; i < size - 2 * pad; i++) {
 				context.fill(x + pad + i, y + pad + i, x + pad + i + 1, y + pad + i + 1, glyph);
@@ -664,7 +715,8 @@ public final class Waypoints extends Module {
 
 	private void drawLabel(net.minecraft.client.gui.GuiGraphics context, net.minecraft.client.gui.Font font, Point point, int meters, double cx, double top, float alpha) {
 		String title = point.fromParty() ? point.name() + " (" + point.sharedBy() + ")" : point.name();
-		String lore = meters + "m";
+		long left = this.deathLeft(point);
+		String lore = left < 0 ? meters + "m" : meters + "m  " + left / 60000 + ":" + String.format(java.util.Locale.ROOT, "%02d", left / 1000 % 60);
 		int w = Math.max(font.width(title), font.width(lore)) + 10;
 		int x = (int) Math.round(cx - w / 2.0);
 		int y = (int) Math.round(top);

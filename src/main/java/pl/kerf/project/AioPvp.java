@@ -71,6 +71,7 @@ public class AioPvp implements ClientModInitializer {
 
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
 			Modules.ARMOR_HUD.tick(client);
+			Modules.QUICK_MOVE.tick(client);
 			HitColorTexture.sync(client);
 			MediaSession.tick(client, Modules.MEDIA.on());
 			ModuleKeys.tick(client);
@@ -271,6 +272,7 @@ public class AioPvp implements ClientModInitializer {
 			Modules.WAYPOINTS.render(context, client);
 			Modules.BREEDING_TIMER.render(context, client);
 			Modules.ENEMY_INFO.renderBlock(context, client);
+			Modules.HOTBAR_GUARD.renderHud(context, client);
 			if (Modules.LOCK_ITEMS.on()) {
 				for (int i = 0; i < 9; i++) {
 					if (Modules.LOCK_ITEMS.locked(i, client.player.getInventory().getItem(i))) {

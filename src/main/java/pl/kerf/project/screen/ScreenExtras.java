@@ -58,6 +58,7 @@ public final class ScreenExtras {
 		});
 		// Zamiast listy przedmiotów w opisie shulkera: krótka podpowiedź, a zawartość widać po przytrzymaniu Alt.
 		net.fabricmc.fabric.api.client.item.v1.ItemTooltipCallback.EVENT.register((stack, context, type, lines) -> {
+			Modules.TOOLTIPS.append(stack, type, lines);
 			if (Modules.SHULKER_PREVIEW.on() && isShulker(stack)) {
 				ItemContainerContents contents = stack.get(DataComponents.CONTAINER);
 				if (contents != null && !items(contents).stream().allMatch(ItemStack::isEmpty) && !altDown()) {
@@ -109,6 +110,25 @@ public final class ScreenExtras {
 			});
 		}
 
+		// Chest Quick Move: klik w ikonkę obok okna.
+		ScreenMouseEvents.allowMouseClick(screen).register((current, click) -> {
+			//? if <26.3 {
+			int button = click.button();
+			//?} else {
+			/*int button = pl.kerf.project.gui.ModuleKeys.button(click.button());
+			*///?}
+			if (Modules.QUICK_MOVE.on() && pl.kerf.project.module.QuickMove.supported(screen) && button == 0) {
+				int action = pl.kerf.project.module.QuickMove.at(accessor.aio$left(), accessor.aio$top(), accessor.aio$width(), click.x(), click.y());
+				if (action >= 0) {
+					Modules.QUICK_MOVE.start(screen, action);
+					client.getSoundManager().play(pl.kerf.project.render.Compat.forUI(net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK.value(), 1.0F));
+					return false;
+				}
+			}
+
+			return true;
+		});
+
 		// Lock Items: klawisz na slocie ekwipunku zaznacza albo odznacza blokadę wyrzucania.
 		ScreenKeyboardEvents.allowKeyPress(screen).register((current, event) -> {
 			if (Modules.LOCK_ITEMS.on() && pl.kerf.project.module.LockItems.key != null && pl.kerf.project.module.LockItems.key.matches(event)
@@ -132,6 +152,23 @@ public final class ScreenExtras {
 			/*(current, context) -> {
 				int mouseX = context.mouseX(), mouseY = context.mouseY(); float delta = context.partialTicks();
 			*///?}
+			// Hotbar Layout: sloty hotbara i drugiej ręki z innym itemem niż w zapisanym układzie.
+			if (Modules.HOTBAR_GUARD.on() && Modules.HOTBAR_GUARD.inventory.on() && client.player != null) {
+				for (Slot slot : screen.getMenu().slots) {
+					int index = slot.getContainerSlot();
+					if (slot.container == client.player.getInventory() && (index < 9 || index == 40)) {
+						var expected = Modules.HOTBAR_GUARD.wrong(client, client.player, index == 40 ? pl.kerf.project.module.HotbarGuard.OFFHAND : index);
+						if (expected != null) {
+							Modules.HOTBAR_GUARD.mark(context, expected, accessor.aio$left() + slot.x, accessor.aio$top() + slot.y);
+						}
+					}
+				}
+			}
+
+			if (Modules.QUICK_MOVE.on() && pl.kerf.project.module.QuickMove.supported(screen)) {
+				Modules.QUICK_MOVE.render(context, accessor.aio$left(), accessor.aio$top(), accessor.aio$width(), mouseX, mouseY);
+			}
+
 			if (Modules.LOCK_ITEMS.on()) {
 				for (Slot slot : screen.getMenu().slots) {
 					if (Modules.LOCK_ITEMS.locked(slot)) {

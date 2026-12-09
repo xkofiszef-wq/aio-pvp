@@ -717,6 +717,11 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 			*///?}
 		}
 
+		if (module == Modules.HOTBAR_GUARD) {
+			this.controls.add(new ActionControl("Zapisz obecny hotbar jako układ", () -> Modules.HOTBAR_GUARD.save(this.minecraft)));
+			this.controls.add(new ActionControl("Usuń zapisany układ", () -> Modules.HOTBAR_GUARD.clear(this.minecraft)));
+		}
+
 		if (module == Modules.ENEMY_INFO) {
 			this.controls.add(new ActionControl("Kolory zbroi wg wytrzymałości", () -> this.embed(new ArmorColorsScreen(this))));
 		}

@@ -3755,6 +3755,180 @@ public class AioPvpClientTest implements FabricClientGameTest {
 			if (mouseScore != 9) {
 				throw new AssertionError("Command Keys: Mouse 4 nie wyslal /trigger (wynik " + mouseScore + ")");
 			}
+
+			// ---------- QoL: Better Tooltips, Hotbar Layout, punkt śmierci, Chest Quick Move, auto gg ----------
+			boolean mediaWas = context.computeOnClient(client -> Modules.MEDIA.on());
+			context.runOnClient(client -> Modules.MEDIA.setEnabled(false));
+			context.runOnClient(client -> {
+				var sword = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_SWORD);
+				sword.setDamageValue(50);
+				sword.enchant(client.level.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT)
+					.getOrThrow(net.minecraft.world.item.enchantment.Enchantments.SHARPNESS), 3);
+				sword.set(net.minecraft.core.component.DataComponents.REPAIR_COST, 5);
+				String text = String.join("\n", sword.getTooltipLines(net.minecraft.world.item.Item.TooltipContext.of(client.level), client.player,
+					net.minecraft.world.item.TooltipFlag.NORMAL).stream().map(net.minecraft.network.chat.Component::getString).toList());
+				String food = String.join("\n", new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.GOLDEN_CARROT).getTooltipLines(
+					net.minecraft.world.item.Item.TooltipContext.of(client.level), client.player, net.minecraft.world.item.TooltipFlag.NORMAL)
+					.stream().map(net.minecraft.network.chat.Component::getString).toList());
+				System.out.println("[AIO PvP test] Better Tooltips:\n" + text + "\n" + food);
+				expect(text.contains("200 / 250") && text.contains(" / V") && text.contains(pl.kerf.project.Lang.t("Kara kowadła: ") + "5")
+					&& food.contains("+6"), "Better Tooltips: " + text + " | " + food);
+			});
+
+			// Hotbar Layout: zapis układu, potem zamienione sloty muszą być oznaczone.
+			for (int i = 0; i < 27; i++) {
+				server.runCommand("item replace entity @p inventory." + i + " with air");
+			}
+
+			server.runCommand("item replace entity @p hotbar.0 with diamond_sword");
+			server.runCommand("item replace entity @p hotbar.1 with ender_pearl 16");
+			server.runCommand("item replace entity @p hotbar.2 with golden_apple 8");
+			server.runCommand("item replace entity @p weapon.offhand with totem_of_undying");
+			server.runCommand("item replace entity @p inventory.0 with iron_sword[damage=50,enchantments={sharpness:3},repair_cost=5]");
+			context.waitTicks(3);
+			context.runOnClient(client -> {
+				Modules.HOTBAR_GUARD.setEnabled(true);
+				Modules.HOTBAR_GUARD.save(client);
+			});
+			server.runCommand("item replace entity @p hotbar.0 with ender_pearl 16");
+			server.runCommand("item replace entity @p hotbar.1 with diamond_sword");
+			server.runCommand("item replace entity @p weapon.offhand with shield");
+			context.waitTicks(3);
+			context.runOnClient(client -> {
+				var guard = Modules.HOTBAR_GUARD;
+				expect(guard.wrong(client, client.player, 0) == net.minecraft.world.item.Items.DIAMOND_SWORD
+					&& guard.wrong(client, client.player, 1) == net.minecraft.world.item.Items.ENDER_PEARL
+					&& guard.wrong(client, client.player, pl.kerf.project.module.HotbarGuard.OFFHAND) == net.minecraft.world.item.Items.TOTEM_OF_UNDYING
+					&& guard.wrong(client, client.player, 2) == null, "Hotbar Layout: zamienione sloty");
+			});
+			context.takeScreenshot("08a_hotbar_layout_hud");
+			context.setScreen(() -> new net.minecraft.client.gui.screens.inventory.InventoryScreen(net.minecraft.client.Minecraft.getInstance().player));
+			context.waitTicks(3);
+			// Kursor na mieczu w ekwipunku: lepszy tooltip na zrzucie.
+			double[] swordAt = context.computeOnClient(client -> {
+				//? if <26.2 {
+				var screen = (net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?>) client.screen;
+				//?} else {
+				/*var screen = (net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?>) client.gui.screen();
+				*///?}
+				var accessor = (pl.kerf.project.mixin.ContainerScreenAccessor) screen;
+				var slot = screen.getMenu().getSlot(9);
+				double scale = client.getWindow().getGuiScale();
+				return new double[] {(accessor.aio$left() + slot.x + 8) * scale, (accessor.aio$top() + slot.y + 8) * scale};
+			});
+			context.getInput().setCursorPos(swordAt[0], swordAt[1]);
+			context.waitTicks(3);
+			context.takeScreenshot("08b_hotbar_layout_inventory_tooltip");
+			context.setScreen(() -> null);
+			context.runOnClient(client -> {
+				Modules.HOTBAR_GUARD.clear(client);
+				Modules.HOTBAR_GUARD.setEnabled(false);
+			});
+
+			// Punkt śmierci: odliczanie 5:00, znika po dojściu.
+			context.runOnClient(client -> {
+				Modules.WAYPOINTS.setEnabled(true);
+				var pos = client.player.blockPosition();
+				Modules.WAYPOINTS.create(client, "Śmierć 12:00", pos.getX(), pos.getY(), pos.getZ() + 8, 0xFFFF3030, "");
+				var point = Modules.WAYPOINTS.here(client).stream().filter(p -> p.name().equals("Śmierć 12:00")).findFirst().orElseThrow();
+				Modules.WAYPOINTS.markDeath(point);
+				Modules.WAYPOINTS.alwaysNames.set(true);
+				long left = Modules.WAYPOINTS.deathLeft(point);
+				expect(left > 290_000 && left <= 300_000, "Punkt śmierci: odliczanie " + left);
+				client.player.setYRot(0.0F);
+				client.player.setXRot(10.0F);
+			});
+			context.waitTicks(3);
+			context.takeScreenshot("08c_death_point");
+			server.runCommand("execute as @p at @s run tp @s ~ ~ ~8");
+			context.waitTicks(10);
+			context.runOnClient(client -> {
+				expect(Modules.WAYPOINTS.here(client).stream().noneMatch(p -> p.name().equals("Śmierć 12:00")), "Punkt śmierci: nie zniknął po dojściu");
+				Modules.WAYPOINTS.setEnabled(false);
+				Modules.WAYPOINTS.alwaysNames.reset();
+			});
+
+			// Chest Quick Move: klik w ikonkę "zabierz wszystko", potem "włóż wszystko".
+			server.runCommand("execute at @p run setblock ~ ~ ~2 chest{Items:[{Slot:0b,id:\"minecraft:cobblestone\",count:32},{Slot:5b,id:\"minecraft:arrow\",count:20}]}");
+			context.waitTicks(5);
+			context.runOnClient(client -> {
+				var pos = client.player.blockPosition().offset(0, 0, 2);
+				client.gameMode.useItemOn(client.player, net.minecraft.world.InteractionHand.MAIN_HAND,
+					new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(pos), net.minecraft.core.Direction.UP, pos, false));
+			});
+			context.waitTicks(5);
+			double[] takeAt = context.computeOnClient(client -> {
+				//? if <26.2 {
+				var screen = (net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?>) client.screen;
+				//?} else {
+				/*var screen = (net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?>) client.gui.screen();
+				*///?}
+				expect(screen != null && pl.kerf.project.module.QuickMove.supported(screen), "Chest Quick Move: skrzynia się nie otworzyła");
+				var accessor = (pl.kerf.project.mixin.ContainerScreenAccessor) screen;
+				int[] at = pl.kerf.project.module.QuickMove.button(accessor.aio$left(), accessor.aio$top(), accessor.aio$width(), pl.kerf.project.module.QuickMove.TAKE);
+				double scale = client.getWindow().getGuiScale();
+				return new double[] {(at[0] + 9) * scale, (at[1] + 9) * scale};
+			});
+			context.getInput().setCursorPos(takeAt[0], takeAt[1]);
+			context.waitTicks(15);
+			context.takeScreenshot("08d_chest_quick_move");
+			//? if <26.3 {
+			context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
+			//?} else {
+			/*context.getInput().pressMouse(com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT);
+			*///?}
+			context.waitTicks(10);
+			context.runOnClient(client -> {
+				//? if <26.2 {
+				var screen = (net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?>) client.screen;
+				//?} else {
+				/*var screen = (net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?>) client.gui.screen();
+				*///?}
+				var menu = screen.getMenu();
+				expect(pl.kerf.project.module.QuickMove.slots(menu, pl.kerf.project.module.QuickMove.TAKE).isEmpty()
+					&& client.player.getInventory().countItem(net.minecraft.world.item.Items.COBBLESTONE) == 32, "Chest Quick Move: zabierz wszystko");
+				Modules.QUICK_MOVE.start(screen, pl.kerf.project.module.QuickMove.MATCH);
+			});
+			context.waitTicks(10);
+			context.runOnClient(client -> expect(client.player.getInventory().countItem(net.minecraft.world.item.Items.COBBLESTONE) == 32,
+				"Chest Quick Move: pusta skrzynia nie ma pasujących, nic nie powinno wrócić"));
+			context.runOnClient(client -> {
+				//? if <26.2 {
+				var screen = (net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?>) client.screen;
+				//?} else {
+				/*var screen = (net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?>) client.gui.screen();
+				*///?}
+				Modules.QUICK_MOVE.start(screen, pl.kerf.project.module.QuickMove.PUT);
+			});
+			context.waitTicks(20);
+			context.runOnClient(client -> expect(java.util.stream.IntStream.range(9, 36).allMatch(i -> client.player.getInventory().getItem(i).isEmpty())
+				&& client.player.getInventory().countItem(net.minecraft.world.item.Items.IRON_SWORD) == 0
+				&& client.player.getInventory().getItem(1).is(net.minecraft.world.item.Items.DIAMOND_SWORD),
+				"Chest Quick Move: włóż wszystko (hotbar zostaje): cobble " + client.player.getInventory().countItem(net.minecraft.world.item.Items.COBBLESTONE)
+				+ " sword " + client.player.getInventory().countItem(net.minecraft.world.item.Items.IRON_SWORD) + " slot1 " + client.player.getInventory().getItem(1)
+				+ " busy " + Modules.QUICK_MOVE.busy()));
+			context.setScreen(() -> null);
+			server.runCommand("execute at @p run setblock ~ ~ ~2 air");
+
+			// Auto gg: pierwsza wiadomość z listy, a drugi raz zaraz po nim blokuje przerwa.
+			context.runOnClient(client -> {
+				var fightReport = Modules.FIGHT_REPORT;
+				fightReport.gg.set(true);
+				fightReport.ggMessages.set("gg, wp");
+				fightReport.ggPick.set(1);
+				pl.kerf.project.module.FightTracker.lastGgText = null;
+				pl.kerf.project.module.FightTracker.sendGg(client, "Rywal_");
+				String first = pl.kerf.project.module.FightTracker.lastGgText;
+				pl.kerf.project.module.FightTracker.lastGgText = null;
+				pl.kerf.project.module.FightTracker.sendGg(client, "Rywal_");
+				expect("gg".equals(first) && pl.kerf.project.module.FightTracker.lastGgText == null, "Auto gg: " + first);
+				fightReport.gg.reset();
+				fightReport.ggMessages.reset();
+				fightReport.ggPick.reset();
+			});
+			context.waitTicks(5);
+			context.takeScreenshot("08e_auto_gg_chat");
+			context.runOnClient(client -> Modules.MEDIA.setEnabled(mediaWas));
 		}
 	}
 }

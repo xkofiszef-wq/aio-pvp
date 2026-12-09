@@ -184,6 +184,9 @@ public final class Modules {
 	);
 	public static final InventorySearch INVENTORY_SEARCH = new InventorySearch();
 	public static final ShulkerPreview SHULKER_PREVIEW = new ShulkerPreview();
+	public static final Tooltips TOOLTIPS = new Tooltips();
+	public static final HotbarGuard HOTBAR_GUARD = new HotbarGuard();
+	public static final QuickMove QUICK_MOVE = new QuickMove();
 	public static final AutoReconnect AUTO_RECONNECT = new AutoReconnect();
 	public static final Waypoints WAYPOINTS = new Waypoints();
 	public static final Markers MARKERS = new Markers();
@@ -233,7 +236,7 @@ public final class Modules {
 		CROSSHAIR, HITBOXES, HIT_COLOR, HEALTH, ENEMY_INFO, FIGHT_REPORT, DAMAGE_TINT, INSTANT_HIT, BLOCK_CLICKER, DAMAGE_CALC, COOLDOWN_FIX,
 		LOW_FIRE, NO_POTION_PARTICLES, NO_EXPLOSION_PARTICLES, HIDE, WORLD_COLOR, FOG, TIME_WEATHER, LIGHT_OVERLAY, TNT_TIMER, INVENTORY_BLUR, FULLBRIGHT, BLOCK_OUTLINE, NAMETAGS, OWN_NAME, NO_JUMP_DELAY, NO_CAMERA_SHAKE, MOTION_BLUR, CLEAR_VIEW, FREELOOK,
 		VIEW_MODEL, SHIELD, TOTEM, BOAT_VIEW, FAST_XP, ITEM_PHYSICS, INVISIBLE_HAND, OLD_ANIMATIONS,
-		CHAT_HISTORY, CHAT_TWEAKS, NO_SIGN_GUI, INVENTORY_SEARCH, SHULKER_PREVIEW, AUTO_RECONNECT, WAYPOINTS, MARKERS, ITEM_TRACKER, PARTY, SOUNDS, ENTITY_DISTANCE, UNFOCUSED_FPS, OPTIMIZATION, COMMAND_KEYS, GUI_THEME,
+		CHAT_HISTORY, CHAT_TWEAKS, NO_SIGN_GUI, INVENTORY_SEARCH, SHULKER_PREVIEW, TOOLTIPS, HOTBAR_GUARD, QUICK_MOVE, AUTO_RECONNECT, WAYPOINTS, MARKERS, ITEM_TRACKER, PARTY, SOUNDS, ENTITY_DISTANCE, UNFOCUSED_FPS, OPTIMIZATION, COMMAND_KEYS, GUI_THEME,
 		LOCK_ITEMS, ANTI_BREAK, SHULKER_GLOW, ANTI_AMETHYST, ELDER_GUARDIAN, ANTI_STRIP, TOOLS_STATS, BREEDING_TIMER, INVENTORY_MOVE, ZOOM,
 		HIDE_FOLIAGE, FISHING_LINE, CLEAR_GLASS, CUSTOM_HEALTH, CUSTOM_HUNGER, CUSTOM_XP
 	);
@@ -382,6 +385,11 @@ public final class Modules {
 	public static final class FightReport extends Module {
 		public final Setting.Bool chat = this.add(new Setting.Bool("chat", "Wiadomość na czacie", true));
 		public final Setting.Bool sound = this.add(new Setting.Bool("sound", "Dźwięk po walce", true));
+		public final Setting.Bool gg = this.add(new Setting.Bool("gg", "Auto gg po wygranej", false));
+		public final Setting.Str ggMessages = this.add(new Setting.Str("gg_messages", "Wiadomości gg (po przecinku)", "gg"));
+		public final Setting.Mode ggPick = this.add(new Setting.Mode("gg_pick", "Wybór wiadomości", 0, "Losowa", "Pierwsza"));
+		public final Setting.Bool ggWhisper = this.add(new Setting.Bool("gg_whisper", "Tylko na /msg do rywala", false));
+		public final Setting.Num ggCooldown = this.add(new Setting.Num("gg_cooldown", "Przerwa między gg", 30, 5, 300, 5, " s"));
 
 		FightReport() {
 			super("fight_report", "Fight Report", "Po walce z graczem wiadomość na czacie z dźwiękiem; /fightreport otwiera kartę ze statystykami.", Category.COMBAT, true);

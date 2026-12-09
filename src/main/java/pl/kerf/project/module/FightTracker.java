@@ -412,6 +412,41 @@ public final class FightTracker {
 		if (Modules.FIGHT_REPORT.sound.on()) {
 			client.getSoundManager().play(pl.kerf.project.render.Compat.forUI(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.0F));
 		}
+
+		if (outcome == Outcome.WIN) {
+			sendGg(client, opponentName);
+		}
+	}
+
+	/** Ostatnie auto gg (czas systemowy), żeby seria szybkich wygranych nie spamowała czatu. */
+	private static long lastGg;
+	/** Ostatnio wysłane gg (do testu). */
+	public static String lastGgText;
+
+	/** Auto gg: wiadomość z listy na czat albo na /msg do rywala; najwyżej raz na przerwę z ustawień. */
+	public static void sendGg(Minecraft client, String name) {
+		var report = Modules.FIGHT_REPORT;
+		long now = System.currentTimeMillis();
+		if (!report.gg.on() || client.player == null || now - lastGg < report.ggCooldown.get() * 1000.0) {
+			return;
+		}
+
+		java.util.List<String> messages = java.util.Arrays.stream(report.ggMessages.get().split(",")).map(String::strip).filter(s -> !s.isEmpty()).toList();
+		if (messages.isEmpty()) {
+			return;
+		}
+
+		String text = report.ggPick.is(1) ? messages.getFirst() : messages.get(java.util.concurrent.ThreadLocalRandom.current().nextInt(messages.size()));
+		lastGg = now;
+		lastGgText = text;
+		// Nick tylko z liter, cyfr i _, żeby nic nie dopisało się do komendy.
+		if (report.ggWhisper.on()) {
+			if (name != null && name.matches("[A-Za-z0-9_]{1,16}")) {
+				client.player.connection.sendCommand("msg " + name + " " + text);
+			}
+		} else {
+			client.player.connection.sendChat(text);
+		}
 	}
 
 	private static void sendChatMessage(Minecraft client, Outcome outcome) {

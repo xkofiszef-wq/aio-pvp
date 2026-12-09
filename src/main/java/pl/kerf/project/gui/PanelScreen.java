@@ -234,6 +234,9 @@ public class PanelScreen extends Screen implements MenuScale.Scaled {
 			this.rows.add(Row.action("Otwórz menu party", () -> this.go(new PartyScreen(this))));
 		} else if (module == Modules.SOUNDS) {
 			this.rows.add(Row.action("Otwórz listę dźwięków", () -> this.go(new SoundsScreen(this))));
+		} else if (module == Modules.HOTBAR_GUARD) {
+			this.rows.add(Row.action("Zapisz obecny hotbar jako układ", () -> Modules.HOTBAR_GUARD.save(this.minecraft)));
+			this.rows.add(Row.action("Usuń zapisany układ", () -> Modules.HOTBAR_GUARD.clear(this.minecraft)));
 		} else if (module == Modules.ENEMY_INFO) {
 			this.rows.add(Row.action("Kolory zbroi wg wytrzymałości", () -> this.go(new ArmorColorsScreen(this))));
 		} else if (module == Modules.ITEM_TRACKER) {
