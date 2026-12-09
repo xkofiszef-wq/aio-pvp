@@ -125,10 +125,14 @@ public class ArmorColorsScreen extends Screen implements MenuScale.Scaled {
 	private EditBox number(int value, java.util.function.IntConsumer apply) {
 		EditBox box = Fields.plain(this.font, "%", "%", 3);
 		box.setValue(String.valueOf(value));
+		//? if <26.1.2 {
 		box.setFilter(text -> text.chars().allMatch(Character::isDigit));
+		//?}
 		box.setResponder(text -> {
-			if (!text.isEmpty()) {
-				apply.accept(Math.min(100, Integer.parseInt(text)));
+			// 26.x nie ma filtra pola, więc litery po prostu pomijamy.
+			String digits = text.replaceAll("[^0-9]", "");
+			if (!digits.isEmpty() && digits.length() <= 3) {
+				apply.accept(Math.min(100, Integer.parseInt(digits)));
 				Modules.ENEMY_INFO.saveBands();
 			}
 		});
