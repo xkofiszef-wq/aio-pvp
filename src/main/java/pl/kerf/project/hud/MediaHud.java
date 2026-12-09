@@ -11,7 +11,7 @@ import net.minecraft.client.renderer.RenderPipelines;
 *///?}
 import pl.kerf.project.Lang;
 import pl.kerf.project.config.Setting;
-import pl.kerf.project.gui.theme.Draw;
+import pl.kerf.libs.theme.Draw;
 import pl.kerf.project.media.MediaSession;
 import pl.kerf.project.module.HudModule;
 

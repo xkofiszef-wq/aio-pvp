@@ -28,16 +28,19 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
 import net.minecraft.util.FormattedCharSequence;
 import pl.kerf.project.Lang;
-import pl.kerf.project.gui.lib.Fields;
-import pl.kerf.project.gui.lib.Insets;
-import pl.kerf.project.gui.lib.Label;
-import pl.kerf.project.gui.lib.Leaf;
-import pl.kerf.project.gui.lib.Node;
-import pl.kerf.project.gui.lib.Stack;
-import pl.kerf.project.gui.lib.Tabs;
-import pl.kerf.project.gui.theme.Draw;
-import pl.kerf.project.gui.theme.FlatButton;
-import pl.kerf.project.gui.theme.Theme;
+import pl.kerf.libs.gui.Fields;
+import pl.kerf.libs.gui.Insets;
+import pl.kerf.libs.gui.Label;
+import pl.kerf.libs.gui.Leaf;
+import pl.kerf.libs.gui.Node;
+import pl.kerf.libs.gui.Stack;
+import pl.kerf.libs.gui.Tabs;
+import pl.kerf.libs.gui.TabIndicator;
+import pl.kerf.libs.gui.Animation;
+import pl.kerf.libs.gui.Easing;
+import pl.kerf.libs.theme.Draw;
+import pl.kerf.libs.theme.FlatButton;
+import pl.kerf.libs.theme.Theme;
 import pl.kerf.project.mixin.MultiLineEditBoxAccessor;
 import pl.kerf.project.module.Modules;
 import pl.kerf.project.module.Party;
@@ -68,6 +71,10 @@ public class PartyScreen extends Screen implements MenuScale.Scaled {
 	private EditBox friendField;
 	private String inviteName = "";
 	private int scroll;
+	/** Przyciski zakładek (do paska pod wybraną) i przejście treści po zmianie zakładki. */
+	private final List<FlatButton> tabButtons = new ArrayList<>();
+	private final TabIndicator tabIndicator = new TabIndicator();
+	private Animation tabFade = Animation.of(180, Easing.OUT_CUBIC).jump(1.0F);
 	private int bodyScroll;
 	private int leftX;
 	private int leftW;
@@ -134,7 +141,11 @@ public class PartyScreen extends Screen implements MenuScale.Scaled {
 		this.editor = null;
 		String[] names = {Lang.t("Członkowie"), Lang.t("Notatki"), Lang.t("Screeny"), Lang.t("Znajomi")};
 		// Nagłówek: zakładki z lewej, "Logi" i "Gotowe" przy prawej krawędzi.
-		List<Node> header = new ArrayList<>(Tabs.create(this.font, names, tab, TAB_H, this::switchTab, this::addRenderableWidget));
+		this.tabButtons.clear();
+		List<Node> header = new ArrayList<>(Tabs.create(this.font, names, tab, TAB_H, this::switchTab, button -> {
+			this.addRenderableWidget(button);
+			this.tabButtons.add(button);
+		}));
 		header.add(Leaf.spacer());
 		FlatButton logs = FlatButton.builder(Component.literal(Lang.t("Logi")), button -> pl.kerf.project.ModLog.openFolder())
 			.dimensions(0, 0, 10, TAB_H).tooltip(tip("Otwiera folder z plikiem aio-pvp.log. Wyślij go, gdy coś w party nie działa.")).build();
@@ -163,6 +174,8 @@ public class PartyScreen extends Screen implements MenuScale.Scaled {
 	private void switchTab(int index) {
 		if (tab != index) {
 			tab = index;
+			// Nowa zakładka: treść paneli wyłania się z tła okna (pasek pod zakładką przejeżdża sam).
+			this.tabFade = Animation.of(180, Easing.OUT_CUBIC).forwards();
 			this.scroll = 0;
 			this.bodyScroll = 0;
 			this.editingId = null;
@@ -1452,6 +1465,18 @@ public class PartyScreen extends Screen implements MenuScale.Scaled {
 		*///?} else {
 		/*super.extractRenderState(context);
 		*///?}
+		if (tab < this.tabButtons.size()) {
+			FlatButton selected = this.tabButtons.get(tab);
+			this.tabIndicator.render(context, selected.getX(), selected.getWidth(), selected.getY() + selected.getHeight() + 2);
+		}
+
+		float t = this.tabFade.value();
+		if (t < 1.0F) {
+			int h = this.height - this.top - Ui.PAD;
+			int veil = Theme.alpha(Theme.GLASS_STRONG, Math.round((Theme.GLASS_STRONG >>> 24) * (1.0F - t)));
+			Draw.roundExact(context, this.leftX + 1, this.top + 1, this.leftW - 2, h - 2, Ui.PANEL_R - 1, veil);
+			Draw.roundExact(context, this.rightX + 1, this.top + 1, this.rightW - 2, h - 2, Ui.PANEL_R - 1, veil);
+		}
 	}
 
 	@Override

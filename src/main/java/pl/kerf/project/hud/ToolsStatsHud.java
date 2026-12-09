@@ -12,7 +12,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import pl.kerf.project.Lang;
 import pl.kerf.project.config.Setting;
-import pl.kerf.project.gui.theme.Draw;
+import pl.kerf.libs.theme.Draw;
 import pl.kerf.project.module.HudModule;
 
 /**

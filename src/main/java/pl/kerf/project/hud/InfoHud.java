@@ -34,7 +34,7 @@ public class InfoHud extends HudModule {
 	/** Tło elementu: prostokąt albo, przy ustawionym zaokrągleniu, prostokąt z zaokrąglonymi rogami. */
 	protected final void fillBackground(GuiGraphics context, int w, int h) {
 		if (this.rounding.i() > 0) {
-			pl.kerf.project.gui.theme.Draw.roundExact(context, 0, 0, w, h, this.rounding.i(), this.backgroundColor.argb());
+			pl.kerf.libs.theme.Draw.roundExact(context, 0, 0, w, h, this.rounding.i(), this.backgroundColor.argb());
 		} else {
 			context.fill(0, 0, w, h, this.backgroundColor.argb());
 		}

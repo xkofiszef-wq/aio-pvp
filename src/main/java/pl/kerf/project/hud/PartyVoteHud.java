@@ -11,8 +11,8 @@ import net.minecraft.client.gui.GuiGraphics;
 *///?}
 import pl.kerf.project.Lang;
 import pl.kerf.project.gui.Ui;
-import pl.kerf.project.gui.theme.Draw;
-import pl.kerf.project.gui.theme.Theme;
+import pl.kerf.libs.theme.Draw;
+import pl.kerf.libs.theme.Theme;
 import pl.kerf.project.module.HudModule;
 import pl.kerf.project.module.Modules;
 import pl.kerf.project.module.Party;

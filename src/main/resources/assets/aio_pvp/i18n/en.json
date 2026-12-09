@@ -1020,5 +1020,15 @@
   "Minimalny poziom. Klik: wyżej, prawy klik: niżej, x: usuń": "Minimum level. Click: higher, right click: lower, x: remove",
   "+ Enchant": "+ Enchant",
   "Ramka w skrzyniach i ekwipunku": "Frame in chests and inventory",
-  "Powiadomienie, gdy item się pojawi": "Notify when an item shows up"
+  "Powiadomienie, gdy item się pojawi": "Notify when an item shows up",
+  "Przywróć domyślną wartość": "Restore default value",
+  "Kopiuj wartość": "Copy value",
+  "Wklej wartość": "Paste value",
+  "Kopiuj koordynaty": "Copy coordinates",
+  "Skopiowano koordynaty: ": "Copied coordinates: ",
+  "Pokaż": "Show",
+  "Ukryj": "Hide",
+  "Cofnij udostępnienie": "Stop sharing",
+  "Udostępnij party": "Share with party",
+  "Duplikuj": "Duplicate"
 }

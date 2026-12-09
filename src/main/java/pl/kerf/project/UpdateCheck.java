@@ -11,9 +11,9 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
-import pl.kerf.project.gui.theme.Anim;
-import pl.kerf.project.gui.theme.Draw;
-import pl.kerf.project.gui.theme.Theme;
+import pl.kerf.libs.theme.Anim;
+import pl.kerf.libs.theme.Draw;
+import pl.kerf.libs.theme.Theme;
 
 /**
  * Przy starcie gry pyta GitHuba o wydania moda. Gdy dla tej wersji Minecrafta jest nowsze,

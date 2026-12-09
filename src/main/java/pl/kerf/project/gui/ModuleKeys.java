@@ -21,7 +21,7 @@ import org.lwjgl.glfw.GLFW;
 /*import com.mojang.blaze3d.platform.InputConstants;
 *///?}
 import pl.kerf.project.config.ConfigManager;
-import pl.kerf.project.gui.theme.Theme;
+import pl.kerf.libs.theme.Theme;
 import pl.kerf.project.module.Module;
 import pl.kerf.project.module.Modules;
 import pl.kerf.project.module.RiskyModule;

@@ -25,11 +25,11 @@ import org.lwjgl.glfw.GLFW;
 *///?}
 import pl.kerf.project.config.ConfigManager;
 import pl.kerf.project.config.Setting;
-import pl.kerf.project.gui.lib.Fields;
-import pl.kerf.project.gui.theme.Anim;
-import pl.kerf.project.gui.theme.Draw;
-import pl.kerf.project.gui.theme.Theme;
-import pl.kerf.project.gui.theme.Tip;
+import pl.kerf.libs.gui.Fields;
+import pl.kerf.libs.theme.Anim;
+import pl.kerf.libs.theme.Draw;
+import pl.kerf.libs.theme.Theme;
+import pl.kerf.libs.theme.Tip;
 import pl.kerf.project.module.FightTracker;
 import pl.kerf.project.module.Module;
 import pl.kerf.project.module.Modules;
@@ -39,7 +39,7 @@ import pl.kerf.project.module.Modules;
  * górnym paskiem (tytuł, wyszukiwarka, zamknięcie), pigułkami filtrów i siatką kafelków albo listą modułów.
  * Ustawienia modułu otwierają się jako osobna strona w tym samym oknie, każde ustawienie w swojej karcie.
  */
-public class SettingsScreen extends Screen implements MenuScale.Scaled {
+public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.libs.gui.Intro.Own {
 	private static final int ROW = 20;
 	/** Wiersz ustawienia w karcie: margines w środku karty i odstęp między kartami. */
 	private static final int CARD_PAD = 3;
@@ -172,6 +172,37 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 		this.pageAnim.set(1.0F);
 	}
 
+	/** Do testu: przewija stronę modułu tak, żeby wiersz ustawienia był u góry listy. */
+	public void scrollToSettingForTest(Setting<?> setting) {
+		for (Control control : this.controls) {
+			if (control.setting == setting) {
+				int max = Math.max(0, this.panelContentH - (this.rowsBottom() - this.rowsTop()));
+				this.panelScrollTarget = Math.max(0, Math.min(max, control.y - 4));
+				this.panelScroll.set((float) this.panelScrollTarget);
+			}
+		}
+	}
+
+	/** Do testu: otwiera menu pod prawym przyciskiem dla wiersza danego ustawienia (strona modułu musi być otwarta). */
+	public boolean settingMenuForTest(Setting<?> setting) {
+		for (Control control : this.controls) {
+			if (control.setting == setting) {
+				int cy = this.rowsTop() - Math.round(this.panelScroll.get()) + control.y;
+				this.openSettingMenu(control, this.panelX() + this.panelW() / 2, cy + 8);
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/** Do testu: klika pozycję otwartego menu (0 = przywróć, 1 = kopiuj, 2 = wklej) tak, jak zrobiłaby to myszka. */
+	public void settingMenuClickForTest(int entry) {
+		var box = this.contextMenu.box();
+		this.contextMenu.click(box.x() + 10, box.y() + 3 + entry * pl.kerf.libs.gui.ContextMenu.ROW_H + 7);
+		this.contextMenu = null;
+	}
+
 	public boolean embeds(Screen screen) {
 		return screen != null && this.embedded == screen;
 	}
@@ -256,7 +287,7 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 		this.side.clear();
 		this.side.add(new SideEntry(Lang.t("Wszystkie"), Draw.Icon.ALL, null, null, false));
 		for (Module.Category entry : Module.Category.values()) {
-			this.side.add(new SideEntry(entry.label, Draw.Icon.of(entry), entry, null, false));
+			this.side.add(new SideEntry(entry.label, pl.kerf.project.gui.Categories.icon(entry), entry, null, false));
 		}
 
 		//? if <26.2 {
@@ -732,6 +763,7 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 			}
 
 			Component label = label(setting);
+			int before = this.controls.size();
 			if (setting instanceof Setting.Bool bool) {
 				if (bool.lockReason() != null) {
 					this.controls.add(new LockedControl(label, bool.lockReason()));
@@ -750,6 +782,11 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 				TextControl control = new TextControl(label, str);
 				this.addRenderableWidget(control.field);
 				this.controls.add(control);
+			}
+
+			// Kontrolka zna swoje ustawienie: przycisk "przywróć domyślne" i menu pod prawym przyciskiem (kopiuj, wklej).
+			if (this.controls.size() > before && !(setting instanceof Setting.Bool bool && bool.lockReason() != null)) {
+				this.controls.get(before).setting = setting;
 			}
 		}
 
@@ -838,6 +875,16 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 		//?} else {
 		/*int button = ModuleKeys.button(click.button());
 		*///?}
+
+		if (this.contextMenu != null) {
+			// Pierwszy klik należy do menu: wybiera pozycję albo tylko zamyka menu.
+			if (this.contextMenu.click(mx, my)) {
+				Ui.click();
+			}
+
+			this.contextMenu = null;
+			return true;
+		}
 
 		int quickIndex = button == 0 && this.dropdown == null ? this.quickAt(mx, my) : -1;
 		if (quickIndex >= 0) {
@@ -1004,6 +1051,35 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 		return false;
 	}
 
+	/** Skopiowana wartość ustawienia (menu pod prawym przyciskiem); wkleić można tylko do ustawienia tego samego typu. */
+	private static com.google.gson.JsonElement copiedValue;
+	private static Class<?> copiedType;
+	private pl.kerf.libs.gui.ContextMenu contextMenu;
+
+	private void resetSetting(Control control) {
+		control.setting.reset();
+		control.refresh();
+		ConfigManager.save();
+	}
+
+	private void openSettingMenu(Control control, int mx, int my) {
+		Setting<?> setting = control.setting;
+		boolean canPaste = copiedValue != null && copiedType == setting.getClass();
+		this.contextMenu = pl.kerf.libs.gui.ContextMenu.open(this.font, mx, my, this.width, this.height, java.util.List.of(
+			new pl.kerf.libs.gui.ContextMenu.Entry("Przywróć domyślną wartość", () -> this.resetSetting(control), !setting.isDefault()),
+			pl.kerf.libs.gui.ContextMenu.Entry.of("Kopiuj wartość", () -> {
+				copiedValue = setting.write();
+				copiedType = setting.getClass();
+				this.minecraft.keyboardHandler.setClipboard(copiedValue.toString());
+			}),
+			new pl.kerf.libs.gui.ContextMenu.Entry("Wklej wartość", () -> {
+				setting.read(copiedValue);
+				control.refresh();
+				ConfigManager.save();
+			}, canPaste)));
+		Ui.click();
+	}
+
 	private void clickPanel(double mx, double my, int button) {
 		int px = this.panelX();
 		int w = this.panelW();
@@ -1012,6 +1088,17 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 			int cy = base + control.y;
 			if (inside(mx, my, px, cy, w, control.outerHeight())) {
 				int pad = control.card() ? CARD_PAD : 0;
+				if (button == 0 && control.resettable() && inside(mx, my, control.resetX(px + pad, w - 2 * pad), cy + pad + 3, 13, 13)) {
+					this.resetSetting(control);
+					Ui.click();
+					return;
+				}
+
+				if (button == 1 && control.setting != null) {
+					this.openSettingMenu(control, (int) mx, (int) my);
+					return;
+				}
+
 				control.click(mx, my, button, px + pad, cy + pad, w - 2 * pad);
 				return;
 			}
@@ -1170,6 +1257,12 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 
 	@Override
 	public boolean keyPressed(KeyEvent input) {
+		if (this.contextMenu != null) {
+			// Każdy klawisz zamyka menu pod prawym przyciskiem; Esc nie zamyka przy tym całego okna.
+			this.contextMenu = null;
+			return true;
+		}
+
 		if (this.capturing != null) {
 			Module module = this.capturing.module;
 			//? if <26.3 {
@@ -1412,6 +1505,10 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 			this.dropdown.renderList(context, mouseX, mouseY);
 		}
 
+		if (this.contextMenu != null) {
+			this.contextMenu.render(context, this.font, mouseX, mouseY);
+		}
+
 		if (opening) {
 			Draw.round(context, this.wx, this.wy, this.ww, this.wh, 8, Theme.alpha(0xFF000000, Math.round(0x70 * (1.0F - opened))));
 			context.pose().popMatrix();
@@ -1543,7 +1640,7 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 			}
 
 			int textY = r[1] + (TAB_H - 8) / 2;
-			int tint = entry.category != null ? Theme.mix(Theme.category(entry.category), Theme.TEXT_2, 0.35F) : Theme.TEXT_2;
+			int tint = entry.category != null ? Theme.mix(pl.kerf.project.gui.Categories.color(entry.category), Theme.TEXT_2, 0.35F) : Theme.TEXT_2;
 			ModuleIcons.draw(context, iconName(entry.icon), r[0] + (r[2] - 16) / 2, r[1], active ? 0xFFFFFFFF : Theme.mix(tint, Theme.TEXT, hover));
 		}
 	}
@@ -1823,7 +1920,7 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 		var title = MenuFont.title(Draw.fit(font, module.name, titleW));
 		context.drawString(font, title, this.contentX + 46, this.wy + 10, Theme.TEXT, false);
 		int chipX = this.contentX + 46 + font.width(title) + 8;
-		int chipColor = module == Modules.GUI_THEME ? Theme.TEXT_3 : Theme.category(module.category);
+		int chipColor = module == Modules.GUI_THEME ? Theme.TEXT_3 : pl.kerf.project.gui.Categories.color(module.category);
 		Draw.roundExact(context, chipX, this.wy + 9, chipW, 13, 4, Theme.alpha(chipColor, 0x30));
 		Draw.text(context, font, sub, chipX + 5, this.wy + 12, chipColor);
 		this.drawSearch(context);
@@ -1852,7 +1949,7 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 				continue;
 			}
 
-			boolean hover = this.dropdown == null && this.capturing == null && inside(mouseX, mouseY, px, cy, pw, outer - (control.card() ? CARD_GAP : 0))
+			boolean hover = this.dropdown == null && this.contextMenu == null && this.capturing == null && inside(mouseX, mouseY, px, cy, pw, outer - (control.card() ? CARD_GAP : 0))
 				&& mouseY >= rowsTop && mouseY < rowsBottom;
 			if (control.card()) {
 				// Każde ustawienie w swojej karcie, jak w OneClient.
@@ -1860,6 +1957,17 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 				Draw.roundExact(context, px, cy, pw, ch, 5, hover ? Theme.CARD_HOVER : Theme.CARD);
 				Draw.outlineExact(context, px, cy, pw, ch, 5, hover ? Theme.BORDER_STRONG : Theme.BORDER);
 				control.render(context, px + CARD_PAD, cy + CARD_PAD, pw - 2 * CARD_PAD, hover, mouseX, mouseY);
+				if (control.resettable()) {
+					int rx = control.resetX(px + CARD_PAD, pw - 2 * CARD_PAD);
+					int ry = cy + CARD_PAD + 3;
+					boolean resetHover = hover && inside(mouseX, mouseY, rx, ry, 13, 13);
+					if (resetHover) {
+						Draw.roundExact(context, rx, ry, 13, 13, 4, Theme.SURFACE_HOVER);
+						Tip.offer(Lang.t("Przywróć domyślną wartość"));
+					}
+
+					Draw.icon(context, Draw.Icon.RESET, rx + 2, ry + 2, resetHover ? Theme.ACCENT : Theme.TEXT_3);
+				}
 			} else {
 				control.render(context, px, cy, pw, hover, mouseX, mouseY);
 			}
@@ -1907,6 +2015,22 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 	/** Wiersz panelu ustawień. Współrzędne x, w to obszar wiersza (bez marginesów panelu). */
 	private abstract class Control {
 		int y;
+		/** Ustawienie, które ta kontrolka zmienia (null: nagłówki, akcje, klawisze). */
+		Setting<?> setting;
+
+		/** Pokazuje przycisk przywracania, gdy wartość różni się od domyślnej (jak w YACL i Cloth Config). */
+		boolean resettable() {
+			return this.setting != null && !this.setting.isDefault();
+		}
+
+		/** Lewa krawędź przycisku przywracania: tuż przed kontrolką po prawej. */
+		int resetX(int x, int w) {
+			return x + w - this.controlW(w) - 16;
+		}
+
+		/** Wartość ustawienia zmieniła się spoza kontrolki (reset, wklejenie): kontrolki z własnym stanem go odświeżają. */
+		void refresh() {
+		}
 
 		int height() {
 			return ROW;
@@ -1934,7 +2058,7 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 
 		void row(GuiGraphics context, int x, int y, int w, boolean hover, Component label) {
 			// Tło i podświetlenie daje karta wiersza (renderPage), tu tylko nazwa ustawienia.
-			int maxLabel = w - this.controlW(w) - 14;
+			int maxLabel = w - this.controlW(w) - 14 - (this.resettable() ? 14 : 0);
 			String plain = label.getString();
 			if (SettingsScreen.this.font.width(plain) <= maxLabel) {
 				context.drawString(SettingsScreen.this.font, label, x + 6, y + 6, Theme.TEXT, false);
@@ -2344,6 +2468,17 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled {
 		@Override
 		int height() {
 			return 40;
+		}
+
+		@Override
+		int resetX(int x, int w) {
+			return x + w - 16;
+		}
+
+		@Override
+		void refresh() {
+			this.field.setValue(((Setting.Str) this.setting).get());
+			this.field.moveCursorToStart(false);
 		}
 
 		@Override

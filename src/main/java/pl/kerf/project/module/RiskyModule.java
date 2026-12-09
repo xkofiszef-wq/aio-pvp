@@ -9,7 +9,7 @@ import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import pl.kerf.project.gui.Notifications;
-import pl.kerf.project.gui.theme.Theme;
+import pl.kerf.libs.theme.Theme;
 
 /**
  * Moduł z "szarej strefy", zabroniony na części serwerów (Instant Hit, Freelook). Włącza się tylko przez okno

@@ -58,7 +58,8 @@ jobs:
           # 1.21.11 first, as in earlier releases; only it gets the Latest label.
           for mc in "$LATEST_MC" $(ls versions | grep -vx "$LATEST_MC"); do
             if [ "$mc" = "$LATEST_MC" ]; then latest=true; else latest=false; fi
-            gh release create "v$VERSION+$mc" "versions/$mc/build/libs/aio-pvp-$VERSION+$mc.jar" \
+            # Kerf Libs jest w środku jara AIO PvP; osobny plik jest dla innych modów, które chcą z niego korzystać.
+            gh release create "v$VERSION+$mc" "versions/$mc/build/libs/aio-pvp-$VERSION+$mc.jar" versions/$mc/build/libs/kerf-libs-*+$mc.jar \
               --target "$GITHUB_SHA" \
               --title "AIO PvP $VERSION for Minecraft $mc" \
               --notes-file "changelog/$VERSION.md" \

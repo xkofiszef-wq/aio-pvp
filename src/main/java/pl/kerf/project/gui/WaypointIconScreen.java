@@ -13,10 +13,10 @@ import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import pl.kerf.project.Lang;
 import pl.kerf.project.config.PixelGrid;
-import pl.kerf.project.gui.lib.Leaf;
-import pl.kerf.project.gui.lib.Stack;
-import pl.kerf.project.gui.theme.FlatButton;
-import pl.kerf.project.gui.theme.Theme;
+import pl.kerf.libs.gui.Leaf;
+import pl.kerf.libs.gui.Stack;
+import pl.kerf.libs.theme.FlatButton;
+import pl.kerf.libs.theme.Theme;
 
 /** Mały edytor ikony waypointu: siatka pikseli i wybierak koloru jak w Blockbenchu; lewy przycisk rysuje, prawy gumkuje. */
 public class WaypointIconScreen extends Screen {

@@ -41,7 +41,7 @@ public final class CompassHud extends HudModule {
 		float heading = Mth.wrapDegrees(client.player.getViewYRot(tickCounter.getGameTimeDeltaPartialTick(true)) + 180.0F);
 		if (this.backgroundEnabled.on()) {
 			if (this.rounding.i() > 0) {
-				pl.kerf.project.gui.theme.Draw.roundExact(context, 0, 0, w, HEIGHT, this.rounding.i(), this.background.argb());
+				pl.kerf.libs.theme.Draw.roundExact(context, 0, 0, w, HEIGHT, this.rounding.i(), this.background.argb());
 			} else {
 				context.fill(0, 0, w, HEIGHT, this.background.argb());
 			}

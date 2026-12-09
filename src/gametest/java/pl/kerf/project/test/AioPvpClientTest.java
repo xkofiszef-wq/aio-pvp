@@ -11,7 +11,7 @@ import org.lwjgl.glfw.GLFW;
 //?} else {
 /*import com.mojang.blaze3d.platform.InputConstants;
 *///?}
-import pl.kerf.project.gui.theme.Theme;
+import pl.kerf.libs.theme.Theme;
 import pl.kerf.project.AioPvp;
 import pl.kerf.project.gui.ColorScreen;
 import pl.kerf.project.gui.HudEditorScreen;
@@ -54,7 +54,7 @@ public class AioPvpClientTest implements FabricClientGameTest {
 	private static void libChecks() {
 		var rnd = new java.util.Random(7);
 		// Selection: klik, Shift+klik, usuwanie głównego.
-		var sel = new pl.kerf.project.gui.lib.Selection<String>();
+		var sel = new pl.kerf.libs.gui.Selection<String>();
 		sel.click("a");
 		sel.shiftClick("b");
 		sel.shiftClick("c");
@@ -67,32 +67,199 @@ public class AioPvpClientTest implements FabricClientGameTest {
 		check(sel.size() == 1 && "z".equals(sel.primary()), "Selection click on outsider replaces the group");
 		sel.click(null);
 		check(sel.size() == 0 && sel.primary() == null, "Selection click on empty clears");
-		check(pl.kerf.project.gui.lib.ScalePreview.guiSize(854, 4) == 214 && pl.kerf.project.gui.lib.ScalePreview.guiSize(1920, 6) == 320, "guiSize rounds up like Minecraft");
+		check(pl.kerf.libs.gui.ScalePreview.guiSize(854, 4) == 214 && pl.kerf.libs.gui.ScalePreview.guiSize(1920, 6) == 320, "guiSize rounds up like Minecraft");
 		var font = net.minecraft.client.Minecraft.getInstance().font;
+		newLibChecks(rnd);
 		for (int i = 0; i < 2000; i++) {
 			int total = rnd.nextInt(300) - 20;
 			int[] sizes = new int[1 + rnd.nextInt(6)];
 			for (int k = 0; k < sizes.length; k++) {
-				sizes[k] = rnd.nextInt(4) == 0 ? pl.kerf.project.gui.lib.Flow.FILL : rnd.nextInt(120) - 10;
+				sizes[k] = rnd.nextInt(4) == 0 ? pl.kerf.libs.gui.Flow.FILL : rnd.nextInt(120) - 10;
 			}
 
-			for (var rect : pl.kerf.project.gui.lib.Flow.row(0, 0, total, total, rnd.nextInt(8), sizes)) {
+			for (var rect : pl.kerf.libs.gui.Flow.row(0, 0, total, total, rnd.nextInt(8), sizes)) {
 				check(rect.w() >= 0 && rect.h() >= 0, "Flow.row negative size " + rect);
 			}
 
-			for (var rect : pl.kerf.project.gui.lib.Flow.column(0, 0, total, total, rnd.nextInt(8), sizes)) {
+			for (var rect : pl.kerf.libs.gui.Flow.column(0, 0, total, total, rnd.nextInt(8), sizes)) {
 				check(rect.w() >= 0 && rect.h() >= 0, "Flow.column negative size " + rect);
 			}
 
-			var line = pl.kerf.project.gui.lib.Label.line(font, "Dłuższa wiadomość numer " + i + " z polskimi znakami żółć", 0xFFFFFFFF);
-			var para = pl.kerf.project.gui.lib.Label.paragraph(font, "Dłuższa wiadomość numer " + i + ", która musi się zawinąć w kilku liniach", 0xFFFFFFFF);
-			var tree = pl.kerf.project.gui.lib.Stack.column(rnd.nextInt(5), line, para.h(rnd.nextInt(60))).padding(pl.kerf.project.gui.lib.Insets.all(rnd.nextInt(12)));
+			var line = pl.kerf.libs.gui.Label.line(font, "Dłuższa wiadomość numer " + i + " z polskimi znakami żółć", 0xFFFFFFFF);
+			var para = pl.kerf.libs.gui.Label.paragraph(font, "Dłuższa wiadomość numer " + i + ", która musi się zawinąć w kilku liniach", 0xFFFFFFFF);
+			var tree = pl.kerf.libs.gui.Stack.column(rnd.nextInt(5), line, para.h(rnd.nextInt(60))).padding(pl.kerf.libs.gui.Insets.all(rnd.nextInt(12)));
 			tree.layout(rnd.nextInt(50), rnd.nextInt(50), rnd.nextInt(300) - 10, rnd.nextInt(200) - 10);
 			check(line.box().w() >= 0 && line.box().h() >= 0 && para.box().w() >= 0 && para.box().h() >= 0, "Stack negative box");
 			check(line.fits(), "line label outside its box, box " + line.box());
 			// Węższe niż jeden znak się nie zawinie: wtedy chroni dopiero scissor w renderze.
 			check(para.box().w() < 12 || para.fits(), "paragraph label outside its box, box " + para.box());
 		}
+	}
+
+	/** Przycisk przywracania i menu pod prawym przyciskiem na stronie modułu (reset, kopiuj, wklej). */
+	private static void settingRowTools(ClientGameTestContext context) {
+		pl.kerf.project.config.Setting.Num[] found = new pl.kerf.project.config.Setting.Num[2];
+		pl.kerf.project.module.Module[] owner = new pl.kerf.project.module.Module[1];
+		context.runOnClient(client -> {
+			for (pl.kerf.project.module.Module module : Modules.ALL) {
+				if (module == Modules.GUI_THEME || module == Modules.COMMAND_KEYS) {
+					continue;
+				}
+
+				int n = 0;
+				for (var setting : module.settings) {
+					if (setting instanceof pl.kerf.project.config.Setting.Num num && !num.hidden && n < 2) {
+						found[n++] = num;
+					}
+				}
+
+				if (n == 2) {
+					owner[0] = module;
+					break;
+				}
+			}
+
+			expect(owner[0] != null, "settings: no module with two number settings");
+			found[0].reset();
+			found[1].reset();
+			found[0].set(found[0].min + (found[0].max - found[0].min) / 3.0);
+			expect(!found[0].isDefault() && found[1].isDefault(), "settings: isDefault after change");
+			SettingsScreen.select(owner[0]);
+		});
+		context.setScreen(() -> new SettingsScreen(null));
+		context.waitTicks(3);
+		context.runOnClient(client -> {
+			//? if <26.2 {
+			SettingsScreen menu = (SettingsScreen) client.screen;
+			//?} else {
+			/*SettingsScreen menu = (SettingsScreen) client.gui.screen();
+			*///?}
+			menu.scrollToSettingForTest(found[0]);
+		});
+		context.waitTicks(3);
+		context.takeScreenshot("01k_setting_reset_button");
+		context.runOnClient(client -> {
+			//? if <26.2 {
+			SettingsScreen menu = (SettingsScreen) client.screen;
+			//?} else {
+			/*SettingsScreen menu = (SettingsScreen) client.gui.screen();
+			*///?}
+			expect(menu.settingMenuForTest(found[0]), "settings: row for the changed setting not found");
+		});
+		context.waitTicks(4);
+		context.takeScreenshot("01k_setting_context_menu");
+		context.runOnClient(client -> {
+			//? if <26.2 {
+			SettingsScreen menu = (SettingsScreen) client.screen;
+			//?} else {
+			/*SettingsScreen menu = (SettingsScreen) client.gui.screen();
+			*///?}
+			double changed = found[0].get();
+			menu.settingMenuClickForTest(1);
+			menu.settingMenuForTest(found[1]);
+			menu.settingMenuClickForTest(2);
+			expect(!found[1].isDefault() || found[1].write().equals(found[0].write()), "settings: paste copied value " + changed + ", got " + found[1].get());
+			menu.settingMenuForTest(found[0]);
+			menu.settingMenuClickForTest(0);
+			expect(found[0].isDefault(), "settings: reset from the context menu");
+			found[1].reset();
+		});
+		context.setScreen(() -> null);
+		context.runOnClient(client -> SettingsScreen.select(null));
+	}
+
+	/** Rzeczy dodane na wzór owo-ui: wagi wypełnień, wyrównanie, Grid, Wrap, Panel, krzywe i animacje w czasie. */
+	private static void newLibChecks(java.util.Random rnd) {
+		var fill = pl.kerf.libs.gui.Flow.FILL;
+		var weighted = pl.kerf.libs.gui.Flow.row(0, 0, 300, 10, 0, new int[] {fill, fill}, new int[2], new int[] {1, 2});
+		check(weighted[0].w() == 100 && weighted[1].w() == 200, "Flow weights 1:2 gave " + weighted[0].w() + "/" + weighted[1].w());
+		var even = pl.kerf.libs.gui.Flow.row(0, 0, 101, 10, 0, fill, fill);
+		check(even[0].w() == 50 && even[1].w() == 51, "Flow equal fill remainder goes to the last one");
+
+		var a = pl.kerf.libs.gui.Leaf.spacer().w(20).h(10);
+		pl.kerf.libs.gui.Stack.row(0, a).justify(pl.kerf.libs.gui.Align.END).align(pl.kerf.libs.gui.Align.CENTER).layout(0, 0, 100, 20);
+		check(a.box().x() == 80 && a.box().y() == 5, "Stack justify END / align CENTER gave " + a.box());
+		var b = pl.kerf.libs.gui.Leaf.spacer().w(20).h(10);
+		pl.kerf.libs.gui.Stack.row(0, b).justify(pl.kerf.libs.gui.Align.CENTER).layout(0, 0, 100, 20);
+		check(b.box().x() == 40 && b.box().y() == 0, "Stack justify CENTER gave " + b.box());
+		var c = pl.kerf.libs.gui.Leaf.spacer().h(10);
+		var d = pl.kerf.libs.gui.Leaf.spacer().h(10).grow(3);
+		pl.kerf.libs.gui.Stack.row(0, c, d).justify(pl.kerf.libs.gui.Align.END).layout(0, 0, 100, 10);
+		check(c.box().x() == 0 && c.box().w() == 25 && d.box().w() == 75, "Stack grow 1:3 with justify (fills take everything) gave " + c.box() + " " + d.box());
+
+		var cells = new pl.kerf.libs.gui.Node[7];
+		for (int k = 0; k < cells.length; k++) {
+			cells[k] = pl.kerf.libs.gui.Leaf.spacer().h(12);
+		}
+
+		var grid = pl.kerf.libs.gui.Grid.of(3, 5, cells);
+		check(grid.heightFor(100) == 3 * 12 + 2 * 5, "Grid height " + grid.heightFor(100));
+		grid.layout(0, 0, 100, 100);
+		check(cells[4].box().x() == 35 && cells[4].box().y() == 17 && cells[4].box().w() == 30, "Grid cell 4 at " + cells[4].box());
+
+		var chips = new pl.kerf.libs.gui.Node[5];
+		for (int k = 0; k < chips.length; k++) {
+			chips[k] = pl.kerf.libs.gui.Leaf.spacer().w(30).h(10);
+		}
+
+		var wrap = pl.kerf.libs.gui.Wrap.of(5, chips);
+		check(wrap.heightFor(100) == 25, "Wrap height " + wrap.heightFor(100));
+		wrap.layout(0, 0, 100, 25);
+		check(chips[2].box().x() == 70 && chips[2].box().y() == 0 && chips[3].box().x() == 0 && chips[3].box().y() == 15, "Wrap lines " + chips[2].box() + " " + chips[3].box());
+		var centered = pl.kerf.libs.gui.Wrap.of(5, chips).justify(pl.kerf.libs.gui.Align.CENTER);
+		centered.layout(0, 0, 100, 25);
+		check(chips[3].box().x() == 17, "Wrap CENTER last line " + chips[3].box());
+
+		var inner = pl.kerf.libs.gui.Leaf.spacer().h(10);
+		var panel = pl.kerf.libs.gui.Panel.of(pl.kerf.libs.gui.Surface.NONE, inner).padding(pl.kerf.libs.gui.Insets.all(6));
+		check(panel.heightFor(80) == 22, "Panel height " + panel.heightFor(80));
+		panel.layout(10, 10, 80, 22);
+		check(inner.box().x() == 16 && inner.box().y() == 16 && inner.box().w() == 68 && inner.box().h() == 10, "Panel child " + inner.box());
+
+		// Losowe drzewa z nowymi kontenerami: nigdy ujemne pudełka, Wrap nie wychodzi poza szerokość.
+		for (int i = 0; i < 500; i++) {
+			var kids = new pl.kerf.libs.gui.Node[1 + rnd.nextInt(9)];
+			for (int k = 0; k < kids.length; k++) {
+				kids[k] = pl.kerf.libs.gui.Leaf.spacer().w(rnd.nextInt(3) == 0 ? pl.kerf.libs.gui.Node.FILL : rnd.nextInt(80)).h(rnd.nextInt(30)).grow(1 + rnd.nextInt(3));
+			}
+
+			int w = rnd.nextInt(200) - 10;
+			pl.kerf.libs.gui.Node tree = switch (i % 3) {
+				case 0 -> pl.kerf.libs.gui.Grid.of(1 + rnd.nextInt(4), rnd.nextInt(6), kids);
+				case 1 -> pl.kerf.libs.gui.Wrap.of(rnd.nextInt(6), kids).justify(pl.kerf.libs.gui.Align.values()[rnd.nextInt(3)]);
+				default -> pl.kerf.libs.gui.Stack.row(rnd.nextInt(6), kids).justify(pl.kerf.libs.gui.Align.values()[rnd.nextInt(3)]).align(pl.kerf.libs.gui.Align.values()[rnd.nextInt(3)]);
+			};
+			tree.layout(0, 0, w, rnd.nextInt(120) - 10);
+			for (var kid : kids) {
+				check(kid.box().w() >= 0 && kid.box().h() >= 0, "negative box " + kid.box() + " in " + tree.describe());
+				check(i % 3 != 1 || w <= 0 || kid.box().x() + kid.box().w() <= w, "Wrap child outside width " + w + ": " + kid.box());
+			}
+		}
+
+		pl.kerf.libs.gui.Easing[] curves = {pl.kerf.libs.gui.Easing.LINEAR, pl.kerf.libs.gui.Easing.SINE, pl.kerf.libs.gui.Easing.OUT_QUAD,
+			pl.kerf.libs.gui.Easing.OUT_CUBIC, pl.kerf.libs.gui.Easing.OUT_QUART, pl.kerf.libs.gui.Easing.OUT_EXPO, pl.kerf.libs.gui.Easing.IN_OUT_CUBIC,
+			pl.kerf.libs.gui.Easing.OUT_BACK, pl.kerf.libs.gui.Easing.OUT_BOUNCE};
+		for (var curve : curves) {
+			check(Math.abs(curve.at(0.0F)) < 1.0E-4F && Math.abs(curve.at(1.0F) - 1.0F) < 1.0E-4F && Math.abs(curve.at(5.0F) - 1.0F) < 1.0E-4F, "Easing endpoints");
+		}
+
+		var anim = pl.kerf.libs.gui.Animation.of(100, pl.kerf.libs.gui.Easing.LINEAR).forwards();
+		long t0 = 1_000_000_000L;
+		check(anim.value(t0) == 0.0F, "Animation starts at 0");
+		check(Math.abs(anim.value(t0 + 50_000_000L) - 0.5F) < 1.0E-3F, "Animation halfway after 50 ms");
+		anim.backwards();
+		check(Math.abs(anim.value(t0 + 75_000_000L) - 0.25F) < 1.0E-3F, "Animation reverses from where it is");
+		check(anim.value(t0 + 10_000_000_000L) == 0.0F && !anim.running(), "Animation long pause clamps and ends at 0");
+		var menuFont = net.minecraft.client.Minecraft.getInstance().font;
+		var entries = java.util.List.of(pl.kerf.libs.gui.ContextMenu.Entry.of("A", () -> { }), pl.kerf.libs.gui.ContextMenu.Entry.of("B", () -> { }),
+			new pl.kerf.libs.gui.ContextMenu.Entry("C", () -> { }, false));
+		var corner = pl.kerf.libs.gui.ContextMenu.open(menuFont, 300, 200, 320, 240, entries);
+		var cb = corner.box();
+		check(cb.x() + cb.w() <= 320 && cb.y() + cb.h() <= 240 && cb.x() >= 0 && cb.y() >= 0, "ContextMenu outside the screen " + cb);
+		check(corner.entryAt(cb.x() + 5, cb.y() + 3 + pl.kerf.libs.gui.ContextMenu.ROW_H + 1) == 1 && corner.entryAt(cb.x() - 1, cb.y() + 5) == -1, "ContextMenu entryAt");
+		var free = pl.kerf.libs.gui.ContextMenu.open(menuFont, 10, 10, 320, 240, entries);
+		check(free.box().x() == 10 && free.box().y() == 10, "ContextMenu opens at the cursor");
+		check(pl.kerf.libs.gui.Intro.scale(0.0F) == 0.94F && pl.kerf.libs.gui.Intro.scale(1.0F) == 1.0F, "Intro scale range");
 	}
 
 	/** Kolor, jaki mixin daje tarczy w lewej ręce gracza w pierwszej osobie (ta sama metoda, którą woła renderer ręki). */
@@ -438,6 +605,8 @@ public class AioPvpClientTest implements FabricClientGameTest {
 	@Override
 	public void runTest(ClientGameTestContext context) {
 		SettingsScreen.instantOpen = true;
+		// Zrzuty robione zaraz po otwarciu ekranu: bez animacji otwarcia okien (sprawdzana osobno przy ChoiceScreen).
+		pl.kerf.libs.gui.Intro.enabled = false;
 		//? if <26.1.2 {
 		if (System.getenv("AIO_MAKE_SAVE") != null) {
 			makeSave(context);
@@ -571,6 +740,28 @@ public class AioPvpClientTest implements FabricClientGameTest {
 				new pl.kerf.project.gui.ChoiceScreen.Choice("Usuń", () -> { }, true), new pl.kerf.project.gui.ChoiceScreen.Choice("Zachowaj", () -> { }, false))));
 			context.waitTicks(3);
 			context.takeScreenshot("01f_choice_s" + scale);
+			if (scale == 2) {
+				// gui/lib: animacja otwarcia (zrzut w trakcie i po), potem podgląd układu (Inspector) na tym samym oknie.
+				context.runOnClient(client -> pl.kerf.libs.gui.Intro.enabled = true);
+				context.setScreen(() -> new pl.kerf.project.gui.ChoiceScreen(null, "Usunąć profil?", "Profil zostanie usunięty razem z ustawieniami modułów. Tej operacji nie da się cofnąć.", java.util.List.of(
+					new pl.kerf.project.gui.ChoiceScreen.Choice("Usuń", () -> { }, true), new pl.kerf.project.gui.ChoiceScreen.Choice("Zachowaj", () -> { }, false))));
+				context.takeScreenshot("01f_choice_intro_start");
+				context.waitTicks(10);
+				context.takeScreenshot("01f_choice_intro_end");
+				context.runOnClient(client -> {
+					pl.kerf.libs.gui.Intro.enabled = false;
+					//? if <26.2 {
+					var shown = client.screen;
+					//?} else {
+					/*var shown = client.gui.screen();
+					*///?}
+					check(pl.kerf.libs.gui.Inspector.roots(shown) >= 1, "Inspector did not track the ChoiceScreen tree");
+					pl.kerf.libs.gui.Inspector.forced = true;
+				});
+				context.waitTicks(2);
+				context.takeScreenshot("01f_choice_inspector");
+				context.runOnClient(client -> pl.kerf.libs.gui.Inspector.forced = false);
+			}
 			// Ekrany średniej wielkości przeniesione na gui/lib w fazie 3.
 			context.runOnClient(client -> pl.kerf.project.module.FightTracker.addToHistory(new pl.kerf.project.module.FightTracker.Report(
 				"Kerfuss_", pl.kerf.project.module.FightTracker.Outcome.LOSS, 20 * 47, 15, 12, 9, 31.0F, 5, 2.74, 2, 37, null)));
@@ -709,6 +900,7 @@ public class AioPvpClientTest implements FabricClientGameTest {
 		});
 		context.waitTicks(3);
 		context.takeScreenshot("01k_menu_big_page");
+		settingRowTools(context);
 		// Motyw Akryl (domyślny): półprzezroczyste okno nad rozmytym światem.
 		context.runOnClient(client -> {
 			Modules.GUI_THEME.theme.set(9);
@@ -816,7 +1008,7 @@ public class AioPvpClientTest implements FabricClientGameTest {
 			Modules.GUI_THEME.theme.set(8);
 			Modules.GUI_THEME.menuOpacity.set(100.0);
 			Modules.GUI_THEME.sync();
-			baseAlpha[0] = pl.kerf.project.gui.theme.Theme.BASE >>> 24;
+			baseAlpha[0] = pl.kerf.libs.theme.Theme.BASE >>> 24;
 		});
 		context.setScreen(() -> new SettingsScreen(null));
 		context.waitTicks(10);
@@ -824,7 +1016,7 @@ public class AioPvpClientTest implements FabricClientGameTest {
 		context.runOnClient(client -> {
 			Modules.GUI_THEME.menuOpacity.set(50.0);
 			Modules.GUI_THEME.sync();
-			baseAlpha[1] = pl.kerf.project.gui.theme.Theme.BASE >>> 24;
+			baseAlpha[1] = pl.kerf.libs.theme.Theme.BASE >>> 24;
 		});
 		context.waitTicks(5);
 		context.takeScreenshot("01e_menu_frost_50");
@@ -1693,6 +1885,21 @@ public class AioPvpClientTest implements FabricClientGameTest {
 			}
 
 			scaleShots(context, "waypoints", () -> new pl.kerf.project.gui.WaypointScreen(null));
+			// Menu pod prawym przyciskiem na waypoincie (edytuj, kordy, ukryj, udostępnij, usuń).
+			context.setScreen(() -> new pl.kerf.project.gui.WaypointScreen(null));
+			context.waitTicks(3);
+			context.runOnClient(client -> {
+				//? if <26.2 {
+				var shown = client.screen;
+				//?} else {
+				/*var shown = client.gui.screen();
+				*///?}
+				if (shown instanceof pl.kerf.project.gui.WaypointScreen waypoints) {
+					waypoints.openMenuForTest();
+				}
+			});
+			context.waitTicks(4);
+			context.takeScreenshot("06r_waypoint_menu");
 			scaleShots(context, "crosshair", () -> new pl.kerf.project.gui.CrosshairEditorScreen(null));
 			// Motyw "Ocean": ekrany party i waypointów mają brać kolory z ustawień motywu.
 			context.runOnClient(client -> {
@@ -2788,11 +2995,11 @@ public class AioPvpClientTest implements FabricClientGameTest {
 			server.runCommand("effect clear @p fire_resistance");
 
 			// Gładkie rogi GUI: koło r=4 px. Róg poza kołem pusty, środek pełny, piksel na łuku częściowy, pierścień pusty w środku.
-			int corner = pl.kerf.project.gui.theme.Draw.coverage(4, 0, 0, 0);
-			int center = pl.kerf.project.gui.theme.Draw.coverage(4, 0, 3, 3);
-			int arc = pl.kerf.project.gui.theme.Draw.coverage(4, 0, 0, 2);
-			int ringHole = pl.kerf.project.gui.theme.Draw.coverage(4, 1, 3, 3);
-			int ringEdge = pl.kerf.project.gui.theme.Draw.coverage(4, 1, 0, 3);
+			int corner = pl.kerf.libs.theme.Draw.coverage(4, 0, 0, 0);
+			int center = pl.kerf.libs.theme.Draw.coverage(4, 0, 3, 3);
+			int arc = pl.kerf.libs.theme.Draw.coverage(4, 0, 0, 2);
+			int ringHole = pl.kerf.libs.theme.Draw.coverage(4, 1, 3, 3);
+			int ringEdge = pl.kerf.libs.theme.Draw.coverage(4, 1, 0, 3);
 			if (corner != 0 || center != 255 || arc <= 0 || arc >= 255 || ringHole != 0 || ringEdge == 0) {
 				throw new AssertionError("Gładkie rogi: zły piksel koła " + corner + " " + center + " " + arc + " " + ringHole + " " + ringEdge);
 			}

@@ -21,11 +21,11 @@ import pl.kerf.project.AioPvp;
 import pl.kerf.project.Lang;
 import pl.kerf.project.config.ConfigManager;
 import pl.kerf.project.config.Setting;
-import pl.kerf.project.gui.lib.Fields;
-import pl.kerf.project.gui.theme.Anim;
-import pl.kerf.project.gui.theme.Draw;
-import pl.kerf.project.gui.theme.Theme;
-import pl.kerf.project.gui.theme.Tip;
+import pl.kerf.libs.gui.Fields;
+import pl.kerf.libs.theme.Anim;
+import pl.kerf.libs.theme.Draw;
+import pl.kerf.libs.theme.Theme;
+import pl.kerf.libs.theme.Tip;
 import pl.kerf.project.module.FightTracker;
 import pl.kerf.project.module.Module;
 import pl.kerf.project.module.Modules;
@@ -457,7 +457,7 @@ public class PanelScreen extends Screen implements MenuScale.Scaled {
 			}
 
 			int color = Theme.mix(Theme.TEXT_2, 0xFFFFFFFF, on);
-			icon(context, entry.icon, x + 4, y + 3, 8, Theme.mix(entry.category != null ? Theme.category(entry.category) : Theme.TEXT_2, 0xFFFFFFFF, on));
+			icon(context, entry.icon, x + 4, y + 3, 8, Theme.mix(entry.category != null ? pl.kerf.project.gui.Categories.color(entry.category) : Theme.TEXT_2, 0xFFFFFFFF, on));
 			context.drawString(this.font, Lang.t(entry.label), x + 16, y + 3, color, false);
 		}
 	}
@@ -519,7 +519,7 @@ public class PanelScreen extends Screen implements MenuScale.Scaled {
 	/** Widok Lista: wiersz z gwiazdką, ikoną, nazwą z opisem i przełącznikiem. */
 	private void renderListRow(GuiGraphics context, Module module, int x, int y, int w, int mouseX, int mouseY, boolean inList) {
 		boolean hover = inList && Ui.inside(mouseX, mouseY, x, y, w, LIST_H);
-		int accent = Theme.category(module.category);
+		int accent = pl.kerf.project.gui.Categories.color(module.category);
 		float lift = anim("lift:" + module.id, hover);
 		y -= Math.round(lift * 1.0F);
 		floating(context, x, y, w, LIST_H, Theme.mix(Theme.CARD, Theme.CARD_HOVER, lift), hover ? Theme.alpha(accent, 0xC0) : Theme.BORDER, lift * 0.6F);
@@ -543,7 +543,7 @@ public class PanelScreen extends Screen implements MenuScale.Scaled {
 	private void renderTile(GuiGraphics context, Module module, int x, int y, int w, int mouseX, int mouseY, boolean inList) {
 		boolean hover = inList && Ui.inside(mouseX, mouseY, x, y, w, TILE_H);
 		// Kafelek unosi się nad oknem (cień i obwódka); pod kursorem jaśniejszy, z obwódką w kolorze kategorii.
-		int accent = Theme.category(module.category);
+		int accent = pl.kerf.project.gui.Categories.color(module.category);
 		float lift = anim("lift:" + module.id, hover);
 		// Pod kursorem kafelek płynnie podnosi się o 2 px, a jego cień rośnie.
 		y -= Math.round(lift * 2.0F);

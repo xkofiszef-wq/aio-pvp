@@ -50,7 +50,7 @@ public final class ModuleIcons {
 
 	/** Ikona o boku {@code size} pikseli GUI, uśredniona do pikseli ekranu. */
 	public static void drawSized(GuiGraphics context, Identifier source, int x, int y, int size, int color) {
-		int scale = Math.max(1, Math.round((float) Minecraft.getInstance().getWindow().getGuiScale() * MenuScale.drawing));
+		int scale = Math.max(1, Math.round((float) Minecraft.getInstance().getWindow().getGuiScale() * pl.kerf.libs.KerfLibs.drawScale));
 		int pixels = size * scale;
 		Identifier texture = CACHE.computeIfAbsent(source + "@" + pixels, key -> resample(source, pixels));
 		if (texture != null) {

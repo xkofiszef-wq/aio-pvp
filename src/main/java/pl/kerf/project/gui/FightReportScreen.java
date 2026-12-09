@@ -29,8 +29,8 @@ import org.lwjgl.glfw.GLFW;
 //?} else {
 /*import com.mojang.blaze3d.platform.InputConstants;
 *///?}
-import pl.kerf.project.gui.theme.Draw;
-import pl.kerf.project.gui.theme.Theme;
+import pl.kerf.libs.theme.Draw;
+import pl.kerf.libs.theme.Theme;
 import pl.kerf.project.module.FightTracker;
 
 /**

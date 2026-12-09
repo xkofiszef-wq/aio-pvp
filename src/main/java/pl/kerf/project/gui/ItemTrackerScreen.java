@@ -18,14 +18,15 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.Enchantment;
 import pl.kerf.project.Lang;
 import pl.kerf.project.config.ConfigManager;
-import pl.kerf.project.gui.lib.Buttons;
-import pl.kerf.project.gui.lib.Fields;
-import pl.kerf.project.gui.lib.Leaf;
-import pl.kerf.project.gui.lib.Stack;
-import pl.kerf.project.gui.theme.Draw;
-import pl.kerf.project.gui.theme.FlatButton;
-import pl.kerf.project.gui.theme.Theme;
-import pl.kerf.project.gui.theme.Tip;
+import pl.kerf.libs.gui.Align;
+import pl.kerf.libs.gui.Buttons;
+import pl.kerf.libs.gui.Fields;
+import pl.kerf.libs.gui.Leaf;
+import pl.kerf.libs.gui.Stack;
+import pl.kerf.libs.theme.Draw;
+import pl.kerf.libs.theme.FlatButton;
+import pl.kerf.libs.theme.Theme;
+import pl.kerf.libs.theme.Tip;
 import pl.kerf.project.module.ItemTracker;
 import pl.kerf.project.module.Modules;
 
@@ -99,10 +100,10 @@ public class ItemTrackerScreen extends Screen implements MenuScale.Scaled {
 		this.addRenderableWidget(this.handButton);
 		this.addRenderableWidget(this.backButton);
 		int top = Ui.PAD + 6;
-		Stack.row(6, Leaf.spacer(), Leaf.widget(this.handButton).w(Buttons.fittedWidth(this.font, "Z ręki")),
-			Leaf.widget(this.addButton).w(Buttons.fittedWidth(this.font, "+ Dodaj item"))).layout(inner, top, innerW, 18);
-		Stack.row(6, Leaf.spacer(), Leaf.of(r -> Fields.place(this.search, r.x() + 16, r.y() + 5, sw - 20, 10)).w(sw),
-			Leaf.widget(this.backButton).w(Buttons.fittedWidth(this.font, "Wróć"))).layout(inner, top, innerW, 18);
+		Stack.row(6, Leaf.widget(this.handButton).w(Buttons.fittedWidth(this.font, "Z ręki")),
+			Leaf.widget(this.addButton).w(Buttons.fittedWidth(this.font, "+ Dodaj item"))).justify(Align.END).layout(inner, top, innerW, 18);
+		Stack.row(6, Leaf.of(r -> Fields.place(this.search, r.x() + 16, r.y() + 5, sw - 20, 10)).w(sw),
+			Leaf.widget(this.backButton).w(Buttons.fittedWidth(this.font, "Wróć"))).justify(Align.END).layout(inner, top, innerW, 18);
 		this.listTop = Ui.PAD + 32;
 		if (!page) {
 			FlatButton done = FlatButton.builder(CommonComponents.GUI_DONE, button -> this.onClose()).dimensions(0, 0, 10, 20).build();

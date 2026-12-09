@@ -32,5 +32,6 @@ jobs:
           name: aio-pvp
           path: |
             versions/*/build/libs/aio-pvp-*.jar
+            versions/*/build/libs/kerf-libs-*.jar
             !versions/*/build/libs/*-sources.jar
           if-no-files-found: error

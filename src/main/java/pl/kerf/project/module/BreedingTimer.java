@@ -10,7 +10,7 @@ import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.phys.Vec3;
 import pl.kerf.project.Lang;
 import pl.kerf.project.config.Setting;
-import pl.kerf.project.gui.theme.Draw;
+import pl.kerf.libs.theme.Draw;
 
 /**
  * Breeding Timer: nad zwierzęciem, które dostało serduszka (zdarzenie 18 od serwera), liczy w dół czas "miłości",

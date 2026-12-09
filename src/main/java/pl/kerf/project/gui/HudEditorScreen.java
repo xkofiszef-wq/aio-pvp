@@ -17,11 +17,11 @@ import org.lwjgl.glfw.GLFW;
 /*import com.mojang.blaze3d.platform.InputConstants;
 *///?}
 import pl.kerf.project.config.ConfigManager;
-import pl.kerf.project.gui.lib.Fields;
-import pl.kerf.project.gui.lib.ScalePreview;
-import pl.kerf.project.gui.lib.Selection;
-import pl.kerf.project.gui.theme.Draw;
-import pl.kerf.project.gui.theme.Theme;
+import pl.kerf.libs.gui.Fields;
+import pl.kerf.libs.gui.ScalePreview;
+import pl.kerf.libs.gui.Selection;
+import pl.kerf.libs.theme.Draw;
+import pl.kerf.libs.theme.Theme;
 import pl.kerf.project.module.HudModule;
 import pl.kerf.project.module.Modules;
 
@@ -811,7 +811,7 @@ public class HudEditorScreen extends Screen {
 			}
 
 			boolean hover = Ui.inside(mouseX, mouseY, tx, ty, this.tileW(), TILE_H) && mouseY >= this.tilesTop() && mouseY < this.tilesBottom();
-			int accent = Theme.category(module.category);
+			int accent = pl.kerf.project.gui.Categories.color(module.category);
 			int border = module.on() ? Theme.alpha(accent, 0xB0) : hover ? Theme.BORDER_STRONG : Theme.BORDER;
 			Draw.card(context, tx, ty, this.tileW(), TILE_H, 4, hover ? Theme.SURFACE_2 : Theme.SURFACE, border);
 			int boxW = this.tileW() - 6;

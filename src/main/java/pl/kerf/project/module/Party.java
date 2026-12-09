@@ -40,8 +40,8 @@ import pl.kerf.project.Lang;
 import pl.kerf.project.config.Setting;
 import pl.kerf.project.gui.PartyScreen;
 import pl.kerf.project.gui.Ui;
-import pl.kerf.project.gui.theme.Draw;
-import pl.kerf.project.gui.theme.Theme;
+import pl.kerf.libs.theme.Draw;
+import pl.kerf.libs.theme.Theme;
 
 /**
  * Party po stronie klienta: serwer nie zna tego moda, więc komunikaty idą zwykłą prywatną wiadomością (domyślnie /msg)
@@ -964,7 +964,7 @@ public final class Party extends Module {
 
 				this.invites.put(from, System.currentTimeMillis());
 				this.say(from + Lang.t(" zaprasza cię do party. Kliknij Dołącz w menu party (albo wpisz /mparty accept ") + from + ")");
-				pl.kerf.project.gui.Notifications.push(from, "Zaprasza cię do party (menu party)", pl.kerf.project.gui.theme.Theme.SUCCESS);
+				pl.kerf.project.gui.Notifications.push(from, "Zaprasza cię do party (menu party)", pl.kerf.libs.theme.Theme.SUCCESS);
 				this.version++;
 			}
 			case "acc" -> {

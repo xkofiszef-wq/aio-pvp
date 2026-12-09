@@ -2,7 +2,7 @@ package pl.kerf.project.render;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import pl.kerf.project.gui.theme.Anim;
+import pl.kerf.libs.theme.Anim;
 import pl.kerf.project.module.Modules;
 
 /** Damage Tint: miękka czerwona ramka wzdłuż krawędzi ekranu, mocniejsza przy mniejszym zdrowiu. */

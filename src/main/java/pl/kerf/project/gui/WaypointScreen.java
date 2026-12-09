@@ -19,9 +19,11 @@ import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import pl.kerf.project.Lang;
 import pl.kerf.project.config.PixelGrid;
-import pl.kerf.project.gui.theme.Draw;
-import pl.kerf.project.gui.theme.FlatButton;
-import pl.kerf.project.gui.theme.Theme;
+import pl.kerf.libs.gui.ContextMenu;
+import pl.kerf.libs.gui.RowScroll;
+import pl.kerf.libs.theme.Draw;
+import pl.kerf.libs.theme.FlatButton;
+import pl.kerf.libs.theme.Theme;
 import pl.kerf.project.module.Modules;
 import pl.kerf.project.module.Waypoints;
 
@@ -49,7 +51,8 @@ public class WaypointScreen extends Screen implements MenuScale.Scaled {
 	private String icon = "";
 	private String message = "";
 	private int messageColor = Theme.TEXT;
-	private int scroll;
+	private final RowScroll scroll = new RowScroll();
+	private ContextMenu menu;
 	private int left;
 	private int panelW;
 	private int formBottom;
@@ -101,7 +104,7 @@ public class WaypointScreen extends Screen implements MenuScale.Scaled {
 		this.formX = Math.max(this.formX, inner + this.listW + 8);
 		this.field(inner, top, this.listW, Lang.t("Szukaj"), this.query, 32, null, value -> {
 			this.query = value;
-			this.scroll = 0;
+			this.scroll.reset();
 		});
 		// Karta formularza: po lewej pola i przyciski, po prawej wybierak koloru, żeby całość była niska i mieściła się na stronie menu.
 		int fx = this.formX + 8;
@@ -304,11 +307,17 @@ public class WaypointScreen extends Screen implements MenuScale.Scaled {
 			context.drawString(this.font, Lang.t(this.query.isEmpty() ? "Brak waypointów w tym świecie." : "Brak wyników."), inner, top + 4, Theme.TEXT, false);
 		}
 
-		this.scroll = Math.max(0, Math.min(this.scroll, Math.max(0, list.size() - this.visibleRows())));
-		for (int i = 0; i < this.visibleRows() && i + this.scroll < list.size(); i++) {
-			Waypoints.Point point = list.get(i + this.scroll);
-			int ry = top + i * ROW;
-			boolean rowHover = Ui.inside(mouseX, mouseY, inner, ry, this.listW, ROW - 2);
+		this.scroll.clamp(list.size(), this.visibleRows());
+		this.scroll.frame();
+		int first = this.scroll.first();
+		int off = this.scroll.offset(ROW);
+		int listBottom = top + this.visibleRows() * ROW;
+		// Płynne przewijanie: wiersz zapasu pod spodem, przycięty do pola listy.
+		context.enableScissor(inner - 2, top, inner + this.listW + 2, listBottom);
+		for (int i = 0; i <= this.visibleRows() && i + first < list.size(); i++) {
+			Waypoints.Point point = list.get(i + first);
+			int ry = top + i * ROW - off;
+			boolean rowHover = this.menu == null && mouseY >= top && mouseY < listBottom && Ui.inside(mouseX, mouseY, inner, ry, this.listW, ROW - 2);
 			Ui.card(context, inner, ry, this.listW, ROW - 2, rowHover || point.equals(this.editing));
 			if (point.icon().isEmpty()) {
 				// Plakietka jak na HUD: kolorowe kółko z pierwszą literą nazwy.
@@ -342,6 +351,11 @@ public class WaypointScreen extends Screen implements MenuScale.Scaled {
 			this.iconButton(context, mouseX, mouseY, bx, ry, "tool_trash", true, true);
 		}
 
+		context.disableScissor();
+		if (this.menu != null) {
+			this.menu.render(context, this.font, mouseX, mouseY);
+		}
+
 		//? if <26.1.2 {
 		super.render(context, mouseX, mouseY, deltaTicks);
 		//?} else if <26.4 {
@@ -349,6 +363,45 @@ public class WaypointScreen extends Screen implements MenuScale.Scaled {
 		*///?} else {
 		/*super.extractRenderState(context);
 		*///?}
+	}
+
+	/** Menu pod prawym przyciskiem na wierszu: edycja, kordy do schowka, ukrycie, udostępnienie party, usunięcie. */
+	private void openMenu(Waypoints.Point point, int mx, int my) {
+		List<ContextMenu.Entry> entries = new java.util.ArrayList<>();
+		entries.add(ContextMenu.Entry.of("Edytuj", () -> this.startEdit(point)));
+		entries.add(ContextMenu.Entry.of("Kopiuj koordynaty", () -> {
+			this.minecraft.keyboardHandler.setClipboard(point.x() + " " + point.y() + " " + point.z());
+			this.message = Lang.t("Skopiowano koordynaty: ") + point.name();
+			this.messageColor = Theme.SUCCESS;
+		}));
+		entries.add(ContextMenu.Entry.of(point.hidden() ? "Pokaż" : "Ukryj", () -> Modules.WAYPOINTS.toggleHidden(point)));
+		if (Modules.PARTY.inParty()) {
+			entries.add(ContextMenu.Entry.of(Modules.WAYPOINTS.isShared(point) ? "Cofnij udostępnienie" : "Udostępnij party", () -> {
+				boolean now = Modules.WAYPOINTS.share(point);
+				this.message = Lang.t(now ? "Udostępniono party: " : "Cofnięto udostępnienie: ") + point.name();
+				this.messageColor = Theme.SUCCESS;
+			}));
+		}
+
+		entries.add(ContextMenu.Entry.of("Usuń", () -> {
+			Modules.WAYPOINTS.delete(point);
+			if (point.equals(this.editing)) {
+				this.cancelEdit();
+			}
+		}));
+		this.menu = ContextMenu.open(this.font, mx, my, this.width, this.height, entries);
+		Ui.click();
+	}
+
+	/** Do testu: menu pod prawym przyciskiem dla pierwszego waypointa na liście. */
+	public boolean openMenuForTest() {
+		List<Waypoints.Point> list = this.shown();
+		if (list.isEmpty()) {
+			return false;
+		}
+
+		this.openMenu(list.get(0), this.width / 2, this.listTop() + 10);
+		return true;
 	}
 
 	/** Szerokość przycisków na końcu wiersza: oczko, udostępnij (tylko w party) i usuń, po 18 px z odstępem 2 px. */
@@ -383,6 +436,16 @@ public class WaypointScreen extends Screen implements MenuScale.Scaled {
 
 	@Override
 	public boolean mouseClicked(MouseButtonEvent click, boolean doubled) {
+		if (this.menu != null) {
+			// Pierwszy klik należy do menu: wybiera pozycję albo tylko je zamyka.
+			if (this.menu.click(click.x(), click.y())) {
+				Ui.click();
+			}
+
+			this.menu = null;
+			return true;
+		}
+
 		int inner = this.left + 8;
 		if (this.useIcon && Ui.inside(click.x(), click.y(), this.formX + 8 + FORM_W - 8 - PICK_COL - 8 - 8 - 20, this.iconY, 20, 18)) {
 			this.openIconEditor();
@@ -401,9 +464,18 @@ public class WaypointScreen extends Screen implements MenuScale.Scaled {
 		}
 
 		List<Waypoints.Point> list = this.shown();
-		for (int i = 0; i < this.visibleRows() && i + this.scroll < list.size(); i++) {
-			Waypoints.Point point = list.get(i + this.scroll);
-			int ry = this.listTop() + i * ROW + 1;
+		int listTop = this.listTop();
+		boolean inList = click.y() >= listTop && click.y() < listTop + this.visibleRows() * ROW;
+		int first = this.scroll.first();
+		int off = this.scroll.offset(ROW);
+		for (int i = 0; inList && i <= this.visibleRows() && i + first < list.size(); i++) {
+			Waypoints.Point point = list.get(i + first);
+			int ry = listTop + i * ROW - off + 1;
+			if (click.button() == 1 && Ui.inside(click.x(), click.y(), inner, ry - 1, this.listW, ROW - 2)) {
+				this.openMenu(point, (int) click.x(), (int) click.y());
+				return true;
+			}
+
 			int bx = inner + this.listW - this.buttonsWidth();
 			if (Ui.inside(click.x(), click.y(), bx, ry, 18, ROW - 4)) {
 				Modules.WAYPOINTS.toggleHidden(point);
@@ -435,8 +507,8 @@ public class WaypointScreen extends Screen implements MenuScale.Scaled {
 			}
 
 			// Klik w resztę wiersza wybiera punkt do edycji.
-			if (Ui.inside(click.x(), click.y(), inner, this.listTop() + i * ROW, this.listW - this.buttonsWidth() - 2, ROW - 2)) {
-				this.startEdit(list.get(i + this.scroll));
+			if (Ui.inside(click.x(), click.y(), inner, ry - 1, this.listW - this.buttonsWidth() - 2, ROW - 2)) {
+				this.startEdit(point);
 				return true;
 			}
 		}
@@ -464,8 +536,18 @@ public class WaypointScreen extends Screen implements MenuScale.Scaled {
 	}
 
 	@Override
+	public boolean keyPressed(net.minecraft.client.input.KeyEvent input) {
+		if (this.menu != null) {
+			this.menu = null;
+			return true;
+		}
+
+		return super.keyPressed(input);
+	}
+
+	@Override
 	public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
-		this.scroll -= (int) Math.signum(verticalAmount);
+		this.scroll.scrollBy(-(float) Math.signum(verticalAmount));
 		return true;
 	}
 

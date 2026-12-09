@@ -15,18 +15,19 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
-import pl.kerf.project.gui.lib.Fields;
-import pl.kerf.project.gui.lib.Insets;
-import pl.kerf.project.gui.lib.Leaf;
-import pl.kerf.project.gui.lib.Node;
-import pl.kerf.project.gui.lib.ScrollArea;
-import pl.kerf.project.gui.lib.Size;
-import pl.kerf.project.gui.lib.Stack;
-import pl.kerf.project.gui.lib.Text;
+import pl.kerf.libs.gui.Align;
+import pl.kerf.libs.gui.Fields;
+import pl.kerf.libs.gui.Insets;
+import pl.kerf.libs.gui.Leaf;
+import pl.kerf.libs.gui.Node;
+import pl.kerf.libs.gui.ScrollArea;
+import pl.kerf.libs.gui.Size;
+import pl.kerf.libs.gui.Stack;
+import pl.kerf.libs.gui.Text;
 import pl.kerf.project.Lang;
-import pl.kerf.project.gui.theme.Draw;
-import pl.kerf.project.gui.theme.FlatButton;
-import pl.kerf.project.gui.theme.Theme;
+import pl.kerf.libs.theme.Draw;
+import pl.kerf.libs.theme.FlatButton;
+import pl.kerf.libs.theme.Theme;
 import pl.kerf.project.module.FriendsClient;
 import pl.kerf.project.module.Modules;
 import pl.kerf.project.module.PartyShots;
@@ -104,7 +105,7 @@ public class FriendChatScreen extends Screen implements MenuScale.Scaled {
 
 		// Drzewo układu: nagłówek (przyciski przy prawej krawędzi), historia (reszta miejsca), rząd wpisywania.
 		Node root = Stack.column(0,
-			Stack.row(4, Leaf.spacer(), Leaf.widget(invite).w(84).h(16).margin(new Insets(0, 10, 0, 0)), Leaf.widget(close).w(56).h(16).margin(new Insets(0, 10, 0, 0))).h(36),
+			Stack.row(4, Leaf.widget(invite).w(84).h(16).margin(new Insets(0, 10, 0, 0)), Leaf.widget(close).w(56).h(16).margin(new Insets(0, 10, 0, 0))).justify(Align.END).h(36),
 			Leaf.of(r -> {
 				this.histTop = r.y();
 				this.histBottom = r.y() + r.h();

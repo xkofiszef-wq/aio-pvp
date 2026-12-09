@@ -2,7 +2,7 @@ package pl.kerf.project.gui;
 
 import pl.kerf.project.Lang;
 
-import pl.kerf.project.gui.theme.Theme;
+import pl.kerf.libs.theme.Theme;
 import java.util.Locale;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
@@ -12,10 +12,12 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
-import pl.kerf.project.gui.lib.Leaf;
-import pl.kerf.project.gui.lib.Node;
-import pl.kerf.project.gui.lib.Stack;
-import pl.kerf.project.gui.theme.FlatButton;
+import pl.kerf.libs.gui.Wrap;
+import pl.kerf.libs.gui.Align;
+import pl.kerf.libs.gui.Leaf;
+import pl.kerf.libs.gui.Node;
+import pl.kerf.libs.gui.Stack;
+import pl.kerf.libs.theme.FlatButton;
 import pl.kerf.project.config.ConfigManager;
 import pl.kerf.project.config.Setting;
 import pl.kerf.project.module.Module;
@@ -60,6 +62,7 @@ public class ColorScreen extends Screen implements MenuScale.Scaled {
 	private int hueX;
 	private int alphaX;
 	private int presetsY;
+	private final java.util.List<FlatButton> swatchButtons = new java.util.ArrayList<>();
 
 	public ColorScreen(Screen parent, Setting.Color setting, Module module) {
 		super(Component.literal(Lang.t(setting.label)));
@@ -143,8 +146,8 @@ public class ColorScreen extends Screen implements MenuScale.Scaled {
 		this.addRenderableWidget(this.hexField);
 
 		this.presetsY = hexY + 24;
-		int presetX = inner + (content - (PRESETS.length * 20 - 2)) / 2;
 		Node[] swatches = new Node[PRESETS.length];
+		this.swatchButtons.clear();
 		for (int i = 0; i < PRESETS.length; i++) {
 			int rgb = PRESETS[i];
 			FlatButton swatch = FlatButton.builder(Component.empty(), button -> this.applyArgb(this.setting.get() & 0xFF000000 | rgb))
@@ -152,10 +155,12 @@ public class ColorScreen extends Screen implements MenuScale.Scaled {
 				.tooltip(Tooltip.create(Component.literal(Lang.t(PRESET_NAMES[i]))))
 				.build();
 			this.addRenderableWidget(swatch);
+			this.swatchButtons.add(swatch);
 			swatches[i] = Leaf.widget(swatch).w(18).h(18);
 		}
 
-		Stack.row(2, swatches).layout(presetX, this.presetsY, PRESETS.length * 20 - 2, 18);
+		// Kolory gotowe na środku rzędu; gdyby panel był węższy, przejdą do drugiej linii zamiast wyjść poza niego.
+		Wrap.of(2, swatches).justify(Align.CENTER).layout(inner, this.presetsY, content, 18);
 
 		int buttonsY = this.height - Ui.PAD - 26;
 		int half = (this.panelW - 20) / 2;
@@ -169,7 +174,7 @@ public class ColorScreen extends Screen implements MenuScale.Scaled {
 		FlatButton done = FlatButton.builder(CommonComponents.GUI_DONE, button -> this.onClose()).dimensions(0, 0, half, 20).style(FlatButton.Style.PRIMARY).build();
 		this.addRenderableWidget(reset);
 		this.addRenderableWidget(done);
-		Stack.row(4, Leaf.widget(reset).w(half), Leaf.widget(done).w(half)).layout(this.panelX + 8, buttonsY, 2 * half + 4, 20);
+		Stack.row(4, Leaf.widget(reset), Leaf.widget(done)).layout(this.panelX + 8, buttonsY, 2 * half + 4, 20);
 	}
 
 	private void applyArgb(int argb) {
@@ -323,10 +328,9 @@ public class ColorScreen extends Screen implements MenuScale.Scaled {
 		*///?} else {
 		/*super.extractRenderState(context);
 		*///?}
-		int presetX = this.hexField.getX() - 26 + (this.hexField.getWidth() + 26 - (PRESETS.length * 20 - 2)) / 2;
-		for (int i = 0; i < PRESETS.length; i++) {
-			int x = presetX + i * 20;
-			context.fill(x + 3, this.presetsY + 3, x + 15, this.presetsY + 15, 0xFF000000 | PRESETS[i]);
+		for (int i = 0; i < this.swatchButtons.size(); i++) {
+			FlatButton swatch = this.swatchButtons.get(i);
+			context.fill(swatch.getX() + 3, swatch.getY() + 3, swatch.getX() + 15, swatch.getY() + 15, 0xFF000000 | PRESETS[i]);
 		}
 
 		if (this.previewW > 0) {

@@ -55,6 +55,9 @@ public class AioPvp implements ClientModInitializer {
 
 	@Override
 	public void onInitializeClient() {
+		// Kerf Libs (GUI): tłumaczenia moda i okna, które w menu stają się kartą.
+		pl.kerf.libs.KerfLibs.translator = Lang::t;
+		pl.kerf.libs.theme.Widgets.windowPainter = pl.kerf.project.gui.Ui::panel;
 		ConfigManager.load();
 		Modules.GUI_THEME.sync();
 		ModuleKeys.register();
@@ -270,7 +273,7 @@ public class AioPvp implements ClientModInitializer {
 			if (Modules.LOCK_ITEMS.on()) {
 				for (int i = 0; i < 9; i++) {
 					if (Modules.LOCK_ITEMS.locked(i, client.player.getInventory().getItem(i))) {
-						pl.kerf.project.gui.theme.Draw.outlineExact(context, context.guiWidth() / 2 - 90 + i * 20 + 1, context.guiHeight() - 20 - Modules.HUD_TWEAKER.hotbarLift(), 18, 18, 0, Modules.LOCK_ITEMS.color.argb());
+						pl.kerf.libs.theme.Draw.outlineExact(context, context.guiWidth() / 2 - 90 + i * 20 + 1, context.guiHeight() - 20 - Modules.HUD_TWEAKER.hotbarLift(), 18, 18, 0, Modules.LOCK_ITEMS.color.argb());
 					}
 				}
 			}

@@ -15,6 +15,12 @@ import pl.kerf.project.gui.MenuScale;
  */
 @Mixin(Screen.class)
 public class ScreenScaleMixin {
+	/** Ekran buduje układ od nowa: podgląd układu (Kerf Libs: Inspector) zapomina stare drzewa. */
+	@Inject(method = "init(II)V", at = @At("HEAD"))
+	private void aio$resetInspector(int width, int height, CallbackInfo info) {
+		pl.kerf.libs.gui.Inspector.reset((Screen) (Object) this);
+	}
+
 	@ModifyVariable(method = "init(II)V", at = @At("HEAD"), argsOnly = true, ordinal = 0)
 	private int aio$scaledWidth(int width) {
 		return MenuScale.scaled((Screen) (Object) this, width);
@@ -51,6 +57,20 @@ public class ScreenScaleMixin {
 		}
 	}
 
+	/** Po tle (rozmycie, przyciemnienie) zaczyna się animacja otwarcia okna (Kerf Libs: Intro): powiększa się tylko treść. */
+	//? if <26.1.2 {
+	@Inject(method = "renderBackground", at = @At("RETURN"))
+	//?} else {
+	/*@Inject(method = "extractBackground", at = @At("RETURN"))
+	*///?}
+	//? if <26.4 {
+	private void aio$intro(GuiGraphics context, int mouseX, int mouseY, float delta, CallbackInfo info) {
+	//?} else {
+	/*private void aio$intro(GuiGraphics context, CallbackInfo info) {
+	*///?}
+		pl.kerf.libs.gui.Intro.afterBackground(context, (Screen) (Object) this);
+	}
+
 	//? if <26.1.2 {
 	@Inject(method = "renderWithTooltipAndSubtitles", at = @At("HEAD"))
 	//?} else {
@@ -64,9 +84,10 @@ public class ScreenScaleMixin {
 		// HUD jest już narysowany: zerujemy licznik "czcionka HUD", żeby ewentualny wyciek nie zamieniał napisów menu na pikselowe.
 		pl.kerf.project.gui.MenuFont.suspended = 0;
 		float factor = MenuScale.factor((Screen) (Object) this);
-		MenuScale.drawing = factor;
+		pl.kerf.libs.KerfLibs.drawScale = factor;
 		context.pose().pushMatrix();
 		context.pose().scale(factor, factor);
+		pl.kerf.libs.gui.Intro.frameStart((Screen) (Object) this);
 	}
 
 	//? if <26.1.2 {
@@ -78,8 +99,11 @@ public class ScreenScaleMixin {
 	private void aio$scaleDown(GuiGraphics context, int mouseX, int mouseY, float delta, CallbackInfo info) {
 	//?} else {
 	/*private void aio$scaleDown(GuiGraphics context, CallbackInfo info) {
+		int mouseX = context.mouseX(), mouseY = context.mouseY();
 	*///?}
+		pl.kerf.libs.gui.Inspector.render(context, (Screen) (Object) this, mouseX, mouseY);
+		pl.kerf.libs.gui.Intro.frameEnd(context);
 		context.pose().popMatrix();
-		MenuScale.drawing = 1.0F;
+		pl.kerf.libs.KerfLibs.drawScale = 1.0F;
 	}
 }

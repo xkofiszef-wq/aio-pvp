@@ -22,11 +22,11 @@ import org.lwjgl.glfw.GLFW;
 /*import com.mojang.blaze3d.platform.InputConstants;
 *///?}
 import pl.kerf.project.Lang;
-import pl.kerf.project.gui.lib.Fields;
-import pl.kerf.project.gui.theme.Anim;
-import pl.kerf.project.gui.theme.Draw;
-import pl.kerf.project.gui.theme.Theme;
-import pl.kerf.project.gui.theme.Tip;
+import pl.kerf.libs.gui.Fields;
+import pl.kerf.libs.theme.Anim;
+import pl.kerf.libs.theme.Draw;
+import pl.kerf.libs.theme.Theme;
+import pl.kerf.libs.theme.Tip;
 import pl.kerf.project.packs.IrisBridge;
 import pl.kerf.project.packs.ModrinthClient;
 
@@ -487,7 +487,7 @@ public class PackManagerScreen extends Screen implements MenuScale.Scaled {
 	}
 
 	private int iconScale() {
-		return Math.max(1, Math.round((float) this.minecraft.getWindow().getGuiScale() * MenuScale.drawing));
+		return Math.max(1, Math.round((float) this.minecraft.getWindow().getGuiScale() * pl.kerf.libs.KerfLibs.drawScale));
 	}
 
 	private void requestIcon(ModrinthClient.Hit hit) {

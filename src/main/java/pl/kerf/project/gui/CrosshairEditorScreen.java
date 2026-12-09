@@ -2,7 +2,7 @@ package pl.kerf.project.gui;
 
 import pl.kerf.project.Lang;
 
-import pl.kerf.project.gui.theme.Theme;
+import pl.kerf.libs.theme.Theme;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import net.minecraft.client.gui.GuiGraphics;
@@ -11,7 +11,7 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
-import pl.kerf.project.gui.theme.FlatButton;
+import pl.kerf.libs.theme.FlatButton;
 //? if <26.3 {
 import org.lwjgl.glfw.GLFW;
 //?} else {

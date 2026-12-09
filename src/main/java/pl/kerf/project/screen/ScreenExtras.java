@@ -28,8 +28,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.level.block.ShulkerBoxBlock;
 import pl.kerf.project.Lang;
-import pl.kerf.project.gui.theme.Draw;
-import pl.kerf.project.gui.theme.Theme;
+import pl.kerf.libs.theme.Draw;
+import pl.kerf.libs.theme.Theme;
 import pl.kerf.project.mixin.ContainerScreenAccessor;
 import pl.kerf.project.module.Modules;
 

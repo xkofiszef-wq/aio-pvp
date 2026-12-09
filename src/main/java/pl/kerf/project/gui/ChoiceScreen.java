@@ -5,14 +5,16 @@ import java.util.List;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
-import pl.kerf.project.gui.lib.Insets;
-import pl.kerf.project.gui.lib.Label;
-import pl.kerf.project.gui.lib.Leaf;
-import pl.kerf.project.gui.lib.Node;
-import pl.kerf.project.gui.lib.Size;
-import pl.kerf.project.gui.lib.Stack;
-import pl.kerf.project.gui.theme.FlatButton;
-import pl.kerf.project.gui.theme.Theme;
+import pl.kerf.libs.gui.Insets;
+import pl.kerf.libs.gui.Label;
+import pl.kerf.libs.gui.Leaf;
+import pl.kerf.libs.gui.Node;
+import pl.kerf.libs.gui.Panel;
+import pl.kerf.libs.gui.Size;
+import pl.kerf.libs.gui.Stack;
+import pl.kerf.libs.gui.Surface;
+import pl.kerf.libs.theme.FlatButton;
+import pl.kerf.libs.theme.Theme;
 
 /**
  * Okno potwierdzenia albo wyboru: tytuł, opis i lista przycisków jeden pod drugim, na środku ekranu. Wysokość wynika z treści,
@@ -27,8 +29,6 @@ public class ChoiceScreen extends Screen implements MenuScale.Scaled {
 	private final String message;
 	private final List<Choice> choices;
 	private Node root;
-	private int panelX;
-	private int panelY;
 	private int panelW;
 	private int panelH;
 
@@ -54,26 +54,10 @@ public class ChoiceScreen extends Screen implements MenuScale.Scaled {
 			kids.add(Leaf.widget(button).h(20).margin(new Insets(0, 0, 0, 4)));
 		}
 
-		this.root = Stack.column(0, kids.toArray(new Node[0])).padding(new Insets(10, 10, 10, 6));
+		// Okno to Panel z tłem WINDOW: tło i treść rysują się razem z drzewa, rozmiar wynika z treści.
+		this.root = Panel.of(Surface.WINDOW, Stack.column(0, kids.toArray(new Node[0]))).padding(new Insets(10, 10, 10, 6));
 		this.panelH = Math.min(this.root.heightFor(this.panelW), this.height - 2 * Ui.PAD);
-		this.panelX = (this.width - this.panelW) / 2;
-		this.panelY = (this.height - this.panelH) / 2;
-		this.root.layout(this.panelX, this.panelY, this.panelW, this.panelH);
-	}
-
-	@Override
-	//? if <26.1.2 {
-	public void renderBackground(GuiGraphics context, int mouseX, int mouseY, float deltaTicks) {
-		super.renderBackground(context, mouseX, mouseY, deltaTicks);
-	//?} else if <26.4 {
-	/*public void extractBackground(GuiGraphics context, int mouseX, int mouseY, float deltaTicks) {
-		super.extractBackground(context, mouseX, mouseY, deltaTicks);
-	*///?} else {
-	/*public void extractBackground(GuiGraphics context) {
-		int mouseX = context.mouseX(), mouseY = context.mouseY(); float deltaTicks = context.partialTicks();
-		super.extractBackground(context);
-	*///?}
-		Ui.panel(context, this.panelX, this.panelY, this.panelW, this.panelH);
+		this.root.layout((this.width - this.panelW) / 2, (this.height - this.panelH) / 2, this.panelW, this.panelH);
 	}
 
 	@Override

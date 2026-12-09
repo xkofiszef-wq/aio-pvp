@@ -33,10 +33,10 @@ import org.lwjgl.glfw.GLFW;
 *///?}
 import pl.kerf.project.AioPvp;
 import pl.kerf.project.Lang;
-import pl.kerf.project.gui.theme.Anim;
-import pl.kerf.project.gui.theme.Draw;
-import pl.kerf.project.gui.theme.Theme;
-import pl.kerf.project.gui.theme.Tip;
+import pl.kerf.libs.theme.Anim;
+import pl.kerf.libs.theme.Draw;
+import pl.kerf.libs.theme.Theme;
+import pl.kerf.libs.theme.Tip;
 
 /**
  * Galeria zrzutów ekranu: siatka miniatur z folderu screenshots (najnowsze pierwsze), podgląd pełnego zrzutu ze

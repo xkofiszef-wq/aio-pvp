@@ -19,11 +19,13 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import pl.kerf.project.Lang;
-import pl.kerf.project.gui.lib.Fields;
-import pl.kerf.project.gui.lib.Leaf;
-import pl.kerf.project.gui.lib.Stack;
-import pl.kerf.project.gui.theme.FlatButton;
-import pl.kerf.project.gui.theme.Theme;
+import pl.kerf.libs.gui.Align;
+import pl.kerf.libs.gui.Fields;
+import pl.kerf.libs.gui.Leaf;
+import pl.kerf.libs.gui.RowScroll;
+import pl.kerf.libs.gui.Stack;
+import pl.kerf.libs.theme.FlatButton;
+import pl.kerf.libs.theme.Theme;
 import pl.kerf.project.module.Modules;
 import pl.kerf.project.module.Sounds;
 
@@ -36,7 +38,7 @@ public class SoundsScreen extends Screen implements MenuScale.Scaled {
 	private List<String> shown = List.of();
 	private EditBox search;
 	private String query = "";
-	private int scroll;
+	private final RowScroll scroll = new RowScroll();
 	private int left;
 	private int panelW;
 	private int listTop;
@@ -53,7 +55,7 @@ public class SoundsScreen extends Screen implements MenuScale.Scaled {
 	private void filter() {
 		String q = this.query.toLowerCase(Locale.ROOT).strip();
 		this.shown = q.isEmpty() ? this.all : this.all.stream().filter(id -> id.contains(q)).toList();
-		this.scroll = 0;
+		this.scroll.reset();
 	}
 
 	@Override
@@ -72,7 +74,7 @@ public class SoundsScreen extends Screen implements MenuScale.Scaled {
 		});
 		this.addRenderableWidget(this.search);
 		// Pole wyszukiwania przy prawej krawędzi nagłówka: ramka sw szerokości, pole z wcięciem 16 px od lewej.
-		Stack.row(0, Leaf.spacer(), Leaf.of(r -> Fields.place(this.search, r.x() + 16, r.y(), sw - 20, 10)).w(sw)).layout(inner, Ui.PAD + 10, this.panelW - 16, 10);
+		Stack.row(0, Leaf.of(r -> Fields.place(this.search, r.x() + 16, r.y(), sw - 20, 10)).w(sw)).justify(Align.END).layout(inner, Ui.PAD + 10, this.panelW - 16, 10);
 		this.listTop = Ui.PAD + 32;
 		if (!page) {
 			FlatButton done = FlatButton.builder(CommonComponents.GUI_DONE, button -> this.onClose()).dimensions(0, 0, 10, 20).build();
@@ -123,18 +125,25 @@ public class SoundsScreen extends Screen implements MenuScale.Scaled {
 		int sw = this.search.getWidth() + 20;
 		context.drawString(this.font, Ui.ellipsis(this.font, count, innerW - sw - 10), inner, Ui.PAD + 11, Theme.TEXT_3, false);
 		Ui.field(context, this.search.getX() - 16, Ui.PAD + 6, sw, 16, this.getFocused() == this.search, true);
-		this.scroll = Math.max(0, Math.min(this.scroll, Math.max(0, this.shown.size() - this.rows())));
+		this.scroll.clamp(this.shown.size(), this.rows());
+		this.scroll.frame();
 		int hovered = this.rowAt(mouseX, mouseY);
-		for (int i = 0; i < this.rows() && i + this.scroll < this.shown.size(); i++) {
-			String id = this.shown.get(i + this.scroll);
-			int ry = this.listTop + i * ROW;
+		int first = this.scroll.first();
+		int off = this.scroll.offset(ROW);
+		// Lista jedzie płynnie: wiersz więcej niż się mieści, przycięty do pola listy.
+		context.enableScissor(inner - 2, this.listTop, inner + innerW + 2, this.listTop + this.rows() * ROW);
+		for (int i = 0; i <= this.rows() && i + first < this.shown.size(); i++) {
+			String id = this.shown.get(i + first);
+			int ry = this.listTop + i * ROW - off;
 			int percent = Modules.SOUNDS.percent(id);
-			Ui.card(context, inner, ry, innerW, ROW - 4, hovered == i + this.scroll);
+			Ui.card(context, inner, ry, innerW, ROW - 4, hovered == i + first);
 			context.drawString(this.font, Ui.ellipsis(this.font, id, innerW - SLIDER_W - 60), inner + 8, ry + 7, percent == 100 ? Theme.TEXT : Theme.ACCENT, false);
 			Ui.slider(context, this.sliderX(), ry + 9, SLIDER_W, percent / (float) Sounds.MAX_PERCENT, Theme.ACCENT);
 			String label = percent + "%";
 			context.drawString(this.font, label, inner + innerW - 8 - this.font.width(label), ry + 7, percent == 100 ? Theme.TEXT_2 : Theme.TEXT, false);
 		}
+
+		context.disableScissor();
 
 		// Wskazówka pod listą.
 		int tipY = this.height - Ui.PAD - this.bottomReserve() + 4;
@@ -160,8 +169,12 @@ public class SoundsScreen extends Screen implements MenuScale.Scaled {
 			return -1;
 		}
 
-		int row = (int) ((my - this.listTop) / ROW);
-		return row < this.rows() && row + this.scroll < this.shown.size() ? row + this.scroll : -1;
+		if (my >= this.listTop + this.rows() * ROW) {
+			return -1;
+		}
+
+		int row = this.scroll.rowAt(my, this.listTop, ROW);
+		return row >= 0 && row < this.shown.size() ? row : -1;
 	}
 
 	private void setFromMouse(String id, double mx) {
@@ -207,7 +220,7 @@ public class SoundsScreen extends Screen implements MenuScale.Scaled {
 
 	@Override
 	public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
-		this.scroll -= (int) Math.signum(verticalAmount) * 3;
+		this.scroll.scrollBy(-(float) Math.signum(verticalAmount) * 3);
 		return true;
 	}
 

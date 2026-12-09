@@ -6,7 +6,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import pl.kerf.project.config.Setting;
-import pl.kerf.project.gui.theme.Draw;
+import pl.kerf.libs.theme.Draw;
 import pl.kerf.project.module.HudModule;
 
 /** Ekwipunek na ekranie: 9x3 slotów głównego ekwipunku (bez hotbara, ten widać na dole), w stylu vanilla albo na kolorowym tle. */

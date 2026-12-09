@@ -1,0 +1,20 @@
+{
+    "schemaVersion": 1,
+    "id": "kerf_libs",
+    "version": "${version}",
+    "name": "Kerf Libs",
+    "description": "Client GUI library: flexbox-style layout, themes, easing animations, context menus and widgets.",
+    "authors": ["Kerfuss_"],
+    "license": "PolyForm-Noncommercial-1.0.0",
+    "environment": "client",
+    "depends": {
+        "fabricloader": ">=0.15.0",
+        "minecraft": "${minecraft}",
+        "java": ">=${java}"
+    },
+    "custom": {
+        "modmenu": {
+            "badges": ["library"]
+        }
+    }
+}

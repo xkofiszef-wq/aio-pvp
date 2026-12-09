@@ -79,6 +79,71 @@ processResources {
     }
 }
 
+// Kerf Libs: biblioteka GUI (src/kerflibs) jako osobny mod. Ma własny jar (kerf-libs-<wersja>+<mc>.jar), a jar AIO PvP
+// nosi go w środku (jar-in-jar, META-INF/jars), więc gracz dalej instaluje jeden plik.
+def kerfLibsVersion = "${project.kerf_libs_version}+${mc}"
+def kerfLibsFile = "kerf-libs-${kerfLibsVersion}.jar"
+sourceSets {
+    kerflibs
+}
+configurations {
+    kerflibsCompileClasspath.extendsFrom compileClasspath
+    kerflibsRuntimeClasspath.extendsFrom runtimeClasspath
+}
+sourceSets.main.compileClasspath += sourceSets.kerflibs.output
+sourceSets.main.runtimeClasspath += sourceSets.kerflibs.output
+sourceSets.matching { it.name == 'gametest' }.configureEach {
+    compileClasspath += sourceSets.kerflibs.output
+    runtimeClasspath += sourceSets.kerflibs.output
+}
+loom {
+    mods {
+        aio_pvp { sourceSet sourceSets.main }
+        kerf_libs { sourceSet sourceSets.kerflibs }
+    }
+}
+
+tasks.named('processKerflibsResources') {
+    def props = [version: kerfLibsVersion, minecraft: project.minecraft_dependency, java: javaVersion]
+    inputs.properties props
+    filesMatching('fabric.mod.json') {
+        expand props
+    }
+}
+
+def kerfLibsJar = tasks.register('kerfLibsJar', Jar) {
+    from sourceSets.kerflibs.output
+    from(rootProject.file('LICENSE')) {
+        rename { "${it}_kerf-libs" }
+    }
+    archiveBaseName = 'kerf-libs'
+    archiveVersion = kerfLibsVersion
+    archiveClassifier = obfuscated ? 'dev' : ''
+    destinationDirectory = layout.buildDirectory.dir(obfuscated ? 'devlibs' : 'libs')
+}
+def kerfLibsFinal = kerfLibsJar
+if (obfuscated) {
+    kerfLibsFinal = tasks.register('remapKerfLibsJar', net.fabricmc.loom.task.RemapJarTask) {
+        inputFile = kerfLibsJar.flatMap { it.archiveFile }
+        archiveBaseName = 'kerf-libs'
+        archiveVersion = kerfLibsVersion
+        destinationDirectory = layout.buildDirectory.dir('libs')
+    }
+}
+
+tasks.named('jar') {
+    dependsOn kerfLibsFinal
+    from(kerfLibsFinal.flatMap { it.archiveFile }) {
+        into 'META-INF/jars'
+    }
+    filesMatching('fabric.mod.json') {
+        filter { String line -> line.replace('"jars": []', "\"jars\": [{\"file\": \"META-INF/jars/${kerfLibsFile}\"}]") }
+    }
+}
+tasks.named('build') {
+    dependsOn kerfLibsFinal
+}
+
 tasks.withType(JavaCompile).configureEach {
     it.options.release = javaVersion
     it.options.compilerArgs += ['-Xmaxerrs', '2000']

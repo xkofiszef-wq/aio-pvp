@@ -8,16 +8,18 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import pl.kerf.project.Lang;
 import pl.kerf.project.config.Profiles;
-import pl.kerf.project.gui.lib.Buttons;
-import pl.kerf.project.gui.lib.Fields;
-import pl.kerf.project.gui.lib.Leaf;
-import pl.kerf.project.gui.lib.Node;
-import pl.kerf.project.gui.lib.Size;
-import pl.kerf.project.gui.lib.Stack;
-import pl.kerf.project.gui.theme.Draw;
-import pl.kerf.project.gui.theme.FlatButton;
-import pl.kerf.project.gui.theme.Theme;
-import pl.kerf.project.gui.theme.Tip;
+import pl.kerf.libs.gui.Align;
+import pl.kerf.libs.gui.Buttons;
+import pl.kerf.libs.gui.ContextMenu;
+import pl.kerf.libs.gui.Fields;
+import pl.kerf.libs.gui.Leaf;
+import pl.kerf.libs.gui.Node;
+import pl.kerf.libs.gui.Size;
+import pl.kerf.libs.gui.Stack;
+import pl.kerf.libs.theme.Draw;
+import pl.kerf.libs.theme.FlatButton;
+import pl.kerf.libs.theme.Theme;
+import pl.kerf.libs.theme.Tip;
 
 /**
  * Profile: karta "Nowy profil" i karty zapisanych profili, aktywny z ramką w kolorze akcentu.
@@ -37,6 +39,7 @@ public class ProfilesScreen extends Screen implements MenuScale.Scaled {
 	private int statusColor = Theme.TEXT_3;
 	private int mouseX;
 	private int mouseY;
+	private ContextMenu menu;
 
 	private EditBox code;
 	private EditBox name;
@@ -58,7 +61,7 @@ public class ProfilesScreen extends Screen implements MenuScale.Scaled {
 			this.rebuildWidgets();
 		});
 		this.addRenderableWidget(importButton);
-		Stack.row(0, Leaf.spacer(), Leaf.widget(importButton).w(Buttons.fittedWidth(this.font, "Importuj kod"))).layout(PAD, 8, rowW, 16);
+		Stack.row(0, Leaf.widget(importButton).w(Buttons.fittedWidth(this.font, "Importuj kod"))).justify(Align.END).layout(PAD, 8, rowW, 16);
 
 		if (this.importing) {
 			this.code = Fields.plain(this.font, "Kod profilu", "Wklej kod profilu (AIO2-...)", 65536);
@@ -167,13 +170,74 @@ public class ProfilesScreen extends Screen implements MenuScale.Scaled {
 		return -1;
 	}
 
+	/** Menu pod prawym przyciskiem na karcie profilu: wczytaj, kopiuj kod, duplikuj, usuń. */
+	private void openMenu(Profiles.Profile profile, int mx, int my) {
+		boolean active = profile == Profiles.active();
+		this.menu = ContextMenu.open(this.font, mx, my, this.width, this.height, List.of(
+			new ContextMenu.Entry("Wczytaj", () -> {
+				Profiles.switchTo(profile);
+				this.say(Lang.t("Wczytano profil: ") + profile.name, Theme.SUCCESS);
+				this.rebuildWidgets();
+			}, !active),
+			ContextMenu.Entry.of("Kopiuj kod", () -> {
+				String text = Profiles.export(profile);
+				this.minecraft.keyboardHandler.setClipboard(text);
+				this.say(Lang.t("Kod skopiowany do schowka (") + text.length() + Lang.t(" znaków). Wyślij go znajomemu."), Theme.SUCCESS);
+			}),
+			ContextMenu.Entry.of("Duplikuj", () -> {
+				try {
+					this.selected = Profiles.importCode(Profiles.export(profile));
+					this.say(Lang.t("Dodano profil: ") + this.selected.name, Theme.SUCCESS);
+				} catch (IllegalArgumentException e) {
+					this.say(Lang.t(e.getMessage()), Theme.DANGER);
+				}
+
+				this.rebuildWidgets();
+			}),
+			new ContextMenu.Entry("Usuń", () -> {
+				String gone = profile.name;
+				if (Profiles.delete(profile)) {
+					this.selected = Profiles.active();
+					this.say(Lang.t("Usunięto profil: ") + gone, Theme.WARNING);
+					this.rebuildWidgets();
+				}
+			}, Profiles.all().size() > 1)));
+		Ui.click();
+	}
+
+	@Override
+	public boolean keyPressed(net.minecraft.client.input.KeyEvent input) {
+		if (this.menu != null) {
+			this.menu = null;
+			return true;
+		}
+
+		return super.keyPressed(input);
+	}
+
 	@Override
 	public boolean mouseClicked(MouseButtonEvent click, boolean doubled) {
+		if (this.menu != null) {
+			if (this.menu.click(click.x(), click.y())) {
+				Ui.click();
+			}
+
+			this.menu = null;
+			return true;
+		}
+
 		if (super.mouseClicked(click, doubled)) {
 			return true;
 		}
 
 		int card = this.cardAt(click.x(), click.y());
+		if (card > 0 && click.button() == 1) {
+			this.selected = Profiles.all().get(card - 1);
+			this.rebuildWidgets();
+			this.openMenu(this.selected, (int) click.x(), (int) click.y());
+			return true;
+		}
+
 		if (card == 0) {
 			Ui.click();
 			this.selected = Profiles.create(Lang.t("Profil"));
@@ -261,6 +325,10 @@ public class ProfilesScreen extends Screen implements MenuScale.Scaled {
 		*///?} else {
 		/*super.extractRenderState(context);
 		*///?}
+		if (this.menu != null) {
+			this.menu.render(context, this.font, mouseX, mouseY);
+		}
+
 		Tip.render(context, mouseX, mouseY);
 	}
 

@@ -12,11 +12,8 @@ import pl.kerf.project.module.Modules;
  */
 public final class MenuScale {
 	/** Ekrany menu, które rosną razem z ustawieniem "Skala menu". */
-	public interface Scaled {
+	public interface Scaled extends pl.kerf.libs.gui.Intro.Animated {
 	}
-
-	/** Skala ekranu menu, który właśnie się rysuje (1 poza nim): Draw liczy z nią kształty w pikselach ekranu. */
-	public static float drawing = 1.0F;
 
 	/** Auto szuka takiej skali, przy której menu ma co najmniej tyle miejsca (w pikselach GUI). */
 	private static final int AUTO_MIN_W = 900;

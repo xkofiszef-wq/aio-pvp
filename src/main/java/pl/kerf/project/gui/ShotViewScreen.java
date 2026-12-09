@@ -10,13 +10,13 @@ import net.minecraft.client.renderer.RenderPipelines;
 *///?}
 import net.minecraft.network.chat.Component;
 import pl.kerf.project.Lang;
-import pl.kerf.project.gui.lib.Flow;
-import pl.kerf.project.gui.lib.Insets;
-import pl.kerf.project.gui.lib.Label;
-import pl.kerf.project.gui.lib.Leaf;
-import pl.kerf.project.gui.lib.Node;
-import pl.kerf.project.gui.lib.Stack;
-import pl.kerf.project.gui.theme.Theme;
+import pl.kerf.libs.gui.Flow;
+import pl.kerf.libs.gui.Insets;
+import pl.kerf.libs.gui.Label;
+import pl.kerf.libs.gui.Leaf;
+import pl.kerf.libs.gui.Node;
+import pl.kerf.libs.gui.Stack;
+import pl.kerf.libs.theme.Theme;
 import pl.kerf.project.module.Modules;
 import pl.kerf.project.module.PartyShots;
 

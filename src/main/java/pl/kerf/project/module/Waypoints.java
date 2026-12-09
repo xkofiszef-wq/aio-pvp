@@ -614,8 +614,8 @@ public final class Waypoints extends Module {
 
 	private void drawBadge(net.minecraft.client.gui.GuiGraphics context, net.minecraft.client.gui.Font font, Point point, int x, int y, int size, float alpha) {
 		int radius = Math.max(3, size / 4);
-		pl.kerf.project.gui.theme.Draw.roundExact(context, x - 1, y - 1, size + 2, size + 2, radius + 1, withAlpha(0x000000, alpha * 0.55F));
-		pl.kerf.project.gui.theme.Draw.roundExact(context, x, y, size, size, radius, withAlpha(point.color(), alpha * 0.95F));
+		pl.kerf.libs.theme.Draw.roundExact(context, x - 1, y - 1, size + 2, size + 2, radius + 1, withAlpha(0x000000, alpha * 0.55F));
+		pl.kerf.libs.theme.Draw.roundExact(context, x, y, size, size, radius, withAlpha(point.color(), alpha * 0.95F));
 		boolean light = luminance(point.color()) > 150.0;
 		int glyph = withAlpha(light ? 0x101010 : 0xFFFFFF, alpha);
 		if (!point.icon().isEmpty()) {
@@ -669,7 +669,7 @@ public final class Waypoints extends Module {
 		int x = (int) Math.round(cx - w / 2.0);
 		int y = (int) Math.round(top);
 		if (this.labelBackground.on()) {
-			pl.kerf.project.gui.theme.Draw.roundExact(context, x, y, w, 24, 4, fade(this.labelBackgroundColor.argb(), alpha));
+			pl.kerf.libs.theme.Draw.roundExact(context, x, y, w, 24, 4, fade(this.labelBackgroundColor.argb(), alpha));
 		}
 
 		int a = Math.round(255 * alpha);

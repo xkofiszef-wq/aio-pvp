@@ -22,15 +22,16 @@ import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import pl.kerf.project.Lang;
-import pl.kerf.project.gui.lib.Insets;
-import pl.kerf.project.gui.lib.Label;
-import pl.kerf.project.gui.lib.Leaf;
-import pl.kerf.project.gui.lib.Node;
-import pl.kerf.project.gui.lib.Size;
-import pl.kerf.project.gui.lib.Stack;
-import pl.kerf.project.gui.theme.Draw;
-import pl.kerf.project.gui.theme.FlatButton;
-import pl.kerf.project.gui.theme.Theme;
+import pl.kerf.libs.gui.Insets;
+import pl.kerf.libs.gui.Label;
+import pl.kerf.libs.gui.Leaf;
+import pl.kerf.libs.gui.Node;
+import pl.kerf.libs.gui.RowScroll;
+import pl.kerf.libs.gui.Size;
+import pl.kerf.libs.gui.Stack;
+import pl.kerf.libs.theme.Draw;
+import pl.kerf.libs.theme.FlatButton;
+import pl.kerf.libs.theme.Theme;
 import pl.kerf.project.module.Modules;
 
 /**
@@ -46,7 +47,7 @@ public class ShotPickScreen extends Screen implements MenuScale.Scaled {
 	private int previewW;
 	private int previewH;
 	private boolean previewReady;
-	private int scroll;
+	private final RowScroll scroll = new RowScroll();
 	private int panelX;
 	private int panelW;
 	private int listW;
@@ -203,11 +204,16 @@ public class ShotPickScreen extends Screen implements MenuScale.Scaled {
 			context.drawString(this.font, Ui.ellipsis(this.font, Lang.t("Brak screenów w folderze screenshots (F2 robi screena)."), content), inner, this.listTop + 4, Theme.TEXT_3, false);
 		}
 
-		this.scroll = Math.max(0, Math.min(this.scroll, Math.max(0, this.files.size() - this.rows())));
-		for (int i = 0; i < this.rows() && i + this.scroll < this.files.size(); i++) {
-			int index = i + this.scroll;
-			int ry = this.listTop + i * ROW;
-			boolean hover = Ui.inside(mouseX, mouseY, inner, ry, this.listW, ROW - 1);
+		this.scroll.clamp(this.files.size(), this.rows());
+		this.scroll.frame();
+		int first = this.scroll.first();
+		int off = this.scroll.offset(ROW);
+		int bottom = this.listTop + this.rows() * ROW;
+		context.enableScissor(inner, this.listTop, inner + this.listW, bottom);
+		for (int i = 0; i <= this.rows() && i + first < this.files.size(); i++) {
+			int index = i + first;
+			int ry = this.listTop + i * ROW - off;
+			boolean hover = mouseY >= this.listTop && mouseY < bottom && Ui.inside(mouseX, mouseY, inner, ry, this.listW, ROW - 1);
 			if (index == this.selected || hover) {
 				context.fill(inner, ry, inner + this.listW, ry + ROW - 1, index == this.selected ? Theme.SURFACE_3 : Theme.SURFACE_2);
 			}
@@ -215,6 +221,8 @@ public class ShotPickScreen extends Screen implements MenuScale.Scaled {
 			String name = this.files.get(index).getFileName().toString();
 			context.drawString(this.font, Ui.ellipsis(this.font, name.substring(0, name.length() - 4), this.listW - 8), inner + 4, ry + 3, index == this.selected ? Theme.TEXT : Theme.TEXT_2, false);
 		}
+
+		context.disableScissor();
 
 		int px = inner + this.listW + 8;
 		int pw = inner + content - px;
@@ -253,18 +261,16 @@ public class ShotPickScreen extends Screen implements MenuScale.Scaled {
 		}
 
 		int inner = this.panelX + 8;
-		for (int i = 0; i < this.rows() && i + this.scroll < this.files.size(); i++) {
-			if (Ui.inside(click.x(), click.y(), inner, this.listTop + i * ROW, this.listW, ROW - 1)) {
-				int index = i + this.scroll;
-				if (doubled && index == this.selected) {
-					this.upload(this.files.get(index));
-				} else {
-					this.select(index);
-					Ui.click();
-				}
-
-				return true;
+		int row = click.y() < this.listTop + this.rows() * ROW && click.x() >= inner && click.x() < inner + this.listW ? this.scroll.rowAt(click.y(), this.listTop, ROW) : -1;
+		if (row >= 0 && row < this.files.size()) {
+			if (doubled && row == this.selected) {
+				this.upload(this.files.get(row));
+			} else {
+				this.select(row);
+				Ui.click();
 			}
+
+			return true;
 		}
 
 		return false;
@@ -272,7 +278,7 @@ public class ShotPickScreen extends Screen implements MenuScale.Scaled {
 
 	@Override
 	public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
-		this.scroll -= (int) Math.signum(verticalAmount) * 3;
+		this.scroll.scrollBy(-(float) Math.signum(verticalAmount) * 3);
 		return true;
 	}
 

@@ -37,6 +37,11 @@ public abstract class Setting<T> {
 		this.value = this.def;
 	}
 
+	/** True, gdy wartość jest taka jak domyślna (menu pokazuje wtedy bez przycisku przywracania). */
+	public boolean isDefault() {
+		return java.util.Objects.equals(this.value, this.def);
+	}
+
 	public abstract JsonElement write();
 
 	public abstract void read(JsonElement json);

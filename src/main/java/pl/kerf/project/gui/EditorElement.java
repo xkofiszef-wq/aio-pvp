@@ -10,7 +10,7 @@ import net.minecraft.client.renderer.RenderPipelines;
 *///?}
 import net.minecraft.resources.Identifier;
 import pl.kerf.project.Lang;
-import pl.kerf.project.gui.theme.Theme;
+import pl.kerf.libs.theme.Theme;
 import pl.kerf.project.module.HudModule;
 import pl.kerf.project.module.Modules;
 
@@ -65,7 +65,7 @@ abstract class EditorElement {
 		final HudModule module;
 
 		Hud(HudModule module) {
-			super(module.name, pl.kerf.project.gui.theme.Theme.category(module.category));
+			super(module.name, pl.kerf.project.gui.Categories.color(module.category));
 			this.module = module;
 		}
 

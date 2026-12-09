@@ -706,7 +706,7 @@ public final class Modules {
 	}
 
 	public static final class GuiTheme extends Module {
-		public final Setting.Mode theme = this.add(new Setting.Mode("theme", "Motyw", 9, pl.kerf.project.gui.theme.Theme.THEME_NAMES));
+		public final Setting.Mode theme = this.add(new Setting.Mode("theme", "Motyw", 9, pl.kerf.libs.theme.Theme.THEME_NAMES));
 		public final Setting.Bool customAccent = this.add(new Setting.Bool("custom_accent", "Własny kolor akcentu", false));
 		public final Setting.Color accent = this.add(new Setting.Color("accent", "Kolor akcentu", 0xFF8C8CF0, false));
 		/** Układ menu: klasyczne trzy panele albo pływające (osobna pigułka wyszukiwarki, moduły i podgląd w jednym panelu). */
@@ -794,7 +794,7 @@ public final class Modules {
 
 		/** Wołane co tick: zmiana w ustawieniach od razu widać w otwartym menu. */
 		public void sync() {
-			pl.kerf.project.gui.theme.Theme.apply(this.theme.get() == 10 && this.panelAcrylic.on() ? pl.kerf.project.gui.theme.Theme.PANEL_ACRYLIC : this.theme.get(), this.customAccent.on() ? this.accent.argb() : null, this.menuOpacity.f() / 100.0F);
+			pl.kerf.libs.theme.Theme.apply(this.theme.get() == 10 && this.panelAcrylic.on() ? pl.kerf.libs.theme.Theme.PANEL_ACRYLIC : this.theme.get(), this.customAccent.on() ? this.accent.argb() : null, this.menuOpacity.f() / 100.0F);
 		}
 	}
 
