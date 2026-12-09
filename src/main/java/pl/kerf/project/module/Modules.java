@@ -321,6 +321,7 @@ public final class Modules {
 		public final Tweak bossbar = new Tweak(this, "bossbar", "Bossbar");
 		public final Tweak tablist = new Tweak(this, "tablist", "Tab");
 		/** Hotbar, serca, głód i pasek XP o tyle pikseli wyżej, żeby nie były przyklejone do dołu ekranu. */
+		public final Setting.Bool tabPing = this.add(new Setting.Bool("tab_ping", "Ping w Tab jako liczba (ms)", true));
 		public final Setting.Num lift = this.add(new Setting.Num("hotbar_lift", "Podniesienie hotbara", 0, 0, 10, 1, " px"));
 
 		/** Ile pikseli GUI podnieść dolny pasek (0, gdy moduł wyłączony). */

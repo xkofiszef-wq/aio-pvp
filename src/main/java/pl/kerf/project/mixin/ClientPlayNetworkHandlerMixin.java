@@ -35,6 +35,9 @@ public class ClientPlayNetworkHandlerMixin {
 			if (Modules.ENEMY_INFO.on()) {
 				Modules.ENEMY_INFO.shieldDisabled(packet.getEntity(client.level));
 			}
+		} else if (packet.getEventId() == 29) {
+			// Status 29 = cios zablokowany tarczą (starsze serwery); nowsze grają tylko dźwięk, łapany niżej.
+			Modules.ENEMY_INFO.blocked(packet.getEntity(client.level));
 		} else if (packet.getEventId() == 3) {
 			// Status 3 = śmierć (serwer wysyła go zawsze, nawet gdy nie podaje prawdziwego HP innych graczy).
 			FightTracker.died(packet.getEntity(client.level));
@@ -53,6 +56,8 @@ public class ClientPlayNetworkHandlerMixin {
 		if (client.level != null && Modules.ENEMY_INFO.on()
 			&& "item.shield.break".equals(packet.getSound().value().location().getPath())) {
 			Modules.ENEMY_INFO.shieldSound(client, packet.getX(), packet.getY(), packet.getZ());
+		} else if (client.level != null && "item.shield.block".equals(packet.getSound().value().location().getPath())) {
+			Modules.ENEMY_INFO.blockSound(client, packet.getX(), packet.getY(), packet.getZ());
 		}
 	}
 
@@ -63,6 +68,8 @@ public class ClientPlayNetworkHandlerMixin {
 		if (client.level != null && Modules.ENEMY_INFO.on()
 			&& "item.shield.break".equals(packet.getSound().value().location().getPath())) {
 			Modules.ENEMY_INFO.shieldDisabled(client.level.getEntity(packet.getId()));
+		} else if (client.level != null && "item.shield.block".equals(packet.getSound().value().location().getPath())) {
+			Modules.ENEMY_INFO.blocked(client.level.getEntity(packet.getId()));
 		}
 	}
 
@@ -73,6 +80,7 @@ public class ClientPlayNetworkHandlerMixin {
 		if (client.level != null) {
 			net.minecraft.world.entity.Entity target = client.level.getEntity(packet.entityId());
 			FightTracker.damaged(target);
+			Modules.ENEMY_INFO.damaged(target, client.level.getEntity(packet.sourceCauseId()));
 			pl.kerf.project.hud.ReachHud.damaged(target);
 			// Obrażenia ze sprawcą (gracz, mob, pocisk) to uderzenie; ogień, lawa i upadek nie mają sprawcy (id -1).
 			if (target != null && (packet.sourceCauseId() >= 0 || packet.sourceDirectId() >= 0) && !aio$fireIgnored(target, packet)) {

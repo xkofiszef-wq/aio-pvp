@@ -717,6 +717,10 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 			*///?}
 		}
 
+		if (module == Modules.ENEMY_INFO) {
+			this.controls.add(new ActionControl("Kolory zbroi wg wytrzymałości", () -> this.embed(new ArmorColorsScreen(this))));
+		}
+
 		if (module == Modules.ITEM_TRACKER) {
 			this.controls.add(new ActionControl("Otwórz listę itemów", () -> {
 				//? if <26.2 {

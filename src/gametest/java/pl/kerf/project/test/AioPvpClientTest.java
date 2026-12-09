@@ -2790,19 +2790,86 @@ public class AioPvpClientTest implements FabricClientGameTest {
 
 				int[] tints = Modules.ENEMY_INFO.armorTints(rival);
 				var info = Modules.ENEMY_INFO;
-				int[] expected = {0, info.color1.argb(), info.color3.argb(), info.color4.argb()};
+				int[] expected = {0, 0xFF88FF88, 0xFFFFAA00, 0xFFFF5555};
 				if (tints == null || !java.util.Arrays.equals(tints, expected)) {
 					throw new AssertionError("Enemy Info: kolory zbroi: " + java.util.Arrays.toString(tints));
 				}
 
 				var half = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_LEGGINGS);
 				half.setDamageValue(half.getMaxDamage() / 2);
-				if (info.armorTint(half) != info.color2.argb() || info.armorTint(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.ELYTRA)) != 0
+				// Osobne przedziały setu: żelazo na czerwono od 60%, potem "to samo dla wszystkich" z diamentu i powrót.
+				if (info.armorTint(half) != 0xFFFFFF55 || !"iron".equals(pl.kerf.project.module.EnemyInfo.armorSet(half))) {
+					throw new AssertionError("Enemy Info: domyślny przedział żelaza: " + Integer.toHexString(info.armorTint(half)));
+				}
+
+				info.bands("iron").get(2).color.set(0xFFFF0000);
+				int ironTint = info.armorTint(half);
+				info.copyBandsToAll("diamond");
+				int copiedTint = info.armorTint(half);
+				info.resetBands("iron");
+				if (ironTint != 0xFFFF0000 || copiedTint != 0xFFFFFF55) {
+					throw new AssertionError("Enemy Info: przedziały setu: " + Integer.toHexString(ironTint) + " / " + Integer.toHexString(copiedTint));
+				}
+
+				if ( info.armorTint(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.ELYTRA)) != 0
 					|| info.armorTints(client.player) != null) {
 					throw new AssertionError("Enemy Info: próg 2, elytra albo własna zbroja");
 				}
 			});
 			context.takeScreenshot("07s_enemy_armor_hidden_effects");
+			// Kto z kim walczy (cios od innego gracza), BLOCK po ciosie w tarczę i siekiera wymierzona w nas.
+			server.runCommand("execute at @p run summon mannequin ^2 ^ ^3 {CustomName:\"Topor_\",CustomNameVisible:1b,equipment:{mainhand:{id:\"minecraft:diamond_axe\",count:1}}}");
+			server.runCommand("execute as @e[type=mannequin,name=Topor_] at @s run tp @s ~ ~ ~ facing entity @p eyes");
+			context.waitTicks(5);
+			context.runOnClient(client -> {
+				var info = Modules.ENEMY_INFO;
+				var rival = (net.minecraft.world.entity.LivingEntity) client.level.getEntity(rivalId);
+				net.minecraft.world.entity.Entity axeman = null;
+				for (net.minecraft.world.entity.Entity entity : client.level.entitiesForRendering()) {
+					if (entity.getCustomName() != null && "Topor_".equals(entity.getCustomName().getString())) {
+						axeman = entity;
+					}
+				}
+
+				info.damaged(rival, axeman);
+				var shape = labelShape(info.label(rival));
+				if (!shape.startsWith("⚔")) {
+					throw new AssertionError("Enemy Info: brak znacznika walki: " + shape);
+				}
+
+				info.attacked(rival);
+				info.blocked(rival);
+				if (!info.blockShown() || !pl.kerf.project.module.EnemyInfo.axeThreat(client.player)) {
+					throw new AssertionError("Enemy Info: BLOCK albo ostrzeżenie o siekierze");
+				}
+
+				// Siekiera odwrócona od nas nie jest zagrożeniem.
+				axeman.setYRot(axeman.getYRot() + 180.0F);
+				((net.minecraft.world.entity.LivingEntity) axeman).setYHeadRot(axeman.getYRot());
+				if (pl.kerf.project.module.EnemyInfo.axeThreat(client.player)) {
+					throw new AssertionError("Enemy Info: siekiera odwrócona od nas");
+				}
+
+				System.out.println("[AIO PvP test] Enemy Info: walka " + shape + ", BLOCK i siekiera ok");
+			});
+			context.takeScreenshot("07t_enemy_fight_block");
+			server.runCommand("kill @e[type=mannequin,name=Topor_]");
+			context.setScreen(() -> new pl.kerf.project.gui.ArmorColorsScreen(null));
+			context.waitTicks(5);
+			context.takeScreenshot("07u_armor_colors_editor");
+			context.setScreen(() -> null);
+			// Tab: ping liczbą zamiast kresek (HUD Tweaker).
+			boolean tabTweakerWas = context.computeOnClient(client -> Modules.HUD_TWEAKER.on());
+			context.runOnClient(client -> Modules.HUD_TWEAKER.setEnabled(true));
+			// W singleplayerze z jednym graczem Tab pokazuje się tylko z celem na liście.
+			server.runCommand("scoreboard objectives add aio_tab dummy");
+			server.runCommand("scoreboard objectives setdisplay list aio_tab");
+			context.runOnClient(client -> client.options.keyPlayerList.setDown(true));
+			context.waitTicks(3);
+			context.takeScreenshot("07v_tab_ping");
+			context.runOnClient(client -> client.options.keyPlayerList.setDown(false));
+			server.runCommand("scoreboard objectives remove aio_tab");
+			context.runOnClient(client -> Modules.HUD_TWEAKER.setEnabled(tabTweakerWas));
 			// Własna tarcza w lewej ręce: zielona gotowa, czerwona na cooldownie; sprawdzone na tej samej ścieżce, co rysowanie w 1. osobie.
 			// Bez manekina (jego czerwona tarcza myliłaby zrzut zielonej własnej).
 			server.runCommand("kill @e[type=mannequin,name=Rywal3_]");

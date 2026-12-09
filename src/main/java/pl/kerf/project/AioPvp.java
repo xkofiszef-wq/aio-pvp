@@ -270,6 +270,7 @@ public class AioPvp implements ClientModInitializer {
 			Modules.MARKERS.render(context, client);
 			Modules.WAYPOINTS.render(context, client);
 			Modules.BREEDING_TIMER.render(context, client);
+			Modules.ENEMY_INFO.renderBlock(context, client);
 			if (Modules.LOCK_ITEMS.on()) {
 				for (int i = 0; i < 9; i++) {
 					if (Modules.LOCK_ITEMS.locked(i, client.player.getInventory().getItem(i))) {
