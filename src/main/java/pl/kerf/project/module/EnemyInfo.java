@@ -2,6 +2,7 @@ package pl.kerf.project.module;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -21,6 +22,10 @@ import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Avatar;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.ai.attributes.Attribute;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -44,6 +49,17 @@ public final class EnemyInfo extends Module {
 	public final Setting.Bool shield = this.add(new Setting.Bool("shield", "Odliczanie zbitej tarczy przy nicku", false));
 	public final Setting.Bool gapple = this.add(new Setting.Bool("gapple", "Timer złotego jabłka", true));
 	public final Setting.Bool buffs = this.add(new Setting.Bool("buffs", "Efekty z cząsteczek", true));
+	public final Setting.Bool hidden = this.add(new Setting.Bool("hidden_effects", "Ukryte efekty (z atrybutów)", true));
+	public final Setting.Bool armor = this.add(new Setting.Bool("armor_tint", "Kolor zbroi wroga wg wytrzymałości", true));
+	public final Setting.Num band1 = this.add(new Setting.Num("armor_band1", "Próg 1 (%)", 70, 0, 100, 1, " %"));
+	public final Setting.Color color1 = this.add(new Setting.Color("armor_color1", "Kolor od progu 1", 0xFF88FF88, false));
+	public final Setting.Num band2 = this.add(new Setting.Num("armor_band2", "Próg 2 (%)", 40, 0, 100, 1, " %"));
+	public final Setting.Color color2 = this.add(new Setting.Color("armor_color2", "Kolor od progu 2", 0xFFFFFF55, false));
+	public final Setting.Num band3 = this.add(new Setting.Num("armor_band3", "Próg 3 (%)", 20, 0, 100, 1, " %"));
+	public final Setting.Color color3 = this.add(new Setting.Color("armor_color3", "Kolor od progu 3", 0xFFFFAA00, false));
+	public final Setting.Color color4 = this.add(new Setting.Color("armor_color4", "Kolor poniżej progu 3", 0xFFFF5555, false));
+	public final Setting.Bool tintFull = this.add(new Setting.Bool("armor_full", "Barwij nieuszkodzoną (100%)", false));
+	public final Setting.Bool armorGlow = this.add(new Setting.Bool("armor_glow", "Zbroja świeci (pełne światło)", false));
 	public final Setting.Mode position = this.add(new Setting.Mode("position", "Pozycja", 0, "Nad nickiem", "Pod nickiem"));
 	public final Setting.Num offset = this.add(new Setting.Num("offset", "Dodatkowe przesunięcie Y", 0, -40, 40, 1, " px"));
 	public final Setting.Num distance = this.add(new Setting.Num("distance", "Maksymalna odległość", 32, 8, 64, 4, " m"));
@@ -85,7 +101,7 @@ public final class EnemyInfo extends Module {
 	EnemyInfo() {
 		super(
 			"enemy_info", "Enemy Info",
-			"Tarcza (przeciwnika i własna) zielona albo czerwona po zbiciu siekierą, a przy nicku timer zjedzonego złotego jabłka i efekty mikstur odczytane z cząsteczek.",
+			"Tarcza (przeciwnika i własna) zielona albo czerwona po zbiciu siekierą, zbroja wroga w kolorze wytrzymałości, a przy nicku timer zjedzonego złotego jabłka i efekty mikstur (z cząsteczek i atrybutów, z poziomem).",
 			Category.COMBAT, false
 		);
 	}
@@ -395,19 +411,135 @@ public final class EnemyInfo extends Module {
 			}
 		}
 
+		// Efekty z cząsteczek (bez poziomu) i z atrybutów (z poziomem, także te z ukrytymi cząsteczkami); 0 = poziom nieznany.
+		Map<Holder<MobEffect>, Integer> levels = new LinkedHashMap<>();
 		if (this.buffs.on()) {
-			List<Holder<MobEffect>> effects = effects(entity);
-			for (int i = 0; i < effects.size() && i < MAX_ICONS; i++) {
-				if (any && i == 0) {
-					text.append(" ");
-				}
-
-				text.append(Component.object(new AtlasSprite(AtlasIds.GUI, sprite(effects.get(i)))));
-				any = true;
+			for (Holder<MobEffect> effect : effects(entity)) {
+				levels.put(effect, 0);
 			}
 		}
 
+		if (this.hidden.on()) {
+			levels.putAll(attributeEffects(entity));
+		}
+
+		int shown = 0;
+		for (Map.Entry<Holder<MobEffect>, Integer> entry : levels.entrySet()) {
+			if (shown++ >= MAX_ICONS) {
+				break;
+			}
+
+			if (any) {
+				text.append(" ");
+			}
+
+			int level = entry.getValue();
+			if (entry.getKey().equals(MobEffects.HEALTH_BOOST) && level > 0) {
+				// Health Boost to dodatkowe serca: +2 na poziom.
+				text.append(Component.object(new AtlasSprite(AtlasIds.GUI, HEART)));
+				text.append(Component.literal("+" + level * 2).withColor(RED));
+			} else {
+				text.append(Component.object(new AtlasSprite(AtlasIds.GUI, sprite(entry.getKey()))));
+				if (level >= 2) {
+					text.append(Component.literal(roman(level)));
+				}
+			}
+
+			any = true;
+		}
+
 		return any ? text : null;
+	}
+
+	private static final Identifier HEART = Identifier.withDefaultNamespace("hud/heart/full");
+
+	/** Wzór modyfikatora atrybutu, który daje efekt na poziomie I (id modyfikatora jest stałe, kwota rośnie z poziomem). */
+	private record Template(Holder<MobEffect> effect, Holder<Attribute> attribute, Identifier id, double base) {
+	}
+
+	private static List<Template> templates;
+
+	/**
+	 * Efekty odczytane z modyfikatorów atrybutów: serwer wysyła wszystkim graczom w zasięgu atrybuty synchronizowane
+	 * (prędkość, prędkość ataku, max zdrowie, max absorpcja itd.), a efekt dodaje do nich modyfikator o swoim id
+	 * i kwocie bazowa * poziom. Działa też dla efektów z ukrytymi cząsteczkami. Siły i osłabienia tak nie widać
+	 * (obrażenia ataku nie są synchronizowane).
+	 */
+	public static Map<Holder<MobEffect>, Integer> attributeEffects(LivingEntity entity) {
+		if (templates == null) {
+			List<Template> list = new ArrayList<>();
+			BuiltInRegistries.MOB_EFFECT.listElements().forEach(holder -> holder.value().createModifiers(0,
+				(attribute, modifier) -> list.add(new Template(holder, attribute, modifier.id(), modifier.amount()))));
+			templates = list;
+		}
+
+		Map<Holder<MobEffect>, Integer> out = new LinkedHashMap<>();
+		for (Template template : templates) {
+			AttributeInstance instance = entity.getAttributes().getInstance(template.attribute);
+			AttributeModifier modifier = instance == null || template.base == 0.0 ? null : instance.getModifier(template.id);
+			if (modifier != null) {
+				out.merge(template.effect, Math.max(1, (int) Math.round(modifier.amount() / template.base)), Math::max);
+			}
+		}
+
+		return out;
+	}
+
+	private static String roman(int level) {
+		String[] numerals = {"I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"};
+		return level <= numerals.length ? numerals[level - 1] : String.valueOf(level);
+	}
+
+	/** Kolor (ARGB) zbroi na czas rysowania jednego elementu (0 = bez zmiany); ustawiany przez mixin warstwy zbroi. */
+	public static int armorRenderTint;
+
+	/** Kolory elementów zbroi tego gracza (głowa, tułów, nogi, stopy) wg wytrzymałości; null = bez barwienia. */
+	public int[] armorTints(LivingEntity entity) {
+		if (!this.on() || !this.armor.on() || !(entity instanceof Avatar) || entity == Minecraft.getInstance().player) {
+			return null;
+		}
+
+		EquipmentSlot[] slots = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
+		int[] tints = new int[4];
+		boolean any = false;
+		for (int i = 0; i < 4; i++) {
+			tints[i] = this.armorTint(entity.getItemBySlot(slots[i]));
+			any |= tints[i] != 0;
+		}
+
+		return any ? tints : null;
+	}
+
+	/** Kolor jednego elementu wg progów; 0 = bez wytrzymałości (albo serwer jej nie wysyła) albo cały, gdy cały się nie barwi. */
+	public int armorTint(ItemStack stack) {
+		if (stack.isEmpty() || !stack.isDamageableItem()) {
+			return 0;
+		}
+
+		int max = stack.getMaxDamage();
+		double percent = 100.0 * (max - stack.getDamageValue()) / max;
+		if (percent >= 100.0 && !this.tintFull.on()) {
+			return 0;
+		}
+
+		if (percent >= this.band1.get()) {
+			return this.color1.argb();
+		}
+
+		if (percent >= this.band2.get()) {
+			return this.color2.argb();
+		}
+
+		return percent >= this.band3.get() ? this.color3.argb() : this.color4.argb();
+	}
+
+	public static int armorSlot(EquipmentSlot slot) {
+		return switch (slot) {
+			case HEAD -> 0;
+			case CHEST -> 1;
+			case LEGS -> 2;
+			default -> 3;
+		};
 	}
 
 	private static Identifier sprite(Holder<MobEffect> effect) {

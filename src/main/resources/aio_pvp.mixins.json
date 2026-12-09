@@ -13,6 +13,8 @@
         "ItemModelResolverMixin",
         "ItemStackRenderStateMixin",
         "PartGlowArmorMixin",
+        "EnemyArmorTintMixin",
+        "EquipmentLayerTintMixin",
         "PartGlowHandMixin",
         "PartGlowWingsMixin",
         "PartGlowHeadMixin",

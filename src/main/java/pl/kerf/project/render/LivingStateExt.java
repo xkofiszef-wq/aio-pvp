@@ -27,4 +27,9 @@ public interface LivingStateExt {
 	int[] aio$partGlow();
 
 	void aio$setPartGlow(int[] colors);
+
+	/** Enemy Info: kolory elementów zbroi wg wytrzymałości (EnemyInfo.armorSlot) albo null. */
+	int[] aio$armorTint();
+
+	void aio$setArmorTint(int[] tints);
 }

@@ -2652,7 +2652,10 @@ public class AioPvpClientTest implements FabricClientGameTest {
 			}
 
 			// Enemy Info: manekin z tarczą i siłą przed graczem. Efekt z cząsteczek, zielona tarcza, potem zbita i zjedzone jabłko.
-			server.runCommand("execute at @p run summon mannequin ^ ^ ^4 {CustomName:\"Rywal3_\",CustomNameVisible:1b,equipment:{offhand:{id:\"minecraft:shield\",count:1}}}");
+			// Zbroja w różnym stanie: hełm cały (bez koloru), napierśnik ~81%, spodnie ~30%, buty ~11%.
+			server.runCommand("execute at @p run summon mannequin ^ ^ ^4 {CustomName:\"Rywal3_\",CustomNameVisible:1b,equipment:{offhand:{id:\"minecraft:shield\",count:1},"
+				+ "head:{id:\"minecraft:diamond_helmet\",count:1},chest:{id:\"minecraft:diamond_chestplate\",count:1,components:{\"minecraft:damage\":100}},"
+				+ "legs:{id:\"minecraft:diamond_leggings\",count:1,components:{\"minecraft:damage\":347}},feet:{id:\"minecraft:diamond_boots\",count:1,components:{\"minecraft:damage\":382}}}}");
 			server.runCommand("effect give @e[type=mannequin,name=Rywal3_] strength 60 0");
 			// Przodem do gracza, żeby tarcza w lewej ręce była widoczna na zrzucie.
 			server.runCommand("execute as @e[type=mannequin,name=Rywal3_] at @s run tp @s ~ ~ ~ facing entity @p");
@@ -2768,6 +2771,38 @@ public class AioPvpClientTest implements FabricClientGameTest {
 			});
 			context.waitTicks(5);
 			context.takeScreenshot("07m_enemy_info");
+			// Ukryte efekty (bez cząsteczek) z atrybutów: Speed II i Health Boost II; kolory zbroi wg wytrzymałości.
+			server.runCommand("effect give @e[type=mannequin,name=Rywal3_] speed 60 1 true");
+			server.runCommand("effect give @e[type=mannequin,name=Rywal3_] health_boost 60 1 true");
+			context.waitTicks(5);
+			context.runOnClient(client -> {
+				var rival = (net.minecraft.world.entity.LivingEntity) client.level.getEntity(rivalId);
+				var synced = new java.util.ArrayList<String>();
+				net.minecraft.core.registries.BuiltInRegistries.ATTRIBUTE.listElements()
+					.filter(holder -> holder.value().isClientSyncable()).forEach(holder -> synced.add(holder.getRegisteredName()));
+				System.out.println("[AIO PvP test] Enemy Info: atrybuty synchronizowane: " + synced);
+				var hiddenFx = pl.kerf.project.module.EnemyInfo.attributeEffects(rival);
+				System.out.println("[AIO PvP test] Enemy Info: efekty z atrybutów: " + hiddenFx);
+				if (!Integer.valueOf(2).equals(hiddenFx.get(net.minecraft.world.effect.MobEffects.SPEED))
+					|| !Integer.valueOf(2).equals(hiddenFx.get(net.minecraft.world.effect.MobEffects.HEALTH_BOOST))) {
+					throw new AssertionError("Enemy Info: ukryte efekty z atrybutów: " + hiddenFx);
+				}
+
+				int[] tints = Modules.ENEMY_INFO.armorTints(rival);
+				var info = Modules.ENEMY_INFO;
+				int[] expected = {0, info.color1.argb(), info.color3.argb(), info.color4.argb()};
+				if (tints == null || !java.util.Arrays.equals(tints, expected)) {
+					throw new AssertionError("Enemy Info: kolory zbroi: " + java.util.Arrays.toString(tints));
+				}
+
+				var half = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_LEGGINGS);
+				half.setDamageValue(half.getMaxDamage() / 2);
+				if (info.armorTint(half) != info.color2.argb() || info.armorTint(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.ELYTRA)) != 0
+					|| info.armorTints(client.player) != null) {
+					throw new AssertionError("Enemy Info: próg 2, elytra albo własna zbroja");
+				}
+			});
+			context.takeScreenshot("07s_enemy_armor_hidden_effects");
 			// Własna tarcza w lewej ręce: zielona gotowa, czerwona na cooldownie; sprawdzone na tej samej ścieżce, co rysowanie w 1. osobie.
 			// Bez manekina (jego czerwona tarcza myliłaby zrzut zielonej własnej).
 			server.runCommand("kill @e[type=mannequin,name=Rywal3_]");

@@ -22,6 +22,18 @@ public class LivingEntityRenderStateMixin implements LivingStateExt {
 	private net.minecraft.network.chat.Component aio$enemyInfo;
 	@Unique
 	private int[] aio$partGlow;
+	@Unique
+	private int[] aio$armorTint;
+
+	@Override
+	public int[] aio$armorTint() {
+		return this.aio$armorTint;
+	}
+
+	@Override
+	public void aio$setArmorTint(int[] tints) {
+		this.aio$armorTint = tints;
+	}
 
 	@Override
 	public int[] aio$partGlow() {
