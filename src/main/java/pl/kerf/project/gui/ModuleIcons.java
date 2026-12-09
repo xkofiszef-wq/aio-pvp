@@ -27,6 +27,7 @@ import pl.kerf.project.module.Module;
 public final class ModuleIcons {
 	public static final int SIZE = 16;
 	private static final Map<String, Identifier> CACHE = new HashMap<>();
+	private static final Identifier FALLBACK = texture("cat_misc");
 
 	private ModuleIcons() {
 	}
@@ -52,7 +53,18 @@ public final class ModuleIcons {
 	public static void drawSized(GuiGraphics context, Identifier source, int x, int y, int size, int color) {
 		int scale = Math.max(1, Math.round((float) Minecraft.getInstance().getWindow().getGuiScale() * pl.kerf.libs.KerfLibs.drawScale));
 		int pixels = size * scale;
-		Identifier texture = CACHE.computeIfAbsent(source + "@" + pixels, key -> resample(source, pixels));
+		String key = source + "@" + pixels;
+		// Brak pliku zapamiętujemy (null), żeby nie czytać go i nie logować błędu co klatkę; zamiast niego ikona kategorii.
+		if (!CACHE.containsKey(key)) {
+			CACHE.put(key, resample(source, pixels));
+		}
+
+		Identifier texture = CACHE.get(key);
+		if (texture == null && !source.equals(FALLBACK)) {
+			drawSized(context, FALLBACK, x, y, size, color);
+			return;
+		}
+
 		if (texture != null) {
 			context.blit(pl.kerf.project.render.Pipelines.GUI_TEXTURED, texture, x, y, 0.0F, 0.0F, size, size, pixels, pixels, pixels, pixels, color);
 		}
@@ -63,7 +75,7 @@ public final class ModuleIcons {
 		try (InputStream stream = Minecraft.getInstance().getResourceManager().open(source)) {
 			image = NativeImage.read(stream);
 		} catch (IOException e) {
-			AioPvp.LOGGER.warn("Nie udało się wczytać ikony {}", source, e);
+			AioPvp.LOGGER.warn("Nie udało się wczytać ikony {}: {}", source, e.toString());
 			return null;
 		}
 

@@ -136,6 +136,10 @@ public final class IconGen {
 		icons.put("command_keys", x -> { box(6, 18, 52, 30, 5); for (int i = 0; i < 4; i++) { dot(16 + i * 11, 28, 2.5); } line(20, 38, 44, 38); });
 		icons.put("gui_theme", x -> gear());
 		icons.put("item_tracker", x -> { line(32, 4, 32, 22); path(p -> { p.moveTo(32, 24); p.lineTo(46, 38); p.lineTo(32, 56); p.lineTo(18, 38); p.closePath(); }); line(18, 38, 46, 38); line(8, 14, 14, 20); line(56, 14, 50, 20); });
+		icons.put("chat_tweaks", x -> { path(p -> { p.moveTo(6, 10); p.lineTo(50, 10); p.lineTo(50, 38); p.lineTo(24, 38); p.lineTo(12, 50); p.lineTo(14, 38); p.lineTo(6, 38); p.closePath(); }); line(14, 20, 30, 20); line(14, 29, 24, 29); circle(48, 44, 12); line(48, 44, 48, 37); line(48, 44, 53, 47); });
+		icons.put("hotbar_guard", x -> { box(4, 26, 16, 16, 3); box(24, 26, 16, 16, 3); box(44, 26, 16, 16, 3); line(32, 8, 32, 18); path(p -> { p.moveTo(26, 13); p.lineTo(32, 19); p.lineTo(38, 13); }); line(4, 52, 60, 52); });
+		icons.put("quick_move", x -> { box(8, 30, 48, 26, 4); line(8, 40, 56, 40); line(32, 40, 32, 46); line(32, 4, 32, 22); path(p -> { p.moveTo(24, 15); p.lineTo(32, 23); p.lineTo(40, 15); }); });
+		icons.put("tooltips", x -> { path(p -> { p.moveTo(8, 8); p.lineTo(56, 8); p.lineTo(56, 42); p.lineTo(22, 42); p.lineTo(14, 52); p.lineTo(14, 42); p.lineTo(8, 42); p.closePath(); }); line(16, 18, 48, 18); line(16, 26, 40, 26); line(16, 34, 30, 34); });
 
 		File out = new File(args.length > 0 ? args[0] : "src/main/resources/assets/aio_pvp/textures/gui/icons");
 		out.mkdirs();

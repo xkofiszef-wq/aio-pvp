@@ -206,6 +206,8 @@ public final class Party extends Module {
 	/** Członkowie (małymi literami), których widzieliśmy na liście graczy serwera, i ci z nich, którzy z niej zniknęli (wyszli z serwera). */
 	private final Set<String> seenOnline = new HashSet<>();
 	private final Set<String> offline = new HashSet<>();
+	/** Członkowie, o których serwer odpisał "gracz jest offline" na naszą wiadomość: nie piszemy do nich, aż pojawią się na liście graczy albo coś przyślą. */
+	private final Set<String> unreachable = new HashSet<>();
 	private int presenceTimer;
 	/** Po rozłączeniu pamiętamy członków party: ich "state" przyjmiemy bez zaproszenia, gdy wrócimy na serwer. */
 	private final Set<String> rejoinNames = new LinkedHashSet<>();
@@ -667,6 +669,7 @@ public final class Party extends Module {
 		this.pendingJoin.clear();
 		this.seenOnline.clear();
 		this.offline.clear();
+		this.unreachable.clear();
 		this.rejoinNames.clear();
 		this.version++;
 	}
@@ -715,7 +718,7 @@ public final class Party extends Module {
 	// ---------- wysyłanie ----------
 
 	private void to(String name, String payload) {
-		if (name != null) {
+		if (name != null && !this.unreachable.contains(name.toLowerCase(java.util.Locale.ROOT))) {
 			// Na końcu stoi nick nadawcy ("~Nick"): odbiorca po nim rozpozna echo własnej wiadomości, które serwer odsyła klikającemu,
 			// i nie przypisze go odbiorcy. Starsze wersje moda ignorują to dodatkowe pole.
 			Minecraft client = Minecraft.getInstance();
@@ -835,6 +838,10 @@ public final class Party extends Module {
 			// Komunikat serwera zaraz po naszej wiadomości (np. antyspam, "gracz nie jest online"): tylko systemowe, bez czatu graczy.
 			if (sender == null && System.currentTimeMillis() - this.lastSendAt < 2500L) {
 				pl.kerf.project.ModLog.log("server", text);
+				if (offlineReply(text) && this.lastSentLine != null) {
+					this.unreachableNow(this.lastSentLine.substring(0, Math.max(0, this.lastSentLine.indexOf(' '))));
+					return true;
+				}
 			}
 
 			return false;
@@ -934,6 +941,7 @@ public final class Party extends Module {
 			// Każda wiadomość od członka to znak, że jest w sieci (np. w innym lobby), nawet jeśli nie ma go na liście graczy.
 			String key = from.toLowerCase(java.util.Locale.ROOT);
 			this.heard.put(key, System.currentTimeMillis());
+			this.unreachable.remove(key);
 			if (this.offline.remove(key)) {
 				this.offlineSince.remove(key);
 				this.notes.syncTo(from);
@@ -1141,6 +1149,26 @@ public final class Party extends Module {
 		}
 
 		return this.whisper.get().isBlank() ? "msg" : this.whisper.get().strip();
+	}
+
+	/** Odpowiedź serwera na /msg do gracza, którego nie ma w sieci (np. "Błąd! Ten gracz jest obecnie offline!", "No player was found"). */
+	public static boolean offlineReply(String text) {
+		String t = text.toLowerCase(java.util.Locale.ROOT);
+		return t.contains("offline") || t.contains("not online") || t.contains("nie jest online") || t.contains("player not found")
+			|| t.contains("no player was found") || t.contains("nie znaleziono gracza");
+	}
+
+	/** Serwer odpisał, że {@code name} jest offline: wstrzymujemy wiadomości do niego (także już czekające), bez ponawiania co minutę. */
+	private void unreachableNow(String name) {
+		if (name.isEmpty()) {
+			return;
+		}
+
+		String key = name.toLowerCase(java.util.Locale.ROOT);
+		this.unreachable.add(key);
+		this.outbox.removeIf(line -> line.toLowerCase(java.util.Locale.ROOT).startsWith(key + " "));
+		this.lastSentLine = null;
+		pl.kerf.project.ModLog.log("party", name + " is offline, messages paused until they show up again");
 	}
 
 	/** Serwer odrzucił komendę wiadomości prywatnej: próbujemy następnej z listy i wysyłamy ostatnią wiadomość jeszcze raz. */
@@ -1637,6 +1665,7 @@ public final class Party extends Module {
 
 			if (online.contains(key)) {
 				this.seenOnline.add(key);
+				this.unreachable.remove(key);
 				if (this.offline.remove(key)) {
 					this.say(name + Lang.t(" wrócił na serwer."));
 					this.offlineSince.remove(key);

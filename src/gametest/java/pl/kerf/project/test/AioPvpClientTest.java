@@ -666,6 +666,14 @@ public class AioPvpClientTest implements FabricClientGameTest {
 		SettingsScreen.instantOpen = true;
 		// Zrzuty robione zaraz po otwarciu ekranu: bez animacji otwarcia okien (sprawdzana osobno przy ChoiceScreen).
 		pl.kerf.libs.gui.Intro.enabled = false;
+		// Każdy moduł ma swoją ikonę w menu (brak pliku = wyjątek przy każdej klatce siatki modułów w 1.0.80).
+		context.runOnClient(client -> {
+			for (pl.kerf.project.module.Module module : Modules.ALL) {
+				check(client.getResourceManager().getResource(pl.kerf.project.gui.ModuleIcons.texture(module.id)).isPresent(), "brak ikony modułu " + module.id);
+			}
+		});
+		check(pl.kerf.project.module.Party.offlineReply("Błąd! Ten gracz jest obecnie offline!") && pl.kerf.project.module.Party.offlineReply("No player was found")
+			&& !pl.kerf.project.module.Party.offlineReply("You whisper to Alice: hi"), "Party: odpowiedź serwera o graczu offline");
 		//? if <26.1.2 {
 		if (System.getenv("AIO_MAKE_SAVE") != null) {
 			makeSave(context);
