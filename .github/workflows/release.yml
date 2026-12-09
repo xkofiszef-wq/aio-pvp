@@ -52,16 +52,16 @@ jobs:
           # Every jar must exist before anything is published.
           for dir in versions/*/; do
             mc=$(basename "$dir")
-            jar="versions/$mc/build/libs/aio-pvp-$VERSION+$mc.jar"
+            jar="versions/$mc/build/libs/kerf-client-$VERSION+$mc.jar"
             [ -f "$jar" ] || { echo "::error::Missing $jar"; exit 1; }
           done
           # 1.21.11 first, as in earlier releases; only it gets the Latest label.
           for mc in "$LATEST_MC" $(ls versions | grep -vx "$LATEST_MC"); do
             if [ "$mc" = "$LATEST_MC" ]; then latest=true; else latest=false; fi
-            # Kerf Libs jest w środku jara AIO PvP; osobny plik jest dla innych modów, które chcą z niego korzystać.
-            gh release create "v$VERSION+$mc" "versions/$mc/build/libs/aio-pvp-$VERSION+$mc.jar" versions/$mc/build/libs/kerf-libs-*+$mc.jar \
+            # Kerf Libs jest w środku jara Kerf Client; osobny plik jest dla innych modów, które chcą z niego korzystać.
+            gh release create "v$VERSION+$mc" "versions/$mc/build/libs/kerf-client-$VERSION+$mc.jar" versions/$mc/build/libs/kerf-libs-*+$mc.jar \
               --target "$GITHUB_SHA" \
-              --title "AIO PvP $VERSION for Minecraft $mc" \
+              --title "Kerf Client $VERSION for Minecraft $mc" \
               --notes-file "changelog/$VERSION.md" \
               --latest="$latest"
           done

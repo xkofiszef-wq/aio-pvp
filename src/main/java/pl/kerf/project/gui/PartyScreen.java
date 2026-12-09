@@ -157,7 +157,7 @@ public class PartyScreen extends Screen implements MenuScale.Scaled {
 		}));
 		header.add(Leaf.spacer());
 		FlatButton logs = FlatButton.builder(Component.literal(Lang.t("Logi")), button -> pl.kerf.project.ModLog.openFolder())
-			.dimensions(0, 0, 10, TAB_H).tooltip(tip("Otwiera folder z plikiem aio-pvp.log. Wyślij go, gdy coś w party nie działa.")).build();
+			.dimensions(0, 0, 10, TAB_H).tooltip(tip("Otwiera folder z plikiem kerf-client.log. Wyślij go, gdy coś w party nie działa.")).build();
 		this.addRenderableWidget(logs);
 		header.add(Leaf.widget(logs).w(this.font.width(Lang.t("Logi")) + 16));
 		if (!page) {

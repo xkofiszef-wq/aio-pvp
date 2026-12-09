@@ -137,7 +137,7 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 	}
 
 	public SettingsScreen(Screen parent) {
-		super(Component.literal(Lang.t("AIO PvP")));
+		super(Component.literal(Lang.t("Kerf Client")));
 		this.parent = parent;
 		if (instantOpen) {
 			this.open.set(1.0F);
@@ -1004,7 +1004,7 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 			this.capturingMenuKey = false;
 			if (mouseCode >= 0) {
 				ModuleKeys.setMenuKey(mouseCode);
-				Notifications.push("Menu AIO PvP", Lang.t("Klawisz: ") + ModuleKeys.menuKeyName(), Theme.ACCENT);
+				Notifications.push("Menu Kerf Client", Lang.t("Klawisz: ") + ModuleKeys.menuKeyName(), Theme.ACCENT);
 			}
 
 			return true;
@@ -1385,7 +1385,7 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 				boolean clear = input.key() == InputConstants.KEY_BACKSPACE || input.key() == InputConstants.KEY_DELETE;
 			*///?}
 				ModuleKeys.setMenuKey(clear ? -1 : input.key());
-				Notifications.push("Menu AIO PvP", clear ? "Klawisz usunięty (zostaje Mod Menu)" : Lang.t("Klawisz: ") + ModuleKeys.menuKeyName(), Theme.ACCENT);
+				Notifications.push("Menu Kerf Client", clear ? "Klawisz usunięty (zostaje Mod Menu)" : Lang.t("Klawisz: ") + ModuleKeys.menuKeyName(), Theme.ACCENT);
 			}
 
 			return true;

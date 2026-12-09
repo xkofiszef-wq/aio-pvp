@@ -2,7 +2,7 @@
     "schemaVersion": 1,
     "id": "aio_pvp",
     "version": "${version}",
-    "name": "AIO PvP",
+    "name": "Kerf Client",
     "description": "All-in-one PvP HUD and visual tweaks in vanilla style.",
     "authors": ["Kerfuss_"],
     "license": "PolyForm-Noncommercial-1.0.0",

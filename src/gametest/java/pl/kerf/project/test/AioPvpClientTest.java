@@ -2189,13 +2189,13 @@ public class AioPvpClientTest implements FabricClientGameTest {
 				*///?}
 				chat.clearMessages(false);
 				//? if <26.1.2 {
-				chat.addMessage(net.minecraft.network.chat.Component.literal("[Gracz bez moda widzi:] Player0 whispers to you: [aio]inv 1 1.0.31 AIO PvP mod: party invite (install the AIO PvP mod to accept)"));
+				chat.addMessage(net.minecraft.network.chat.Component.literal("[Gracz bez moda widzi:] Player0 whispers to you: [aio]inv 1 1.0.31 Kerf Client mod: party invite (install the Kerf Client mod to accept)"));
 				//?} else {
-				/*chat.addClientSystemMessage(net.minecraft.network.chat.Component.literal("[Gracz bez moda widzi:] Player0 whispers to you: [aio]inv 1 1.0.31 AIO PvP mod: party invite (install the AIO PvP mod to accept)"));
+				/*chat.addClientSystemMessage(net.minecraft.network.chat.Component.literal("[Gracz bez moda widzi:] Player0 whispers to you: [aio]inv 1 1.0.31 Kerf Client mod: party invite (install the Kerf Client mod to accept)"));
 				*///?}
 				Modules.PARTY.invite("Qux");
 				Modules.PARTY.receive(client, "[aio]ack 1 1.0.31 on", "Qux");
-				Modules.PARTY.receive(client, "Alice whispers to you: [aio]inv 1 1.0.31 AIO PvP mod: party invite (install the AIO PvP mod to accept)", "Alice");
+				Modules.PARTY.receive(client, "Alice whispers to you: [aio]inv 1 1.0.31 Kerf Client mod: party invite (install the Kerf Client mod to accept)", "Alice");
 			});
 			context.waitTicks(3);
 			context.takeScreenshot("06r_party_chat_messages");
@@ -2203,14 +2203,14 @@ public class AioPvpClientTest implements FabricClientGameTest {
 		context.runOnClient(client -> {
 			var party = Modules.PARTY;
 			party.setEnabled(true);
-			party.receive(client, "\n WIADOMOŚĆ PRYWATNA\n kozlie napisał do Ciebie:\n [aio]inv 1 1.0.45+1.21.11 AIO PvP mod: party invite (install the AIO PvP mod to accept) ~kozlie\n [ ✉ KLIKNIJ ] albo /r <wiadomosc>\n", null);
+			party.receive(client, "\n WIADOMOŚĆ PRYWATNA\n kozlie napisał do Ciebie:\n [aio]inv 1 1.0.45+1.21.11 Kerf Client mod: party invite (install the Kerf Client mod to accept) ~kozlie\n [ ✉ KLIKNIJ ] albo /r <wiadomosc>\n", null);
 			if (!party.pendingInvites().containsKey("kozlie")) {
 				throw new AssertionError("Party: zaproszenie od kozlie (format strefa.gg) powinno byc rozpoznane po polu ~Nick");
 			}
 
 			// Blad komendy z serwera nie moze byc uznany za zaproszenie.
 			int count = party.pendingInvites().size();
-			party.receive(client, "Unknown or incomplete command. See below for error\n/msg kozlie [aio]inv 1 1.0.45+1.21.11 AIO PvP mod: party invite (install the AIO PvP mod to accept) ~Kerfuss_<--[HERE]", null);
+			party.receive(client, "Unknown or incomplete command. See below for error\n/msg kozlie [aio]inv 1 1.0.45+1.21.11 Kerf Client mod: party invite (install the Kerf Client mod to accept) ~Kerfuss_<--[HERE]", null);
 			if (party.pendingInvites().size() != count) {
 				throw new AssertionError("Party: blad komendy z serwera nie jest zaproszeniem");
 			}
@@ -2755,7 +2755,7 @@ public class AioPvpClientTest implements FabricClientGameTest {
 					.computeIfAbsent(holder.value().getColor() & 0xFFFFFF, c -> new java.util.ArrayList<>()).add(holder.getRegisteredName()));
 				colors.forEach((color, names) -> {
 					if (names.size() > 1) {
-						System.out.println("[AIO PvP test] Enemy Info: wspólny kolor " + Integer.toHexString(color) + ": " + names);
+						System.out.println("[Kerf Client test] Enemy Info: wspólny kolor " + Integer.toHexString(color) + ": " + names);
 					}
 				});
 				for (var effect : pl.kerf.project.module.EnemyInfo.PVP_EFFECTS) {

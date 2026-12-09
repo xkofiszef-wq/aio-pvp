@@ -78,7 +78,7 @@ public final class ModuleIcons {
 		}
 
 		Identifier id = Identifier.fromNamespaceAndPath(AioPvp.MOD_ID, "ui_icon/" + source.getPath().replace('/', '_').replace(".png", "").toLowerCase(java.util.Locale.ROOT) + "_" + pixels);
-		pl.kerf.project.render.Textures.register(id, () -> "AIO PvP icon " + id, target);
+		pl.kerf.project.render.Textures.register(id, () -> "Kerf Client icon " + id, target);
 		return id;
 	}
 

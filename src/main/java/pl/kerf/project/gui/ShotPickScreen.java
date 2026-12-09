@@ -161,7 +161,7 @@ public class ShotPickScreen extends Screen implements MenuScale.Scaled {
 			NativeImage image = NativeImage.read(in);
 			this.previewW = image.getWidth();
 			this.previewH = image.getHeight();
-			pl.kerf.project.render.Textures.register(PREVIEW, () -> "AIO PvP screenshot preview", image);
+			pl.kerf.project.render.Textures.register(PREVIEW, () -> "Kerf Client screenshot preview", image);
 			this.previewReady = true;
 		} catch (IOException | RuntimeException e) {
 			this.previewReady = false;

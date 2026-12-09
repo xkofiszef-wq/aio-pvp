@@ -103,13 +103,13 @@ public final class HudCache {
 			if (cache == null) {
 	*///?}
 				//? if =26.2 {
-				/*cache = new TextureTarget("AIO HUD cache", width, height, true, GpuFormat.RGBA8_UNORM);
+				/*cache = new TextureTarget("Kerf HUD cache", width, height, true, GpuFormat.RGBA8_UNORM);
 				*///?}
 				//? if =26.1.2 {
-				/*cache = new TextureTarget("AIO HUD cache", width, height, true);
+				/*cache = new TextureTarget("Kerf HUD cache", width, height, true);
 				*///?}
 				//? if >=26.3 {
-				/*cache = new TextureTarget("AIO HUD cache", width, height, GpuFormat.RGBA8_UNORM, GpuFormat.D32_FLOAT);
+				/*cache = new TextureTarget("Kerf HUD cache", width, height, GpuFormat.RGBA8_UNORM, GpuFormat.D32_FLOAT);
 				*///?}
 			//? if >=26.1.2 {
 			/*} else if (cache.width != width || cache.height != height) {
@@ -151,7 +151,7 @@ public final class HudCache {
 		int width = window.getWidth();
 		int height = window.getHeight();
 		if (cache == null) {
-			cache = new TextureTarget("AIO HUD cache", width, height, true);
+			cache = new TextureTarget("Kerf HUD cache", width, height, true);
 		} else if (cache.width != width || cache.height != height) {
 			cache.resize(width, height);
 	//?} else {

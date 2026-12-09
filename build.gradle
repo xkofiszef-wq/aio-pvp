@@ -9,7 +9,7 @@ apply plugin: obfuscated ? 'net.fabricmc.fabric-loom-remap' : 'net.fabricmc.fabr
 def mc = project.minecraft_version
 def javaVersion = project.java_version as int
 
-// Nazwa jara i wersja w grze: aio-pvp-<wersja moda>+<wersja Minecrafta>, np. aio-pvp-1.0.52+1.21.11.jar.
+// Nazwa jara i wersja w grze: kerf-client-<wersja moda>+<wersja Minecrafta>, np. kerf-client-1.0.52+1.21.11.jar.
 version = "${project.mod_version}+${mc}"
 group = project.maven_group
 
@@ -79,7 +79,7 @@ processResources {
     }
 }
 
-// Kerf Libs: biblioteka GUI (src/kerflibs) jako osobny mod. Ma własny jar (kerf-libs-<wersja>+<mc>.jar), a jar AIO PvP
+// Kerf Libs: biblioteka GUI (src/kerflibs) jako osobny mod. Ma własny jar (kerf-libs-<wersja>+<mc>.jar), a jar Kerf Client
 // nosi go w środku (jar-in-jar, META-INF/jars), więc gracz dalej instaluje jeden plik.
 def kerfLibsVersion = "${project.kerf_libs_version}+${mc}"
 def kerfLibsFile = "kerf-libs-${kerfLibsVersion}.jar"

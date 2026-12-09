@@ -425,7 +425,7 @@ public final class FightTracker {
 		//? if =26.1.2 {
 		/*client.gui.getChat().addClientSystemMessage(
 		*///?}
-			Component.literal(Lang.t("[AIO PvP] ")).withColor(0x8C8CF0)
+			Component.literal(Lang.t("[Kerf Client] ")).withColor(0x8C8CF0)
 				.append(Component.literal(Lang.t("Walka z ") + opponentName + ": ").withColor(0xC2C6D0))
 				.append(Component.literal(Lang.t(outcome.label)).withColor(outcome.color))
 				.append(Component.literal(Lang.t(". Raport: ")).withColor(0xC2C6D0))

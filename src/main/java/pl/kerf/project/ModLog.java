@@ -12,9 +12,9 @@ import java.time.format.DateTimeFormatter;
 import net.minecraft.client.Minecraft;
 
 /**
- * Własny log moda: logs/aio-pvp.log w folderze gry. Zapisuje to, czego zwykły log nie pokazuje, a co jest potrzebne do
+ * Własny log moda: logs/kerf-client.log w folderze gry. Zapisuje to, czego zwykły log nie pokazuje, a co jest potrzebne do
  * szukania błędów party: każdą wysłaną i odebraną wiadomość moda, odpowiedzi serwera zaraz po wysłaniu (np. antyspam)
- * i powód odrzucenia wiadomości. Plik ma najwyżej 1 MB; starszy kawałek przechodzi do aio-pvp.old.log.
+ * i powód odrzucenia wiadomości. Plik ma najwyżej 1 MB; starszy kawałek przechodzi do kerf-client.old.log.
  */
 public final class ModLog {
 	private static final long MAX_BYTES = 1024L * 1024L;
@@ -38,12 +38,12 @@ public final class ModLog {
 			String tool = os.contains("win") ? "explorer.exe" : os.contains("mac") ? "open" : "xdg-open";
 			new ProcessBuilder(tool, dir().toAbsolutePath().toString()).start();
 		} catch (IOException | RuntimeException e) {
-			AioPvp.LOGGER.warn("AIO PvP: nie udało się otworzyć folderu logów", e);
+			AioPvp.LOGGER.warn("Kerf Client: nie udało się otworzyć folderu logów", e);
 		}
 	}
 
 	public static Path file() {
-		return dir().resolve("aio-pvp.log");
+		return dir().resolve("kerf-client.log");
 	}
 
 	/** Jedna linia: czas, kategoria i treść (nowe linie w treści zamienione na " | "). */
@@ -64,12 +64,12 @@ public final class ModLog {
 			if (written > MAX_BYTES) {
 				writer.close();
 				writer = null;
-				Files.move(file(), dir().resolve("aio-pvp.old.log"), StandardCopyOption.REPLACE_EXISTING);
+				Files.move(file(), dir().resolve("kerf-client.old.log"), StandardCopyOption.REPLACE_EXISTING);
 			}
 		} catch (IOException | RuntimeException e) {
 			// Log nie może zepsuć gry: po błędzie zapisu przestajemy próbować do restartu.
 			failed = true;
-			AioPvp.LOGGER.warn("AIO PvP: nie udało się zapisać logs/aio-pvp.log", e);
+			AioPvp.LOGGER.warn("Kerf Client: nie udało się zapisać logs/kerf-client.log", e);
 		}
 	}
 
@@ -80,6 +80,6 @@ public final class ModLog {
 		writer = Files.newBufferedWriter(file, StandardCharsets.UTF_8, StandardOpenOption.CREATE, StandardOpenOption.APPEND);
 		String version = net.fabricmc.loader.api.FabricLoader.getInstance().getModContainer("aio_pvp")
 			.map(container -> container.getMetadata().getVersion().getFriendlyString()).orElse("?");
-		writer.write("---- AIO PvP " + version + ", start " + LocalDateTime.now().format(TIME) + " ----\n");
+		writer.write("---- Kerf Client " + version + ", start " + LocalDateTime.now().format(TIME) + " ----\n");
 	}
 }

@@ -1,4 +1,4 @@
-// Relay pozycji party dla AIO PvP: Worker przyjmuje połączenie WebSocket, sprawdza nick w serwerze sesji Mojanga
+// Relay pozycji party dla Kerf Client: Worker przyjmuje połączenie WebSocket, sprawdza nick w serwerze sesji Mojanga
 // i oddaje je obiektowi pokoju (jeden pokój = jedno party). Pokój zbiera pozycje i rozsyła je w zbiorczych paczkach.
 import { DurableObject } from "cloudflare:workers";
 import { User, fakeId } from "./social.js";

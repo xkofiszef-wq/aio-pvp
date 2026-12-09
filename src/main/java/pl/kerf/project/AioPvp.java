@@ -236,7 +236,7 @@ public class AioPvp implements ClientModInitializer {
 		/*LevelRenderEvents.BEFORE_BLOCK_OUTLINE.register((context, outline) -> !Modules.BLOCK_OUTLINE.on());
 		*///?}
 
-		LOGGER.info("AIO PvP: załadowano {} modułów", Modules.ALL.size());
+		LOGGER.info("Kerf Client: załadowano {} modułów", Modules.ALL.size());
 	}
 
 	private static void renderHud(GuiGraphics context, DeltaTracker tickCounter) {

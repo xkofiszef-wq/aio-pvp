@@ -144,7 +144,7 @@ public final class PartyShots {
 		CompletableFuture.runAsync(() -> {
 			try {
 				HttpRequest request = HttpRequest.newBuilder(URI.create(FILES_URL + file)).timeout(Duration.ofSeconds(30))
-					.header("User-Agent", "AIO-PvP-mod").GET().build();
+					.header("User-Agent", "Kerf-Client-mod").GET().build();
 				HttpResponse<InputStream> response = HTTP.send(request, HttpResponse.BodyHandlers.ofInputStream());
 				if (response.statusCode() != 200) {
 					throw new IOException("HTTP " + response.statusCode());
@@ -180,7 +180,7 @@ public final class PartyShots {
 			for (Map.Entry<String, NativeImage> entry : this.ready.entrySet()) {
 				NativeImage image = entry.getValue();
 				Identifier id = Identifier.fromNamespaceAndPath("aio_pvp", "party_shot/" + entry.getKey().replace('.', '_'));
-				pl.kerf.project.render.Textures.register(id, () -> "AIO PvP party screenshot", image);
+				pl.kerf.project.render.Textures.register(id, () -> "Kerf Client party screenshot", image);
 				this.images.put(entry.getKey(), new Image(id, image.getWidth(), image.getHeight()));
 				this.status.put(entry.getKey(), Status.READY);
 			}
@@ -348,7 +348,7 @@ public final class PartyShots {
 		body.write(png);
 		body.write(("\r\n--" + boundary + "--\r\n").getBytes(StandardCharsets.UTF_8));
 		HttpRequest request = HttpRequest.newBuilder(URI.create(UPLOAD_URL)).timeout(Duration.ofSeconds(60))
-			.header("User-Agent", "AIO-PvP-mod")
+			.header("User-Agent", "Kerf-Client-mod")
 			.header("Content-Type", "multipart/form-data; boundary=" + boundary)
 			.POST(HttpRequest.BodyPublishers.ofByteArray(body.toByteArray())).build();
 		HttpResponse<String> response = HTTP.send(request, HttpResponse.BodyHandlers.ofString());

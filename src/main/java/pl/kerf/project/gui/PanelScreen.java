@@ -78,7 +78,7 @@ public class PanelScreen extends Screen implements MenuScale.Scaled {
 	private int wh;
 
 	public PanelScreen(Screen parent) {
-		super(Component.literal("AIO PvP"));
+		super(Component.literal("Kerf Client"));
 		this.parent = parent;
 	}
 
@@ -344,7 +344,7 @@ public class PanelScreen extends Screen implements MenuScale.Scaled {
 		context.fill(this.wx, this.wy, this.wx + this.ww, this.wy + this.wh, Theme.BASE);
 		context.fill(this.wx, this.wy, this.wx + this.ww, this.wy + HEAD_H, Theme.INSET);
 		outline(context, this.wx, this.wy, this.ww, this.wh, Theme.BORDER);
-		context.drawString(font, MenuFont.title("AIO PVP"), this.wx + 8, this.wy + 6, Theme.TEXT, false);
+		context.drawString(font, MenuFont.title("KERF CLIENT"), this.wx + 8, this.wy + 6, Theme.TEXT, false);
 		boolean closeHover = Ui.inside(mouseX, mouseY, this.wx + this.ww - 18, this.wy + 3, 14, 14);
 		icon(context, "tool_close", this.wx + this.ww - 16, this.wy + 5, 10, closeHover ? Theme.TEXT : Theme.TEXT_3);
 

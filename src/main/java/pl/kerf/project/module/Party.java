@@ -445,7 +445,7 @@ public final class Party extends Module {
 		this.pendingAck.put(target, System.currentTimeMillis());
 		pl.kerf.project.ModLog.log("party", "invite " + target);
 		// Tekst po numerze wersji czytają tylko ludzie bez moda (mod go ignoruje): zaproszenie to jedyna wiadomość, która może trafić do kogoś bez moda.
-		this.to(target, "inv " + PROTOCOL + " " + MOD_VERSION + " AIO PvP mod: party invite (install the AIO PvP mod to accept)");
+		this.to(target, "inv " + PROTOCOL + " " + MOD_VERSION + " Kerf Client mod: party invite (install the Kerf Client mod to accept)");
 		this.say(Lang.t("Wysłano zaproszenie do party: ") + target);
 		return true;
 	}
@@ -797,13 +797,13 @@ public final class Party extends Module {
 
 	private void say(String message) {
 		//? if <26.1.2 {
-		Minecraft.getInstance().gui.getChat().addMessage(Component.literal("[AIO PvP] ").withStyle(net.minecraft.ChatFormatting.AQUA).append(Component.literal(message)));
+		Minecraft.getInstance().gui.getChat().addMessage(Component.literal("[Kerf Client] ").withStyle(net.minecraft.ChatFormatting.AQUA).append(Component.literal(message)));
 		//?}
 		//? if >=26.2 {
-		/*Minecraft.getInstance().gui.hud.getChat().addClientSystemMessage(Component.literal("[AIO PvP] ").withStyle(net.minecraft.ChatFormatting.AQUA).append(Component.literal(message)));
+		/*Minecraft.getInstance().gui.hud.getChat().addClientSystemMessage(Component.literal("[Kerf Client] ").withStyle(net.minecraft.ChatFormatting.AQUA).append(Component.literal(message)));
 		*///?}
 		//? if =26.1.2 {
-		/*Minecraft.getInstance().gui.getChat().addClientSystemMessage(Component.literal("[AIO PvP] ").withStyle(net.minecraft.ChatFormatting.AQUA).append(Component.literal(message)));
+		/*Minecraft.getInstance().gui.getChat().addClientSystemMessage(Component.literal("[Kerf Client] ").withStyle(net.minecraft.ChatFormatting.AQUA).append(Component.literal(message)));
 		*///?}
 	}
 
@@ -1702,7 +1702,7 @@ public final class Party extends Module {
 
 		String inviter = this.pendingJoin.iterator().next();
 		if (this.acceptTries >= 3) {
-			this.say(inviter + Lang.t(" nie potwierdził dołączenia. Serwer mógł zablokować wiadomość (antyspam). Szczegóły: logs/aio-pvp.log"));
+			this.say(inviter + Lang.t(" nie potwierdził dołączenia. Serwer mógł zablokować wiadomość (antyspam). Szczegóły: logs/kerf-client.log"));
 			pl.kerf.project.ModLog.log("party", "no state from " + inviter + " after 3 acc, giving up");
 			this.pendingJoin.clear();
 			this.acceptTries = 0;

@@ -1,6 +1,6 @@
 #version 330
 
-// Motion Blur (AIO PvP): smuga wzdłuż ruchu piksela na ekranie między klatkami.
+// Motion Blur (Kerf Client): smuga wzdłuż ruchu piksela na ekranie między klatkami.
 // Pozycja piksela w świecie (względem kamery) wychodzi z głębi i odwróconych macierzy tej klatki;
 // ta sama pozycja rzutowana macierzami poprzedniej klatki daje, gdzie piksel był wcześniej.
 

@@ -64,7 +64,7 @@ public class PresetScreen extends Screen implements MenuScale.Scaled {
 	private int ph;
 
 	public PresetScreen(Screen parent) {
-		super(Component.literal("AIO PvP"));
+		super(Component.literal("Kerf Client"));
 		this.parent = parent;
 		for (Module module : Modules.ALL) {
 			if (this.listed(module)) {
@@ -193,7 +193,7 @@ public class PresetScreen extends Screen implements MenuScale.Scaled {
 		Font font = this.font;
 		Draw.shadow(context, this.px, this.py, this.pw, this.ph, 8, 6);
 		Draw.card(context, this.px, this.py, this.pw, this.ph, 8, Theme.BASE, Theme.BORDER);
-		context.drawString(font, MenuFont.title("AIO PvP"), this.px + 14, this.py + 11, Theme.ACCENT, false);
+		context.drawString(font, MenuFont.title("Kerf Client"), this.px + 14, this.py + 11, Theme.ACCENT, false);
 		String sub = "Wybierz preset / Choose a preset";
 		Draw.text(context, font, sub, this.px + this.pw - 14 - font.width(sub), this.py + 13, Theme.TEXT_3);
 		context.fill(this.px + 1, this.py + 32, this.px + this.pw - 1, this.py + 33, Theme.DIVIDER);

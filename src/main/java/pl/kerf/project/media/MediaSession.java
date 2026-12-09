@@ -120,7 +120,7 @@ public final class MediaSession {
 			builder.redirectErrorStream(true);
 			process = builder.start();
 			Process started = process;
-			Thread reader = new Thread(() -> read(started), "AIO PvP media");
+			Thread reader = new Thread(() -> read(started), "Kerf Client media");
 			reader.setDaemon(true);
 			reader.start();
 		} catch (IOException e) {
@@ -224,7 +224,7 @@ public final class MediaSession {
 
 		try (InputStream in = Files.newInputStream(file)) {
 			NativeImage image = NativeImage.read(in);
-			pl.kerf.project.render.Textures.register(ART, () -> "AIO PvP album art", image);
+			pl.kerf.project.render.Textures.register(ART, () -> "Kerf Client album art", image);
 			hasArt = true;
 		} catch (IOException e) {
 			hasArt = false;

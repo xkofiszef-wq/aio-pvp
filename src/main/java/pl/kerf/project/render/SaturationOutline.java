@@ -256,7 +256,7 @@ public final class SaturationOutline {
 	}
 
 	private static void register(Identifier id, NativeImage image) {
-		pl.kerf.project.render.Textures.register(id, () -> "AIO PvP saturation outline", image);
+		pl.kerf.project.render.Textures.register(id, () -> "Kerf Client saturation outline", image);
 	}
 
 	/** Piksele pierwszej klatki ikonki (ARGB, 0 poza obrazkiem). */

@@ -8,7 +8,7 @@ import net.minecraft.client.gui.screens.Screen;
  * Animacja otwarcia okien moda: przez pierwsze 180 ms treść ekranu rośnie z 94 do 100 procent wokół środka (krzywa OUT_CUBIC),
  * tak jak główne menu. Tło (rozmycie, przyciemnienie) zostaje na miejscu, bo powiększenie zaczyna się dopiero po nim.
  * Działa dla ekranów oznaczonych {@link Animated}, gdy mod woła frameStart, afterBackground i frameEnd przy rysowaniu ekranu
- * (AIO PvP robi to mixinem na Screen); ekran z własną animacją oznacza się {@link Own}.
+ * (Kerf Client robi to mixinem na Screen); ekran z własną animacją oznacza się {@link Own}.
  */
 public final class Intro {
 	/** Ekran, który dostaje animację otwarcia. */

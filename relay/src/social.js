@@ -1,4 +1,4 @@
-// Znajomi dla AIO PvP: jeden obiekt User na gracza (klucz = UUID z Mojanga). Trzyma listę znajomych i zaproszenia,
+// Znajomi dla Kerf Client: jeden obiekt User na gracza (klucz = UUID z Mojanga). Trzyma listę znajomych i zaproszenia,
 // a o zmianach statusu daje znać obiektom znajomych bezpośrednio (RPC), bez żadnej wspólnej bazy.
 import { DurableObject } from "cloudflare:workers";
 

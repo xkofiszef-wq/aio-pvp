@@ -321,7 +321,7 @@ public final class Profiles {
 		ensure();
 		String clean = code.strip();
 		if (!clean.startsWith(CODE_PREFIX) && !clean.startsWith(CODE_PREFIX_V1)) {
-			throw new IllegalArgumentException("To nie jest kod profilu AIO PvP.");
+			throw new IllegalArgumentException("To nie jest kod profilu Kerf Client.");
 		}
 
 		JsonObject root;

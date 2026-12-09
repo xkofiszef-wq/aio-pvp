@@ -460,7 +460,7 @@ public class PackManagerScreen extends Screen implements MenuScale.Scaled {
 				com.mojang.blaze3d.platform.NativeImage image = com.mojang.blaze3d.platform.NativeImage.read(in);
 				net.minecraft.resources.Identifier texture = net.minecraft.resources.Identifier.fromNamespaceAndPath(pl.kerf.project.AioPvp.MOD_ID, "packicon/" + Integer.toHexString(id.hashCode()) + "_" + System.nanoTime());
 				PackIcon icon = new PackIcon(texture, image.getWidth(), image.getHeight());
-				pl.kerf.project.render.Textures.register(texture, () -> "AIO PvP pack icon", image);
+				pl.kerf.project.render.Textures.register(texture, () -> "Kerf Client pack icon", image);
 				this.packIcons.put(id, icon);
 				return icon;
 			}
@@ -516,7 +516,7 @@ public class PackManagerScreen extends Screen implements MenuScale.Scaled {
 			}
 
 			net.minecraft.resources.Identifier id = net.minecraft.resources.Identifier.fromNamespaceAndPath(pl.kerf.project.AioPvp.MOD_ID, "modrinth/" + Integer.toHexString(icon.id().hashCode()) + "_" + System.nanoTime());
-			pl.kerf.project.render.Textures.register(id, () -> "AIO PvP Modrinth icon", image);
+			pl.kerf.project.render.Textures.register(id, () -> "Kerf Client Modrinth icon", image);
 			this.icons.put(icon.id(), id);
 		}
 	}

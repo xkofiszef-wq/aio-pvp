@@ -1,4 +1,4 @@
-# AIO PvP
+# Kerf Client
 
 All-in-one client mod for PvP and quality of life on Fabric. It adds a movable HUD, combat tools and visual tweaks, and keeps them in one menu instead of a dozen separate mods.
 
@@ -16,9 +16,9 @@ Works with Sodium, Iris, ImmediatelyFast and many other popular mods. See [Compa
 
 ## Compatibility
 
-Tested on all four versions with Fabric Loader 0.20.1: Minecraft 1.21.11 (Fabric API 0.141.6), 26.1.2 (0.155.3), 26.2 (0.161.0) and 26.3 (0.166.2). In each test the game started with the listed mods and with every AIO PvP module turned on. No crash or mixin error came from AIO PvP.
+Tested on all four versions with Fabric Loader 0.20.1: Minecraft 1.21.11 (Fabric API 0.141.6), 26.1.2 (0.155.3), 26.2 (0.161.0) and 26.3 (0.166.2). In each test the game started with the listed mods and with every Kerf Client module turned on. No crash or mixin error came from Kerf Client.
 
-Minecraft 26.4 (Fabric API 0.169.2) has passed the full AIO PvP test with only Fabric API and Mod Menu, on the OpenGL renderer. The new Vulkan renderer of 26.4 has not been tested yet: in the test setup the game crashed on Vulkan (`VK_ERROR_DEVICE_LOST`). If 26.4 crashes for you on Vulkan, switch Graphics API to OpenGL in the video settings. If it crashes before the menu opens, set `preferredGraphicsBackend:"opengl"` in `options.txt` or start the game with the launch argument `--graphicsBackend opengl`.
+Minecraft 26.4 (Fabric API 0.169.2) has passed the full Kerf Client test with only Fabric API and Mod Menu, on the OpenGL renderer. The new Vulkan renderer of 26.4 has not been tested yet: in the test setup the game crashed on Vulkan (`VK_ERROR_DEVICE_LOST`). If 26.4 crashes for you on Vulkan, switch Graphics API to OpenGL in the video settings. If it crashes before the menu opens, set `preferredGraphicsBackend:"opengl"` in `options.txt` or start the game with the launch argument `--graphicsBackend opengl`.
 
 Not every mod has a 26.x version yet. Hit Color Plus and Old Combat have none, Exordium and Health Indicators have none for 26.2 and 26.3, and Nametag Tweaks and Crosshair Indicator have none for 26.3.
 
@@ -30,35 +30,35 @@ Not every mod has a 26.x version yet. Hit Color Plus and Old Combat have none, E
 
 ### Known incompatibilities
 
-These problems come from the other mod, not from AIO PvP:
+These problems come from the other mod, not from Kerf Client:
 
 - **Ok Zoomer** (16.0.0-beta.3 for 1.21.11) crashes the game on start when Minecraft 1.21.11 runs on Java 21. Its mixin config asks for Java 25, so it only starts on Java 25. The 26.x versions of Ok Zoomer work.
 - **Perspektive** 1.4.8 crashes on start on Minecraft 26.2 (`NoSuchFieldError` in its own code). It works on 26.3.
 - **Iris** 1.11.7 does not load next to Sodium 0.9.3 on Minecraft 26.3: Sodium itself blocks Iris 1.12.0 and older. Until Iris releases a version that works with it, use Iris with an older Sodium.
 
-No other mod in the list above is incompatible with AIO PvP.
+No other mod in the list above is incompatible with Kerf Client.
 
 ### Notes
 
-- **Same feature twice.** Mods that do what an AIO PvP module does (hit color, fullbright, freelook, zoom, nametags, crosshair, toggle sprint) load fine together with AIO PvP, but if both are turned on at the same time they may overwrite each other. Turn the feature on in one of them only.
-- **Options locked by other mods.** When another installed mod already does the job, the matching AIO PvP option turns itself off and shows why in the menu:
+- **Same feature twice.** Mods that do what an Kerf Client module does (hit color, fullbright, freelook, zoom, nametags, crosshair, toggle sprint) load fine together with Kerf Client, but if both are turned on at the same time they may overwrite each other. Turn the feature on in one of them only.
+- **Options locked by other mods.** When another installed mod already does the job, the matching Kerf Client option turns itself off and shows why in the menu:
   - Sodium: Fog Occlusion, No Error Context and Animate Only Visible Textures.
   - Exordium: HUD Caching.
   - Entity Culling (the mod): the Entity Culling option.
-- **Sodium and chunk options.** Sodium replaces the vanilla chunk renderer, so the AIO PvP chunk options (Fog Occlusion, Animate Only Visible Textures) have no effect with it. Sodium has its own versions of these.
-- **Replay Mod** works on all four versions. While it records, its "RECORDING" label sits over the top-left corner of the screen, so move AIO PvP elements away from there if they overlap.
+- **Sodium and chunk options.** Sodium replaces the vanilla chunk renderer, so the Kerf Client chunk options (Fog Occlusion, Animate Only Visible Textures) have no effect with it. Sodium has its own versions of these.
+- **Replay Mod** works on all four versions. While it records, its "RECORDING" label sits over the top-left corner of the screen, so move Kerf Client elements away from there if they overlap.
 - **VulkanMod** 0.6.8 works on Minecraft 1.21.11: the full test passes with it. It replaces the whole renderer, so Animate Only Visible Textures is locked with it and Fog Occlusion likely has no effect. HUD Caching works with it from 1.0.57 (before that the cached HUD was drawn upside down).
 - **Seen only in automated tests, not confirmed in normal play:**
   - Xaero's World Map 1.47.2 on Minecraft 26.1.2 and 26.2: the game froze while leaving a world. Xaero's Minimap alone was fine.
   - Sodium 0.9.2 on Minecraft 26.1.2: the game crashed while the test took a screenshot (`Global terrain uniforms have not been updated`). Sodium crashed the same way without the other mods in the test.
 
-  No AIO PvP code appeared in either error. If you see the same in normal play, please open an issue with the game log.
+  No Kerf Client code appeared in either error. If you see the same in normal play, please open an issue with the game log.
 - The test checks that the game starts and runs with the mods. It does not check every feature of every mod. If you find a problem with a specific mod, please open an issue with the game log.
 
 ## Installation
 
 1. Install Fabric Loader for your Minecraft version.
-2. Put Fabric API and `aio-pvp-<version>+<minecraft version>.jar` (for example `aio-pvp-1.0.52+1.21.11.jar`) into your `mods` folder.
+2. Put Fabric API and `kerf-client-<version>+<minecraft version>.jar` (for example `kerf-client-1.0.52+1.21.11.jar`) into your `mods` folder.
 3. Start the game.
 
 ## How to use
@@ -209,14 +209,14 @@ The Optimization module (Misc) has these options. All are off by default.
 How the numbers were made:
 
 - **Hardware:** AMD Ryzen 5 PRO 4650G, NVIDIA GeForce RTX 3050 (driver 621.01), 16 GB RAM, Windows 11 Pro.
-- **Game:** Minecraft 1.21.11, Java 21, Fabric Loader 0.20.1, Fabric API 0.141.6, AIO PvP 1.0.52. Window 1920x1080, render distance 12, VSync off, no FPS limit.
-- **Scene:** a normal world with the fixed seed `aio-pvp-bench`, at the world spawn, flying in creative and looking the same way every time. Under the player there is a hidden cave with a lava floor, magma blocks and 120 zombies (all out of sight), and 12 pigs stand in front of the player. The AIO PvP HUD elements are on. The second scene is the same spot inside a 25x8x25 block of water.
+- **Game:** Minecraft 1.21.11, Java 21, Fabric Loader 0.20.1, Fabric API 0.141.6, Kerf Client 1.0.52. Window 1920x1080, render distance 12, VSync off, no FPS limit.
+- **Scene:** a normal world with the fixed seed `aio-pvp-bench`, at the world spawn, flying in creative and looking the same way every time. Under the player there is a hidden cave with a lava floor, magma blocks and 120 zombies (all out of sight), and 12 pigs stand in front of the player. The Kerf Client HUD elements are on. The second scene is the same spot inside a 25x8x25 block of water.
 - **Method:** the test runs inside the game (Fabric client gametest) and reads the time of every frame from the game's own frame log (the F3 frame graph). Each setting is measured for 6 seconds, in 6 rounds after one warm-up round. The order changes every round, so every setting is measured first, second and so on once. The table shows the median of the 6 rounds; "1% low" is the FPS at the slowest 1% of frames. "Rounds" is the lowest and highest round, to show how much the numbers move by themselves. A rare round where the test framework slowed the game to 20 FPS does not change the median.
-- **Two runs:** AIO PvP alone, and AIO PvP with Sodium 0.8.14, Lithium 0.21.4, FerriteCore 8.2.0 and ImmediatelyFast 1.14.3. Compare the rows within one table. In this test scene Sodium was not faster than vanilla, so don't compare the two tables with each other.
+- **Two runs:** Kerf Client alone, and Kerf Client with Sodium 0.8.14, Lithium 0.21.4, FerriteCore 8.2.0 and ImmediatelyFast 1.14.3. Compare the rows within one table. In this test scene Sodium was not faster than vanilla, so don't compare the two tables with each other.
 
 The numbers move by about 3-5% between rounds on their own, so a change smaller than that is noise.
 
-**AIO PvP alone**
+**Kerf Client alone**
 
 | Surface | Average FPS | vs. all off | 1% low FPS | Rounds |
 |---|---|---|---|---|
@@ -236,7 +236,7 @@ The numbers move by about 3-5% between rounds on their own, so a change smaller 
 | HUD Caching | 623 | +6% | 315 | 605-644 |
 | All options on | 682 | +16% | 328 | 622-689 |
 
-**AIO PvP with Sodium, Lithium, FerriteCore and ImmediatelyFast**
+**Kerf Client with Sodium, Lithium, FerriteCore and ImmediatelyFast**
 
 Fog Occlusion and Animate Only Visible Textures are locked when Sodium is installed (Sodium has its own versions), so their rows only show the noise.
 
@@ -299,7 +299,7 @@ The script stops when you turn the module off or when the game closes (it checks
 ./gradlew build
 ```
 
-This builds all five Minecraft versions from one source tree, using [Stonecutter](https://codeberg.org/stonecutter/stonecutter). Each jar is written to `versions/<minecraft version>/build/libs/aio-pvp-<version>+<minecraft version>.jar`. Upload that file, not the `-sources` one. To build one version only, run `./gradlew :26.2:build` (or another version). Gradle needs Java 21 and Java 25 installed: 1.21.11 is compiled for Java 21, 26.x for Java 25.
+This builds all five Minecraft versions from one source tree, using [Stonecutter](https://codeberg.org/stonecutter/stonecutter). Each jar is written to `versions/<minecraft version>/build/libs/kerf-client-<version>+<minecraft version>.jar`. Upload that file, not the `-sources` one. To build one version only, run `./gradlew :26.2:build` (or another version). Gradle needs Java 21 and Java 25 installed: 1.21.11 is compiled for Java 21, 26.x for Java 25.
 
 The code in `src/` is written for 1.21.11 with Mojang names. Lines that differ between versions sit in `//? if` comment blocks, and the settings of each version are in `versions/<minecraft version>/gradle.properties`. To edit the code as another version sees it, run `./gradlew "stonecutterSwitchTo26.2"`, and switch back with `./gradlew "stonecutterSwitchTo1.21.11"` before committing. GitHub Actions builds all five on every push.
 

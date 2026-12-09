@@ -50,7 +50,7 @@ public final class UpdateCheck {
 
 		String suffix = full.substring(plus);
 		HttpRequest request = HttpRequest.newBuilder(URI.create(RELEASES)).timeout(Duration.ofSeconds(10))
-			.header("Accept", "application/vnd.github+json").header("User-Agent", "aio-pvp-mod").GET().build();
+			.header("Accept", "application/vnd.github+json").header("User-Agent", "kerf-client-mod").GET().build();
 		HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build()
 			.sendAsync(request, HttpResponse.BodyHandlers.ofString())
 			.thenAccept(response -> {
@@ -130,7 +130,7 @@ public final class UpdateCheck {
 		}
 
 		Font font = client.font;
-		String title = "AIO PvP update";
+		String title = "Kerf Client update";
 		String message = version + " is available";
 		// Krótki tekst i ramka na jego miarę: mieści się z lewej obok przycisków ekranu tytułowego.
 		int width = Math.min(MAX_WIDTH, Math.max(font.width(title), font.width(message)) + 16);

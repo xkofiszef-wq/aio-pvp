@@ -2,7 +2,7 @@
     "schemaVersion": 1,
     "id": "aio_pvp_test",
     "version": "1.0.0",
-    "name": "AIO PvP Tests",
+    "name": "Kerf Client Tests",
     "environment": "client",
     "entrypoints": {
         "fabric-client-gametest": [

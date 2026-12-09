@@ -193,7 +193,7 @@ public class GalleryScreen extends Screen implements MenuScale.Scaled {
 			}
 
 			Identifier id = Identifier.fromNamespaceAndPath(AioPvp.MOD_ID, "gallery/" + Integer.toHexString(loaded.path().toString().hashCode()) + "_" + System.nanoTime());
-			pl.kerf.project.render.Textures.register(id, () -> "AIO PvP gallery", loaded.image());
+			pl.kerf.project.render.Textures.register(id, () -> "Kerf Client gallery", loaded.image());
 			this.thumbs.put(loaded.path(), id);
 		}
 	}
@@ -206,7 +206,7 @@ public class GalleryScreen extends Screen implements MenuScale.Scaled {
 			this.fullW = image.getWidth();
 			this.fullH = image.getHeight();
 			this.fullTexture = Identifier.fromNamespaceAndPath(AioPvp.MOD_ID, "gallery/full_" + System.nanoTime());
-			pl.kerf.project.render.Textures.register(this.fullTexture, () -> "AIO PvP gallery full", image);
+			pl.kerf.project.render.Textures.register(this.fullTexture, () -> "Kerf Client gallery full", image);
 			this.viewing = index;
 			this.confirmDelete = false;
 		} catch (IOException | RuntimeException e) {

@@ -117,7 +117,7 @@ public final class VanillaGui {
 
 			try (InputStream in = supplier.get()) {
 				Identifier id = Identifier.fromNamespaceAndPath(AioPvp.MOD_ID, "vanilla_gui/" + key.getPath());
-				pl.kerf.project.render.Textures.register(id, () -> "AIO PvP " + id, NativeImage.read(in));
+				pl.kerf.project.render.Textures.register(id, () -> "Kerf Client " + id, NativeImage.read(in));
 				return id;
 			} catch (Exception e) {
 				AioPvp.LOGGER.warn("Nie udało się wczytać oryginalnej tekstury {}", file, e);

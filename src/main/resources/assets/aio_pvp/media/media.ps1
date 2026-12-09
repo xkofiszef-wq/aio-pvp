@@ -1,4 +1,4 @@
-# AIO PvP - pomocnik odtwarzacza multimediów.
+# Kerf Client - pomocnik odtwarzacza multimediów.
 # Czyta aktualnie odtwarzany utwór z kontrolek multimediów Windows (Spotify, przeglądarka itp.)
 # i wypisuje jedną linię JSON co ok. 0,5 s. Polecenia (play/pause/next/prev) czyta z pliku podanego w -CommandFile.
 # Okładkę zapisuje jako PNG do -ArtFile, gdy zmieni się utwór.

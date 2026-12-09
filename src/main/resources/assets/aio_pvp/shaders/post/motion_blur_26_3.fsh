@@ -1,7 +1,7 @@
 #version 330
 #extension GL_ARB_separate_shader_objects : require
 
-// Motion Blur (AIO PvP), wersja dla 26.3 (nowy format shaderów): smuga wzdłuż ruchu piksela na ekranie między klatkami.
+// Motion Blur (Kerf Client), wersja dla 26.3 (nowy format shaderów): smuga wzdłuż ruchu piksela na ekranie między klatkami.
 // Pozycja piksela w świecie (względem kamery) wychodzi z głębi i odwróconych macierzy tej klatki;
 // ta sama pozycja rzutowana macierzami poprzedniej klatki daje, gdzie piksel był wcześniej.
 

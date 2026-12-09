@@ -166,15 +166,15 @@ public final class MotionBlur {
 		if (copy == null || copy.getWidth(0) != width || copy.getHeight(0) != height) {
 			release();
 			//? if <26.2 {
-			copy = device.createTexture(() -> "AIO motion blur copy", GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING, TextureFormat.RGBA8, width, height, 1, 1);
+			copy = device.createTexture(() -> "Kerf motion blur copy", GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING, TextureFormat.RGBA8, width, height, 1, 1);
 			//?} else {
-			/*copy = device.createTexture(() -> "AIO motion blur copy", GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING, GpuFormat.RGBA8_UNORM, width, height, 1, 1);
+			/*copy = device.createTexture(() -> "Kerf motion blur copy", GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING, GpuFormat.RGBA8_UNORM, width, height, 1, 1);
 			*///?}
 			copyView = device.createTextureView(copy);
 		}
 
 		if (info == null) {
-			info = device.createBuffer(() -> "AIO motion blur info", GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_COPY_DST, UBO_SIZE);
+			info = device.createBuffer(() -> "Kerf motion blur info", GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_COPY_DST, UBO_SIZE);
 		}
 
 		// Głębia 0..1 (Vulkan i część kart) albo -1..1 (OpenGL) zależnie od tego, jak gra liczy rzutowanie.
@@ -213,11 +213,11 @@ public final class MotionBlur {
 			encoder.writeToBuffer(info.slice(), filled);
 			encoder.copyTextureToTexture(target.getColorTexture(), copy, 0, 0, 0, 0, 0, width, height);
 			//? if <26.2 {
-			try (RenderPass pass = encoder.createRenderPass(() -> "AIO motion blur", target.getColorTextureView(), OptionalInt.empty())) {
+			try (RenderPass pass = encoder.createRenderPass(() -> "Kerf motion blur", target.getColorTextureView(), OptionalInt.empty())) {
 			//?} else if <26.4 {
-			/*try (RenderPass pass = encoder.createRenderPass(() -> "AIO motion blur", target.getColorTextureView(), Optional.empty())) {
+			/*try (RenderPass pass = encoder.createRenderPass(() -> "Kerf motion blur", target.getColorTextureView(), Optional.empty())) {
 			*///?} else {
-			/*try (RenderPass pass = encoder.createRenderPass(() -> "AIO motion blur", RenderPassLayouts.COLOR_ONLY, target.getColorTextureView())) {
+			/*try (RenderPass pass = encoder.createRenderPass(() -> "Kerf motion blur", RenderPassLayouts.COLOR_ONLY, target.getColorTextureView())) {
 			*///?}
 				//? if <26.3 {
 				pass.setPipeline(PIPELINE);
