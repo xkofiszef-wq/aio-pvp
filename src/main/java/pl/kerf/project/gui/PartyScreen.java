@@ -28,6 +28,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
 import net.minecraft.util.FormattedCharSequence;
 import pl.kerf.project.Lang;
+import pl.kerf.libs.gui.ContextMenu;
 import pl.kerf.libs.gui.Fields;
 import pl.kerf.libs.gui.Insets;
 import pl.kerf.libs.gui.Label;
@@ -39,6 +40,9 @@ import pl.kerf.libs.gui.TabIndicator;
 import pl.kerf.libs.gui.Animation;
 import pl.kerf.libs.gui.Easing;
 import pl.kerf.libs.theme.Draw;
+import pl.kerf.libs.gui.Hovers;
+import pl.kerf.libs.gui.Entrance;
+import pl.kerf.libs.theme.EmptyState;
 import pl.kerf.libs.theme.FlatButton;
 import pl.kerf.libs.theme.Theme;
 import pl.kerf.project.mixin.MultiLineEditBoxAccessor;
@@ -76,6 +80,11 @@ public class PartyScreen extends Screen implements MenuScale.Scaled {
 	private final TabIndicator tabIndicator = new TabIndicator();
 	private Animation tabFade = Animation.of(180, Easing.OUT_CUBIC).jump(1.0F);
 	private int bodyScroll;
+	/** Menu pod prawym przyciskiem na członku party. */
+	private ContextMenu menu;
+	/** Wiersze członków wjeżdżają kaskadą po otwarciu, hover przechodzi płynnie. */
+	private final Entrance entrance = new Entrance();
+	private final Hovers<String> hovers = new Hovers<>();
 	private int leftX;
 	private int leftW;
 	private int rightX;
@@ -329,9 +338,9 @@ public class PartyScreen extends Screen implements MenuScale.Scaled {
 		long online = f.friends().stream().filter(e -> e.online()).count();
 		context.drawString(this.font, Lang.t("Znajomi") + " (" + online + "/" + f.friends().size() + ")", this.leftX + 8, this.top + 8, Theme.TEXT, false);
 		if (!this.party().friendsOn.on()) {
-			this.wrapped(context, Lang.t("Włącz połączenie po prawej, żeby korzystać ze znajomych."), this.leftX + 8, this.listTop + 4, this.leftW - 16, Theme.TEXT_3);
+			this.empty(context, Draw.Icon.PROFILE, "Znajomi wyłączeni", "Włącz połączenie po prawej, żeby korzystać ze znajomych.");
 		} else if (rows.isEmpty()) {
-			this.wrapped(context, Lang.t(f.connected() ? "Nikogo tu jeszcze nie ma. Dodaj kogoś po nicku." : "Łączenie z serwerem relay..."), this.leftX + 8, this.listTop + 4, this.leftW - 16, Theme.TEXT_3);
+			this.empty(context, Draw.Icon.PROFILE, f.connected() ? "Brak znajomych" : "Łączenie...", f.connected() ? "Nikogo tu jeszcze nie ma. Dodaj kogoś po nicku." : "Łączenie z serwerem relay...");
 		}
 
 		this.scroll = Math.max(0, Math.min(this.scroll, Math.max(0, rows.size() - this.friendRowsShown())));
@@ -656,6 +665,12 @@ public class PartyScreen extends Screen implements MenuScale.Scaled {
 		return lines.size() <= room ? lines : lines.subList(0, Math.max(0, room));
 	}
 
+	/** Pusta lista w lewym panelu: ikona, tytuł i podpowiedź na środku pola listy. */
+	private void empty(GuiGraphics context, Draw.Icon icon, String title, String hint) {
+		int bottom = this.height - Ui.PAD - 24;
+		EmptyState.render(context, this.font, this.leftX + 8, this.listTop, this.leftW - 16, bottom - this.listTop, icon, title, hint);
+	}
+
 	private int memberRows() {
 		return Math.max(1, (this.height - Ui.PAD - 24 - this.listTop - 4) / ROW);
 	}
@@ -666,7 +681,7 @@ public class PartyScreen extends Screen implements MenuScale.Scaled {
 		String kind = this.party().inParty() ? Lang.t(this.party().permanent() ? "stałe" : "tymczasowe") : "";
 		context.drawString(this.font, Lang.t("Party") + " (" + members.size() + ")" + (kind.isEmpty() ? "" : ", " + kind), this.leftX + 8, this.top + 8, Theme.TEXT, false);
 		if (members.isEmpty()) {
-			this.wrapped(context, Lang.t("Nie jesteś w party. Zaproś kogoś po prawej."), this.leftX + 8, this.listTop + 4, this.leftW - 16, Theme.TEXT_3);
+			this.empty(context, Draw.Icon.PROFILE, "Nie jesteś w party", "Nie jesteś w party. Zaproś kogoś po prawej.");
 		}
 
 		this.scroll = Math.max(0, Math.min(this.scroll, Math.max(0, members.size() - this.memberRows())));
@@ -676,9 +691,10 @@ public class PartyScreen extends Screen implements MenuScale.Scaled {
 			String name = member.getKey();
 			Party.Role role = member.getValue();
 			int rx = this.leftX + 6;
-			int ry = this.listTop + i * ROW;
+			int ry = this.listTop + i * ROW + this.entrance.offset(i, 8);
 			int rw = this.leftW - 12;
-			Draw.roundExact(context, rx, ry, rw, ROW - 4, 4, Theme.SURFACE);
+			float hv = this.hovers.get(name, this.menu == null && Ui.inside(mouseX, mouseY, rx, ry, rw, ROW - 4));
+			Draw.roundExact(context, rx, ry, rw, ROW - 4, 4, Theme.mix(Theme.SURFACE, Theme.SURFACE_HOVER, hv * 0.6F));
 			PlayerInfo entry = client.getConnection() == null ? null : client.getConnection().getPlayerInfo(name);
 			int hx = rx + 4;
 			int hy = ry + 4;
@@ -777,8 +793,62 @@ public class PartyScreen extends Screen implements MenuScale.Scaled {
 		this.membersRoot.render(context);
 	}
 
+	/** Nick członka w wierszu pod kursorem albo null. */
+	private String memberAt(double mx, double my) {
+		List<Map.Entry<String, Party.Role>> members = new ArrayList<>(this.party().roles().entrySet());
+		for (int i = 0; i < this.memberRows() && i + this.scroll < members.size(); i++) {
+			if (Ui.inside(mx, my, this.leftX + 6, this.listTop + i * ROW, this.leftW - 12, ROW - 4)) {
+				return members.get(i + this.scroll).getKey();
+			}
+		}
+
+		return null;
+	}
+
+	/** Menu członka: kopiowanie nicku i koordynatów, a dla lidera ranga Inviter i wyrzucenie. */
+	private void openMemberMenu(String name, int mx, int my) {
+		Minecraft client = Minecraft.getInstance();
+		String me = client.player.getName().getString();
+		boolean leader = this.party().isLeader(client);
+		Party.Role role = this.party().roles().get(name);
+		List<ContextMenu.Entry> entries = new ArrayList<>();
+		entries.add(ContextMenu.Entry.of("Kopiuj nick", () -> client.keyboardHandler.setClipboard(name)));
+		String coords = this.coordsText(client, name, me);
+		boolean hasCoords = this.party().coordsEnabled() && (name.equals(me) || this.party().positionOf(name) != null && !this.party().isElsewhere(name));
+		entries.add(new ContextMenu.Entry("Kopiuj koordynaty", () -> client.keyboardHandler.setClipboard(coords.replace(",", "")), hasCoords));
+		if (leader && !name.equals(me) && role != Party.Role.LEADER) {
+			entries.add(ContextMenu.Entry.of(role == Party.Role.INVITER ? "Odbierz rangę Inviter" : "Nadaj rangę Inviter", () -> this.party().toggleInviter(name)));
+			entries.add(ContextMenu.Entry.of("Wyrzuć z party", () -> this.party().kick(name)));
+		}
+
+		this.menu = ContextMenu.open(this.font, mx, my, this.width, this.height, entries);
+	}
+
+	/** Do testu: menu pod prawym przyciskiem dla pierwszego członka party. */
+	public boolean openMemberMenuForTest() {
+		if (this.party().roles().isEmpty()) {
+			return false;
+		}
+
+		this.switchTab(0);
+		this.tabFade.jump(1.0F);
+		this.openMemberMenu(this.party().roles().keySet().iterator().next(), this.leftX + 60, this.listTop + 14);
+		return true;
+	}
+
 	private boolean clickMembers(MouseButtonEvent click) {
 		Minecraft client = Minecraft.getInstance();
+		if (click.button() == 1) {
+			String name = this.memberAt(click.x(), click.y());
+			if (name != null) {
+				this.openMemberMenu(name, (int) click.x(), (int) click.y());
+				Ui.click();
+				return true;
+			}
+
+			return false;
+		}
+
 		if (!this.party().isLeader(client)) {
 			return false;
 		}
@@ -1008,9 +1078,9 @@ public class PartyScreen extends Screen implements MenuScale.Scaled {
 		List<PartyNotes.Note> list = this.notes().all();
 		context.drawString(this.font, Lang.t("Notatki") + " (" + list.size() + ")", this.leftX + 8, this.top + 8, Theme.TEXT, false);
 		if (!this.party().inParty() && list.isEmpty()) {
-			this.wrapped(context, Lang.t("Bez party notatki widzisz tylko ty. W party nowe notatki są wspólne."), this.leftX + 8, this.listTop + 4, this.leftW - 16, Theme.TEXT_3);
+			this.empty(context, Draw.Icon.PIN, "Brak notatek", "Bez party notatki widzisz tylko ty. W party nowe notatki są wspólne.");
 		} else if (list.isEmpty()) {
-			this.wrapped(context, Lang.t("Brak notatek. Dodaj pierwszą przyciskiem na dole."), this.leftX + 8, this.listTop + 4, this.leftW - 16, Theme.TEXT_3);
+			this.empty(context, Draw.Icon.PIN, "Brak notatek", "Brak notatek. Dodaj pierwszą przyciskiem na dole.");
 		}
 
 		this.scroll = Math.max(0, Math.min(this.scroll, Math.max(0, list.size() - this.noteRows())));
@@ -1289,7 +1359,7 @@ public class PartyScreen extends Screen implements MenuScale.Scaled {
 		List<PartyShots.Shot> list = this.shots().all();
 		context.drawString(this.font, Lang.t("Screeny party") + " (" + list.size() + ")", this.leftX + 8, this.top + 8, Theme.TEXT, false);
 		if (list.isEmpty()) {
-			this.wrapped(context, Lang.t(this.party().inParty() ? "Nikt jeszcze nie wysłał screena." : "Dołącz do party, żeby wysyłać screeny."), this.leftX + 8, this.listTop + 4, this.leftW - 16, Theme.TEXT_3);
+			this.empty(context, Draw.Icon.IMAGE, "Brak screenów", this.party().inParty() ? "Nikt jeszcze nie wysłał screena." : "Dołącz do party, żeby wysyłać screeny.");
 		}
 
 		this.scroll = Math.max(0, Math.min(this.scroll, Math.max(0, list.size() - this.shotRows())));
@@ -1477,10 +1547,19 @@ public class PartyScreen extends Screen implements MenuScale.Scaled {
 			Draw.roundExact(context, this.leftX + 1, this.top + 1, this.leftW - 2, h - 2, Ui.PANEL_R - 1, veil);
 			Draw.roundExact(context, this.rightX + 1, this.top + 1, this.rightW - 2, h - 2, Ui.PANEL_R - 1, veil);
 		}
+
+		if (this.menu != null) {
+			this.menu.render(context, this.font, mouseX, mouseY);
+		}
 	}
 
 	@Override
 	public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
+		if (this.menu != null) {
+			this.menu = null;
+			return true;
+		}
+
 		// Enter w polu wiadomości wysyła ją, w polu nicku dodaje znajomego.
 		if (tab == 3 && (event.key() == 257 || event.key() == 335)) {
 			if (this.messageField != null && this.getFocused() == this.messageField) {
@@ -1501,6 +1580,13 @@ public class PartyScreen extends Screen implements MenuScale.Scaled {
 
 	@Override
 	public boolean mouseClicked(MouseButtonEvent click, boolean doubled) {
+		if (this.menu != null) {
+			// Pierwszy klik należy do menu: wybiera pozycję albo tylko je zamyka.
+			this.menu.click(click.x(), click.y());
+			this.menu = null;
+			return true;
+		}
+
 		if (super.mouseClicked(click, doubled)) {
 			return true;
 		}

@@ -264,6 +264,33 @@ public final class Draw {
 		return font.plainSubstrByWidth(text, Math.max(0, width - font.width("…"))).stripTrailing() + "…";
 	}
 
+	/** Tekst łamany na linie o danej szerokości (najwyżej maxLines, ostatnia skrócona wielokropkiem). */
+	public static java.util.List<String> wrap(Font font, String text, int width, int maxLines) {
+		java.util.List<String> lines = new java.util.ArrayList<>();
+		StringBuilder line = new StringBuilder();
+		for (String word : text.split(" ")) {
+			String next = line.isEmpty() ? word : line + " " + word;
+			if (font.width(next) <= width || line.isEmpty()) {
+				line = new StringBuilder(next);
+			} else {
+				lines.add(line.toString());
+				line = new StringBuilder(word);
+			}
+		}
+
+		if (!line.isEmpty()) {
+			lines.add(line.toString());
+		}
+
+		if (lines.size() > maxLines) {
+			java.util.List<String> cut = new java.util.ArrayList<>(lines.subList(0, maxLines));
+			cut.set(maxLines - 1, fit(font, cut.get(maxLines - 1) + " " + lines.get(maxLines), width));
+			return cut;
+		}
+
+		return lines;
+	}
+
 	public static void text(GuiGraphics context, Font font, String text, int x, int y, int color) {
 		context.drawString(font, KerfLibs.t(text), x, y, color, false);
 	}

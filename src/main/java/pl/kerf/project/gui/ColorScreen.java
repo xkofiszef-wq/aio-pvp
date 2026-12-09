@@ -49,6 +49,8 @@ public class ColorScreen extends Screen implements MenuScale.Scaled {
 	private int alpha;
 	private int dragging = DRAG_NONE;
 	private EditBox hexField;
+	/** Błąd hex, dla którego ustawiono dymek pola (zmiana tylko przy zmianie błędu). */
+	private String shownHexError;
 	private boolean syncing;
 
 	// Układ.
@@ -143,6 +145,7 @@ public class ColorScreen extends Screen implements MenuScale.Scaled {
 		this.hexField.setValue(this.hex());
 		this.hexField.setResponder(this::onHexTyped);
 		this.hexField.setTooltip(Tooltip.create(Component.literal(Lang.t("Kod koloru, np. #3060FF") + (this.setting.hasAlpha ? Lang.t(" albo #803060FF z kryciem") : ""))));
+		this.shownHexError = null;
 		this.addRenderableWidget(this.hexField);
 
 		this.presetsY = hexY + 24;
@@ -328,6 +331,18 @@ public class ColorScreen extends Screen implements MenuScale.Scaled {
 		*///?} else {
 		/*super.extractRenderState(context);
 		*///?}
+		// Błędny albo niepełny kod w polu hex: czerwona ramka, a dymek pola mówi, co jest nie tak.
+		String hexError = ColorPicker.hexError(this.hexField.getValue(), this.setting.hasAlpha);
+		if (hexError != null) {
+			pl.kerf.libs.theme.Widgets.invalid(context, this.hexField.getX() - 1, this.hexField.getY() - 1, this.hexField.getWidth() + 2, this.hexField.getHeight() + 2);
+		}
+
+		if (!java.util.Objects.equals(hexError, this.shownHexError)) {
+			this.shownHexError = hexError;
+			String tip = hexError != null ? hexError : Lang.t("Kod koloru, np. #3060FF") + (this.setting.hasAlpha ? Lang.t(" albo #803060FF z kryciem") : "");
+			this.hexField.setTooltip(Tooltip.create(Component.literal(tip)));
+		}
+
 		for (int i = 0; i < this.swatchButtons.size(); i++) {
 			FlatButton swatch = this.swatchButtons.get(i);
 			context.fill(swatch.getX() + 3, swatch.getY() + 3, swatch.getX() + 15, swatch.getY() + 15, 0xFF000000 | PRESETS[i]);

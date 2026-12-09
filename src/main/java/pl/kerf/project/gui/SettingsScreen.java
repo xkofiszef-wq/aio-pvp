@@ -97,6 +97,8 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 	// Strona modułu.
 	private Module panelModule;
 	private final List<Control> controls = new ArrayList<>();
+	/** Cofnij / ponów (Ctrl+Z / Ctrl+Y) dla zmian ustawień w tym oknie. */
+	private final SettingsHistory history = new SettingsHistory();
 	private int panelContentH;
 	private DropdownControl dropdown;
 	private KeybindControl capturing;
@@ -866,8 +868,81 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 
 	// --- wejście ---
 
+	// Każde zdarzenie wejścia idzie do właściwej obsługi, a potem historia porównuje ustawienia i zapisuje zmianę jako krok.
+	// Przeciąganie suwaka liczy się jako jeden krok (zapis dopiero po puszczeniu myszy).
+
+	private <T> T recorded(T result) {
+		if (this.draggingSlider == null && this.embedded == null) {
+			this.history.capture();
+		} else if (this.embedded != null) {
+			// Osadzone strony (waypointy, party...) zmieniają swoje dane: nie są krokami historii menu.
+			this.history.rebase();
+		}
+
+		return result;
+	}
+
 	@Override
 	public boolean mouseClicked(MouseButtonEvent click, boolean doubled) {
+		return this.recorded(this.mouseClicked0(click, doubled));
+	}
+
+	@Override
+	public boolean mouseReleased(MouseButtonEvent click) {
+		return this.recorded(this.mouseReleased0(click));
+	}
+
+	@Override
+	public boolean charTyped(net.minecraft.client.input.CharacterEvent input) {
+		return this.recorded(this.charTyped0(input));
+	}
+
+	@Override
+	public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
+		return this.recorded(this.mouseScrolled0(mouseX, mouseY, horizontalAmount, verticalAmount));
+	}
+
+	@Override
+	public boolean keyPressed(KeyEvent input) {
+		int shortcut = SettingsHistory.shortcut(input.key(), input.modifiers());
+		if (shortcut != 0 && this.embedded == null && this.capturing == null && this.capturingBind == null && !this.capturingMenuKey) {
+			this.contextMenu = null;
+			this.dropdown = null;
+			this.historyStep(shortcut == 1);
+			return true;
+		}
+
+		return this.recorded(this.keyPressed0(input));
+	}
+
+	/** Cofa albo ponawia krok, odświeża kontrolki i zapisuje config. */
+	private void historyStep(boolean back) {
+		String what = back ? this.history.undo() : this.history.redo();
+		if (what == null) {
+			Notifications.push(back ? "Cofnij" : "Ponów", back ? "Nie ma czego cofnąć" : "Nie ma czego ponowić", Theme.TEXT_3);
+			return;
+		}
+
+		for (Control control : this.controls) {
+			control.refresh();
+		}
+
+		ConfigManager.save();
+		this.history.rebase();
+		Notifications.push(back ? "Cofnij" : "Ponów", what, Theme.ACCENT);
+	}
+
+	/** Do testu: krok wstecz albo naprzód jak po Ctrl+Z / Ctrl+Y i zapis bieżących zmian do historii. */
+	public void historyForTest(int action) {
+		if (action == 0) {
+			this.history.capture();
+			this.history.seal();
+		} else {
+			this.historyStep(action == 1);
+		}
+	}
+
+	private boolean mouseClicked0(MouseButtonEvent click, boolean doubled) {
 		double mx = click.x();
 		double my = click.y();
 		//? if <26.3 {
@@ -1124,8 +1199,7 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 		return super.mouseDragged(click, offsetX, offsetY);
 	}
 
-	@Override
-	public boolean mouseReleased(MouseButtonEvent click) {
+	private boolean mouseReleased0(MouseButtonEvent click) {
 		this.draggingSlider = null;
 		this.draggingBar = 0;
 		if (this.embedded != null) {
@@ -1144,8 +1218,7 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 		super.mouseMoved(mouseX, mouseY);
 	}
 
-	@Override
-	public boolean charTyped(net.minecraft.client.input.CharacterEvent input) {
+	private boolean charTyped0(net.minecraft.client.input.CharacterEvent input) {
 		if (this.embedded != null) {
 			return this.embedded.charTyped(input);
 		}
@@ -1230,8 +1303,7 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 		return new double[] {bar[0], bar[1], bar[2], this.cardScrollTarget};
 	}
 
-	@Override
-	public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
+	private boolean mouseScrolled0(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
 		if (this.embedded != null) {
 			return this.embedded.mouseScrolled(mouseX - this.contentX, mouseY - this.embedY(), horizontalAmount, verticalAmount);
 		}
@@ -1255,8 +1327,7 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 		return super.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount);
 	}
 
-	@Override
-	public boolean keyPressed(KeyEvent input) {
+	private boolean keyPressed0(KeyEvent input) {
 		if (this.contextMenu != null) {
 			// Każdy klawisz zamyka menu pod prawym przyciskiem; Esc nie zamyka przy tym całego okna.
 			this.contextMenu = null;

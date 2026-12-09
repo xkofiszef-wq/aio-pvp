@@ -70,6 +70,7 @@ public class AioPvpClientTest implements FabricClientGameTest {
 		check(pl.kerf.libs.gui.ScalePreview.guiSize(854, 4) == 214 && pl.kerf.libs.gui.ScalePreview.guiSize(1920, 6) == 320, "guiSize rounds up like Minecraft");
 		var font = net.minecraft.client.Minecraft.getInstance().font;
 		newLibChecks(rnd);
+		guiPolishChecks();
 		for (int i = 0; i < 2000; i++) {
 			int total = rnd.nextInt(300) - 20;
 			int[] sizes = new int[1 + rnd.nextInt(6)];
@@ -163,9 +164,56 @@ public class AioPvpClientTest implements FabricClientGameTest {
 			menu.settingMenuClickForTest(0);
 			expect(found[0].isDefault(), "settings: reset from the context menu");
 			found[1].reset();
+
+			// Cofnij / ponów: zmiana zapisana jako krok, Ctrl+Z wraca do poprzedniej wartości, Ctrl+Y przywraca nową.
+			menu.historyForTest(0);
+			double before = found[0].get();
+			found[0].set(found[0].max);
+			double after = found[0].get();
+			expect(after != before, "settings: history test needs a different value");
+			menu.historyForTest(0);
+			menu.historyForTest(1);
+			expect(found[0].get() == before, "settings: undo gave " + found[0].get() + ", expected " + before);
+			menu.historyForTest(2);
+			expect(found[0].get() == after, "settings: redo gave " + found[0].get() + ", expected " + after);
+			menu.historyForTest(1);
+			expect(found[0].get() == before, "settings: second undo gave " + found[0].get());
+			found[0].reset();
 		});
 		context.setScreen(() -> null);
 		context.runOnClient(client -> SettingsScreen.select(null));
+	}
+
+	/** Kontrola pól (koordynaty, hex), Enter w oknie wyboru, kaskada wierszy i płynny hover. */
+	private static void guiPolishChecks() {
+		check(pl.kerf.project.gui.WaypointScreen.coordError("X", "120") == null && pl.kerf.project.gui.WaypointScreen.coordError("Y", "-64") == null, "coordError: good values");
+		check(pl.kerf.project.gui.WaypointScreen.coordError("X", "") != null && pl.kerf.project.gui.WaypointScreen.coordError("Z", "-") != null, "coordError: empty or minus alone");
+		check(pl.kerf.project.gui.WaypointScreen.coordError("X", "99999999") != null && pl.kerf.project.gui.WaypointScreen.coordError("X", "29999984") == null, "coordError: world border");
+		check(pl.kerf.project.gui.ColorPicker.hexError("#3060ff", false) == null && pl.kerf.project.gui.ColorPicker.hexError("3060FF", false) == null, "hexError: good RGB");
+		check(pl.kerf.project.gui.ColorPicker.hexError("#80306", false) != null && pl.kerf.project.gui.ColorPicker.hexError("#zz0000", false) != null, "hexError: short or non-hex");
+		check(pl.kerf.project.gui.ColorPicker.hexError("#803060FF", true) == null && pl.kerf.project.gui.ColorPicker.hexError("#803060FF", false) != null, "hexError: alpha only when allowed");
+
+		var plain = new pl.kerf.project.gui.ChoiceScreen.Choice("Zachowaj", () -> { }, false);
+		var primary = new pl.kerf.project.gui.ChoiceScreen.Choice("Usuń", () -> { }, true);
+		check(new pl.kerf.project.gui.ChoiceScreen(null, "t", "m", java.util.List.of(plain, primary)).enterChoice() == primary, "ChoiceScreen: Enter picks the primary choice");
+		check(new pl.kerf.project.gui.ChoiceScreen(null, "t", "m", java.util.List.of(plain)).enterChoice() == plain, "ChoiceScreen: Enter picks the only choice");
+		check(new pl.kerf.project.gui.ChoiceScreen(null, "t", "m", java.util.List.of(plain, plain)).enterChoice() == null, "ChoiceScreen: Enter does nothing without a primary choice");
+
+		boolean was = pl.kerf.libs.gui.Intro.enabled;
+		pl.kerf.libs.gui.Intro.enabled = true;
+		var entrance = new pl.kerf.libs.gui.Entrance(30, 200, 10);
+		long t0 = System.nanoTime();
+		check(entrance.at(0, t0 - 1_000_000_000L) == 0.0F || entrance.at(0, t0) < 0.2F, "Entrance: row 0 starts hidden");
+		check(entrance.at(3, t0 + 150_000_000L) < entrance.at(0, t0 + 150_000_000L), "Entrance: later rows lag behind");
+		check(entrance.at(50, t0 + 2_000_000_000L) == 1.0F, "Entrance: rows past the cascade limit settle too");
+		pl.kerf.libs.gui.Intro.enabled = false;
+		check(entrance.at(5, t0) == 1.0F && entrance.offset(5, 10) == 0, "Entrance: off when Intro is disabled");
+		pl.kerf.libs.gui.Intro.enabled = was;
+
+		var hovers = new pl.kerf.libs.gui.Hovers<String>(18.0F);
+		check(hovers.get("a", false) == 0.0F, "Hovers: untouched key is 0");
+		float first = hovers.get("a", true);
+		check(first >= 0.0F && first <= 1.0F, "Hovers: value in 0..1");
 	}
 
 	/** Rzeczy dodane na wzór owo-ui: wagi wypełnień, wyrównanie, Grid, Wrap, Panel, krzywe i animacje w czasie. */
@@ -1389,6 +1437,18 @@ public class AioPvpClientTest implements FabricClientGameTest {
 			context.setScreen(() -> new pl.kerf.project.gui.ItemTrackerScreen(null));
 			context.waitTicks(3);
 			context.takeScreenshot("06t2_item_tracker_list");
+			context.runOnClient(client -> {
+				//? if <26.2 {
+				var screen = (pl.kerf.project.gui.ItemTrackerScreen) client.screen;
+				//?} else {
+				/*var screen = (pl.kerf.project.gui.ItemTrackerScreen) client.gui.screen();
+				*///?}
+				expect(screen.openEntryMenuForTest(), "Item Tracker: menu pod prawym przyciskiem sie nie otworzylo");
+			});
+			context.waitTicks(4);
+			context.takeScreenshot("06t7_item_tracker_menu");
+			context.setScreen(() -> new pl.kerf.project.gui.ItemTrackerScreen(null));
+			context.waitTicks(2);
 			for (int pickMode = 1; pickMode <= 2; pickMode++) {
 				int shown = pickMode;
 				context.runOnClient(client -> {
@@ -1868,6 +1928,16 @@ public class AioPvpClientTest implements FabricClientGameTest {
 			context.setScreen(() -> new pl.kerf.project.gui.PartyScreen(null));
 			context.waitTicks(3);
 			context.takeScreenshot("06q_party_menu");
+			context.runOnClient(client -> {
+				//? if <26.2 {
+				var screen = (pl.kerf.project.gui.PartyScreen) client.screen;
+				//?} else {
+				/*var screen = (pl.kerf.project.gui.PartyScreen) client.gui.screen();
+				*///?}
+				expect(screen.openMemberMenuForTest(), "Party: menu czlonka sie nie otworzylo");
+			});
+			context.waitTicks(4);
+			context.takeScreenshot("06q4_party_member_menu");
 			// Ekrany z treścią zależną od świata (party, waypointy, celownik) przy skali GUI 2/4/6: baza do porównań przy portach na gui/lib.
 			for (int tabIndex = 0; tabIndex < 4; tabIndex++) {
 				int tabValue = tabIndex;
@@ -1900,6 +1970,18 @@ public class AioPvpClientTest implements FabricClientGameTest {
 			});
 			context.waitTicks(4);
 			context.takeScreenshot("06r_waypoint_menu");
+			context.setScreen(() -> new pl.kerf.project.gui.WaypointScreen(null));
+			context.waitTicks(3);
+			context.runOnClient(client -> {
+				//? if <26.2 {
+				var shown = client.screen;
+				//?} else {
+				/*var shown = client.gui.screen();
+				*///?}
+				((pl.kerf.project.gui.WaypointScreen) shown).invalidForTest();
+			});
+			context.waitTicks(3);
+			context.takeScreenshot("06r2_waypoint_invalid");
 			scaleShots(context, "crosshair", () -> new pl.kerf.project.gui.CrosshairEditorScreen(null));
 			// Motyw "Ocean": ekrany party i waypointów mają brać kolory z ustawień motywu.
 			context.runOnClient(client -> {

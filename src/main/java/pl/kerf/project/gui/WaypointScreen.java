@@ -22,8 +22,12 @@ import pl.kerf.project.config.PixelGrid;
 import pl.kerf.libs.gui.ContextMenu;
 import pl.kerf.libs.gui.RowScroll;
 import pl.kerf.libs.theme.Draw;
+import pl.kerf.libs.gui.Hovers;
+import pl.kerf.libs.gui.Entrance;
+import pl.kerf.libs.theme.EmptyState;
 import pl.kerf.libs.theme.FlatButton;
 import pl.kerf.libs.theme.Theme;
+import pl.kerf.libs.theme.Tip;
 import pl.kerf.project.module.Modules;
 import pl.kerf.project.module.Waypoints;
 
@@ -53,6 +57,9 @@ public class WaypointScreen extends Screen implements MenuScale.Scaled {
 	private int messageColor = Theme.TEXT;
 	private final RowScroll scroll = new RowScroll();
 	private ContextMenu menu;
+	/** Wiersze wjeżdżają kaskadą po otwarciu, hover przechodzi płynnie. */
+	private final Entrance entrance = new Entrance();
+	private final Hovers<String> hovers = new Hovers<>();
 	private int left;
 	private int panelW;
 	private int formBottom;
@@ -184,8 +191,43 @@ public class WaypointScreen extends Screen implements MenuScale.Scaled {
 		this.addRenderableWidget(field);
 	}
 
+	/** Największa współrzędna X/Z w świecie (granica mapy). */
+	private static final int WORLD_LIMIT = 29_999_984;
+
+	/** Błąd w polu koordynatu (czerwona ramka i podpowiedź) albo null, gdy wartość jest dobra; nazwa i szukajka bez kontroli. */
+	private String fieldError(Field field) {
+		String axis = field.box.getMessage().getString();
+		if (axis.length() != 1) {
+			return null;
+		}
+
+		return coordError(axis, field.box.getValue());
+	}
+
+	public static String coordError(String axis, String text) {
+		if (text.isEmpty() || text.equals("-")) {
+			return Lang.t("Wpisz liczbę.");
+		}
+
+		try {
+			long value = Long.parseLong(text);
+			long limit = axis.equals("Y") ? 20_000_000L : WORLD_LIMIT;
+			return Math.abs(value) > limit ? Lang.t("Poza światem (najwyżej ") + limit + ")." : null;
+		} catch (NumberFormatException e) {
+			return Lang.t("Wpisz liczbę.");
+		}
+	}
+
 	private void add() {
 		Minecraft client = Minecraft.getInstance();
+		String invalid = coordError("X", this.x) != null ? "X" : coordError("Y", this.y) != null ? "Y" : coordError("Z", this.z) != null ? "Z" : null;
+		if (invalid != null) {
+			String text = invalid.equals("X") ? this.x : invalid.equals("Y") ? this.y : this.z;
+			this.message = invalid + ": " + coordError(invalid, text);
+			this.messageColor = Theme.DANGER;
+			return;
+		}
+
 		try {
 			String icon = this.useIcon ? this.icon : "";
 			int px = Integer.parseInt(this.x);
@@ -284,7 +326,12 @@ public class WaypointScreen extends Screen implements MenuScale.Scaled {
 		context.drawString(this.font, formTitle.toUpperCase(java.util.Locale.ROOT), this.formX + 4, Ui.PAD + 8, Theme.TEXT_4, false);
 		Ui.card(context, this.formX, Ui.PAD + 18, FORM_W, this.formBottom - Ui.PAD - 18 - 2, false);
 		for (Field field : this.fields) {
-			Ui.field(context, field.x, field.y, field.w, 18, this.getFocused() == field.box, false);
+			String error = this.fieldError(field);
+			Ui.field(context, field.x, field.y, field.w, 18, this.getFocused() == field.box, false, error != null);
+			if (error != null && Ui.inside(mouseX, mouseY, field.x, field.y, field.w, 18)) {
+				Tip.offer(error);
+			}
+
 			String axis = field.box.getMessage().getString();
 			if (axis.length() == 1) {
 				context.drawString(this.font, axis, field.x + field.w - 12, field.y + 5, Theme.TEXT_4, false);
@@ -304,7 +351,9 @@ public class WaypointScreen extends Screen implements MenuScale.Scaled {
 		int top = this.listTop();
 		context.drawString(this.font, (Lang.t("Waypointy w tym świecie") + " (" + list.size() + ")").toUpperCase(java.util.Locale.ROOT), inner, top - 12, Theme.TEXT_4, false);
 		if (list.isEmpty()) {
-			context.drawString(this.font, Lang.t(this.query.isEmpty() ? "Brak waypointów w tym świecie." : "Brak wyników."), inner, top + 4, Theme.TEXT, false);
+			EmptyState.render(context, this.font, inner, top, this.listW, this.visibleRows() * ROW, this.query.isEmpty() ? Draw.Icon.PIN : Draw.Icon.SEARCH,
+					this.query.isEmpty() ? "Brak waypointów w tym świecie." : "Brak wyników.",
+					this.query.isEmpty() ? "Wpisz nazwę w formularzu i kliknij Dodaj: zapisze miejsce, w którym stoisz." : "Zmień albo wyczyść wyszukiwanie.");
 		}
 
 		this.scroll.clamp(list.size(), this.visibleRows());
@@ -316,9 +365,9 @@ public class WaypointScreen extends Screen implements MenuScale.Scaled {
 		context.enableScissor(inner - 2, top, inner + this.listW + 2, listBottom);
 		for (int i = 0; i <= this.visibleRows() && i + first < list.size(); i++) {
 			Waypoints.Point point = list.get(i + first);
-			int ry = top + i * ROW - off;
+			int ry = top + i * ROW - off + this.entrance.offset(i, 8);
 			boolean rowHover = this.menu == null && mouseY >= top && mouseY < listBottom && Ui.inside(mouseX, mouseY, inner, ry, this.listW, ROW - 2);
-			Ui.card(context, inner, ry, this.listW, ROW - 2, rowHover || point.equals(this.editing));
+			Ui.card(context, inner, ry, this.listW, ROW - 2, point.equals(this.editing) ? 1.0F : this.hovers.get(point.name(), rowHover));
 			if (point.icon().isEmpty()) {
 				// Plakietka jak na HUD: kolorowe kółko z pierwszą literą nazwy.
 				Draw.roundExact(context, inner + 5, ry + 3, 18, 18, 9, point.color());
@@ -352,10 +401,6 @@ public class WaypointScreen extends Screen implements MenuScale.Scaled {
 		}
 
 		context.disableScissor();
-		if (this.menu != null) {
-			this.menu.render(context, this.font, mouseX, mouseY);
-		}
-
 		//? if <26.1.2 {
 		super.render(context, mouseX, mouseY, deltaTicks);
 		//?} else if <26.4 {
@@ -363,6 +408,13 @@ public class WaypointScreen extends Screen implements MenuScale.Scaled {
 		*///?} else {
 		/*super.extractRenderState(context);
 		*///?}
+		// Pole hex wybieraka: czerwona ramka, dopóki kod koloru jest niepełny albo błędny.
+		this.picker.renderHexState(context, mouseX, mouseY);
+		if (this.menu != null) {
+			this.menu.render(context, this.font, mouseX, mouseY);
+		} else if (!Ui.embedded(this, this.parent)) {
+			Tip.render(context, mouseX, mouseY);
+		}
 	}
 
 	/** Menu pod prawym przyciskiem na wierszu: edycja, kordy do schowka, ukrycie, udostępnienie party, usunięcie. */
@@ -402,6 +454,17 @@ public class WaypointScreen extends Screen implements MenuScale.Scaled {
 
 		this.openMenu(list.get(0), this.width / 2, this.listTop() + 10);
 		return true;
+	}
+
+	/** Do testu: puste pole X (czerwona ramka) i błędny kod w polu hex. */
+	public void invalidForTest() {
+		for (Field field : this.fields) {
+			if (field.box.getMessage().getString().equals("X")) {
+				field.box.setValue("");
+			}
+		}
+
+		this.picker.hexForTest("#12");
 	}
 
 	/** Szerokość przycisków na końcu wiersza: oczko, udostępnij (tylko w party) i usuń, po 18 px z odstępem 2 px. */

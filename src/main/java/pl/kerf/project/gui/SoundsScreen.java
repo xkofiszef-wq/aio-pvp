@@ -19,6 +19,10 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import pl.kerf.project.Lang;
+import pl.kerf.libs.gui.Hovers;
+import pl.kerf.libs.gui.Entrance;
+import pl.kerf.libs.theme.Draw;
+import pl.kerf.libs.theme.EmptyState;
 import pl.kerf.libs.gui.Align;
 import pl.kerf.libs.gui.Fields;
 import pl.kerf.libs.gui.Leaf;
@@ -36,6 +40,9 @@ public class SoundsScreen extends Screen implements MenuScale.Scaled {
 	private final Screen parent;
 	private final List<String> all = new ArrayList<>();
 	private List<String> shown = List.of();
+	/** Wiersze wjeżdżają kaskadą po otwarciu, hover przechodzi płynnie. */
+	private final Entrance entrance = new Entrance();
+	private final Hovers<String> hovers = new Hovers<>();
 	private EditBox search;
 	private String query = "";
 	private final RowScroll scroll = new RowScroll();
@@ -131,12 +138,16 @@ public class SoundsScreen extends Screen implements MenuScale.Scaled {
 		int first = this.scroll.first();
 		int off = this.scroll.offset(ROW);
 		// Lista jedzie płynnie: wiersz więcej niż się mieści, przycięty do pola listy.
+		if (this.shown.isEmpty()) {
+			EmptyState.render(context, this.font, inner, this.listTop, innerW, this.rows() * ROW, Draw.Icon.SEARCH, "Brak wyników.", "Zmień albo wyczyść wyszukiwanie.");
+		}
+
 		context.enableScissor(inner - 2, this.listTop, inner + innerW + 2, this.listTop + this.rows() * ROW);
 		for (int i = 0; i <= this.rows() && i + first < this.shown.size(); i++) {
 			String id = this.shown.get(i + first);
-			int ry = this.listTop + i * ROW - off;
+			int ry = this.listTop + i * ROW - off + this.entrance.offset(i, 8);
 			int percent = Modules.SOUNDS.percent(id);
-			Ui.card(context, inner, ry, innerW, ROW - 4, hovered == i + first);
+			Ui.card(context, inner, ry, innerW, ROW - 4, this.hovers.get(id, hovered == i + first));
 			context.drawString(this.font, Ui.ellipsis(this.font, id, innerW - SLIDER_W - 60), inner + 8, ry + 7, percent == 100 ? Theme.TEXT : Theme.ACCENT, false);
 			Ui.slider(context, this.sliderX(), ry + 9, SLIDER_W, percent / (float) Sounds.MAX_PERCENT, Theme.ACCENT);
 			String label = percent + "%";

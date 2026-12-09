@@ -11,7 +11,11 @@ import pl.kerf.project.config.Profiles;
 import pl.kerf.libs.gui.Align;
 import pl.kerf.libs.gui.Buttons;
 import pl.kerf.libs.gui.ContextMenu;
+import pl.kerf.libs.gui.Entrance;
 import pl.kerf.libs.gui.Fields;
+import pl.kerf.libs.gui.Flow;
+import pl.kerf.libs.gui.Grid;
+import pl.kerf.libs.gui.Hovers;
 import pl.kerf.libs.gui.Leaf;
 import pl.kerf.libs.gui.Node;
 import pl.kerf.libs.gui.Size;
@@ -149,12 +153,44 @@ public class ProfilesScreen extends Screen implements MenuScale.Scaled {
 		return Math.max(1, (this.width - 2 * PAD + GAP) / (CARD_W + GAP));
 	}
 
+	/** Prostokąty kart z siatki (Grid); liczone od nowa, gdy zmieni się liczba kart albo rozmiar. */
+	private final List<Flow.Rect> cards = new java.util.ArrayList<>();
+	private int cardsFor = -1;
+	private int cardsW = -1;
+	private int cardsTop = -1;
+	private final Entrance entrance = new Entrance(25, 240, 12);
+	private final Hovers<Integer> hovers = new Hovers<>();
+
+	private Flow.Rect card(int index) {
+		int count = Profiles.all().size() + 1;
+		if (this.cardsFor != count || this.cardsW != this.width || this.cardsTop != this.gridTop()) {
+			this.cardsFor = count;
+			this.cardsW = this.width;
+			this.cardsTop = this.gridTop();
+			int cols = Math.min(count, this.columns());
+			Flow.Rect[] placed = new Flow.Rect[count];
+			Node[] kids = new Node[count];
+			for (int i = 0; i < count; i++) {
+				int at = i;
+				kids[i] = Leaf.of(r -> placed[at] = r).w(CARD_W).h(CARD_H);
+			}
+
+			int gridW = cols * CARD_W + (cols - 1) * GAP;
+			Grid grid = Grid.of(cols, GAP, kids);
+			grid.layout(PAD, this.gridTop(), gridW, grid.heightFor(gridW));
+			this.cards.clear();
+			this.cards.addAll(java.util.Arrays.asList(placed));
+		}
+
+		return this.cards.get(index);
+	}
+
 	private int cardX(int index) {
-		return PAD + index % this.columns() * (CARD_W + GAP);
+		return this.card(index).x();
 	}
 
 	private int cardY(int index) {
-		return this.gridTop() + index / this.columns() * (CARD_H + GAP);
+		return this.card(index).y();
 	}
 
 	/** Indeks karty pod kursorem: 0 = "Nowy profil", 1.. = profile; -1 = nic. */
@@ -295,11 +331,14 @@ public class ProfilesScreen extends Screen implements MenuScale.Scaled {
 			}
 
 			boolean hover = hovered == i;
+			// Karty wjeżdżają kaskadą po otwarciu, a pod kursorem płynnie się rozjaśniają i unoszą o 2 piksele.
+			float hv = this.hovers.get(i, hover);
+			y += this.entrance.offset(i, 10) - Math.round(hv * 2.0F);
 			if (i == 0) {
-				this.newCard(context, x, y, hover);
+				this.newCard(context, x, y, hover, hv);
 			} else {
 				Profiles.Profile profile = profiles.get(i - 1);
-				this.profileCard(context, profile, x, y, hover, profile == active, profile == this.selected);
+				this.profileCard(context, profile, x, y, hover, hv, profile == active, profile == this.selected);
 			}
 		}
 
@@ -333,9 +372,9 @@ public class ProfilesScreen extends Screen implements MenuScale.Scaled {
 	}
 
 	/** Karta "Nowy profil": plus w kółku. */
-	private void newCard(GuiGraphics context, int x, int y, boolean hover) {
-		Draw.roundExact(context, x, y, CARD_W, CARD_H, 6, hover ? Theme.CARD_HOVER : Theme.CARD);
-		Draw.outlineExact(context, x, y, CARD_W, CARD_H, 6, hover ? Theme.BORDER_STRONG : Theme.BORDER);
+	private void newCard(GuiGraphics context, int x, int y, boolean hover, float hv) {
+		Draw.roundExact(context, x, y, CARD_W, CARD_H, 6, Theme.mix(Theme.CARD, Theme.CARD_HOVER, hv));
+		Draw.outlineExact(context, x, y, CARD_W, CARD_H, 6, Theme.mix(Theme.BORDER, Theme.BORDER_STRONG, hv));
 		int cx = x + CARD_W / 2;
 		Draw.roundExact(context, cx - 14, y + 14, 28, 28, 14, Theme.SURFACE_2);
 		context.fill(cx - 5, y + 27, cx + 6, y + 29, Theme.TEXT_2);
@@ -347,9 +386,9 @@ public class ProfilesScreen extends Screen implements MenuScale.Scaled {
 		}
 	}
 
-	private void profileCard(GuiGraphics context, Profiles.Profile profile, int x, int y, boolean hover, boolean active, boolean selected) {
-		Draw.roundExact(context, x, y, CARD_W, CARD_H, 6, hover || selected ? Theme.CARD_HOVER : Theme.CARD);
-		int border = active ? Theme.ACCENT : selected ? Theme.BORDER_STRONG : hover ? Theme.BORDER_STRONG : Theme.BORDER;
+	private void profileCard(GuiGraphics context, Profiles.Profile profile, int x, int y, boolean hover, float hv, boolean active, boolean selected) {
+		Draw.roundExact(context, x, y, CARD_W, CARD_H, 6, Theme.mix(Theme.CARD, Theme.CARD_HOVER, selected ? 1.0F : hv));
+		int border = active ? Theme.ACCENT : selected ? Theme.BORDER_STRONG : Theme.mix(Theme.BORDER, Theme.BORDER_STRONG, hv);
 		Draw.outlineExact(context, x, y, CARD_W, CARD_H, 6, border);
 		if (active) {
 			Draw.outlineExact(context, x + 1, y + 1, CARD_W - 2, CARD_H - 2, 5, border);

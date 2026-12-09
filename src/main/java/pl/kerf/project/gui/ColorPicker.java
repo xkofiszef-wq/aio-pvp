@@ -89,6 +89,49 @@ public final class ColorPicker {
 		return this.hex;
 	}
 
+	/** Do testu: wpisuje tekst w pole hex jak gracz. */
+	public void hexForTest(String text) {
+		if (this.hex != null) {
+			this.hex.setValue(text);
+		}
+	}
+
+	/** Błąd w polu hex (do czerwonej ramki) albo null; puste pole w trakcie pisania też jest błędem, póki ma fokus. */
+	public String hexError() {
+		if (this.hex == null) {
+			return null;
+		}
+
+		return hexError(this.hex.getValue(), false);
+	}
+
+	/** Kontrola kodu koloru: #RRGGBB (albo #AARRGGBB, gdy alpha). */
+	public static String hexError(String text, boolean alpha) {
+		String digits = text.trim().startsWith("#") ? text.trim().substring(1) : text.trim();
+		if (digits.matches(alpha ? "[0-9a-fA-F]{6}|[0-9a-fA-F]{8}" : "[0-9a-fA-F]{6}")) {
+			return null;
+		}
+
+		if (!digits.matches("[0-9a-fA-F]*")) {
+			return pl.kerf.project.Lang.t("Dozwolone tylko cyfry 0-9 i litery A-F.");
+		}
+
+		return pl.kerf.project.Lang.t(alpha ? "Kod ma 6 albo 8 znaków, np. #3060FF." : "Kod ma 6 znaków, np. #3060FF.");
+	}
+
+	/** Czerwona ramka na polu hex przy błędnym kodzie i podpowiedź z błędem pod kursorem; rysować po widżetach. */
+	public void renderHexState(GuiGraphics context, int mouseX, int mouseY) {
+		String error = this.hexError();
+		if (error == null) {
+			return;
+		}
+
+		pl.kerf.libs.theme.Widgets.invalid(context, this.hex.getX(), this.hex.getY(), this.hex.getWidth(), this.hex.getHeight());
+		if (mouseX >= this.hex.getX() && mouseX < this.hex.getX() + this.hex.getWidth() && mouseY >= this.hex.getY() && mouseY < this.hex.getY() + this.hex.getHeight()) {
+			pl.kerf.libs.theme.Tip.offer(error);
+		}
+	}
+
 	private void setColorQuiet(int argb) {
 		boolean was = this.syncing;
 		this.syncing = true;

@@ -17,6 +17,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.Enchantment;
 import pl.kerf.project.Lang;
+import pl.kerf.libs.gui.ContextMenu;
 import pl.kerf.project.config.ConfigManager;
 import pl.kerf.libs.gui.Align;
 import pl.kerf.libs.gui.Buttons;
@@ -24,6 +25,9 @@ import pl.kerf.libs.gui.Fields;
 import pl.kerf.libs.gui.Leaf;
 import pl.kerf.libs.gui.Stack;
 import pl.kerf.libs.theme.Draw;
+import pl.kerf.libs.gui.Hovers;
+import pl.kerf.libs.gui.Entrance;
+import pl.kerf.libs.theme.EmptyState;
 import pl.kerf.libs.theme.FlatButton;
 import pl.kerf.libs.theme.Theme;
 import pl.kerf.libs.theme.Tip;
@@ -63,6 +67,11 @@ public class ItemTrackerScreen extends Screen implements MenuScale.Scaled {
 	private FlatButton backButton;
 	private String query = "";
 	private int scroll;
+	/** Menu pod prawym przyciskiem na wpisie listy. */
+	private ContextMenu menu;
+	/** Wpisy wjeżdżają kaskadą po otwarciu, hover przechodzi płynnie. */
+	private final Entrance entrance = new Entrance();
+	private final Hovers<ItemTracker.Entry> hovers = new Hovers<>();
 	private int left;
 	private int panelW;
 	private int listTop;
@@ -291,7 +300,9 @@ public class ItemTrackerScreen extends Screen implements MenuScale.Scaled {
 		*///?} else {
 		/*super.extractRenderState(context);
 		*///?}
-		if (!Ui.embedded(this, this.parent)) {
+		if (this.menu != null) {
+			this.menu.render(context, this.font, mouseX, mouseY);
+		} else if (!Ui.embedded(this, this.parent)) {
 			Tip.render(context, mouseX, mouseY);
 		}
 	}
@@ -303,11 +314,8 @@ public class ItemTrackerScreen extends Screen implements MenuScale.Scaled {
 	private void renderEntries(GuiGraphics context, int inner, int innerW, int mouseX, int mouseY) {
 		List<ItemTracker.Entry> entries = Modules.ITEM_TRACKER.entries();
 		if (entries.isEmpty()) {
-			int y = this.listTop + 10;
-			for (String line : Ui.wrap(this.font, Lang.t("Pusto. Dodaj item z listy albo weź go do ręki i kliknij \"Z ręki\" (zapisze też nazwę, model z paczki serwera i enchanty)."), innerW - 20, 4)) {
-				context.drawString(this.font, line, inner + 10, y, Theme.TEXT_3, false);
-				y += 11;
-			}
+			EmptyState.render(context, this.font, inner, this.listTop, innerW, this.listBottom() - this.listTop, Draw.Icon.ITEMS, "Brak śledzonych itemów",
+					"Pusto. Dodaj item z listy albo weź go do ręki i kliknij \"Z ręki\" (zapisze też nazwę, model z paczki serwera i enchanty).");
 
 			return;
 		}
@@ -317,7 +325,7 @@ public class ItemTrackerScreen extends Screen implements MenuScale.Scaled {
 		context.enableScissor(inner - 2, this.listTop - 2, inner + innerW + 2, this.listBottom());
 		for (int i = 0; i < rows + 1 && i + this.scroll < entries.size(); i++) {
 			ItemTracker.Entry entry = entries.get(i + this.scroll);
-			int ry = this.listTop + i * ROW;
+			int ry = this.listTop + i * ROW + this.entrance.offset(i, 8);
 			this.renderEntry(context, entry, inner, ry, innerW, mouseX, mouseY);
 		}
 
@@ -326,8 +334,8 @@ public class ItemTrackerScreen extends Screen implements MenuScale.Scaled {
 
 	/** Karta wpisu: ramka, ikona, nazwa, kolor, enchanty, oko i kosz. */
 	private void renderEntry(GuiGraphics context, ItemTracker.Entry entry, int x, int y, int w, int mouseX, int mouseY) {
-		boolean hover = Ui.inside(mouseX, mouseY, x, y, w, ROW - 4) && mouseY < this.listBottom();
-		Ui.card(context, x, y, w, ROW - 4, hover);
+		boolean hover = this.menu == null && Ui.inside(mouseX, mouseY, x, y, w, ROW - 4) && mouseY < this.listBottom();
+		Ui.card(context, x, y, w, ROW - 4, this.hovers.get(entry, hover));
 		int color = 0xFF000000 | entry.color.rgb();
 		// Pasek koloru na lewej krawędzi, żeby od razu było widać, który wpis świeci jakim kolorem.
 		Draw.roundExact(context, x + 1, y + 6, 2, ROW - 16, 1, entry.enabled ? color : Theme.TEXT_4);
@@ -558,6 +566,13 @@ public class ItemTrackerScreen extends Screen implements MenuScale.Scaled {
 
 	@Override
 	public boolean mouseClicked(MouseButtonEvent click, boolean doubled) {
+		if (this.menu != null) {
+			// Pierwszy klik należy do menu: wybiera pozycję albo tylko je zamyka.
+			this.menu.click(click.x(), click.y());
+			this.menu = null;
+			return true;
+		}
+
 		if (super.mouseClicked(click, doubled)) {
 			return true;
 		}
@@ -679,7 +694,68 @@ public class ItemTrackerScreen extends Screen implements MenuScale.Scaled {
 			return true;
 		}
 
+		if (button == 1) {
+			this.openEntryMenu(entry, (int) mx, (int) my);
+			Ui.click();
+			return true;
+		}
+
 		return false;
+	}
+
+	/** Menu wpisu: włącz/wyłącz, kolor, enchant, duplikat, kolejność i usunięcie. */
+	private void openEntryMenu(ItemTracker.Entry entry, int mx, int my) {
+		List<ItemTracker.Entry> entries = Modules.ITEM_TRACKER.entries();
+		int index = entries.indexOf(entry);
+		List<ContextMenu.Entry> items = new ArrayList<>();
+		items.add(ContextMenu.Entry.of(entry.enabled ? "Wyłącz" : "Włącz", () -> {
+			entry.enabled = !entry.enabled;
+			Modules.ITEM_TRACKER.save();
+		}));
+		items.add(ContextMenu.Entry.of("Zmień kolor", () -> this.openColor(entry)));
+		items.add(new ContextMenu.Entry("Dodaj enchant", () -> this.open(MODE_ENCHANTS, entry), enchantable(entry)));
+		items.add(new ContextMenu.Entry("Duplikuj", () -> {
+			ItemTracker.Entry copy = Modules.ITEM_TRACKER.add(entry.item, entry.name, entry.model, entry.stack);
+			copy.enchants.putAll(entry.enchants);
+			copy.color.set(entry.color.get());
+			copy.enabled = entry.enabled;
+			Modules.ITEM_TRACKER.save();
+		}, entries.size() < ItemTracker.ENTRIES_MAX));
+		items.add(new ContextMenu.Entry("Przesuń w górę", () -> this.move(entry, -1), index > 0));
+		items.add(new ContextMenu.Entry("Przesuń w dół", () -> this.move(entry, 1), index >= 0 && index < entries.size() - 1));
+		items.add(ContextMenu.Entry.of("Usuń", () -> Modules.ITEM_TRACKER.remove(entry)));
+		this.menu = ContextMenu.open(this.font, mx, my, this.width, this.height, items);
+	}
+
+	private void move(ItemTracker.Entry entry, int by) {
+		List<ItemTracker.Entry> entries = Modules.ITEM_TRACKER.entries();
+		int from = entries.indexOf(entry);
+		int to = from + by;
+		if (from >= 0 && to >= 0 && to < entries.size()) {
+			java.util.Collections.swap(entries, from, to);
+			Modules.ITEM_TRACKER.save();
+		}
+	}
+
+	/** Do testu: menu pod prawym przyciskiem dla pierwszego wpisu. */
+	public boolean openEntryMenuForTest() {
+		List<ItemTracker.Entry> entries = Modules.ITEM_TRACKER.entries();
+		if (this.mode != MODE_LIST || entries.isEmpty()) {
+			return false;
+		}
+
+		this.openEntryMenu(entries.get(0), this.left + 120, this.listTop + 20);
+		return true;
+	}
+
+	@Override
+	public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
+		if (this.menu != null) {
+			this.menu = null;
+			return true;
+		}
+
+		return super.keyPressed(event);
 	}
 
 	/** Kolor wpisu w zwykłym wyborze koloru moda; zapis po każdej zmianie (ColorScreen zapisuje config). */

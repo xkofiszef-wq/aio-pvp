@@ -30,6 +30,7 @@ import pl.kerf.libs.gui.RowScroll;
 import pl.kerf.libs.gui.Size;
 import pl.kerf.libs.gui.Stack;
 import pl.kerf.libs.theme.Draw;
+import pl.kerf.libs.theme.EmptyState;
 import pl.kerf.libs.theme.FlatButton;
 import pl.kerf.libs.theme.Theme;
 import pl.kerf.project.module.Modules;
@@ -201,7 +202,7 @@ public class ShotPickScreen extends Screen implements MenuScale.Scaled {
 		int content = this.panelW - 16;
 		this.root.render(context);
 		if (this.files.isEmpty()) {
-			context.drawString(this.font, Ui.ellipsis(this.font, Lang.t("Brak screenów w folderze screenshots (F2 robi screena)."), content), inner, this.listTop + 4, Theme.TEXT_3, false);
+			EmptyState.render(context, this.font, inner, this.listTop, content, this.rows() * ROW, Draw.Icon.IMAGE, "Brak screenów", "Brak screenów w folderze screenshots (F2 robi screena).");
 		}
 
 		this.scroll.clamp(this.files.size(), this.rows());

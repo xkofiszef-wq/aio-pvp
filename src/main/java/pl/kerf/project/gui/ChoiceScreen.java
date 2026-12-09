@@ -77,6 +77,33 @@ public class ChoiceScreen extends Screen implements MenuScale.Scaled {
 	*///?}
 	}
 
+	/** Wybór, który odpala Enter: pierwszy główny (PRIMARY), a gdy żadnego nie ma i wybór jest jeden, ten jeden. */
+	public Choice enterChoice() {
+		for (Choice choice : this.choices) {
+			if (choice.primary()) {
+				return choice;
+			}
+		}
+
+		return this.choices.size() == 1 ? this.choices.getFirst() : null;
+	}
+
+	@Override
+	public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
+		// Enter bez przycisku z fokusem (Tab go nadaje) potwierdza główny wybór, jak w zwykłych oknach dialogowych.
+		if ((event.key() == 257 || event.key() == 335) && this.getFocused() == null) {
+			Choice choice = this.enterChoice();
+			if (choice != null) {
+				Ui.click();
+				this.onClose();
+				choice.action().run();
+				return true;
+			}
+		}
+
+		return super.keyPressed(event);
+	}
+
 	@Override
 	public void onClose() {
 		//? if <26.2 {

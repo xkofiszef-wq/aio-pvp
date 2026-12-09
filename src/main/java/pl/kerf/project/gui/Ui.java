@@ -34,8 +34,16 @@ public final class Ui {
 		Widgets.field(context, x, y, w, h, focused, searchIcon);
 	}
 
+	public static void field(GuiGraphics context, int x, int y, int w, int h, boolean focused, boolean searchIcon, boolean invalid) {
+		Widgets.field(context, x, y, w, h, focused, searchIcon, invalid);
+	}
+
 	/** Karta wiersza w stylu menu (jak ustawienia modułu): zaokrąglona, jaśniejsza pod kursorem. */
 	public static void card(GuiGraphics context, int x, int y, int w, int h, boolean hover) {
+		Widgets.card(context, x, y, w, h, hover);
+	}
+
+	public static void card(GuiGraphics context, int x, int y, int w, int h, float hover) {
 		Widgets.card(context, x, y, w, h, hover);
 	}
 
@@ -46,29 +54,7 @@ public final class Ui {
 
 	/** Tekst łamany na linie o danej szerokości (najwyżej maxLines, ostatnia skrócona wielokropkiem). */
 	public static java.util.List<String> wrap(Font font, String text, int width, int maxLines) {
-		java.util.List<String> lines = new java.util.ArrayList<>();
-		StringBuilder line = new StringBuilder();
-		for (String word : text.split(" ")) {
-			String next = line.isEmpty() ? word : line + " " + word;
-			if (font.width(next) <= width || line.isEmpty()) {
-				line = new StringBuilder(next);
-			} else {
-				lines.add(line.toString());
-				line = new StringBuilder(word);
-			}
-		}
-
-		if (!line.isEmpty()) {
-			lines.add(line.toString());
-		}
-
-		if (lines.size() > maxLines) {
-			java.util.List<String> cut = new java.util.ArrayList<>(lines.subList(0, maxLines));
-			cut.set(maxLines - 1, ellipsis(font, cut.get(maxLines - 1) + " " + lines.get(maxLines), width));
-			return cut;
-		}
-
-		return lines;
+		return Draw.wrap(font, text, width, maxLines);
 	}
 
 	/** Powrót z ekranu: osadzony w oknie menu zamyka tylko swoją stronę, samodzielny wraca do poprzedniego ekranu. */

@@ -27,10 +27,30 @@ public final class Widgets {
 		}
 	}
 
+	/** Pole z kontrolą wartości: przy błędzie czerwona ramka zamiast akcentu (jak w Cloth Config). */
+	public static void field(GuiGraphics context, int x, int y, int w, int h, boolean focused, boolean searchIcon, boolean invalid) {
+		field(context, x, y, w, h, focused, searchIcon);
+		if (invalid) {
+			invalid(context, x, y, w, h);
+		}
+	}
+
+	/** Czerwona ramka błędnej wartości na dowolnym polu (np. vanillowym z własną ramką); rysować po polu. */
+	public static void invalid(GuiGraphics context, int x, int y, int w, int h) {
+		Draw.outlineExact(context, x, y, w, h, 4, Theme.DANGER);
+		Draw.outlineExact(context, x + 1, y + 1, w - 2, h - 2, 3, Theme.alpha(Theme.DANGER, 0x60));
+	}
+
 	/** Karta wiersza: zaokrąglona, jaśniejsza pod kursorem. */
 	public static void card(GuiGraphics context, int x, int y, int w, int h, boolean hover) {
 		Draw.roundExact(context, x, y, w, h, 5, hover ? Theme.CARD_HOVER : Theme.CARD);
 		Draw.outlineExact(context, x, y, w, h, 5, hover ? Theme.BORDER_STRONG : Theme.BORDER);
+	}
+
+	/** Karta z płynnym hoverem (0..1, np. z Hovers): kolory przechodzą łagodnie zamiast przeskakiwać. */
+	public static void card(GuiGraphics context, int x, int y, int w, int h, float hover) {
+		Draw.roundExact(context, x, y, w, h, 5, Theme.mix(Theme.CARD, Theme.CARD_HOVER, hover));
+		Draw.outlineExact(context, x, y, w, h, 5, Theme.mix(Theme.BORDER, Theme.BORDER_STRONG, hover));
 	}
 
 	/** Suwak: tor, wypełnienie kolorem i biała gałka. */
