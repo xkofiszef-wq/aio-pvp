@@ -19,6 +19,8 @@ jobs:
       LATEST_MC: '1.21.11'
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: true
 
       - name: Check version and notes
         run: |

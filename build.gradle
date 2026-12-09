@@ -79,7 +79,8 @@ processResources {
     }
 }
 
-// Kerf Libs: biblioteka GUI (src/kerflibs) jako osobny mod. Ma własny jar (kerf-libs-<wersja>+<mc>.jar), a jar Kerf Client
+// Kerf Libs: biblioteka GUI jako osobny mod z własnym repo (github.com/xkofiszef-wq/kerf-libs), tu jako submoduł git w kerf-libs/.
+// settings.gradle kopiuje jej kod do src/kerflibs (Stonecutter przetwarza tylko src/<zestaw>/), stamtąd buduje się jak dotąd. Ma własny jar (kerf-libs-<wersja>+<mc>.jar), a jar Kerf Client
 // nosi go w środku (jar-in-jar, META-INF/jars), więc gracz dalej instaluje jeden plik.
 def kerfLibsVersion = "${project.kerf_libs_version}+${mc}"
 def kerfLibsFile = "kerf-libs-${kerfLibsVersion}.jar"

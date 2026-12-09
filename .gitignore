@@ -17,3 +17,6 @@ run/
 .DS_Store
 Thumbs.db
 screenshots/
+
+# Kopia Kerf Libs z submodułu kerf-libs/ (robi ją settings.gradle)
+src/kerflibs/

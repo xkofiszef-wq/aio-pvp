@@ -25,3 +25,30 @@ stonecutter {
 }
 
 rootProject.name = 'aio_pvp'
+
+// Kerf Libs to submoduł git w kerf-libs/ (własne repo). Stonecutter przetwarza tylko katalogi src/<zestaw>/, więc kod biblioteki
+// jest kopiowany do src/kerflibs (poza gitem). Kopia odświeża się tylko, gdy zmieni się kod w kerf-libs/ (suma kontrolna),
+// więc przełączanie wersji przez stonecutterSwitchTo nie jest nadpisywane. Bibliotekę zmienia się w kerf-libs/, nie w src/kerflibs.
+def kerfLibsSource = file('kerf-libs/src/main')
+def kerfLibsCopy = file('src/kerflibs')
+if (!new File(kerfLibsSource, 'java').isDirectory()) {
+    throw new GradleException('Brak Kerf Libs w kerf-libs/: uruchom "git submodule update --init" (albo klonuj z --recursive).')
+}
+def digest = java.security.MessageDigest.getInstance('SHA-256')
+def files = []
+kerfLibsSource.eachFileRecurse(groovy.io.FileType.FILES) { files << it }
+files.sort { it.path }.each { f ->
+    digest.update(kerfLibsSource.toPath().relativize(f.toPath()).toString().replace('\\', '/').getBytes('UTF-8'))
+    digest.update(f.bytes)
+}
+def hash = digest.digest().encodeHex().toString()
+def stamp = new File(kerfLibsCopy, '.kerf-libs-hash')
+if (!stamp.isFile() || stamp.text.trim() != hash) {
+    kerfLibsCopy.deleteDir()
+    files.each { f ->
+        def target = new File(kerfLibsCopy, kerfLibsSource.toPath().relativize(f.toPath()).toString())
+        target.parentFile.mkdirs()
+        target.bytes = f.bytes
+    }
+    stamp.text = hash
+}

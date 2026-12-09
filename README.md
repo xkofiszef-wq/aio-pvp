@@ -295,6 +295,8 @@ The script stops when you turn the module off or when the game closes (it checks
 
 ## Building from source
 
+The GUI library [Kerf Libs](https://github.com/xkofiszef-wq/kerf-libs) is a git submodule in `kerf-libs/`, so clone with `git clone --recursive` (or run `git submodule update --init` in an existing clone). The build copies its code into `src/kerflibs` (not in git), so change the library in `kerf-libs/`. The Kerf Client jar carries Kerf Libs inside it.
+
 ```
 ./gradlew build
 ```
