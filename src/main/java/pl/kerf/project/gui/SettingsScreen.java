@@ -722,6 +722,14 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 			this.controls.add(new ActionControl("Usuń zapisany układ", () -> Modules.HOTBAR_GUARD.clear(this.minecraft)));
 		}
 
+		if (module == Modules.BLOCK_CLICKER) {
+			this.controls.add(new ActionControl("Exclude lista: wybierz bloki", () -> this.embed(new BlockExcludeScreen(this))));
+			this.controls.add(new ActionControl("Przywróć domyślną exclude listę", () -> {
+				Modules.BLOCK_CLICKER.exclude.reset();
+				ConfigManager.save();
+			}));
+		}
+
 		if (module == Modules.ENEMY_INFO) {
 			this.controls.add(new ActionControl("Kolory zbroi wg wytrzymałości", () -> this.embed(new ArmorColorsScreen(this))));
 		}

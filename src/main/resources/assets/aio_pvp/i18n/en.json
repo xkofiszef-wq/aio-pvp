@@ -1127,5 +1127,17 @@
   "Pierwsza": "First",
   "Tylko na /msg do rywala": "Only as /msg to the opponent",
   "Przerwa między gg": "Pause between gg",
-  "Znajomi": "Friends"
+  "Znajomi": "Friends",
+  "Exclude lista (nie przyspieszaj tych bloków)": "Exclude list (don't speed up these blocks)",
+  "Exclude lista": "Exclude list",
+  "Exclude lista: wybierz bloki": "Exclude list: pick blocks",
+  "Przywróć domyślną exclude listę": "Restore default exclude list",
+  "Szukaj bloku...": "Search blocks...",
+  "Wykluczone (klik usuwa)": "Excluded (click to remove)",
+  "Pusto: auto clicker przyspiesza każdy blok.": "Empty: the auto clicker speeds up every block.",
+  "Wszystkie bloki (klik dodaje)": "All blocks (click to add)",
+  "Bloki, których auto clicker nie przyspiesza": "Blocks the auto clicker won't speed up",
+  "Najedź na kwadracik, żeby zobaczyć nazwę bloku. Te bloki stawiasz w zwykłym tempie gry.": "Hover a square to see the block's name. These blocks are placed at the normal game speed.",
+  "Wejdź do świata, żeby zobaczyć bloki.": "Join a world to see the blocks.",
+  "Lista działa też bez tego, a ikony gra wczytuje dopiero w świecie.": "The list works without it, the game only loads the icons in a world."
 }

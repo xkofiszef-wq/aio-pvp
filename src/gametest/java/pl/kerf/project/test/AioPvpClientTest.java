@@ -837,6 +837,7 @@ public class AioPvpClientTest implements FabricClientGameTest {
 			mid.put("preset", () -> new pl.kerf.project.gui.PresetScreen(null));
 			mid.put("profiles", () -> new pl.kerf.project.gui.ProfilesScreen(null));
 			mid.put("sounds", () -> new pl.kerf.project.gui.SoundsScreen(null));
+			mid.put("blockexclude", () -> new pl.kerf.project.gui.BlockExcludeScreen(null));
 			mid.put("wpicon", () -> new pl.kerf.project.gui.WaypointIconScreen(null, "", value -> { }));
 			mid.put("gallery", () -> new pl.kerf.project.gui.GalleryScreen(null));
 			mid.put("fightreport", () -> new pl.kerf.project.gui.FightReportScreen(null, pl.kerf.project.module.FightTracker.last()));
@@ -967,6 +968,41 @@ public class AioPvpClientTest implements FabricClientGameTest {
 		});
 		context.waitTicks(3);
 		context.takeScreenshot("01k_menu_big_page");
+		// Exclude lista auto clickera: domyślnie pajęczyna wykluczona, klik w siatce dodaje i usuwa blok.
+		context.runOnClient(client -> {
+			var clicker = Modules.BLOCK_CLICKER;
+			if (!clicker.isExcluded(net.minecraft.world.item.Items.COBWEB) || clicker.isExcluded(net.minecraft.world.item.Items.STONE)) {
+				throw new AssertionError("Zła domyślna exclude lista: " + clicker.exclude.get());
+			}
+
+			clicker.toggleExcluded(net.minecraft.world.item.Items.STONE);
+			if (!clicker.isExcluded(net.minecraft.world.item.Items.STONE) || !clicker.excluded().contains("minecraft:cobweb")) {
+				throw new AssertionError("Dodanie do exclude listy nie działa: " + clicker.exclude.get());
+			}
+
+			//? if <26.2 {
+			SettingsScreen menu = (SettingsScreen) client.screen;
+			//?} else {
+			/*SettingsScreen menu = (SettingsScreen) client.gui.screen();
+			*///?}
+			menu.openPageForTest(pl.kerf.project.gui.BlockExcludeScreen::new);
+		});
+		context.waitTicks(3);
+		context.takeScreenshot("01k2_block_exclude_page");
+		context.runOnClient(client -> {
+			Modules.BLOCK_CLICKER.toggleExcluded(net.minecraft.world.item.Items.STONE);
+			if (Modules.BLOCK_CLICKER.isExcluded(net.minecraft.world.item.Items.STONE) || !Modules.BLOCK_CLICKER.exclude.isDefault()) {
+				throw new AssertionError("Usunięcie z exclude listy nie działa: " + Modules.BLOCK_CLICKER.exclude.get());
+			}
+
+			//? if <26.2 {
+			SettingsScreen menu = (SettingsScreen) client.screen;
+			//?} else {
+			/*SettingsScreen menu = (SettingsScreen) client.gui.screen();
+			*///?}
+			menu.openPageForTest(pl.kerf.project.gui.SoundsScreen::new);
+		});
+		context.waitTicks(3);
 		settingRowTools(context);
 		// Motyw Akryl (domyślny): półprzezroczyste okno nad rozmytym światem.
 		context.runOnClient(client -> {
@@ -1511,6 +1547,10 @@ public class AioPvpClientTest implements FabricClientGameTest {
 			});
 			context.waitTicks(4);
 			context.takeScreenshot("06t7_item_tracker_menu");
+			// Exclude lista auto clickera w świecie (w 26.x ikony są dopiero tutaj).
+			context.setScreen(() -> new pl.kerf.project.gui.BlockExcludeScreen(null));
+			context.waitTicks(3);
+			context.takeScreenshot("06t8_block_exclude_world");
 			context.setScreen(() -> new pl.kerf.project.gui.ItemTrackerScreen(null));
 			context.waitTicks(2);
 			for (int pickMode = 1; pickMode <= 2; pickMode++) {
