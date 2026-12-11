@@ -179,6 +179,17 @@ public final class FriendsClient {
 	}
 
 	/** Znajomy o tym nicku, jeśli jest teraz online (null = nie jest znajomym albo offline). */
+	/** Czy gracz jest na liście znajomych (online albo nie). */
+	public boolean isFriend(String name) {
+		for (Entry e : this.friends) {
+			if (e.name().equalsIgnoreCase(name)) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
 	Entry onlineFriend(String name) {
 		for (Entry e : this.friends) {
 			if (e.online() && e.name().equalsIgnoreCase(name)) {

@@ -350,6 +350,22 @@ public class AioPvpClientTest implements FabricClientGameTest {
 		}
 	}
 
+	/** Podmienia listę znajomych (bez serwera): zaproszenia do party przechodzą tylko od znajomych. */
+	private static void fakeFriends(String... names) {
+		try {
+			var field = pl.kerf.project.module.FriendsClient.class.getDeclaredField("friends");
+			field.setAccessible(true);
+			java.util.List<pl.kerf.project.module.FriendsClient.Entry> list = new java.util.ArrayList<>();
+			for (String name : names) {
+				list.add(new pl.kerf.project.module.FriendsClient.Entry(java.util.UUID.nameUUIDFromBytes(name.getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString(), name, false, ""));
+			}
+
+			field.set(Modules.PARTY.friends(), java.util.List.copyOf(list));
+		} catch (ReflectiveOperationException e) {
+			throw new AssertionError(e);
+		}
+	}
+
 	private static void check(boolean ok, String message) {
 		if (!ok) {
 			throw new AssertionError("gui/lib: " + message);
@@ -1981,11 +1997,23 @@ public class AioPvpClientTest implements FabricClientGameTest {
 			context.setScreen(() -> null);
 			// Party client-side: zaproszenie, rola, głosowanie o koordynatach, menu i marker od członka.
 			context.runOnClient(client -> {
+				// Zaproszenie od obcego (nie ma go w znajomych) znika z czatu i nie trafia do zaproszeń.
+				fakeFriends("Alice", "kozlie");
+				if (!Modules.PARTY.receive(client, "Mallory whispers to you: [aio]inv 1 1.0.82 Kerf Client mod: party invite (install the Kerf Client mod to accept)", "Mallory")) {
+					throw new AssertionError("Zaproszenie od obcego powinno byc ukryte w czacie");
+				}
+
+				if (Modules.PARTY.pendingInvites().containsKey("Mallory")) {
+					throw new AssertionError("Party: zaproszenie od kogos spoza znajomych nie powinno przejsc");
+				}
+
+				fakeFriends("Alice", "kozlie");
 				if (!Modules.PARTY.receive(client, "Alice whispers to you: [aio]inv", "Alice")) {
 					throw new AssertionError("Wiadomosc moda powinna byc ukryta w czacie");
 				}
 
 				client.player.connection.sendCommand("mparty accept Alice");
+				fakeFriends();
 			});
 			context.waitTicks(3);
 			context.runOnClient(client -> {
@@ -2243,7 +2271,9 @@ public class AioPvpClientTest implements FabricClientGameTest {
 				*///?}
 				Modules.PARTY.invite("Qux");
 				Modules.PARTY.receive(client, "[aio]ack 1 1.0.31 on", "Qux");
+				fakeFriends("Alice", "kozlie");
 				Modules.PARTY.receive(client, "Alice whispers to you: [aio]inv 1 1.0.31 Kerf Client mod: party invite (install the Kerf Client mod to accept)", "Alice");
+				fakeFriends();
 			});
 			context.waitTicks(3);
 			context.takeScreenshot("06r_party_chat_messages");
@@ -2251,6 +2281,7 @@ public class AioPvpClientTest implements FabricClientGameTest {
 		context.runOnClient(client -> {
 			var party = Modules.PARTY;
 			party.setEnabled(true);
+			fakeFriends("Alice", "kozlie");
 			party.receive(client, "\n WIADOMOŚĆ PRYWATNA\n kozlie napisał do Ciebie:\n [aio]inv 1 1.0.45+1.21.11 Kerf Client mod: party invite (install the Kerf Client mod to accept) ~kozlie\n [ ✉ KLIKNIJ ] albo /r <wiadomosc>\n", null);
 			if (!party.pendingInvites().containsKey("kozlie")) {
 				throw new AssertionError("Party: zaproszenie od kozlie (format strefa.gg) powinno byc rozpoznane po polu ~Nick");
@@ -2262,6 +2293,8 @@ public class AioPvpClientTest implements FabricClientGameTest {
 			if (party.pendingInvites().size() != count) {
 				throw new AssertionError("Party: blad komendy z serwera nie jest zaproszeniem");
 			}
+
+			fakeFriends();
 		});
 			//? if <26.1.2 {
 			// Marker ma stac na bloku przy kazdym FOV (np. zoomie): zloty blok i marker na jego srodku, zrzut przy FOV 70 i 30.

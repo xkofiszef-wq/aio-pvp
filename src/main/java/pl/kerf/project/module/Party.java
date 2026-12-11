@@ -240,7 +240,7 @@ public final class Party extends Module {
 	private int heartbeatTimer;
 
 	public Party() {
-		super("party", "Party (beta)", "Party po stronie klienta: leader, inviter i członkowie, markery wspólne dla party i opcjonalne koordynaty (za zgodą wszystkich). Menu party otwierasz klawiszem (Sterowanie) albo przyciskiem tutaj. Okienko głosowania (Party Vote) ustawisz w Edytorze HUD, a jego wygląd i dźwięk poniżej.", Category.MISC, false);
+		super("party", "Party (beta)", "Party po stronie klienta: leader, inviter i członkowie, markery wspólne dla party i opcjonalne koordynaty (za zgodą wszystkich). Menu party otwierasz klawiszem (Sterowanie) albo przyciskiem tutaj. Zaproszenia do party przyjmujesz tylko od znajomych. Okienko głosowania (Party Vote) ustawisz w Edytorze HUD, a jego wygląd i dźwięk poniżej.", Category.MISC, false);
 		this.preview = false;
 	}
 
@@ -956,6 +956,8 @@ public final class Party extends Module {
 					String version = p.length > 2 ? p[2] : "?";
 					if (p.length > 3 && p[3].equals("off")) {
 						this.say(from + Lang.t(" ma moda, ale wyłączony moduł Party."));
+					} else if (p.length > 3 && p[3].equals("nf")) {
+						this.say(from + Lang.t(" przyjmuje zaproszenia do party tylko od znajomych. Dodaj go najpierw do znajomych."));
 					} else {
 						this.say(from + Lang.t(" ma moda (wersja ") + version + Lang.t("). Czeka na jego akceptację."));
 						if (this.protocolOf(p, 1) != PROTOCOL) {
@@ -965,6 +967,14 @@ public final class Party extends Module {
 				}
 			}
 			case "inv" -> {
+				// Zaproszenia do party tylko od znajomych: od obcych znikają, a zapraszający dostaje "nf" (nie jesteście znajomymi).
+				// Zaproszenie przez serwer (inviteRooms) przychodzi zawsze od znajomego, bo serwer przepuszcza je tylko między znajomymi.
+				if (!this.inviteRooms.containsKey(from) && !this.friends.isFriend(from)) {
+					pl.kerf.project.ModLog.log("party", "ignored invite from non-friend " + from);
+					this.to(from, "ack " + PROTOCOL + " " + MOD_VERSION + " nf");
+					break;
+				}
+
 				// Odpowiedź "mam moda" od razu, żeby zapraszający nie zgadywał; wersje starsze nie wysyłają pól za "inv".
 				if (!this.inviteRooms.containsKey(from)) {
 					this.to(from, "ack " + PROTOCOL + " " + MOD_VERSION + " on");
