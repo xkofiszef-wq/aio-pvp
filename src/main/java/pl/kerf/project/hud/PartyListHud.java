@@ -98,11 +98,17 @@ public final class PartyListHud extends HudModule {
 			PlayerInfo info = client.getConnection() != null ? client.getConnection().getPlayerInfo(name) : null;
 			var skin = info != null ? info.getSkin() : DefaultPlayerSkin.get(UUIDUtil.createOfflinePlayerUUID(name));
 			int tint = online ? 0xFFFFFFFF : 0x80FFFFFF;
-			//? if <26.1.2 {
-			net.minecraft.client.gui.components.PlayerFaceRenderer.draw(context, skin, PAD, y, HEAD, tint);
-			//?} else {
-			/*net.minecraft.client.gui.components.PlayerFaceExtractor.extractRenderState(context, skin, PAD, y, HEAD, tint);
-			*///?}
+			if (info != null) {
+				pl.kerf.project.gui.SkinFaces.remember(name, info);
+			}
+
+			if (info != null || !pl.kerf.project.gui.SkinFaces.draw(context, name, null, PAD, y, HEAD, tint)) {
+				//? if <26.1.2 {
+				net.minecraft.client.gui.components.PlayerFaceRenderer.draw(context, skin, PAD, y, HEAD, tint);
+				//?} else {
+				/*net.minecraft.client.gui.components.PlayerFaceExtractor.extractRenderState(context, skin, PAD, y, HEAD, tint);
+				*///?}
+			}
 			int color = !online ? 0xFF8C92A0 : this.leader.on() && !sample && party.isLeaderName(name) ? 0xFFFFD25E : 0xFFF0F1F5;
 			context.drawString(client.font, name, PAD + HEAD + 3, y, color, true);
 		}

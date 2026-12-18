@@ -1470,11 +1470,17 @@ public final class Party extends Module {
 			int half = size / 2;
 			float scale = 1.0F + 0.3F * hover;
 			context.pose().scale(scale, scale);
-			//? if <26.1.2 {
-			net.minecraft.client.gui.components.PlayerFaceRenderer.draw(context, skin, -half, -half, size, alphaBits | 0xFFFFFF);
-			//?} else {
-			/*net.minecraft.client.gui.components.PlayerFaceExtractor.extractRenderState(context, skin, -half, -half, size, alphaBits | 0xFFFFFF);
-			*///?}
+			if (entry != null) {
+				pl.kerf.project.gui.SkinFaces.remember(name, entry);
+			}
+
+			if (entry != null || !pl.kerf.project.gui.SkinFaces.draw(context, name, null, -half, -half, size, alphaBits | 0xFFFFFF)) {
+				//? if <26.1.2 {
+				net.minecraft.client.gui.components.PlayerFaceRenderer.draw(context, skin, -half, -half, size, alphaBits | 0xFFFFFF);
+				//?} else {
+				/*net.minecraft.client.gui.components.PlayerFaceExtractor.extractRenderState(context, skin, -half, -half, size, alphaBits | 0xFFFFFF);
+				*///?}
+			}
 			String distance = at[2] >= 1000.0 ? String.format(Locale.ROOT, "%.1fkm", at[2] / 1000.0) : Math.round(at[2]) + "m";
 			// Nick i dystans: każdy może być wyłączony, widoczny tylko po najechaniu albo zawsze; można je też zamienić miejscami.
 			// Napisy są drobniejsze (skala 0,75) i stoją tuż przy głowie.

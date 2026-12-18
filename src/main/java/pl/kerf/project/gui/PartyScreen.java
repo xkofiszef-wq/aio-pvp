@@ -318,6 +318,12 @@ public class PartyScreen extends Screen implements MenuScale.Scaled {
 	/** Głowa znajomego: z listy graczy serwera, a poza nim domyślny skin (prawdziwy skin zna tylko gra, która jest na tym samym serwerze). */
 	private void friendHead(GuiGraphics context, Minecraft client, pl.kerf.project.module.FriendsClient.Entry e, int x, int y, int size) {
 		PlayerInfo info = client.getConnection() == null ? null : client.getConnection().getPlayerInfo(e.name());
+		if (info != null) {
+			SkinFaces.remember(e.name(), info);
+		} else if (SkinFaces.draw(context, e.name(), e.uuid(), x, y, size, 0xFFFFFFFF)) {
+			return;
+		}
+
 		var skin = info != null ? info.getSkin() : net.minecraft.client.resources.DefaultPlayerSkin.get(java.util.UUID.fromString(e.uuid().replaceFirst("(\\p{XDigit}{8})(\\p{XDigit}{4})(\\p{XDigit}{4})(\\p{XDigit}{4})(\\p{XDigit}+)", "$1-$2-$3-$4-$5")));
 		//? if <26.1.2 {
 		PlayerFaceRenderer.draw(context, skin, x, y, size);
@@ -691,6 +697,12 @@ public class PartyScreen extends Screen implements MenuScale.Scaled {
 			int hx = rx + 4;
 			int hy = ry + 4;
 			if (entry != null) {
+				SkinFaces.remember(name, entry);
+			}
+
+			if (entry == null && SkinFaces.draw(context, name, null, hx, hy, HEAD, 0xFFFFFFFF)) {
+				// zapamiętana twarz już narysowana
+			} else if (entry != null) {
 				//? if <26.1.2 {
 				PlayerFaceRenderer.draw(context, entry.getSkin(), hx, hy, HEAD);
 				//?} else {
