@@ -262,16 +262,10 @@ public class PartyScreen extends Screen implements MenuScale.Scaled {
 		add.active = this.party().friends().connected();
 		this.addRenderableWidget(add);
 		y += 52;
-		this.addRenderableWidget(FlatButton.builder(Component.literal(Lang.t("Połączenie: ") + Lang.t(this.party().friendsOn.on() ? "włączone" : "wyłączone")), button -> {
-			this.party().friendsOn.set(!this.party().friendsOn.on());
-			this.rebuildWidgets();
-		}).dimensions(inner, y, content, 18).tooltip(tip("Łączy z serwerem relay. Wtedy znajomi widzą, że jesteś online. Wyłączone = nic nie wysyłasz.")).build());
-		FlatButton server = FlatButton.builder(Component.literal(Lang.t("Pokazuj mój serwer: ") + Lang.t(this.party().friendsServer.on() ? "tak" : "nie")), button -> {
+		this.addRenderableWidget(FlatButton.builder(Component.literal(Lang.t("Pokazuj mój serwer: ") + Lang.t(this.party().friendsServer.on() ? "tak" : "nie")), button -> {
 			this.party().friendsServer.set(!this.party().friendsServer.on());
 			this.rebuildWidgets();
-		}).dimensions(inner, y + 22, content, 18).tooltip(tip("Znajomi zobaczą adres serwera, na którym grasz. Domyślnie ukryty.")).build();
-		server.active = this.party().friendsOn.on();
-		this.addRenderableWidget(server);
+		}).dimensions(inner, y, content, 18).tooltip(tip("Znajomi zobaczą adres serwera, na którym grasz. Domyślnie ukryty.")).build());
 	}
 
 	private void initChat(int inner, int content) {
@@ -337,9 +331,7 @@ public class PartyScreen extends Screen implements MenuScale.Scaled {
 		List<FriendRow> rows = this.friendRows();
 		long online = f.friends().stream().filter(e -> e.online()).count();
 		context.drawString(this.font, Lang.t("Znajomi") + " (" + online + "/" + f.friends().size() + ")", this.leftX + 8, this.top + 8, Theme.TEXT, false);
-		if (!this.party().friendsOn.on()) {
-			this.empty(context, Draw.Icon.PROFILE, "Znajomi wyłączeni", "Włącz połączenie po prawej, żeby korzystać ze znajomych.");
-		} else if (rows.isEmpty()) {
+		if (rows.isEmpty()) {
 			this.empty(context, Draw.Icon.PROFILE, f.connected() ? "Brak znajomych" : "Łączenie...", f.connected() ? "Nikogo tu jeszcze nie ma. Dodaj kogoś po nicku." : "Łączenie z serwerem relay...");
 		}
 
@@ -391,9 +383,9 @@ public class PartyScreen extends Screen implements MenuScale.Scaled {
 		int content = this.rightW - 16;
 		var chosen = this.chatOpen() ? f.friends().stream().filter(x -> x.uuid().equals(selectedFriend)).findFirst().orElse(null) : null;
 		if (chosen == null) {
-			String state = !this.party().friendsOn.on() ? Lang.t("Wyłączone") : f.connected() ? Lang.t("Połączono") : Lang.t("Łączenie...");
+			String state = f.connected() ? Lang.t("Połączono") : Lang.t("Łączenie...");
 			context.drawString(this.font, Lang.t("Dodaj znajomego") + "  ·  " + state, inner, this.top + 8, f.connected() ? Theme.TEXT : Theme.TEXT_3, false);
-			int infoY = this.top + 22 + 52 + 44 + 8;
+			int infoY = this.top + 22 + 52 + 22 + 8;
 			this.wrapped(context, Lang.t("Kliknij znajomego, żeby otworzyć duże okno rozmowy. Zaproszenie do party idzie przez serwer: znajomy dostaje je na dowolnym serwerze."), inner, infoY, content, Theme.TEXT_4);
 		} else {
 			this.renderChat(context, client, chosen, mouseX, mouseY, inner, content);

@@ -86,7 +86,6 @@ public final class Party extends Module {
 	public final Setting.Mode headDistance = this.add(new Setting.Mode("head_distance", "Dystans przy głowie", 1, "Nigdy", "Po najechaniu", "Zawsze"));
 	public final Setting.Bool swapLabels = this.add(new Setting.Bool("swap_labels", "Zamień miejscami nick i dystans", false));
 	public final Setting.Str relayUrl = this.add(new Setting.Str("relay_url", "Serwer relay pozycji (puste = tylko czat)", "https://aio-relay.kerfus.workers.dev"));
-	public final Setting.Bool friendsOn = this.add(new Setting.Bool("friends_on", "Znajomi: łącz z serwerem relay (widać cię jako online)", false));
 	public final Setting.Bool friendsServer = this.add(new Setting.Bool("friends_server", "Znajomi: pokazuj, na jakim serwerze grasz", false));
 	public final Setting.Bool debug = this.add(new Setting.Bool("debug_log", "Log wiadomości party (diagnostyka)", false));
 
@@ -1522,7 +1521,7 @@ public final class Party extends Module {
 	public void tick(Minecraft client) {
 		// Znajomi żyją też w menu (bez świata), żeby połączenie nie wygasało; komunikaty serwera idą na czat tylko w grze.
 		net.minecraft.client.multiplayer.ServerData current = client.getCurrentServer();
-		this.friends.tick(client, this.relayUrl.get(), this.friendsOn.on(), this.friendsServer.on(), current == null ? "" : current.ip);
+		this.friends.tick(client, this.relayUrl.get(), true, this.friendsServer.on(), current == null ? "" : current.ip);
 		String friendNote = client.player == null ? "" : this.friends.takeNote();
 		if (!friendNote.isEmpty()) {
 			this.say(Lang.t(friendNote));
