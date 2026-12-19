@@ -2487,6 +2487,28 @@ public class AioPvpClientTest implements FabricClientGameTest {
 			});
 			// Animate Only Visible Textures: animowana tekstura (magma) jest "widoczna" tylko, gdy patrzysz na jej blok.
 			// Z VulkanMod opcja jest zablokowana (inny renderer fragmentów), wtedy nie sprawdzamy jej działania.
+			// Texture Downscaler: sprite bloku z oryginalnych tekstur ma po wczytaniu rozmiar z ustawienia (mixin + wybór paczki).
+			context.runOnClient(client -> {
+				Modules.OPTIMIZATION.vanillaTextureSize.set(3);
+				com.mojang.blaze3d.platform.NativeImage image = new com.mojang.blaze3d.platform.NativeImage(16, 16, false);
+				for (int y = 0; y < 16; y++) {
+					for (int x = 0; x < 16; x++) {
+						image.setPixel(x, y, 0xFF336699);
+					}
+				}
+
+				var contents = new net.minecraft.client.renderer.texture.SpriteContents(net.minecraft.resources.Identifier.withDefaultNamespace("block/stone"),
+					new net.minecraft.client.resources.metadata.animation.FrameSize(16, 16), image);
+				int w = contents.width();
+				int h = contents.height();
+				contents.close();
+				// Zanim tick zdąży przeładować tekstury, wracamy do wartości wyjściowej.
+				Modules.OPTIMIZATION.vanillaTextureSize.set(0);
+				if (w != 8 || h != 8) {
+					throw new AssertionError("Texture Downscaler: sprite 16x16 przy ustawieniu 8x8 ma " + w + "x" + h);
+				}
+			});
+
 			boolean animateLocked = Modules.OPTIMIZATION.animateOnlyVisible.lockReason() != null;
 			context.runOnClient(client -> Modules.OPTIMIZATION.animateOnlyVisible.set(true));
 			double[] magma = context.computeOnClient(client -> {

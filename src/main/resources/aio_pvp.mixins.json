@@ -84,6 +84,7 @@
         "HandsTickMixin",
         "LivingSwingMixin",
         "AnimationStateMixin",
+        "SpriteDownscaleMixin",
         "SectionCompilerMixin",
         "ResultsMixin",
         "CompiledSectionMeshMixin",

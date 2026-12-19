@@ -50,8 +50,15 @@ export default {
 			return new Response("bad request", { status: 400 });
 		}
 
-		if (env.ALLOW_UNVERIFIED !== "1" && !(await profile(env, name, sid))) {
+		const who = env.ALLOW_UNVERIFIED === "1" ? { id: fakeId(name), name } : await profile(env, name, sid);
+		if (!who) {
 			return new Response("not verified", { status: 403 });
+		}
+
+		// Jeden gracz = jedno party naraz: jeśli jest już żywo w innym pokoju, nie wpuszczamy go do drugiego.
+		const other = await claimRoom(env, who, room);
+		if (other) {
+			return new Response("already in another party", { status: 409, headers: { "X-Party-Room": other } });
 		}
 
 		const stub = env.ROOM.get(env.ROOM.idFromName(room));
@@ -60,6 +67,28 @@ export default {
 		return stub.fetch(forwarded);
 	},
 };
+
+/**
+ * Rejestr "w którym pokoju jest gracz" trzyma obiekt User (po UUID z Mojanga). Zwraca pokój, w którym gracz jest jeszcze
+ * żywo połączony (wtedy wejście do nowego jest odrzucone), albo null i zapisuje nowy pokój. Zapis tylko przy zmianie pokoju.
+ */
+async function claimRoom(env, who, room) {
+	const user = env.USER.get(env.USER.idFromName(who.id));
+	const ask = async (force) => (await user.fetch("https://user/party", { method: "POST", headers: { "X-Room": room, "X-Force": force ? "1" : "0" } })).json();
+	const current = (await ask(false)).room;
+	if (!current) {
+		return null;
+	}
+
+	// Wpis może być stary (pokój już pusty albo gracz odszedł): liczy się tylko żywe połączenie.
+	const answer = await env.ROOM.get(env.ROOM.idFromName(current)).fetch(`https://room/has?name=${encodeURIComponent(who.name)}`);
+	if ((await answer.json()).has) {
+		return current;
+	}
+
+	await ask(true);
+	return null;
+}
 
 /** Połączenie znajomych: tożsamość (UUID) bierzemy z odpowiedzi Mojanga, nie od klienta. */
 async function social(request, url, env) {
@@ -126,6 +155,11 @@ export class Room extends DurableObject {
 	}
 
 	async fetch(request) {
+		const url = new URL(request.url);
+		if (url.pathname === "/has") {
+			return Response.json({ has: this.has(url.searchParams.get("name") ?? "") });
+		}
+
 		const name = request.headers.get("X-Player");
 		if (!name || !NAME.test(name)) {
 			return new Response("bad request", { status: 400 });
@@ -146,7 +180,7 @@ export class Room extends DurableObject {
 		const pair = new WebSocketPair();
 		const [client, server] = Object.values(pair);
 		this.ctx.acceptWebSocket(server);
-		server.serializeAttachment({ name, last: 0, hello: 0, pos: null, pm: 0, tokens: PM_BURST });
+		server.serializeAttachment({ name, last: 0, hello: 0, pos: null, pm: 0, tokens: PM_BURST, seen: Date.now() });
 		// Lista członków w paczce się zmieniła: rozsyłamy ją od razu.
 		this.schedule();
 		return new Response(null, { status: 101, webSocket: client });
@@ -170,6 +204,7 @@ export class Room extends DurableObject {
 			return;
 		}
 
+		attachment.seen = now;
 		// Osobne limity: hello (od razu po połączeniu) nie może zjadać pierwszej pozycji.
 		if (data.t === "pos" && now - attachment.last >= MIN_GAP_MS && [data.x, data.y, data.z].every((v) => Number.isFinite(v) && Math.abs(v) < 3.0e7)) {
 			// Pozycja siedzi w załączniku połączenia: przeżywa uśpienie obiektu (pamięć by zniknęła).
@@ -192,6 +227,28 @@ export class Room extends DurableObject {
 					}
 				}
 			}
+		} else if (data.t === "leave") {
+			// Gracz opuścił party celowo: reszta pokoju od razu o tym wie (rozłączenie to co innego: tego nie ogłaszamy).
+			attachment.closed = true;
+			ws.serializeAttachment(attachment);
+			const payload = JSON.stringify({ t: "left", name: attachment.name });
+			for (const other of this.open()) {
+				if (other.deserializeAttachment()?.name !== attachment.name) {
+					try {
+						other.send(payload);
+					} catch {
+						// zamykane połączenie
+					}
+				}
+			}
+
+			try {
+				ws.close(1000, "left");
+			} catch {
+				// już zamknięte
+			}
+
+			this.schedule();
 		} else if (data.t === "hello" && now - attachment.hello >= MIN_GAP_MS) {
 			// Nowy członek od razu dostaje to, co pokój już wie (bez czekania na ruch innych).
 			attachment.hello = now;
@@ -249,6 +306,15 @@ export class Room extends DurableObject {
 		}
 
 		this.schedule();
+	}
+
+	/** Czy gracz ma tu żywe połączenie: otwarte i odzywało się w ciągu STALE_MS (klient wysyła sygnał życia co 15 s). */
+	has(name) {
+		const now = Date.now();
+		return this.open().some((ws) => {
+			const a = ws.deserializeAttachment();
+			return a?.name?.toLowerCase() === name.toLowerCase() && now - (a.seen ?? 0) <= STALE_MS;
+		});
 	}
 
 	/** Otwarte połączenia pokoju (bez tych, które właśnie się zamykają). */

@@ -1140,5 +1140,13 @@
   "Bloki, których auto clicker nie przyspiesza": "Blocks the auto clicker won't speed up",
   "Najedź na kwadracik, żeby zobaczyć nazwę bloku. Te bloki stawiasz w zwykłym tempie gry.": "Hover a square to see the block's name. These blocks are placed at the normal game speed.",
   "Wejdź do świata, żeby zobaczyć bloki.": "Join a world to see the blocks.",
-  "Lista działa też bez tego, a ikony gra wczytuje dopiero w świecie.": "The list works without it, the game only loads the icons in a world."
+  "Lista działa też bez tego, a ikony gra wczytuje dopiero w świecie.": "The list works without it, the game only loads the icons in a world.",
+  "Minecraft Texture Size (reloads textures)": "Minecraft Texture Size (reloads textures)",
+  "Pack Texture Size (resource and server packs, reloads textures)": "Pack Texture Size (resource and server packs, reloads textures)",
+  "Off": "Off",
+  "1x1": "1x1",
+  "4x4": "4x4",
+  "8x8": "8x8",
+  "16x16": "16x16",
+  "32x32": "32x32"
 }

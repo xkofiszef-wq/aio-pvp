@@ -506,6 +506,8 @@ public final class Party extends Module {
 			this.to(this.leader(), "lea");
 		}
 
+		// Relay ogłasza wyjście całemu pokojowi: reszta nie zostaje z nieaktualną listą, nawet gdy wiadomość "lea" nie dojdzie.
+		this.relay.sendLeave();
 		this.clear();
 		this.say(Lang.t("Opuszczono party."));
 		return true;
@@ -1968,11 +1970,43 @@ public final class Party extends Module {
 		}
 	}
 
+	/** Relay ogłosił, że członek celowo opuścił party: usuwamy go jak po wiadomości "lea". Lider odchodzi przez przekazanie party, więc jego pomijamy. */
+	private void relayLeft(Minecraft client, String name) {
+		if (!this.inParty() || name.equalsIgnoreCase(this.me(client))) {
+			return;
+		}
+
+		String member = this.roles.keySet().stream().filter(n -> n.equalsIgnoreCase(name)).findFirst().orElse(null);
+		if (member == null || this.roles.get(member) == Role.LEADER) {
+			return;
+		}
+
+		this.roles.remove(member);
+		this.positions.remove(member);
+		this.previousPositions.remove(member);
+		this.shownPositions.remove(member);
+		if (this.isLeader(client)) {
+			this.room = null;
+			this.broadcastState(null);
+		}
+
+		this.say(member + Lang.t(" opuścił party."));
+		this.version++;
+	}
+
 	/** Wiadomości party odebrane przez serwer i zaproszenia od znajomych: obsługiwane jak wiadomości z czatu. */
 	private void relayInbox(Minecraft client) {
 		for (String[] pm = this.relay.pollPm(); pm != null; pm = this.relay.pollPm()) {
 			this.relayHeard.put(pm[0].toLowerCase(java.util.Locale.ROOT), System.currentTimeMillis());
 			this.receive(client, pm[1], pm[0]);
+		}
+
+		for (String left = this.relay.pollLeft(); left != null; left = this.relay.pollLeft()) {
+			this.relayLeft(client, left);
+		}
+
+		if (this.relay.takeConflict() != null && this.on()) {
+			this.say("The server says you are already in another party (maybe in a second game window). Leave it first.");
 		}
 
 		for (String[] inv = this.friends.pollPartyInvite(); inv != null; inv = this.friends.pollPartyInvite()) {

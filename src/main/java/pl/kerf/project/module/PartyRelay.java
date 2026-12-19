@@ -46,6 +46,10 @@ final class PartyRelay {
 	private volatile java.util.Set<String> oldMembers = java.util.Set.of();
 	private volatile long oldUntil;
 	private final java.util.concurrent.ConcurrentLinkedQueue<String[]> pms = new java.util.concurrent.ConcurrentLinkedQueue<>();
+	/** Nicki, które relay ogłosił jako celowo opuszczające party (wiadomość "left"). */
+	private final java.util.concurrent.ConcurrentLinkedQueue<String> lefts = new java.util.concurrent.ConcurrentLinkedQueue<>();
+	/** Pokój, w którym relay już widzi mnie żywo (odpowiedź 409 na wejście do drugiego party); null = brak konfliktu. */
+	private volatile String conflict;
 	private String key = "";
 	private long retryAt;
 	private long lastSent;
@@ -117,6 +121,26 @@ final class PartyRelay {
 		o.addProperty("to", to);
 		o.addProperty("m", text);
 		return this.sender.send(ws, o.toString());
+	}
+
+	/** Celowe wyjście z party: pokój od razu ogłasza to reszcie. Zwykłe rozłączenie (close) nie jest ogłaszane. */
+	void sendLeave() {
+		WebSocket ws = this.socket;
+		if (this.open && ws != null) {
+			this.sender.send(ws, "{\"t\":\"leave\"}");
+		}
+	}
+
+	/** Następny nick, który relay ogłosił jako wychodzący z party, albo null. */
+	String pollLeft() {
+		return this.lefts.poll();
+	}
+
+	/** Pokój, w którym relay już widzi mnie żywo (odrzucił drugie party), albo null; czyta się raz. */
+	String takeConflict() {
+		String room = this.conflict;
+		this.conflict = null;
+		return room;
 	}
 
 	/** Następna wiadomość party od członka: {nick, tekst} albo null. */
@@ -209,6 +233,11 @@ final class PartyRelay {
 					this.connecting = false;
 					if (error != null) {
 						this.open = false;
+						Throwable cause = error.getCause() != null ? error.getCause() : error;
+						if (cause instanceof java.net.http.WebSocketHandshakeException refused && refused.getResponse().statusCode() == 409) {
+							this.conflict = refused.getResponse().headers().firstValue("X-Party-Room").orElse("?");
+						}
+
 						pl.kerf.project.ModLog.log("relay", "connect failed: " + error);
 					}
 				});
@@ -284,6 +313,14 @@ final class PartyRelay {
 			if (root.has("t") && root.get("t").getAsString().equals("pm")) {
 				if (this.pms.size() < 200) {
 					this.pms.add(new String[] {root.get("from").getAsString(), root.get("m").getAsString()});
+				}
+
+				return;
+			}
+
+			if (root.has("t") && root.get("t").getAsString().equals("left")) {
+				if (this.lefts.size() < 64) {
+					this.lefts.add(root.get("name").getAsString());
 				}
 
 				return;

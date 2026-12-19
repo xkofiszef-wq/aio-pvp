@@ -37,8 +37,63 @@ public final class Optimization extends Module {
 	public final Setting.Bool hudCaching = this.add(new Setting.Bool("hud_caching", "HUD Caching", false)
 		.lockedBy(() -> loaded("exordium")));
 
+	private static final int[] TEXTURE_SIZES = {0, 1, 4, 8, 16, 32};
+	/**
+	 * Texture Downscaler: tekstury świata (bloki, przedmioty, cząsteczki, byty) większe niż wybrany rozmiar są zmniejszane przy
+	 * wczytywaniu. Osobno oryginalne tekstury Minecrafta i osobno tekstury z paczek (także serwerowych). Zmiana przeładowuje tekstury.
+	 */
+	public final Setting.Mode vanillaTextureSize = this.add(new Setting.Mode("vanilla_texture_size", "Minecraft Texture Size (reloads textures)", 0, "Off", "1x1", "4x4", "8x8", "16x16", "32x32"));
+	public final Setting.Mode packTextureSize = this.add(new Setting.Mode("pack_texture_size", "Pack Texture Size (resource and server packs, reloads textures)", 0, "Off", "1x1", "4x4", "8x8", "16x16", "32x32"));
+	private boolean texturesInit;
+	private int appliedVanilla;
+	private int appliedPack;
+	private int pendingVanilla;
+	private int pendingPack;
+	private long pendingSince;
+
+	/** Rozmiar docelowy dla oryginalnych tekstur Minecrafta (0 = bez zmian). Czytane z wątków wczytywania tekstur. */
+	public int vanillaSize() {
+		return this.on() ? TEXTURE_SIZES[this.vanillaTextureSize.get()] : 0;
+	}
+
+	/** Rozmiar docelowy dla tekstur z paczek (0 = bez zmian). */
+	public int packSize() {
+		return this.on() ? TEXTURE_SIZES[this.packTextureSize.get()] : 0;
+	}
+
+	/** Po zmianie opcji rozmiaru tekstur czeka chwilę (klikanie przez kolejne wartości) i przeładowuje tekstury raz. */
+	private void reloadTexturesIfNeeded(net.minecraft.client.Minecraft client) {
+		int vanilla = this.vanillaSize();
+		int pack = this.packSize();
+		if (!this.texturesInit) {
+			// Pierwsze wczytanie tekstur przy starcie gry już użyło zapisanych ustawień.
+			this.texturesInit = true;
+			this.appliedVanilla = vanilla;
+			this.appliedPack = pack;
+			return;
+		}
+
+		if (vanilla == this.appliedVanilla && pack == this.appliedPack) {
+			this.pendingSince = 0L;
+			return;
+		}
+
+		long now = System.currentTimeMillis();
+		if (this.pendingSince == 0L || vanilla != this.pendingVanilla || pack != this.pendingPack) {
+			this.pendingVanilla = vanilla;
+			this.pendingPack = pack;
+			this.pendingSince = now;
+		} else if (now - this.pendingSince > 1500L) {
+			this.appliedVanilla = vanilla;
+			this.appliedPack = pack;
+			this.pendingSince = 0L;
+			client.reloadResourcePacks();
+		}
+	}
+
 	/** Wołane co tick: po zmianie opcji "Animate Only Visible Textures" świat buduje się od nowa, żeby fragmenty miały zapisane tekstury. */
 	public void tick(net.minecraft.client.Minecraft client) {
+		this.reloadTexturesIfNeeded(client);
 		boolean now = this.active(this.animateOnlyVisible);
 		if (now != this.animateWas) {
 			this.animateWas = now;

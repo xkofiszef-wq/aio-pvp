@@ -49,7 +49,30 @@ export class User extends DurableObject {
 		this.ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
 	}
 
+	/** Wywołanie od Workera (nie od klienta): pokój party, w którym gracz jest zapisany. Zapis tylko przy zmianie. */
+	async party(request) {
+		const room = request.headers.get("X-Room") ?? "";
+		if (!/^[0-9a-f]{32}$/.test(room)) {
+			return new Response("bad request", { status: 400 });
+		}
+
+		const current = (await this.ctx.storage.get("party")) ?? null;
+		if (current && current !== room && request.headers.get("X-Force") !== "1") {
+			return Response.json({ room: current });
+		}
+
+		if (current !== room) {
+			await this.ctx.storage.put("party", room);
+		}
+
+		return Response.json({ room: null });
+	}
+
 	async fetch(request) {
+		if (new URL(request.url).pathname === "/party") {
+			return this.party(request);
+		}
+
 		const id = request.headers.get("X-Uuid");
 		const name = request.headers.get("X-Player");
 		if (!UUID.test(id ?? "") || !NAME.test(name ?? "")) {

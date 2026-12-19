@@ -70,7 +70,7 @@ alice.send(JSON.stringify({ t: "pos", x: "abc", y: 1, z: 1 }));
 await wait(300);
 
 // Inny pokój nie widzi graczy z tego.
-const other = await open("Dave", "b".repeat(32));
+const other = await open("Zed", "b".repeat(32));
 other.send(JSON.stringify({ t: "hello" }));
 await wait(400);
 assert.deepStrictEqual(lastSnap(other).p, {}, "inny pokój jest pusty");
@@ -90,6 +90,34 @@ await wait(1500);
 bob.send(JSON.stringify({ t: "pos", x: 5, y: 5, z: 5, d: "overworld" }));
 await wait(1200);
 assert.ok(!lastSnap(bob).p.Alice, "po wyjściu Alice nie ma w paczce");
+
+// Jeden gracz = jedno party naraz: drugi pokój jest odrzucony z 409 i nagłówkiem z pokojem, w którym gracz już jest.
+const hex = () => [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, "0")).join("");
+const roomA = hex();
+const roomB = hex();
+const gina = await open("Gina", roomA);
+const hank = await open("Hank", roomA);
+await assert.rejects(open("Gina", roomB), /HTTP 409/, "Gina jest w party A, do B nie wejdzie");
+// Ten sam pokój (ponowne połączenie) dalej działa.
+const gina2 = await open("Gina", roomA);
+await wait(200);
+
+// Celowe wyjście: reszta pokoju dostaje "left", a gracz może od razu wejść do innego party.
+gina2.send(JSON.stringify({ t: "leave" }));
+await wait(400);
+assert.ok(hank.messages.some((m) => m.t === "left" && m.name === "Gina"), "Hank dostaje informację, że Gina wyszła");
+const gina3 = await open("Gina", roomB);
+assert.ok(gina3, "po wyjściu Gina wchodzi do B");
+
+// Samo rozłączenie nie jest ogłaszane jako wyjście z party (gracz może wrócić, np. po zerwaniu sieci).
+const before = hank.messages.filter((m) => m.t === "left").length;
+hank.close();
+const ivan = await open("Ivan", roomA);
+const jan = await open("Jan", roomA);
+jan.close();
+await wait(600);
+assert.strictEqual(ivan.messages.filter((m) => m.t === "left").length, 0, "rozłączenie Jana to nie wyjście z party");
+for (const ws of [gina, gina3, ivan]) ws.close();
 
 for (const ws of [bob, other]) ws.close();
 console.log("RELAY TESTS OK");
