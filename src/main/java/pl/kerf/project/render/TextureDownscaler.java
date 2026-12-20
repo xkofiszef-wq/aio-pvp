@@ -32,7 +32,7 @@ public final class TextureDownscaler {
 		boolean world = false;
 		for (String root : ROOTS) {
 			if (path.startsWith(root)) {
-				world = true;
+				world = optimization.downscales(root);
 				break;
 			}
 		}

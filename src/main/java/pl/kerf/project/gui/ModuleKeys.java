@@ -101,7 +101,6 @@ public final class ModuleKeys {
 
 	public static void tick(Minecraft client) {
 		pl.kerf.project.hud.Stopwatch.tick();
-		Modules.INVENTORY_MOVE.tick(client);
 		while (openMenu != null && openMenu.consumeClick()) {
 			//? if <26.2 {
 			if (client.screen == null) {

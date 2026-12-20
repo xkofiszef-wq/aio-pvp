@@ -107,7 +107,6 @@ public final class Previews {
 		icon(Modules.SPEEDOMETER, Items.SUGAR);
 		icon(Modules.SERVER_ADDRESS, Items.LEAD);
 		icon(Modules.STOPWATCH, Items.BELL);
-		icon(Modules.INVENTORY_MOVE, Items.LEATHER_BOOTS);
 		icon(Modules.SLEEP_TIMER, Items.CLOCK);
 		icon(Modules.HIDE, Items.GLASS);
 		icon(Modules.WORLD_COLOR, Items.AMETHYST_SHARD);

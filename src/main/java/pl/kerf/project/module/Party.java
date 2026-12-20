@@ -211,6 +211,8 @@ public final class Party extends Module {
 	/** Po rozłączeniu pamiętamy członków party: ich "state" przyjmiemy bez zaproszenia, gdy wrócimy na serwer. */
 	private final Set<String> rejoinNames = new LinkedHashSet<>();
 	private long rejoinAt;
+	/** Pokój relaya z party sprzed rozłączenia: po powrocie łączymy się z nim, żeby odnaleźć członków na innych serwerach. */
+	private String rejoinRoom;
 	private int rejoinDelay;
 	/** Stałe party: nie znika po rozłączeniu ani gdy wszyscy wyjdą; zapisane w configu u każdego członka. */
 	private boolean permanent;
@@ -677,6 +679,7 @@ public final class Party extends Module {
 
 	/** Rozłączenie z serwerem: party znika lokalnie, ale zapamiętujemy członków, żeby po powrocie do nich dołączyć. */
 	private void resetAll() {
+		this.relay.sendAway();
 		this.relay.close();
 		if (this.permanent && this.inParty()) {
 			// Stałe party zostaje: po powrocie wszyscy są najpierw offline, a powitanie po wejściu odnowi kontakt.
@@ -702,6 +705,7 @@ public final class Party extends Module {
 		// Wołane co tick, dopóki nie ma świata, więc zapamiętane nazwy przenosimy przez clear().
 		Set<String> keep = new LinkedHashSet<>(this.rejoinNames);
 		if (this.inParty()) {
+			this.rejoinRoom = this.room;
 			keep.addAll(this.roles.keySet());
 			this.rejoinAt = System.currentTimeMillis();
 		}
@@ -1948,7 +1952,12 @@ public final class Party extends Module {
 
 		if (System.currentTimeMillis() - this.rejoinAt > REJOIN_MS) {
 			this.rejoinNames.clear();
+			this.rejoinRoom = null;
 			return;
+		}
+
+		if (this.room == null) {
+			this.room = this.rejoinRoom;
 		}
 
 		if (++this.rejoinDelay != 80) {
@@ -1959,7 +1968,8 @@ public final class Party extends Module {
 		String me = this.me(client);
 		boolean sent = false;
 		for (String name : this.rejoinNames) {
-			if (!name.equalsIgnoreCase(me) && online.contains(name.toLowerCase(java.util.Locale.ROOT))) {
+			// Członek z innego serwera sieci jest osiągalny przez relay, do którego wróciłem tym samym pokojem.
+			if (!name.equalsIgnoreCase(me) && (online.contains(name.toLowerCase(java.util.Locale.ROOT)) || this.relay.hasMember(name))) {
 				this.to(name, "rj");
 				sent = true;
 			}
@@ -1970,22 +1980,34 @@ public final class Party extends Module {
 		}
 	}
 
-	/** Relay ogłosił, że członek celowo opuścił party: usuwamy go jak po wiadomości "lea". Lider odchodzi przez przekazanie party, więc jego pomijamy. */
+	/** Relay ogłosił, że członek celowo opuścił party: usuwamy go jak po wiadomości "lea". Gdy odchodzi lider, party przejmuje następca. */
 	private void relayLeft(Minecraft client, String name) {
 		if (!this.inParty() || name.equalsIgnoreCase(this.me(client))) {
 			return;
 		}
 
 		String member = this.roles.keySet().stream().filter(n -> n.equalsIgnoreCase(name)).findFirst().orElse(null);
-		if (member == null || this.roles.get(member) == Role.LEADER) {
+		if (member == null) {
 			return;
 		}
 
+		boolean wasLeader = this.roles.get(member) == Role.LEADER;
 		this.roles.remove(member);
 		this.positions.remove(member);
 		this.previousPositions.remove(member);
 		this.shownPositions.remove(member);
-		if (this.isLeader(client)) {
+		if (wasLeader) {
+			// Lider wyszedł bez przekazania (wyłączył grę): następca jak przy zwykłym wyjściu, każdy klient liczy to tak samo.
+			List<String> rest = new ArrayList<>(this.roles.keySet());
+			String successor = rest.stream().filter(n -> this.roles.get(n) == Role.INVITER).findFirst().orElse(rest.isEmpty() ? null : rest.get(0));
+			if (successor != null) {
+				this.roles.put(successor, Role.LEADER);
+				if (successor.equalsIgnoreCase(this.me(client))) {
+					this.room = null;
+					this.broadcastState(null);
+				}
+			}
+		} else if (this.isLeader(client)) {
 			this.room = null;
 			this.broadcastState(null);
 		}
@@ -2043,7 +2065,7 @@ public final class Party extends Module {
 
 	/** Relay: utrzymuje połączenie, wysyła moją pozycję i wpisuje odebrane pozycje członków (zamiast wiadomości "pos" z czatu). */
 	private void relayTick(Minecraft client, long now) {
-		boolean joining = !this.pendingJoin.isEmpty() || !this.invitedByMe.isEmpty();
+		boolean joining = !this.pendingJoin.isEmpty() || !this.invitedByMe.isEmpty() || !this.rejoinNames.isEmpty() && this.rejoinRoom != null;
 		if (!this.inParty() && !joining) {
 			this.room = null;
 		}

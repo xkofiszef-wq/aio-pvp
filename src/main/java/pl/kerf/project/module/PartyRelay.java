@@ -131,6 +131,14 @@ final class PartyRelay {
 		}
 	}
 
+	/** Wyjście z serwera przy działającej grze: relay nie ogłasza rozłączenia (party zostaje na czas powrotu). */
+	void sendAway() {
+		WebSocket ws = this.socket;
+		if (this.open && ws != null) {
+			this.sender.send(ws, "{\"t\":\"away\"}");
+		}
+	}
+
 	/** Następny nick, który relay ogłosił jako wychodzący z party, albo null. */
 	String pollLeft() {
 		return this.lefts.poll();
@@ -156,6 +164,8 @@ final class PartyRelay {
 			this.oldSocket = old;
 			this.oldMembers = this.members;
 			this.oldUntil = System.currentTimeMillis() + RETIRE_MS;
+			// Relay przestaje liczyć ten socket jako obecność (nowy pokój nie dostanie 409) i nie ogłasza wyjścia.
+			this.sender.send(old, "{\"t\":\"bye\"}");
 		}
 
 		this.socket = null;

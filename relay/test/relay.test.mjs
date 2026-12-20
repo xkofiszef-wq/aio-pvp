@@ -119,6 +119,33 @@ await wait(600);
 assert.strictEqual(ivan.messages.filter((m) => m.t === "left").length, 0, "rozłączenie Jana to nie wyjście z party");
 for (const ws of [gina, gina3, ivan]) ws.close();
 
+// Zamknięcie gry (rozłączenie bez "away") ogłasza się po czasie łaski, zmiana serwera ("away") nie.
+const roomC = "c".repeat(32);
+const kim = await open("Kim", roomC);
+const lou = await open("Lou", roomC);
+const mia = await open("Mia", roomC);
+const seen = [];
+lou.on("message", (m) => seen.push(m.toString()));
+mia.send(JSON.stringify({ t: "away" }));
+await new Promise((r) => setTimeout(r, 100));
+mia.close();
+kim.close();
+await new Promise((r) => setTimeout(r, 47_000));
+assert.ok(seen.some((m) => m.includes('"left"') && m.includes("Kim")), "Kim zniknął bez away: reszta dostaje left");
+assert.ok(!seen.some((m) => m.includes('"left"') && m.includes("Mia")), "Mia zmieniła serwer (away): bez left");
+lou.close();
+
+// Zmiana pokoju (kick): stary socket jeszcze żyje, ale po "bye" nie blokuje wejścia do nowego pokoju.
+const roomD = "d".repeat(32);
+const roomE = "e".repeat(32);
+const ned = await open("Ned", roomD);
+ned.send(JSON.stringify({ t: "bye" }));
+await wait(300);
+const ned2 = await open("Ned", roomE);
+assert.ok(ned2, "po bye Ned wchodzi do nowego pokoju mimo otwartego starego socketu");
+ned.close();
+ned2.close();
+
 for (const ws of [bob, other]) ws.close();
 console.log("RELAY TESTS OK");
 process.exit(0);

@@ -141,6 +141,7 @@ public final class HudCache {
 		// Tekstura bufora ma początek na dole, więc v idzie od 1 do 0 (tak samo robi vanilla przy obrazkach w GUI).
 		blitCache(graphics);
 		Modules.MARKERS.render(graphics, client);
+		Modules.WAYPOINTS.render(graphics, client);
 		Modules.PARTY.renderHeads(graphics, client);
 			*///?}
 	}

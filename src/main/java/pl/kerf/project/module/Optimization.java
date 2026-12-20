@@ -44,11 +44,13 @@ public final class Optimization extends Module {
 	 */
 	public final Setting.Mode vanillaTextureSize = this.add(new Setting.Mode("vanilla_texture_size", "Minecraft Texture Size (reloads textures)", 0, "Off", "1x1", "4x4", "8x8", "16x16", "32x32"));
 	public final Setting.Mode packTextureSize = this.add(new Setting.Mode("pack_texture_size", "Pack Texture Size (resource and server packs, reloads textures)", 0, "Off", "1x1", "4x4", "8x8", "16x16", "32x32"));
+	public final Setting.Bool textureBlocks = this.add(new Setting.Bool("texture_blocks", "Downscale blocks and paintings", true));
+	public final Setting.Bool textureItems = this.add(new Setting.Bool("texture_items", "Downscale items (swords, tools, custom server items)", true));
+	public final Setting.Bool textureEntities = this.add(new Setting.Bool("texture_entities", "Downscale entities, shields and armor trims", true));
+	public final Setting.Bool textureParticles = this.add(new Setting.Bool("texture_particles", "Downscale particles", true));
 	private boolean texturesInit;
-	private int appliedVanilla;
-	private int appliedPack;
-	private int pendingVanilla;
-	private int pendingPack;
+	private int appliedTextures;
+	private int pendingTextures;
 	private long pendingSince;
 
 	/** Rozmiar docelowy dla oryginalnych tekstur Minecrafta (0 = bez zmian). Czytane z wątków wczytywania tekstur. */
@@ -61,31 +63,44 @@ public final class Optimization extends Module {
 		return this.on() ? TEXTURE_SIZES[this.packTextureSize.get()] : 0;
 	}
 
-	/** Po zmianie opcji rozmiaru tekstur czeka chwilę (klikanie przez kolejne wartości) i przeładowuje tekstury raz. */
+	/** Czy kategoria tekstury (pierwszy człon ścieżki: block, item, entity, particle, trims, painting) jest zmniejszana. */
+	public boolean downscales(String root) {
+		return switch (root) {
+			case "block/", "painting/" -> this.textureBlocks.on();
+			case "item/" -> this.textureItems.on();
+			case "entity/", "trims/" -> this.textureEntities.on();
+			case "particle/" -> this.textureParticles.on();
+			default -> false;
+		};
+	}
+
+	/** Wszystko, co wpływa na wynik zmniejszania: rozmiary i kategorie. Zmiana wartości wymaga przeładowania tekstur. */
+	private int textureSignature() {
+		return this.vanillaSize() | this.packSize() << 8 | (this.textureBlocks.on() ? 1 : 0) << 16 | (this.textureItems.on() ? 1 : 0) << 17
+			| (this.textureEntities.on() ? 1 : 0) << 18 | (this.textureParticles.on() ? 1 : 0) << 19;
+	}
+
+	/** Po zmianie opcji tekstur czeka chwilę (klikanie przez kolejne wartości) i przeładowuje tekstury raz. */
 	private void reloadTexturesIfNeeded(net.minecraft.client.Minecraft client) {
-		int vanilla = this.vanillaSize();
-		int pack = this.packSize();
+		int signature = this.textureSignature();
 		if (!this.texturesInit) {
 			// Pierwsze wczytanie tekstur przy starcie gry już użyło zapisanych ustawień.
 			this.texturesInit = true;
-			this.appliedVanilla = vanilla;
-			this.appliedPack = pack;
+			this.appliedTextures = signature;
 			return;
 		}
 
-		if (vanilla == this.appliedVanilla && pack == this.appliedPack) {
+		if (signature == this.appliedTextures) {
 			this.pendingSince = 0L;
 			return;
 		}
 
 		long now = System.currentTimeMillis();
-		if (this.pendingSince == 0L || vanilla != this.pendingVanilla || pack != this.pendingPack) {
-			this.pendingVanilla = vanilla;
-			this.pendingPack = pack;
+		if (this.pendingSince == 0L || signature != this.pendingTextures) {
+			this.pendingTextures = signature;
 			this.pendingSince = now;
 		} else if (now - this.pendingSince > 1500L) {
-			this.appliedVanilla = vanilla;
-			this.appliedPack = pack;
+			this.appliedTextures = signature;
 			this.pendingSince = 0L;
 			client.reloadResourcePacks();
 		}

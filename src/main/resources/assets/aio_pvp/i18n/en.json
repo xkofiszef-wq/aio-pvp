@@ -923,8 +923,6 @@
   "Zostaw narzędziu minimum wytrzymałości": "Keep at least this much durability",
   "Nie zdzieraj kory siekierą": "Don't strip logs with an axe",
   "Nie niszcz rosnącego ametystu": "Don't break budding amethyst",
-  "Chodzisz i skaczesz z otwartym ekwipunkiem. Na części serwerów zabronione: blokuje się do restartu gry.": "Walk and jump with the inventory open. Banned on some servers: locks until the game restarts.",
-  "Ten moduł pozwala się ruszać z otwartym ekwipunkiem.": "This module lets you move with the inventory open.",
   "Ile razy zginąłeś w tym świecie (osobny licznik dla każdego świata i serwera).": "How many times you died in this world (a separate counter per world and server).",
   "Za ile minut będzie można spać w łóżku (tylko Overworld).": "Minutes until you can sleep in a bed (Overworld only).",
   "Ekwipunek na ekranie: 27 slotów (opcjonalnie z hotbarem), żeby nie otwierać okna w trakcie walki.": "Inventory on screen: 27 slots (optionally with the hotbar), so you don't open the window mid-fight.",
@@ -1148,5 +1146,9 @@
   "4x4": "4x4",
   "8x8": "8x8",
   "16x16": "16x16",
-  "32x32": "32x32"
+  "32x32": "32x32",
+  "Downscale blocks and paintings": "Downscale blocks and paintings",
+  "Downscale items (swords, tools, custom server items)": "Downscale items (swords, tools, custom server items)",
+  "Downscale entities, shields and armor trims": "Downscale entities, shields and armor trims",
+  "Downscale particles": "Downscale particles"
 }

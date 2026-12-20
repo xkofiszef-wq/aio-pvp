@@ -23,6 +23,8 @@ const MIN_GAP_MS = 200;
 const FLUSH_MS = 500;
 /** Pozycji starszej niż tyle ms nie wysyłamy: gracz przestał pisać (wyszedł, wiszą stare dane). */
 const STALE_MS = 120_000;
+// Po zerwaniu połączenia bez "away"/"leave" (wyłączona gra, crash) gracz ma tyle czasu na powrót, zanim reszta dostanie "left".
+const GONE_GRACE_MS = 45_000;
 
 export default {
 	async fetch(request, env) {
@@ -227,9 +229,19 @@ export class Room extends DurableObject {
 					}
 				}
 			}
-		} else if (data.t === "leave") {
-			// Gracz opuścił party celowo: reszta pokoju od razu o tym wie (rozłączenie to co innego: tego nie ogłaszamy).
+		} else if (data.t === "away") {
+			// Gracz zmienia serwer, ale gra działa: party zostaje na czas powrotu, więc zamknięcie połączenia nie jest ogłaszane.
+			attachment.quiet = true;
+			ws.serializeAttachment(attachment);
+		} else if (data.t === "bye") {
+			// Klient przenosi się do innego pokoju: ten socket przestaje się liczyć jako obecność (bez ogłaszania `left`).
 			attachment.closed = true;
+			attachment.quiet = true;
+			ws.serializeAttachment(attachment);
+		} else if (data.t === "leave") {
+			// Gracz opuścił party celowo: reszta pokoju od razu o tym wie.
+			attachment.closed = true;
+			attachment.quiet = true;
 			ws.serializeAttachment(attachment);
 			const payload = JSON.stringify({ t: "left", name: attachment.name });
 			for (const other of this.open()) {
@@ -294,6 +306,10 @@ export class Room extends DurableObject {
 			if (a) {
 				a.closed = true;
 				ws.serializeAttachment(a);
+				if (!a.quiet && a.name) {
+					// Połączenie zniknęło bez zapowiedzi (gra wyłączona): jeśli nie wróci, reszta usuwa go z party.
+					setTimeout(() => this.announceGone(a.name), GONE_GRACE_MS);
+				}
 			}
 		} catch {
 			// już zamknięte
@@ -306,6 +322,21 @@ export class Room extends DurableObject {
 		}
 
 		this.schedule();
+	}
+
+	announceGone(name) {
+		if (this.has(name)) {
+			return;
+		}
+
+		const payload = JSON.stringify({ t: "left", name });
+		for (const other of this.open()) {
+			try {
+				other.send(payload);
+			} catch {
+				// zamykane połączenie
+			}
+		}
 	}
 
 	/** Czy gracz ma tu żywe połączenie: otwarte i odzywało się w ciągu STALE_MS (klient wysyła sygnał życia co 15 s). */
