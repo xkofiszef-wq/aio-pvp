@@ -271,3 +271,10 @@ if (project.hasProperty('perf')) {
         vmArg "-Dfabric.addMods=${file('run/perf-mods').absolutePath}"
     }
 }
+
+// Debugowanie: ./gradlew :1.21.11:runClient -PdebugClient. Gra czeka na podłączenie debuggera (IntelliJ: Attach to Process, port 5005).
+if (project.hasProperty('debugClient')) {
+    loom.runs.named('client') {
+        vmArg '-agentlib:jdwp=transport=dt_socket,server=y,suspend=y,address=*:5005'
+    }
+}
