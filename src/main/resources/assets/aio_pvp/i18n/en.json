@@ -1168,5 +1168,6 @@
   "Zasięg alarmu": "Alarm range",
   "Dźwięk przy wejściu w zasięg": "Sound when someone enters range",
   "Strzałka w stronę wroga": "Arrow towards the enemy",
-  "m": "m"
+  "m": "m",
+  "Ostatnio: ": "Last seen: "
 }

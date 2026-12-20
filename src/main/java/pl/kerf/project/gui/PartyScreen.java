@@ -740,6 +740,13 @@ public class PartyScreen extends Screen implements MenuScale.Scaled {
 
 			context.drawString(this.font, Ui.ellipsis(this.font, where, rw - HEAD - 16), tx, ry + 15, whereColor, false);
 			context.drawString(this.font, role.label, tx, ry + 25, role.color, false);
+			// Kto wyszedł z serwera, zostawia ostatnie znane koordynaty (obok rangi).
+			String last = online && !this.party().isElsewhere(name) ? null : this.lastSeen(name);
+			if (last != null) {
+				int lx = tx + this.font.width(role.label) + 10;
+				context.drawString(this.font, Ui.ellipsis(this.font, last, rw - HEAD - 16 - (lx - tx)), lx, ry + 25, NoteFormat.COORDS, false);
+			}
+
 			if (leader && !name.equals(me)) {
 				int kx = rx + rw - 18;
 				boolean hover = Ui.inside(mouseX, mouseY, kx, ry + 4, 14, 14);
@@ -753,6 +760,22 @@ public class PartyScreen extends Screen implements MenuScale.Scaled {
 		}
 
 		this.renderMembersRight(context, client);
+	}
+
+	/** Ostatnie koordynaty członka, który nie jest już na twoim serwerze (null = brak danych albo koordynaty wyłączone). */
+	private String lastSeen(String name) {
+		Party.Position position = this.party().coordsEnabled() ? this.party().positionOf(name) : null;
+		if (position == null) {
+			return null;
+		}
+
+		String dim = switch (position.dim()) {
+			case "overworld" -> "Overworld";
+			case "the_nether" -> "Nether";
+			case "the_end" -> "End";
+			default -> position.dim();
+		};
+		return Lang.t("Ostatnio: ") + String.format("%d, %d, %d (%s)", Math.round(position.x()), Math.round(position.y()), Math.round(position.z()), dim);
 	}
 
 	private String coordsText(Minecraft client, String name, String me) {
@@ -818,7 +841,7 @@ public class PartyScreen extends Screen implements MenuScale.Scaled {
 		List<ContextMenu.Entry> entries = new ArrayList<>();
 		entries.add(ContextMenu.Entry.of("Kopiuj nick", () -> client.keyboardHandler.setClipboard(name)));
 		String coords = this.coordsText(client, name, me);
-		boolean hasCoords = this.party().coordsEnabled() && (name.equals(me) || this.party().positionOf(name) != null && !this.party().isElsewhere(name));
+		boolean hasCoords = this.party().coordsEnabled() && (name.equals(me) || this.party().positionOf(name) != null);
 		entries.add(new ContextMenu.Entry("Kopiuj koordynaty", () -> client.keyboardHandler.setClipboard(coords.replace(",", "")), hasCoords));
 		if (leader && !name.equals(me) && role != Party.Role.LEADER) {
 			entries.add(ContextMenu.Entry.of(role == Party.Role.INVITER ? "Odbierz rangę Inviter" : "Nadaj rangę Inviter", () -> this.party().toggleInviter(name)));
