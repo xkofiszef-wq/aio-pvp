@@ -131,7 +131,8 @@ public final class SkinFaces {
 
 			JsonObject root = JsonParser.parseString(new String(Base64.getDecoder().decode(texturesValue))).getAsJsonObject();
 			String url = root.getAsJsonObject("textures").getAsJsonObject("SKIN").get("url").getAsString();
-			URI uri = URI.create(url);
+			// Mojang podaje adresy tekstur jako http://textures.minecraft.net/...; ten sam host działa też po https.
+			URI uri = URI.create(url.startsWith("http://") ? "https://" + url.substring(7) : url);
 			// Adres pochodzi z danych serwera (może być wrogi): tylko https i tylko tekstury Mojanga.
 			if (!"https".equals(uri.getScheme()) || uri.getHost() == null || !uri.getHost().equals("textures.minecraft.net")) {
 				return;

@@ -472,6 +472,86 @@ public class AioPvpClientTest implements FabricClientGameTest {
 		}
 	}
 
+	/** Stół z 15 regałami (koszty 10 do 30) i nowym losowym seedem gracza, otwarty przez serwer jak w prawdziwej grze. */
+	private static void openTable(net.minecraft.server.MinecraftServer srv) {
+		var player = srv.getPlayerList().getPlayers().get(0);
+		player.closeContainer();
+		var level = player.level();
+		var pos = player.blockPosition().offset(2, 0, 0);
+		level.setBlockAndUpdate(pos, net.minecraft.world.level.block.Blocks.ENCHANTING_TABLE.defaultBlockState());
+		for (net.minecraft.core.BlockPos offset : net.minecraft.world.level.block.EnchantingTableBlock.BOOKSHELF_OFFSETS) {
+			level.setBlockAndUpdate(pos.offset(offset.getX() / 2, offset.getY(), offset.getZ() / 2), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+			level.setBlockAndUpdate(pos.offset(offset), net.minecraft.world.level.block.Blocks.BOOKSHELF.defaultBlockState());
+		}
+
+		player.onEnchantmentPerformed(net.minecraft.world.item.ItemStack.EMPTY, 0);
+		final var tablePos = pos;
+		player.openMenu(new net.minecraft.world.SimpleMenuProvider((id, inv, p) -> {
+			var menu = new net.minecraft.world.inventory.EnchantmentMenu(id, inv, net.minecraft.world.inventory.ContainerLevelAccess.create(level, tablePos));
+			menu.getSlot(0).set(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND_SWORD));
+			menu.slotsChanged(menu.getSlot(0).container);
+			return menu;
+		}, net.minecraft.network.chat.Component.literal("Enchant")));
+	}
+
+	private static String names(java.util.List<net.minecraft.world.item.enchantment.EnchantmentInstance> list) {
+		StringBuilder sb = new StringBuilder();
+		for (var e : list) {
+			sb.append(e.enchantment().unwrapKey().get().identifier().getPath()).append(" ").append(e.level()).append(", ");
+		}
+		return sb.toString();
+	}
+
+	/** Listy, które naprawdę wylosuje serwer (prywatna metoda menu), po jednej na slot. */
+	private static String[] serverLists(net.minecraft.server.MinecraftServer srv) {
+		var player = srv.getPlayerList().getPlayers().get(0);
+		var menu = (net.minecraft.world.inventory.EnchantmentMenu) player.containerMenu;
+		String[] out = new String[3];
+		try {
+			var method = net.minecraft.world.inventory.EnchantmentMenu.class.getDeclaredMethod("getEnchantmentList", net.minecraft.core.RegistryAccess.class, net.minecraft.world.item.ItemStack.class, int.class, int.class);
+			method.setAccessible(true);
+			for (int slot = 0; slot < 3; slot++) {
+				out[slot] = menu.costs[slot] <= 0 ? "" : names(castList(method.invoke(menu, player.level().registryAccess(), menu.getSlot(0).getItem(), slot, menu.costs[slot])));
+			}
+		} catch (ReflectiveOperationException e) {
+			throw new AssertionError(e);
+		}
+
+		return out;
+	}
+
+	@SuppressWarnings("unchecked")
+	private static java.util.List<net.minecraft.world.item.enchantment.EnchantmentInstance> castList(Object list) {
+		return (java.util.List<net.minecraft.world.item.enchantment.EnchantmentInstance>) list;
+	}
+
+	/** Enchant Preview: lista z odtworzonego seeda zgadza się z tym, co losuje serwer (klient zna tylko 16 bitów seeda). */
+	private static void enchantPreviewTest(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+		for (int round = 0; round < 6; round++) {
+			singleplayer.getServer().runOnServer(srv -> openTable(srv));
+			context.waitTicks(15);
+			String[] real = singleplayer.getServer().computeOnServer(srv -> serverLists(srv));
+			// Szukanie seeda idzie w tle: pierwsze wywołanie je zaczyna, po chwili jest wynik.
+			context.runOnClient(client -> Modules.ENCHANT_PREVIEW.roll(client, (net.minecraft.world.inventory.EnchantmentMenu) client.player.containerMenu, 0));
+			context.waitTicks(40);
+			String[] mine = context.computeOnClient(client -> {
+				var menu = (net.minecraft.world.inventory.EnchantmentMenu) client.player.containerMenu;
+				String[] out = new String[3];
+				for (int slot = 0; slot < 3; slot++) {
+					out[slot] = (Modules.ENCHANT_PREVIEW.exact(slot) ? "=" : "~") + names(Modules.ENCHANT_PREVIEW.roll(client, menu, slot));
+				}
+
+				return out;
+			});
+			System.out.println("[Kerf Client test] Enchant Preview round " + round + ": server " + java.util.Arrays.toString(real) + " client " + java.util.Arrays.toString(mine));
+			for (int slot = 0; slot < 3; slot++) {
+				String shown = mine[slot].substring(1);
+				boolean same = mine[slot].startsWith("=") ? shown.equals(real[slot]) : java.util.Arrays.stream(shown.split(", ")).filter(name -> !name.isEmpty()).allMatch(real[slot]::contains);
+				check(real[slot].isEmpty() ? shown.isEmpty() : same, "Enchant Preview: slot " + (slot + 1) + " zgadza się z serwerem: " + real[slot] + " / " + mine[slot]);
+			}
+		}
+	}
+
 	private static void benchScene(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
 		TestServerContext server = singleplayer.getServer();
 		for (String command : new String[] {
@@ -688,7 +768,7 @@ public class AioPvpClientTest implements FabricClientGameTest {
 				check(client.getResourceManager().getResource(pl.kerf.project.gui.ModuleIcons.texture(module.id)).isPresent(), "brak ikony modułu " + module.id);
 			}
 		});
-		check(pl.kerf.project.module.Party.offlineReply("Błąd! Ten gracz jest obecnie offline!") && pl.kerf.project.module.Party.offlineReply("No player was found")
+		check(pl.kerf.project.module.Party.offlineReply("Błąd! Ten gracz jest obecnie offline!") && pl.kerf.project.module.Party.offlineReply("No player was found") && pl.kerf.project.module.Party.offlineReply("Michu_4 aktualnie jest nieaktywny.")
 			&& !pl.kerf.project.module.Party.offlineReply("You whisper to Alice: hi"), "Party: odpowiedź serwera o graczu offline");
 		//? if <26.1.2 {
 		if (System.getenv("AIO_MAKE_SAVE") != null) {
@@ -1262,6 +1342,7 @@ public class AioPvpClientTest implements FabricClientGameTest {
 		context.takeScreenshot("05d_update_notice");
 
 		try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
+			enchantPreviewTest(context, singleplayer);
 			//? if <26.1.2 {
 			singleplayer.getClientWorld().waitForChunksRender();
 			//?}
@@ -3124,6 +3205,12 @@ public class AioPvpClientTest implements FabricClientGameTest {
 			context.setScreen(() -> new HudEditorScreen(null));
 			context.waitTicks(2);
 			context.takeScreenshot("08_hud_editor");
+			// Nick Alarm w edytorze HUD pokazuje przykład (czerwony wykrzyknik, nick, odległość).
+			boolean alarmWas = Modules.NICK_ALARM.on();
+			Modules.NICK_ALARM.setEnabled(true);
+			context.waitTicks(2);
+			context.takeScreenshot("08n_nick_alarm");
+			Modules.NICK_ALARM.setEnabled(alarmWas);
 			// Zaznaczony element (Title na środku): cienkie narożniki zamiast kwadratów, bez podpisu, gdy nic się nie dzieje.
 			int[] window = context.computeOnClient(client -> new int[] {client.getWindow().getScreenWidth(), client.getWindow().getScreenHeight()});
 			context.getInput().setCursorPos(window[0] / 2.0, window[1] / 2.0);

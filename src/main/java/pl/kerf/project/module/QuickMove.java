@@ -13,9 +13,6 @@ import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.inventory.ShulkerBoxMenu;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Item;
-import pl.kerf.libs.theme.Draw;
-import pl.kerf.libs.theme.Theme;
-import pl.kerf.libs.theme.Tip;
 import pl.kerf.project.Lang;
 import pl.kerf.project.config.Setting;
 
@@ -28,6 +25,8 @@ public final class QuickMove extends Module {
 	public static final int PUT = 1;
 	public static final int MATCH = 2;
 	private static final int SIZE = 18;
+	private static final net.minecraft.resources.Identifier BUTTON = net.minecraft.resources.Identifier.withDefaultNamespace("widget/button");
+	private static final net.minecraft.resources.Identifier BUTTON_HOVER = net.minecraft.resources.Identifier.withDefaultNamespace("widget/button_highlighted");
 	private static final String[][] ICONS = {
 		{"...###...", "...###...", "...###...", "#########", ".#######.", "..#####..", "...###...", "....#....", "#########"},
 		{"#########", "....#....", "...###...", "..#####..", ".#######.", "#########", "...###...", "...###...", "...###..."},
@@ -128,15 +127,16 @@ public final class QuickMove extends Module {
 		for (int action = TAKE; action <= MATCH; action++) {
 			int[] at = button(left, top, width, action);
 			boolean hover = inside(mouseX, mouseY, at);
-			Draw.roundExact(context, at[0], at[1], SIZE, SIZE, 4, hover ? Theme.SURFACE_HOVER : Theme.SURFACE_2);
-			Draw.outlineExact(context, at[0], at[1], SIZE, SIZE, 4, hover ? Theme.ACCENT : Theme.BORDER_STRONG);
-			icon(context, ICONS[action], at[0] + 5, at[1] + 5, hover ? Theme.TEXT : Theme.TEXT_2);
+			context.blitSprite(pl.kerf.project.render.Pipelines.GUI_TEXTURED, hover ? BUTTON_HOVER : BUTTON, at[0], at[1], SIZE, SIZE);
+			icon(context, ICONS[action], at[0] + 5, at[1] + 5, hover ? 0xFFFFFFA0 : 0xFFE0E0E0);
 			if (hover) {
-				Tip.offer(Lang.t(TIPS[action]));
+				//? if <26.4 {
+				context.setTooltipForNextFrame(Minecraft.getInstance().font, net.minecraft.network.chat.Component.literal(Lang.t(TIPS[action])), mouseX, mouseY);
+				//?} else {
+				/*context.setTooltipForNextFrame(net.minecraft.network.chat.Component.literal(Lang.t(TIPS[action])), mouseX, mouseY);
+				*///?}
 			}
 		}
-
-		Tip.render(context, mouseX, mouseY);
 	}
 
 	/** Akcja pod kursorem albo -1. */

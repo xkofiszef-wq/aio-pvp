@@ -88,6 +88,7 @@ public final class Previews {
 		icon(Modules.TOOLTIPS, Items.NAME_TAG);
 		icon(Modules.HOTBAR_GUARD, Items.ITEM_FRAME);
 		icon(Modules.QUICK_MOVE, Items.CHEST);
+		icon(Modules.ENCHANT_PREVIEW, Items.ENCHANTING_TABLE);
 		icon(Modules.SPRINT_STATUS, Items.LEATHER_BOOTS);
 		icon(Modules.FIGHT_REPORT, Items.PAPER);
 		icon(Modules.LAG_DETECTOR, Items.REDSTONE_TORCH);

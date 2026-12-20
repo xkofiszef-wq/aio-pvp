@@ -152,53 +152,6 @@ public final class ScreenExtras {
 			/*(current, context) -> {
 				int mouseX = context.mouseX(), mouseY = context.mouseY(); float delta = context.partialTicks();
 			*///?}
-			// Hotbar Layout: sloty hotbara i drugiej ręki z innym itemem niż w zapisanym układzie.
-			if (Modules.HOTBAR_GUARD.on() && Modules.HOTBAR_GUARD.inventory.on() && client.player != null) {
-				for (Slot slot : screen.getMenu().slots) {
-					int index = slot.getContainerSlot();
-					if (slot.container == client.player.getInventory() && (index < 9 || index == 40)) {
-						var expected = Modules.HOTBAR_GUARD.wrong(client, client.player, index == 40 ? pl.kerf.project.module.HotbarGuard.OFFHAND : index);
-						if (expected != null) {
-							Modules.HOTBAR_GUARD.mark(context, expected, accessor.aio$left() + slot.x, accessor.aio$top() + slot.y);
-						}
-					}
-				}
-			}
-
-			if (Modules.QUICK_MOVE.on() && pl.kerf.project.module.QuickMove.supported(screen)) {
-				Modules.QUICK_MOVE.render(context, accessor.aio$left(), accessor.aio$top(), accessor.aio$width(), mouseX, mouseY);
-			}
-
-			if (Modules.LOCK_ITEMS.on()) {
-				for (Slot slot : screen.getMenu().slots) {
-					if (Modules.LOCK_ITEMS.locked(slot)) {
-						Draw.outlineExact(context, accessor.aio$left() + slot.x - 1, accessor.aio$top() + slot.y - 1, 18, 18, 0, Modules.LOCK_ITEMS.color.argb());
-					}
-				}
-			}
-
-			if (search != null && !query.isBlank()) {
-				highlight(context, screen, accessor);
-			}
-
-			// Item Tracker: itemy z listy dostają ramkę i delikatne tło w kolorze swojego wpisu.
-			if (Modules.ITEM_TRACKER.on() && Modules.ITEM_TRACKER.containers.on()) {
-				for (Slot slot : screen.getMenu().slots) {
-					var entry = slot.hasItem() ? Modules.ITEM_TRACKER.match(slot.getItem()) : null;
-					if (entry != null) {
-						int x = accessor.aio$left() + slot.x;
-						int y = accessor.aio$top() + slot.y;
-						int rgb = entry.color.rgb();
-						context.fill(x, y, x + 16, y + 16, 0x50000000 | rgb);
-						Draw.outlineExact(context, x - 1, y - 1, 18, 18, 0, 0xFF000000 | rgb);
-					}
-				}
-			}
-
-			if (search != null) {
-				Draw.outlineExact(context, search.getX() - 1, search.getY() - 1, search.getWidth() + 2, search.getHeight() + 2, 4, search.isFocused() ? Theme.ACCENT : Theme.BORDER_STRONG);
-			}
-
 			if (Modules.SHULKER_PREVIEW.on() && altDown()) {
 				Slot hovered = pl.kerf.project.render.Compat.hoveredSlot(accessor);
 				if (hovered != null && hovered.hasItem()) {
@@ -206,6 +159,58 @@ public final class ScreenExtras {
 				}
 			}
 		});
+	}
+
+	/** Nakładki na oknie kontenera. Rysowane z mixina na końcu render okna, czyli pod odroczonym tooltipem (afterRender Fabrica jest już nad nim). */
+	public static void overlay(Minecraft client, AbstractContainerScreen<?> screen, GuiGraphics context, int mouseX, int mouseY) {
+		ContainerScreenAccessor accessor = (ContainerScreenAccessor) screen;
+		EditBox search = SEARCH.get(screen);
+		// Hotbar Layout: sloty hotbara i drugiej ręki z innym itemem niż w zapisanym układzie.
+		if (Modules.HOTBAR_GUARD.on() && Modules.HOTBAR_GUARD.inventory.on() && client.player != null) {
+			for (Slot slot : screen.getMenu().slots) {
+				int index = slot.getContainerSlot();
+				if (slot.container == client.player.getInventory() && (index < 9 || index == 40)) {
+					var expected = Modules.HOTBAR_GUARD.wrong(client, client.player, index == 40 ? pl.kerf.project.module.HotbarGuard.OFFHAND : index);
+					if (expected != null) {
+						Modules.HOTBAR_GUARD.mark(context, expected, accessor.aio$left() + slot.x, accessor.aio$top() + slot.y);
+					}
+				}
+			}
+		}
+
+		if (Modules.QUICK_MOVE.on() && pl.kerf.project.module.QuickMove.supported(screen)) {
+			Modules.QUICK_MOVE.render(context, accessor.aio$left(), accessor.aio$top(), accessor.aio$width(), mouseX, mouseY);
+		}
+
+		if (Modules.ENCHANT_PREVIEW.on() && screen.getMenu() instanceof net.minecraft.world.inventory.EnchantmentMenu enchant) {
+			Modules.ENCHANT_PREVIEW.render(client, context, enchant, accessor.aio$left(), accessor.aio$top(), accessor.aio$width());
+		}
+
+		if (Modules.LOCK_ITEMS.on()) {
+			for (Slot slot : screen.getMenu().slots) {
+				if (Modules.LOCK_ITEMS.locked(slot)) {
+					Draw.outlineExact(context, accessor.aio$left() + slot.x - 1, accessor.aio$top() + slot.y - 1, 18, 18, 0, Modules.LOCK_ITEMS.color.argb());
+				}
+			}
+		}
+
+		if (search != null && !query.isBlank()) {
+			highlight(context, screen, accessor);
+		}
+
+		// Item Tracker: itemy z listy dostają ramkę i delikatne tło w kolorze swojego wpisu.
+		if (Modules.ITEM_TRACKER.on() && Modules.ITEM_TRACKER.containers.on()) {
+			for (Slot slot : screen.getMenu().slots) {
+				var entry = slot.hasItem() ? Modules.ITEM_TRACKER.match(slot.getItem()) : null;
+				if (entry != null) {
+					int x = accessor.aio$left() + slot.x;
+					int y = accessor.aio$top() + slot.y;
+					int rgb = entry.color.rgb();
+					context.fill(x, y, x + 16, y + 16, 0x50000000 | rgb);
+					Draw.outlineExact(context, x - 1, y - 1, 18, 18, 0, 0xFF000000 | rgb);
+				}
+			}
+		}
 	}
 
 	private static void highlight(GuiGraphics context, AbstractContainerScreen<?> screen, ContainerScreenAccessor accessor) {

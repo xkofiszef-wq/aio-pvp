@@ -73,6 +73,7 @@
         "GuiGraphicsAccessor",
         "ExtractorMouseAccessor",
         "ContainerScreenAccessor",
+        "ContainerOverlayMixin",
         "ContainerContentsMixin",
         "MinecraftDelayAccessor",
         "LivingEntityJumpAccessor",

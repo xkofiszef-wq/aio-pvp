@@ -487,6 +487,21 @@ public final class Party extends Module {
 		return true;
 	}
 
+	/** Odrzuca zaproszenie (od podanej osoby albo najnowsze) bez odpowiedzi do zapraszającego. */
+	public boolean decline(String from) {
+		Map<String, Long> open = this.pendingInvites();
+		String inviter = from != null ? from : open.entrySet().stream().max(Map.Entry.comparingByValue()).map(Map.Entry::getKey).orElse(null);
+		if (inviter == null || !open.containsKey(inviter)) {
+			return false;
+		}
+
+		this.invites.remove(inviter);
+		this.inviteRooms.remove(inviter);
+		this.say(Lang.t("Odrzucono zaproszenie do party od ") + inviter);
+		this.version++;
+		return true;
+	}
+
 	public boolean leave() {
 		Minecraft client = Minecraft.getInstance();
 		if (!this.ready(client) || !this.inParty()) {
@@ -986,8 +1001,8 @@ public final class Party extends Module {
 				}
 
 				this.invites.put(from, System.currentTimeMillis());
-				this.say(from + Lang.t(" zaprasza cię do party. Kliknij Dołącz w menu party (albo wpisz /mparty accept ") + from + ")");
-				pl.kerf.project.gui.Notifications.push(from, "Zaprasza cię do party (menu party)", pl.kerf.libs.theme.Theme.SUCCESS);
+				this.say(from + Lang.t(" zaprasza cię do party. Y = dołącz, N = odrzuć (albo menu party)."));
+				pl.kerf.project.gui.Notifications.push(from, "Zaprasza cię do party (Y = dołącz, N = odrzuć)", pl.kerf.libs.theme.Theme.SUCCESS);
 				this.version++;
 			}
 			case "acc" -> {
@@ -1124,7 +1139,11 @@ public final class Party extends Module {
 			case "srv" -> {
 				if (fromRole != null && p.length > 1) {
 					try {
-						String label = decode(p[1]);
+						String label = unprintable(decode(p[1])).strip();
+						if (label.isEmpty()) {
+							label = "-";
+						}
+
 						this.servers.put(from.toLowerCase(java.util.Locale.ROOT), label.equals("-") ? "" : label.length() > 48 ? label.substring(0, 48) : label);
 						this.version++;
 					} catch (IllegalArgumentException ignored) {
@@ -1166,11 +1185,11 @@ public final class Party extends Module {
 		return this.whisper.get().isBlank() ? "msg" : this.whisper.get().strip();
 	}
 
-	/** Odpowiedź serwera na /msg do gracza, którego nie ma w sieci (np. "Błąd! Ten gracz jest obecnie offline!", "No player was found"). */
+	/** Odpowiedź serwera na /msg do gracza, którego nie ma w sieci (np. "Błąd! Ten gracz jest obecnie offline!", "No player was found", "X aktualnie jest nieaktywny"). */
 	public static boolean offlineReply(String text) {
 		String t = text.toLowerCase(java.util.Locale.ROOT);
 		return t.contains("offline") || t.contains("not online") || t.contains("nie jest online") || t.contains("player not found")
-			|| t.contains("no player was found") || t.contains("nie znaleziono gracza");
+			|| t.contains("no player was found") || t.contains("nie znaleziono gracza") || t.contains("nieaktywn") || t.contains("is inactive");
 	}
 
 	/** Serwer odpisał, że {@code name} jest offline: wstrzymujemy wiadomości do niego (także już czekające), bez ponawiania co minutę. */
@@ -1575,15 +1594,21 @@ public final class Party extends Module {
 
 		// Klawisze głosowania działają tylko, gdy czeka na ciebie głosowanie (poza tym Y i N nic nie robią).
 		boolean pending = this.on() && this.vote != null && this.vote.myAnswer == null && !this.vote.proposer.equals(this.me(client));
+		// Bez głosowania te same klawisze odpowiadają na zaproszenie: Y dołącza (tylko poza party, żeby nie wyjść z niego przypadkiem), N odrzuca.
+		boolean invited = this.on() && !pending && !this.pendingInvites().isEmpty();
 		while (yesKey != null && yesKey.consumeClick()) {
 			if (pending) {
 				this.answer(true);
+			} else if (invited && !this.inParty()) {
+				this.accept(null);
 			}
 		}
 
 		while (noKey != null && noKey.consumeClick()) {
 			if (pending) {
 				this.answer(false);
+			} else if (invited && !this.inParty()) {
+				this.decline(null);
 			}
 		}
 
@@ -1890,7 +1915,8 @@ public final class Party extends Module {
 			return;
 		}
 
-		this.setServer(sidebarTitle(client));
+		String title = sidebarTitle(client);
+		this.setServer(title);
 	}
 
 	private void setServer(String label) {
@@ -1903,6 +1929,11 @@ public final class Party extends Module {
 		this.version++;
 	}
 
+	/** Usuwa znaki z prywatnego zakresu Unicode (czcionki serwerów, u nas rysowane jako puste kwadraty) i znaki sterujące. */
+	public static String unprintable(String text) {
+		return text.replaceAll("[\\uE000-\\uF8FF\\x{F0000}-\\x{10FFFF}\\p{Cc}]", "");
+	}
+
 	/** Tytuł tabeli wyników po prawej (bez kolorów) albo pusty tekst. */
 	private static String sidebarTitle(Minecraft client) {
 		net.minecraft.world.scores.Objective objective = client.level.getScoreboard().getDisplayObjective(net.minecraft.world.scores.DisplaySlot.SIDEBAR);
@@ -1911,7 +1942,7 @@ public final class Party extends Module {
 		}
 
 		String title = net.minecraft.ChatFormatting.stripFormatting(objective.getDisplayName().getString());
-		return title == null ? "" : title.strip();
+		return title == null ? "" : unprintable(title).strip();
 	}
 
 	/** Odpowiedź /locraw Hypixela, np. {"server":"mini12C","gametype":"BEDWARS","mode":"BEDWARS_EIGHT_ONE"} -> "Bedwars Eight One (mini12C)". */
