@@ -129,12 +129,25 @@ public final class CustomF3 extends Module {
 	private final Setting.Str layout = this.add(new Setting.Str("layout", "Układ", "")).hide();
 	private final Setting.Bool background = this.add(new Setting.Bool("background", "Tło bloków", true));
 	private final Setting.Color backgroundColor = this.add(new Setting.Color("background_color", "Kolor tła", 0x90505050, true));
+	/** Ostatnie prawdziwe linie F3 (id grupy -> linie); edytor pokazuje je zamiast przykładów. */
+	private java.util.Map<String, List<String>> live = java.util.Map.of();
 	private List<Block> blocks;
 	private String loadedFrom;
 
 	CustomF3() {
 		super("custom_f3", "Custom F3", "Własny ekran F3: ułóż bloki (FPS, XYZ, pamięć...) gdzie chcesz, zmieniaj ich rozmiar i kolory w osobnym edytorze.", Category.HUD, false);
 		this.preview = false;
+	}
+
+	/** Zapamiętuje prawdziwe linie F3 z tej klatki (wołane przy każdym rysowaniu F3, także przy wyłączonym module). */
+	public void capture(List<String> vanilla) {
+		this.live = split(vanilla);
+	}
+
+	/** Linie grupy do pokazania w edytorze: prawdziwe, jeśli F3 był już otwarty i grupa coś ma, inaczej przykład. */
+	public List<String> linesFor(String group) {
+		List<String> real = this.live.get(group);
+		return real == null || real.isEmpty() ? group(group).sample() : real;
 	}
 
 	/** Kolor tła pod blokami (ARGB); 0, gdy tło jest wyłączone. */

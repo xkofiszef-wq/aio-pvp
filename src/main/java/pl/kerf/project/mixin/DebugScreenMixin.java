@@ -41,21 +41,24 @@ public class DebugScreenMixin {
 
 	//? if <26.4 {
 	private void aio$draw(GuiGraphics context, List<String> lines, boolean left, CallbackInfo ci) {
-		if (!Modules.CUSTOM_F3.on()) {
-			return;
-		}
-
-		ci.cancel();
 		// The game draws the left column first and the right one second; the blocks need both lists at once.
 		if (left) {
-			this.aio$leftLines = lines;
+			this.aio$leftLines = new ArrayList<>(lines);
+			if (Modules.CUSTOM_F3.on()) {
+				ci.cancel();
+			}
+
 			return;
 		}
 
 		List<String> all = new ArrayList<>(this.aio$leftLines);
 		all.addAll(lines);
 		this.aio$leftLines = List.of();
-		Modules.CUSTOM_F3.render(context, this.font, all);
+		Modules.CUSTOM_F3.capture(all);
+		if (Modules.CUSTOM_F3.on()) {
+			ci.cancel();
+			Modules.CUSTOM_F3.render(context, this.font, all);
+		}
 	}
 	//?}
 }

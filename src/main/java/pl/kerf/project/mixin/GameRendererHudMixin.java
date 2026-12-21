@@ -169,6 +169,7 @@ public class GameRendererHudMixin {
 		Modules.MARKERS.render(context, this.minecraft);
 		Modules.WAYPOINTS.render(context, this.minecraft);
 		Modules.PARTY.renderHeads(context, this.minecraft);
+		HudCache.liveDebug(this.minecraft, context);
 			//?}
 			//? if >=26.2 {
 			/*this.aio$cacheRenderer.render();

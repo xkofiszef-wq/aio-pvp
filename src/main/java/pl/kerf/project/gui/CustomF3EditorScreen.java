@@ -40,7 +40,7 @@ public class CustomF3EditorScreen extends Screen {
 	// --- geometria ---
 
 	private List<CustomF3.Line> lines(Block block) {
-		return CustomF3.colorize(block, CustomF3.group(block.group).sample());
+		return CustomF3.colorize(block, this.module.linesFor(block.group));
 	}
 
 	private int w(Block block) {

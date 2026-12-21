@@ -69,6 +69,19 @@ public final class HudCache {
 	private HudCache() {
 	}
 
+	/** Ekran F3 jest poza teksturą HUD-u (DebugOverlayCacheMixin), więc rysuje się tu na żywo, jak głowy party. */
+	public static void liveDebug(Minecraft client, GuiGraphics graphics) {
+		if (!client.getDebugOverlay().showDebugScreen()) {
+			return;
+		}
+
+		//? if <26.1.2 {
+		client.getDebugOverlay().render(graphics);
+		//?} else {
+		/*client.getDebugOverlay().extractRenderState(graphics);
+		*///?}
+	}
+
 	public static boolean active(Minecraft client) {
 		//? if <26.2 {
 		return Modules.OPTIMIZATION.active(Modules.OPTIMIZATION.hudCaching) && client.screen == null && !client.options.hideGui
@@ -143,6 +156,7 @@ public final class HudCache {
 		Modules.MARKERS.render(graphics, client);
 		Modules.WAYPOINTS.render(graphics, client);
 		Modules.PARTY.renderHeads(graphics, client);
+		liveDebug(client, graphics);
 			*///?}
 	}
 
