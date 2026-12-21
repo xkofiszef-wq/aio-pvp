@@ -140,6 +140,7 @@ public final class IconGen {
 		icons.put("hotbar_guard", x -> { box(4, 26, 16, 16, 3); box(24, 26, 16, 16, 3); box(44, 26, 16, 16, 3); line(32, 8, 32, 18); path(p -> { p.moveTo(26, 13); p.lineTo(32, 19); p.lineTo(38, 13); }); line(4, 52, 60, 52); });
 		icons.put("quick_move", x -> { box(8, 30, 48, 26, 4); line(8, 40, 56, 40); line(32, 40, 32, 46); line(32, 4, 32, 22); path(p -> { p.moveTo(24, 15); p.lineTo(32, 23); p.lineTo(40, 15); }); });
 		icons.put("enchant_preview", x -> { box(8, 24, 48, 32, 4); line(32, 24, 32, 56); line(15, 35, 26, 35); line(15, 44, 26, 44); line(38, 35, 49, 35); line(38, 44, 49, 44); star(32, 12, 9, 4); });
+		icons.put("custom_f3", x -> { box(6, 10, 52, 44, 4); line(14, 22, 30, 22); line(14, 32, 44, 32); line(14, 42, 36, 42); });
 		icons.put("nick_alarm", x -> { path(p -> { p.moveTo(32, 6); p.lineTo(59, 54); p.lineTo(5, 54); p.closePath(); }); line(32, 22, 32, 38); line(32, 45, 32, 46); });
 		icons.put("tooltips", x -> { path(p -> { p.moveTo(8, 8); p.lineTo(56, 8); p.lineTo(56, 42); p.lineTo(22, 42); p.lineTo(14, 52); p.lineTo(14, 42); p.lineTo(8, 42); p.closePath(); }); line(16, 18, 48, 18); line(16, 26, 40, 26); line(16, 34, 30, 34); });
 

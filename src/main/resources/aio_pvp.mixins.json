@@ -49,6 +49,7 @@
         "WeatherMixin",
         "WorldTimeMixin",
         "ItemPhysicsMixin",
+        "DebugScreenMixin",
         "FramerateLimitMixin",
         "ShinyPotionsMixin",
         "InventoryBlurMixin",

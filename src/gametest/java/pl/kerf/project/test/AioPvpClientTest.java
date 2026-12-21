@@ -15,6 +15,7 @@ import pl.kerf.libs.theme.Theme;
 import pl.kerf.project.AioPvp;
 import pl.kerf.project.gui.ColorScreen;
 import pl.kerf.project.gui.HudEditorScreen;
+import pl.kerf.project.gui.CustomF3EditorScreen;
 import pl.kerf.project.gui.SettingsScreen;
 import pl.kerf.project.module.Module;
 import pl.kerf.project.module.Modules;
@@ -3254,6 +3255,60 @@ public class AioPvpClientTest implements FabricClientGameTest {
 			context.takeScreenshot("08c_hitboxes_vanilla");
 			context.runOnClient(client -> Modules.HITBOXES.setEnabled(true));
 			context.runOnClient(client -> client.debugEntries.toggleStatus(net.minecraft.client.gui.components.debug.DebugScreenEntries.ENTITY_HITBOXES));
+
+			//? if <26.4 {
+			// Custom F3: ten sam ekran F3 z ukrytymi liniami systemowymi i kolorami grup (XYZ żółte, FPS zielone), potem wyłączony moduł (vanilla).
+			context.runOnClient(client -> {
+				Modules.CUSTOM_F3.setEnabled(true);
+				client.debugEntries.setOverlayVisible(true);
+			});
+			context.waitTicks(4);
+			context.takeScreenshot("08d_custom_f3");
+			context.runOnClient(client -> Modules.CUSTOM_F3.setEnabled(false));
+			context.waitTicks(2);
+			context.takeScreenshot("08e_custom_f3_off");
+			context.runOnClient(client -> {
+				client.debugEntries.setOverlayVisible(false);
+				Modules.CUSTOM_F3.setEnabled(true);
+				SettingsScreen.select(Modules.CUSTOM_F3);
+			});
+			context.setScreen(() -> new SettingsScreen(null));
+			context.waitTicks(4);
+			context.takeScreenshot("08d2_custom_f3_settings");
+			context.setScreen(() -> new CustomF3EditorScreen(null));
+			context.waitTicks(4);
+			context.takeScreenshot("08d3_custom_f3_editor");
+			context.runOnClient(client -> ((CustomF3EditorScreen) client.screen).blockMenuForTest(2));
+			context.waitTicks(3);
+			context.takeScreenshot("08d4_editor_block_menu");
+			context.runOnClient(client -> ((CustomF3EditorScreen) client.screen).menuClickForTest(2));
+			context.waitTicks(3);
+			context.takeScreenshot("08d5_editor_replace_list");
+			context.runOnClient(client -> ((CustomF3EditorScreen) client.screen).menuClickForTest(1));
+			context.waitTicks(3);
+			context.takeScreenshot("08d6_editor_after_replace");
+			context.runOnClient(client -> ((CustomF3EditorScreen) client.screen).blockMenuForTest(0));
+			context.waitTicks(3);
+			context.takeScreenshot("08d7_editor_menu_fps");
+			context.runOnClient(client -> ((CustomF3EditorScreen) client.screen).menuClickForTest(1));
+			context.waitTicks(3);
+			context.takeScreenshot("08d8_editor_duplicated");
+			context.runOnClient(client -> ((CustomF3EditorScreen) client.screen).emptyMenuForTest());
+			context.waitTicks(3);
+			context.takeScreenshot("08d9_editor_empty_menu");
+			context.runOnClient(client -> ((CustomF3EditorScreen) client.screen).menuClickForTest(0));
+			context.waitTicks(3);
+			context.takeScreenshot("08d10_editor_add_list");
+			context.runOnClient(client -> ((CustomF3EditorScreen) client.screen).blockMenuForTest(1));
+			context.waitTicks(3);
+			context.takeScreenshot("08d11_editor_block_menu_small");
+			context.runOnClient(client -> ((CustomF3EditorScreen) client.screen).menuClickForTest(5));
+			context.waitTicks(3);
+			context.takeScreenshot("08d12_editor_colors_menu");
+			context.setScreen(() -> null);
+			context.runOnClient(client -> Modules.CUSTOM_F3.setEnabled(false));
+			context.waitTicks(2);
+			//?}
 
 			//? if <26.3 {
 			context.runOnClient(client -> client.gameRenderer.displayItemActivation(new ItemStack(Items.TOTEM_OF_UNDYING)));

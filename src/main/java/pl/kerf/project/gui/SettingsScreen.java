@@ -701,6 +701,14 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 			*///?}
 		}
 
+		if (module == Modules.CUSTOM_F3) {
+			//? if <26.2 {
+			this.controls.add(new ActionControl("Otwórz edytor F3", () -> this.minecraft.setScreen(new CustomF3EditorScreen(this))));
+			//?} else {
+			/*this.controls.add(new ActionControl("Otwórz edytor F3", () -> this.minecraft.gui.setScreen(new CustomF3EditorScreen(this))));
+			*///?}
+		}
+
 		if (module == Modules.PARTY) {
 			//? if <26.2 {
 			this.controls.add(new ActionControl("Otwórz menu party", () -> this.embed(new PartyScreen(this))));

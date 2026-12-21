@@ -268,8 +268,13 @@ public class AioPvp implements ClientModInitializer {
 
 		// Przy HUD Caching znaczniki i głowy rysują się osobno co klatkę (HudCache), nie w zapamiętanej teksturze.
 		if (!pl.kerf.project.render.HudCache.capturing) {
-			Modules.MARKERS.render(context, client);
-			Modules.WAYPOINTS.render(context, client);
+			// HudCache rysuje znaczniki, waypointy i głowy sam, co klatkę; drugi raz z tego elementu HUD wychodziłby ich duplikat ze starej klatki.
+			boolean cached = pl.kerf.project.render.HudCache.active(client);
+			if (!cached) {
+				Modules.MARKERS.render(context, client);
+				Modules.WAYPOINTS.render(context, client);
+			}
+
 			Modules.BREEDING_TIMER.render(context, client);
 			Modules.ENEMY_INFO.renderBlock(context, client);
 			Modules.HOTBAR_GUARD.renderHud(context, client);
@@ -281,7 +286,10 @@ public class AioPvp implements ClientModInitializer {
 				}
 			}
 
-			Modules.PARTY.renderHeads(context, client);
+			if (!cached) {
+				Modules.PARTY.renderHeads(context, client);
+			}
+
 			if (!editing) {
 				pl.kerf.project.render.DamageTintOverlay.render(context, client);
 			}
