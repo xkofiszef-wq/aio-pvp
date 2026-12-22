@@ -16,6 +16,7 @@ import pl.kerf.libs.gui.Label;
 import pl.kerf.libs.gui.Leaf;
 import pl.kerf.libs.gui.Node;
 import pl.kerf.libs.gui.Stack;
+import pl.kerf.libs.theme.Draw;
 import pl.kerf.libs.theme.Theme;
 import pl.kerf.project.module.Modules;
 import pl.kerf.project.module.PartyShots;
@@ -51,7 +52,7 @@ public class ShotViewScreen extends Screen implements MenuScale.Scaled {
 	/*public void extractBackground(GuiGraphics context) {
 		int mouseX = context.mouseX(), mouseY = context.mouseY(); float deltaTicks = context.partialTicks();
 	*///?}
-		context.fill(0, 0, this.width, this.height, Theme.GLASS_STRONG);
+		context.fill(0, 0, this.width, this.height, Theme.slab ? 0xE0000000 | Theme.RAIL & 0xFFFFFF : Theme.GLASS_STRONG);
 	}
 
 	@Override
@@ -66,11 +67,21 @@ public class ShotViewScreen extends Screen implements MenuScale.Scaled {
 		int mouseX = context.mouseX(), mouseY = context.mouseY(); float deltaTicks = context.partialTicks();
 		super.extractRenderState(context);
 	*///?}
+		if (Theme.slab && Modules.PARTY.shots.image(this.shot.file()) == null) {
+			String loading = Lang.t("Ładowanie screena...");
+			Draw.text(context, this.font, loading, (this.width - this.font.width(loading)) / 2, this.height / 2 - 4, Theme.TEXT_3);
+		}
+
 		PartyShots.Image image = Modules.PARTY.shots.image(this.shot.file());
 		if (image != null) {
 			float scale = Math.min((float) this.area.w() / image.width(), (float) this.area.h() / image.height());
 			int w = Math.round(image.width() * scale);
 			int h = Math.round(image.height() * scale);
+			if (Theme.slab) {
+				// A slab a bit bigger than the picture, with the caption under it.
+				Draw.cut(context, this.area.x() + (this.area.w() - w) / 2 - 6, this.area.y() + (this.area.h() - h) / 2 - 6, w + 12, h + 28, 6, Draw.TR | Draw.BL, Theme.PAGE);
+			}
+
 			context.pose().pushMatrix();
 			context.pose().translate(this.area.x() + (this.area.w() - w) / 2.0F, this.area.y() + (this.area.h() - h) / 2.0F);
 			context.pose().scale(scale, scale);
@@ -78,7 +89,15 @@ public class ShotViewScreen extends Screen implements MenuScale.Scaled {
 			context.pose().popMatrix();
 		}
 
-		this.caption.set(Lang.t("od ") + this.shot.from() + "  " + PartyScreen.ago(System.currentTimeMillis() - this.shot.time()) + "   " + Lang.t("Klik albo Esc zamyka"), Theme.TEXT_2);
+		String text = Lang.t("od ") + this.shot.from() + "  " + PartyScreen.ago(System.currentTimeMillis() - this.shot.time()) + "   " + Lang.t("Klik albo Esc zamyka");
+		if (Theme.slab && image != null) {
+			int h = Math.round(image.height() * Math.min((float) this.area.w() / image.width(), (float) this.area.h() / image.height()));
+			text = Draw.fit(this.font, text, this.area.w());
+			Draw.text(context, this.font, text, (this.width - this.font.width(text)) / 2, this.area.y() + (this.area.h() + h) / 2 + 7, Theme.TEXT_2);
+			return;
+		}
+
+		this.caption.set(text, Theme.TEXT_2);
 		this.root.render(context);
 	}
 

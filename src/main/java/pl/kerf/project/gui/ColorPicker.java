@@ -68,7 +68,14 @@ public final class ColorPicker {
 
 	/** Pole hex do dodania na ekran (szerokość w px); zmiana tekstu zmienia kolor. */
 	public EditBox hexField(Font font, int fx, int fy, int fw) {
-		this.hex = new EditBox(font, fx, fy, fw, 18, Component.literal("Hex"));
+		boolean slab = pl.kerf.libs.theme.Theme.slab;
+		this.hex = slab ? new EditBox(font, fx + 5, fy + 5, fw - 10, 10, Component.literal("Hex")) : new EditBox(font, fx, fy, fw, 18, Component.literal("Hex"));
+		if (slab) {
+			this.hex.setBordered(false);
+			this.hex.setTextShadow(false);
+			this.hex.setTextColor(pl.kerf.libs.theme.Theme.TEXT);
+		}
+
 		this.hex.setMaxLength(7);
 		this.hex.setResponder(text -> {
 			if (this.syncing) {
@@ -166,8 +173,15 @@ public final class ColorPicker {
 		for (int i = 0; i < RECENT.size(); i++) {
 			int cx = rx + i % 5 * 14;
 			int cy = ry + i / 5 * 14;
-			context.fill(cx - 1, cy - 1, cx + 11, cy + 11, RECENT.get(i) == this.color() ? 0xFFFFFFFF : 0xFF000000);
+			boolean chosen = RECENT.get(i) == this.color();
+			if (!pl.kerf.libs.theme.Theme.slab || chosen) {
+				context.fill(cx - 1, cy - 1, cx + 11, cy + 11, pl.kerf.libs.theme.Theme.slab ? pl.kerf.libs.theme.Theme.TEXT : chosen ? 0xFFFFFFFF : 0xFF000000);
+			}
+
 			context.fill(cx, cy, cx + 10, cy + 10, RECENT.get(i));
+			if (pl.kerf.libs.theme.Theme.slab && !chosen) {
+				pl.kerf.libs.theme.Draw.outlineExact(context, cx, cy, 10, 10, 0, pl.kerf.libs.theme.Theme.DIVIDER);
+			}
 		}
 	}
 
@@ -185,8 +199,16 @@ public final class ColorPicker {
 	}
 
 	public void render(GuiGraphics context) {
+		if (pl.kerf.libs.theme.Theme.slab && this.hex != null) {
+			Slab.field(context, this.hex.getX() - 5, this.hex.getY() - 5, this.hex.getWidth() + 10, 18, this.hex.isFocused());
+		}
+
 		// Kwadrat: kolumna = nasycenie (0..1), od góry jasność 1 do dołu 0.
-		context.fill(this.x - 1, this.y - 1, this.x + this.size + 1, this.y + this.size + 1, 0xFF000000);
+		boolean classic = !pl.kerf.libs.theme.Theme.slab;
+		if (classic) {
+			context.fill(this.x - 1, this.y - 1, this.x + this.size + 1, this.y + this.size + 1, 0xFF000000);
+		}
+
 		for (int i = 0; i < this.size; i++) {
 			int top = 0xFF000000 | Mth.hsvToRgb(this.hue, i / (float) (this.size - 1), 1.0F) & 0xFFFFFF;
 			context.fillGradient(this.x + i, this.y, this.x + i + 1, this.y + this.size, top, 0xFF000000);
@@ -203,7 +225,10 @@ public final class ColorPicker {
 		*///?}
 		// Pasek odcienia.
 		int bx = this.barX();
-		context.fill(bx - 1, this.y - 1, bx + BAR_W + 1, this.y + this.size + 1, 0xFF000000);
+		if (classic) {
+			context.fill(bx - 1, this.y - 1, bx + BAR_W + 1, this.y + this.size + 1, 0xFF000000);
+		}
+
 		for (int j = 0; j < this.size; j++) {
 			context.fill(bx, this.y + j, bx + BAR_W, this.y + j + 1, 0xFF000000 | Mth.hsvToRgb(j / (float) this.size, 1.0F, 1.0F) & 0xFFFFFF);
 		}

@@ -65,7 +65,9 @@ No other mod in the list above is incompatible with Kerf Client.
 
 Press Right Shift to open the menu. You can change this key in Options > Controls or in the menu under Personalization > Settings.
 
-The menu is one window. The sidebar on the left has three sections: Features (All, HUD, Combat, Visuals, Items, Misc), Tools (Party, Waypoints, HUD Editor) and Personalization (Profiles, Settings). The top bar shows the page title and the search field, which finds features by name, description or setting.
+There are two menus: the new one (default) and the classic one. Switch between them in Settings with the "Menu" option. The new menu has a list of modules on the left and the settings with a live preview on the right, four themes (Lagoon, Cocoa, Cream, Graphite) and three icon styles (3D, 2D color, 2D without color).
+
+The rest of this section describes the classic menu. It is one window. The sidebar on the left has three sections: Features (All, HUD, Combat, Visuals, Items, Misc), Tools (Party, Waypoints, HUD Editor) and Personalization (Profiles, Settings). The top bar shows the page title and the search field, which finds features by name, description or setting.
 
 Features show as tiles or as a list (switch at the right of the filter chips). Click a tile to open its settings; click its name bar or right-click it to turn it on or off. The chips filter by favorites or enabled features and change the sort order. Click the star on a tile to add it to your favorites; favorites always come first.
 
@@ -107,6 +109,7 @@ Any module can get its own toggle key in its settings.
 | Saturation | Gold outline on the hunger bar for saturation. Holding food blinks what it would add. Follows the shape of your resource pack's icons. |
 | Media Player | What is playing in Spotify or the browser, with play/pause and skip buttons. Windows only. |
 | HUD Tweaker | Position and scale of the title, actionbar, scoreboard, bossbar and the Tab player list, and an option to lift the hotbar off the bottom edge. |
+| WAILA | A panel about the block or creature you look at: its name and mod, crop growth, health, speed and jump of horses, villager level. In singleplayer also what a brewing stand or furnace is making and the time left; most servers don't send that to the client. |
 | Notes | Notes pinned to the screen: a "Notes" heading with the note text and its tasks below (ticked ones are crossed out). Pin a note in the party menu, Notes tab. You can write notes without a party too: those are personal (only you see them) and are saved for good; notes made while in a party are shared with it. |
 | Party List | Heads and names of your party members on screen, the leader in gold and offline members dimmed. |
 
@@ -119,7 +122,7 @@ Armor HUD, Item Preview and Potion Status have three styles: plain, Vanilla GUI 
 | Crosshair Indicator | Crosshair that changes color on a target, or your own pixel crosshair drawn in a built-in editor. |
 | Combat Hitboxes | Custom F3+B hitboxes with separate colors for your target, players and mobs. |
 | Hit Color | Color, opacity and fade of the red hit flash. |
-| Player Health Indicators | Hearts or a heart count by player names, only for players within a set distance (32 blocks by default). |
+| Player Health Indicators | Hearts or a heart count by player names, only for players within a set distance (32 blocks by default). Optionally over mobs and invisible players too, never through walls. Hearts over invisible players are off by default: many servers ban for it. |
 | Fight Report | After a fight with a player, a chat message and a card with hits landed, damage dealt in hearts, longest combo, average distance, opponent totems and your armor wear. Keeps a history of recent fights. |
 | Damage Calculator | Damage of one hit and hits to kill: weapon, sharpness up to 500, strength, crits, opponent armor, protection per piece, resistance, absorption and saturation healing. |
 | Cooldown Fix | Keeps the attack indicator in sync with the server (MC-218570). |

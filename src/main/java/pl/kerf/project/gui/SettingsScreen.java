@@ -40,97 +40,102 @@ import pl.kerf.project.module.Modules;
  * Ustawienia modułu otwierają się jako osobna strona w tym samym oknie, każde ustawienie w swojej karcie.
  */
 public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.libs.gui.Intro.Own {
-	private static final int ROW = 20;
+	static final int ROW = 20;
 	/** Wiersz ustawienia w karcie: margines w środku karty i odstęp między kartami. */
-	private static final int CARD_PAD = 3;
-	private static final int CARD_GAP = 4;
+	static final int CARD_PAD = 3;
+	static final int CARD_GAP = 4;
 	/** Górny pasek: pierwszy rząd (logo, wyszukiwarka, narzędzia, zamknięcie) i drugi rząd z zakładkami kategorii. */
-	private static final int TOP_H = 50;
-	private static final int TAB_ROW_Y = 29;
-	private static final int TAB_H = 15;
-	private static final int TOOL = 18;
-	private static final int CHIP_H = 14;
-	private static final int LIST_H = 30;
-	private static final int CARD_H = 40;
-	private static final int GRID_GAP = 8;
+	static final int TOP_H = 50;
+	static final int TAB_ROW_Y = 29;
+	static final int TAB_H = 15;
+	static final int TOOL = 18;
+	static final int CHIP_H = 14;
+	static final int LIST_H = 30;
+	static final int CARD_H = 40;
+	static final int GRID_GAP = 8;
 	/** Pasek szybkiego wyboru po lewej stronie okna: szerokość, odstęp od okna i wysokość przycisku. */
-	private static final int QUICK_W = 26;
-	private static final int QUICK_GAP = 4;
-	private static final int QUICK_ITEM = 22;
+	static final int QUICK_W = 26;
+	static final int QUICK_GAP = 4;
+	static final int QUICK_ITEM = 22;
 
 	/** Zapamiętane między otwarciami: kategoria (null = wszystkie), otwarta strona modułu, wyszukiwanie i filtry. */
-	private static Module.Category category;
-	private static Module openModule;
-	private static String query = "";
+	static Module.Category category;
+	static Module openModule;
+	static String query = "";
 	/** Sortowanie listy: 0 = domyślne, 1 = alfabetycznie, 2 = najnowsze. */
-	private static int sortMode;
-	private static boolean favoritesOnly;
-	private static boolean enabledOnly;
-	private static final java.util.Set<GroupModule> expanded = new java.util.HashSet<>();
+	static int sortMode;
+	static boolean favoritesOnly;
+	static boolean enabledOnly;
+	static final java.util.Set<GroupModule> expanded = new java.util.HashSet<>();
 
-	private final Screen parent;
-	private final List<Module> visible = new ArrayList<>();
-	private final Map<Module, Anim> cardHover = new HashMap<>();
-	private final Map<Module, Anim> cardSwitch = new HashMap<>();
-	private final Anim panel = new Anim(0.0F, 13.0F);
-	private final Anim cardScroll = new Anim(0.0F, 18.0F);
-	private final Anim panelScroll = new Anim(0.0F, 18.0F);
-	private final Anim dropdownAnim = new Anim(0.0F, 20.0F);
+	final Screen parent;
+	final List<Module> visible = new ArrayList<>();
+	final Map<Module, Anim> cardHover = new HashMap<>();
+	final Map<Module, Anim> cardSwitch = new HashMap<>();
+	/** Hover of the small elements (chips, view buttons, setting cards) and the click dip of everything clickable. */
+	final pl.kerf.libs.gui.Hovers<Object> hovers = new pl.kerf.libs.gui.Hovers<>();
+	final pl.kerf.libs.gui.Hovers<Object> presses = new pl.kerf.libs.gui.Hovers<>(14.0F);
+	/** Element under the held mouse button; it stays pressed until release. */
+	Object held;
+	final Anim panel = new Anim(0.0F, 13.0F);
+	final Anim cardScroll = new Anim(0.0F, 18.0F);
+	final Anim panelScroll = new Anim(0.0F, 18.0F);
+	final Anim dropdownAnim = new Anim(0.0F, 20.0F);
 	/** Otwarcie okna (fade + skalowanie) oraz suwak zakładki: pozycja i szerokość aktywnej zakładki. */
-	private final Anim open = new Anim(0.0F, 12.0F);
-	private final Anim tabX = new Anim(-1.0F, 18.0F);
-	private final Anim tabW = new Anim(0.0F, 18.0F);
-	private final Map<Integer, Anim> tabHover = new HashMap<>();
-	private final Map<Integer, Anim> toolHover = new HashMap<>();
-	private final Map<Module, Anim> quickHover = new HashMap<>();
-	private double cardScrollTarget;
-	private double panelScrollTarget;
+	final Anim open = new Anim(0.0F, 12.0F);
+	final Anim tabX = new Anim(-1.0F, 18.0F);
+	final Anim tabW = new Anim(0.0F, 18.0F);
+	final Map<Integer, Anim> tabHover = new HashMap<>();
+	final Map<Integer, Anim> toolHover = new HashMap<>();
+	final Map<Module, Anim> quickHover = new HashMap<>();
+	double cardScrollTarget;
+	double panelScrollTarget;
 	/** Przeciągany pasek przewijania (0 = żaden) i odstęp kursora od góry uchwytu. */
-	private int draggingBar;
-	private double barGrab;
-	private static final int BAR_CARDS = 1;
-	private static final int BAR_PANEL = 2;
-	private Module hoveredCard;
-	private int mouseX;
-	private int mouseY;
+	int draggingBar;
+	double barGrab;
+	static final int BAR_CARDS = 1;
+	static final int BAR_PANEL = 2;
+	Module hoveredCard;
+	int mouseX;
+	int mouseY;
 
 	// Strona modułu.
-	private Module panelModule;
-	private final List<Control> controls = new ArrayList<>();
+	Module panelModule;
+	final List<Control> controls = new ArrayList<>();
 	/** Cofnij / ponów (Ctrl+Z / Ctrl+Y) dla zmian ustawień w tym oknie. */
-	private final SettingsHistory history = new SettingsHistory();
-	private int panelContentH;
-	private DropdownControl dropdown;
-	private KeybindControl capturing;
+	final SettingsHistory history = new SettingsHistory();
+	int panelContentH;
+	DropdownControl dropdown;
+	KeybindControl capturing;
 	/** Wiersz Command Keys czekający na klawisz bindu. */
-	private BindControl capturingBind;
-	private SliderControl draggingSlider;
+	BindControl capturingBind;
+	SliderControl draggingSlider;
 
 	// Widgety.
-	private EditBox search;
+	EditBox search;
 	/** Czeka na klawisz otwierający to menu (wiersz w stopce paska bocznego). */
-	private boolean capturingMenuKey;
+	boolean capturingMenuKey;
 
 	/** Okno menu (wy/wh służą też jako granice list rozwijanych), pasek boczny i obszar treści. */
-	private int wx;
-	private int wy;
-	private int ww;
-	private int wh;
-	private int contentX;
-	private int contentW;
+	int wx;
+	int wy;
+	int ww;
+	int wh;
+	int contentX;
+	int contentW;
 	/** Język i skala, z którymi zbudowano ekran (zmiana w ustawieniach przebudowuje go od razu). */
-	private boolean english;
-	private int scaleSetting;
-	private final List<SideEntry> side = new ArrayList<>();
+	boolean english;
+	int scaleSetting;
+	final List<SideEntry> side = new ArrayList<>();
 	/** Moduły z paska szybkiego wyboru (odświeżane przy budowie ekranu i zmianie ustawienia). */
-	private List<Module> quick = List.of();
+	List<Module> quick = List.of();
 	/** Ekran otwarty jako strona w oknie menu (party, waypointy, dźwięki, kolor...), zamiast osobnego okna. */
-	private Screen embedded;
+	Screen embedded;
 	/** Przejście między stronami: treść wjeżdża kilka pikseli z dołu i wyłania się z tła okna. */
-	private final Anim pageAnim = new Anim(1.0F, 11.0F);
+	final Anim pageAnim = new Anim(1.0F, 11.0F);
 
 	/** Pozycja górnego paska: zakładka kategorii (action == null) albo przycisk narzędzia z ikoną (action != null). */
-	private record SideEntry(String label, Draw.Icon icon, Module.Category category, Runnable action, boolean header, Class<?> page) {
+	record SideEntry(String label, Draw.Icon icon, Module.Category category, Runnable action, boolean header, Class<?> page) {
 		SideEntry(String label, Draw.Icon icon, Module.Category category, Runnable action, boolean header) {
 			this(label, icon, category, action, header, null);
 		}
@@ -139,10 +144,14 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 	public SettingsScreen(Screen parent) {
 		super(Component.literal(Lang.t("Kerf Client")));
 		this.parent = parent;
+		this.menuAtOpen = Modules.GUI_THEME.menu.get();
 		if (instantOpen) {
 			this.open.set(1.0F);
 		}
 	}
+
+	/** Menu setting (new or classic) this window was opened with; when it changes, tick() swaps the window. */
+	final int menuAtOpen;
 
 	/** Do testu: zrzuty ekranu bez animacji otwarcia okna. */
 	public static boolean instantOpen;
@@ -161,11 +170,19 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 	}
 
 	/** Otwiera ekran jako stronę w tym oknie (pod górnym paskiem, obok paska bocznego). */
-	private void embed(Screen child) {
+	void embed(Screen child) {
 		this.closeEmbedded();
 		this.embedded = child;
-		child.init(this.contentW, this.embedH());
+		child.init(this.embedW(), this.embedH());
 		this.pageAnim.set(0.0F);
+	}
+
+	int embedX() {
+		return this.contentX;
+	}
+
+	int embedW() {
+		return this.contentW;
 	}
 
 	/** Do testu: otwiera ekran jako stronę menu od razu, bez animacji. */
@@ -218,23 +235,23 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 		}
 	}
 
-	private int embedY() {
+	int embedY() {
 		return this.wy + TOP_H + 1;
 	}
 
-	private int embedH() {
+	int embedH() {
 		return this.wh - TOP_H - 2;
 	}
 
-	private MouseButtonEvent toEmbedded(MouseButtonEvent click) {
-		return new MouseButtonEvent(click.x() - this.contentX, click.y() - this.embedY(), click.buttonInfo());
+	MouseButtonEvent toEmbedded(MouseButtonEvent click) {
+		return new MouseButtonEvent(click.x() - this.embedX(), click.y() - this.embedY(), click.buttonInfo());
 	}
 
-	private boolean insideEmbed(double mx, double my) {
-		return this.embedded != null && inside(mx, my, this.contentX, this.embedY(), this.contentW, this.embedH());
+	boolean insideEmbed(double mx, double my) {
+		return this.embedded != null && inside(mx, my, this.embedX(), this.embedY(), this.embedW(), this.embedH());
 	}
 
-	private static String categoryTitle(Module.Category entry) {
+	static String categoryTitle(Module.Category entry) {
 		return entry == null ? Lang.t("Wszystkie funkcje") : entry.label;
 	}
 
@@ -280,12 +297,12 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 		}
 
 		if (this.embedded != null) {
-			this.embedded.init(this.contentW, this.embedH());
+			this.embedded.init(this.embedW(), this.embedH());
 		}
 	}
 
 	/** Sekcje paska bocznego jak w OneClient: funkcje (kategorie), narzędzia i personalizacja. */
-	private void buildSide() {
+	void buildSide() {
 		this.side.clear();
 		this.side.add(new SideEntry(Lang.t("Wszystkie"), Draw.Icon.ALL, null, null, false));
 		for (Module.Category entry : Module.Category.values()) {
@@ -316,7 +333,7 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 		}, false));
 	}
 
-	private void refresh() {
+	void refresh() {
 		this.visible.clear();
 		String q = query.trim().toLowerCase(Locale.ROOT);
 		for (Module module : Modules.ALL) {
@@ -340,7 +357,7 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 	}
 
 	/** Pokrewne funkcje zwijają się w kartę grupy na miejscu pierwszej z nich; rozwinięta grupa pokazuje swoich członków pod sobą. */
-	private void groupVisible() {
+	void groupVisible() {
 		List<Module> grouped = new ArrayList<>();
 		java.util.Set<GroupModule> placed = new java.util.HashSet<>();
 		for (Module module : this.visible) {
@@ -362,7 +379,7 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 
 
 	/** Wyszukiwanie po nazwie, opisie i nazwach ustawień (np. "kolor" znajdzie wszystko z kolorem). */
-	private static boolean matches(Module module, String q) {
+	static boolean matches(Module module, String q) {
 		if (module.name.toLowerCase(Locale.ROOT).contains(q) || Lang.t(module.description).toLowerCase(Locale.ROOT).contains(q)) {
 			return true;
 		}
@@ -377,7 +394,7 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 	}
 
 	/** Reset wszystkiego (z ustawień menu) dopiero po potwierdzeniu w osobnym oknie. */
-	private void resetAll() {
+	void resetAll() {
 		//? if <26.2 {
 		this.minecraft.setScreen(new ConfirmScreen(confirmed -> {
 		//?} else {
@@ -401,33 +418,33 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 
 	// --- geometria górnego paska ---
 
-	private int searchW() {
+	int searchW() {
 		return Math.max(90, Math.min(160, this.contentW * 34 / 100));
 	}
 
-	private int searchX() {
+	int searchX() {
 		return this.toolsX() - 6 - this.searchW();
 	}
 
-	private int closeX() {
+	int closeX() {
 		return this.contentX + this.contentW - 22;
 	}
 
 	// --- geometria siatki i listy ---
 
-	private boolean listView() {
+	boolean listView() {
 		return Modules.GUI_THEME.cardStyle.is(1);
 	}
 
-	private int cardsTop() {
+	int cardsTop() {
 		return this.wy + TOP_H + CHIP_H + 12;
 	}
 
-	private int cardsBottom() {
+	int cardsBottom() {
 		return this.wy + this.wh - 8;
 	}
 
-	private int columns() {
+	int columns() {
 		if (this.listView()) {
 			return 1;
 		}
@@ -436,31 +453,31 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 		return Math.max(1, Math.min(4, (this.contentW - 20 + GRID_GAP) / (150 + GRID_GAP)));
 	}
 
-	private int cardW() {
+	int cardW() {
 		int cols = this.columns();
 		return (this.contentW - 20 - (cols - 1) * GRID_GAP) / cols;
 	}
 
-	private int cardH() {
+	int cardH() {
 		return this.listView() ? LIST_H : CARD_H;
 	}
 
-	private int cardX(int index) {
+	int cardX(int index) {
 		return this.contentX + 10 + index % this.columns() * (this.cardW() + GRID_GAP);
 	}
 
-	private int cardY(int index) {
+	int cardY(int index) {
 		int gap = this.listView() ? 4 : GRID_GAP;
 		return this.cardsTop() + index / this.columns() * (this.cardH() + gap) - Math.round(this.cardScroll.get());
 	}
 
-	private int cardsContentH() {
+	int cardsContentH() {
 		int gap = this.listView() ? 4 : GRID_GAP;
 		int rows = (this.visible.size() + this.columns() - 1) / this.columns();
 		return Math.max(0, rows * (this.cardH() + gap) - gap);
 	}
 
-	private Module cardAt(double mx, double my) {
+	Module cardAt(double mx, double my) {
 		if (my < this.cardsTop() || my >= this.cardsBottom() || this.panel.get() > 0.05F) {
 			return null;
 		}
@@ -475,31 +492,31 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 	}
 
 	/** Klik w przełącznik po prawej stronie karty włącza/wyłącza; reszta karty otwiera ustawienia. */
-	private boolean onCardSwitch(Module module, double mx, double my) {
+	boolean onCardSwitch(Module module, double mx, double my) {
 		int i = this.visible.indexOf(module);
 		boolean sub = query.isBlank() && !(module instanceof GroupModule) && Groups.of(module) != null && !this.listView();
 		return inside(mx, my, this.cardX(i) + this.cardW() - 34, this.cardY(i) + (this.listView() ? (this.cardH() - 18) / 2 : sub ? 12 : 3), 30, sub ? 22 : 18);
 	}
 
-	private boolean onCardStar(Module module, double mx, double my) {
+	boolean onCardStar(Module module, double mx, double my) {
 		int i = this.visible.indexOf(module);
 		return this.listView() ? inside(mx, my, this.cardX(i) + 2, this.cardY(i) + 2, 15, 14)
 			: inside(mx, my, this.cardX(i) + this.cardW() - 48, this.cardY(i) + 4, 15, 14);
 	}
 
-	private static boolean inside(double mx, double my, int x, int y, int w, int h) {
+	static boolean inside(double mx, double my, int x, int y, int w, int h) {
 		return mx >= x && mx < x + w && my >= y && my < y + h;
 	}
 
-	private boolean insideContent(double mx, double my) {
+	boolean insideContent(double mx, double my) {
 		return inside(mx, my, this.contentX, this.wy, this.contentW, this.wh);
 	}
 
 	// --- pigułki filtrów ---
 
-	private static final String[] CHIPS = {"Wszystkie", "Ulubione", "Włączone"};
+	static final String[] CHIPS = {"Wszystkie", "Ulubione", "Włączone"};
 
-	private int chipX(int index) {
+	int chipX(int index) {
 		int x = this.contentX + 10;
 		for (int i = 0; i < index; i++) {
 			x += this.chipW(i) + 4;
@@ -508,16 +525,16 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 		return x;
 	}
 
-	private int chipW(int index) {
+	int chipW(int index) {
 		String label = index < CHIPS.length ? Lang.t(CHIPS[index]) : sortLabel();
 		return this.font.width(label) + (index == 1 ? 22 : 12);
 	}
 
-	private int chipY() {
+	int chipY() {
 		return this.wy + TOP_H + 6;
 	}
 
-	private boolean chipActive(int index) {
+	boolean chipActive(int index) {
 		return switch (index) {
 			case 0 -> !favoritesOnly && !enabledOnly;
 			case 1 -> favoritesOnly;
@@ -527,11 +544,11 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 	}
 
 	/** Pigułka sortowania znika, gdy nie mieści się przed przełącznikiem widoku (wąskie okno). */
-	private int chipCount() {
+	int chipCount() {
 		return this.chipX(CHIPS.length) + this.chipW(CHIPS.length) <= this.viewX(0) - 6 ? CHIPS.length + 1 : CHIPS.length;
 	}
 
-	private int chipAt(double mx, double my) {
+	int chipAt(double mx, double my) {
 		for (int i = 0; i < this.chipCount(); i++) {
 			if (inside(mx, my, this.chipX(i), this.chipY(), this.chipW(i), CHIP_H)) {
 				return i;
@@ -541,18 +558,18 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 		return -1;
 	}
 
-	private static String sortLabel() {
+	static String sortLabel() {
 		return Lang.t(sortMode == 1 ? "A-Z" : sortMode == 2 ? "Najnowsze" : "Domyślnie");
 	}
 
 	/** Przełącznik widoku (siatka / lista) po prawej stronie pigułek. */
-	private int viewX(int index) {
+	int viewX(int index) {
 		return this.contentX + this.contentW - 10 - (2 - index) * 18;
 	}
 
 	// --- geometria zakładek i narzędzi w górnym pasku ---
 
-	private int toolCount() {
+	int toolCount() {
 		int count = 0;
 		for (SideEntry entry : this.side) {
 			if (entry.action != null) {
@@ -563,12 +580,12 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 		return count;
 	}
 
-	private int toolsX() {
+	int toolsX() {
 		return this.closeX() - 4 - this.toolCount() * TOOL;
 	}
 
 	/** Prostokąt przycisku narzędzia o danym indeksie w {@link #side}: {x, y, w, h}. */
-	private int[] toolRect(int sideIndex) {
+	int[] toolRect(int sideIndex) {
 		int rank = 0;
 		for (int i = 0; i < sideIndex; i++) {
 			if (this.side.get(i).action != null) {
@@ -580,7 +597,7 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 	}
 
 	/** Prostokąt zakładki kategorii o danym indeksie w {@link #side}: {x, y, w, h}. */
-	private int[] tabRect(int sideIndex) {
+	int[] tabRect(int sideIndex) {
 		int x = this.contentX + 12;
 		for (int i = 0; i < this.side.size(); i++) {
 			SideEntry entry = this.side.get(i);
@@ -600,7 +617,7 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 	}
 
 	/** Indeks wpisu w {@link #side} pod kursorem (zakładka albo narzędzie) albo -1. */
-	private int sideAt(double mx, double my) {
+	int sideAt(double mx, double my) {
 		for (int i = 0; i < this.side.size(); i++) {
 			int[] r = this.side.get(i).action != null ? this.toolRect(i) : this.tabRect(i);
 			if (inside(mx, my, r[0], r[1], r[2], r[3])) {
@@ -628,36 +645,36 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 
 	// --- geometria strony modułu ---
 
-	private int panelW() {
+	int panelW() {
 		return this.contentW - 20;
 	}
 
-	private int panelX() {
+	int panelX() {
 		// Strona wjeżdża z prawej o kilka pikseli: krótki, spokojny ruch zamiast przesuwania całego panelu.
 		return this.contentX + 10 + Math.round((1.0F - Anim.ease(this.panel.get())) * 14.0F);
 	}
 
 	/** Podgląd na żywo, jak wygląda funkcja (HUD, wygląd); mniejszy niż dawniej, żeby zostawić miejsce na ustawienia. */
-	private int previewH() {
+	int previewH() {
 		return this.panelModule != null && this.panelModule.preview ? Math.max(40, Math.min(54, this.wh / 6)) : 0;
 	}
 
-	private int rowsTop() {
+	int rowsTop() {
 		int preview = this.previewH();
 		return this.wy + TOP_H + 8 + (preview > 0 ? preview + 8 : 0);
 	}
 
-	private int rowsBottom() {
+	int rowsBottom() {
 		return this.wy + this.wh - 8;
 	}
 
-	private boolean panelOpen() {
+	boolean panelOpen() {
 		return this.panelModule != null && openModule != null;
 	}
 
 	// --- strona modułu: budowa ---
 
-	private void buildPanel(Module module) {
+	void buildPanel(Module module) {
 		for (Control control : this.controls) {
 			if (control instanceof TextControl text) {
 				this.removeWidget(text.field);
@@ -744,6 +761,11 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 
 		if (module == Modules.ITEM_TRACKER) {
 			this.controls.add(new ActionControl("Otwórz listę itemów", () -> {
+				if (Theme.slab) {
+					this.embed(new ItemTrackerScreen(this));
+					return;
+				}
+
 				//? if <26.2 {
 				this.minecraft.setScreen(new ItemTrackerScreen(this));
 				//?} else {
@@ -767,11 +789,7 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 				if (FightTracker.last() == null) {
 					Notifications.push("Fight Report", "Jeszcze nie było żadnej walki", Theme.WARNING);
 				} else {
-					//? if <26.2 {
-					this.embed(new FightReportScreen(this, FightTracker.last()));
-					//?} else {
-					/*this.embed(new FightReportScreen(this, FightTracker.last()));
-					*///?}
+					this.embed(FightPage.open(this));
 				}
 			}));
 		}
@@ -785,7 +803,7 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 		}
 
 		for (Setting<?> setting : module.settings) {
-			if (setting.hidden) {
+			if (setting.hidden || module == Modules.GUI_THEME && Modules.GUI_THEME.unused(setting)) {
 				continue;
 			}
 
@@ -862,14 +880,14 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 	}
 
 	/** Przebudowa strony po dodaniu/usunięciu wiersza, bez skakania na górę listy. */
-	private void rebuildPanel() {
+	void rebuildPanel() {
 		double scroll = this.panelScrollTarget;
 		this.buildPanel(this.panelModule);
 		this.panelScrollTarget = scroll;
 		this.panelScroll.set((float) scroll);
 	}
 
-	private void closePanel() {
+	void closePanel() {
 		if (openModule != null) {
 			this.pageAnim.set(0.0F);
 		}
@@ -881,7 +899,7 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 	}
 
 	/** Etykieta ustawienia; dla osi X/Y/Z ostatnia litera w kolorze osi. */
-	private static Component label(Setting<?> setting) {
+	static Component label(Setting<?> setting) {
 		if (setting instanceof Setting.Num num && num.axis != 0 && !num.label.isEmpty()) {
 			String prefix = Lang.t(num.label.substring(0, num.label.length() - 1));
 			String letter = num.label.substring(num.label.length() - 1);
@@ -896,7 +914,7 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 	// Każde zdarzenie wejścia idzie do właściwej obsługi, a potem historia porównuje ustawienia i zapisuje zmianę jako krok.
 	// Przeciąganie suwaka liczy się jako jeden krok (zapis dopiero po puszczeniu myszy).
 
-	private <T> T recorded(T result) {
+	<T> T recorded(T result) {
 		if (this.draggingSlider == null && this.embedded == null) {
 			this.history.capture();
 		} else if (this.embedded != null) {
@@ -941,7 +959,7 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 	}
 
 	/** Cofa albo ponawia krok, odświeża kontrolki i zapisuje config. */
-	private void historyStep(boolean back) {
+	void historyStep(boolean back) {
 		String what = back ? this.history.undo() : this.history.redo();
 		if (what == null) {
 			Notifications.push(back ? "Cofnij" : "Ponów", back ? "Nie ma czego cofnąć" : "Nie ma czego ponowić", Theme.TEXT_3);
@@ -967,15 +985,41 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 		}
 	}
 
-	private boolean mouseClicked0(MouseButtonEvent click, boolean doubled) {
-		double mx = click.x();
-		double my = click.y();
-		//? if <26.3 {
-		int button = click.button();
-		//?} else {
-		/*int button = ModuleKeys.button(click.button());
-		*///?}
+	void press(Object key) {
+		this.held = key;
+		this.presses.pulse(key);
+	}
 
+	void beginPress(GuiGraphics context, Object key, int x, int y, int w, int h) {
+		Draw.beginPress(context, x, y, w, h, this.presses.get(key, key.equals(this.held)));
+	}
+
+	/** Mouse button in the numbers of the mod (0 left, 1 right, 2 middle) on every version of the game. */
+	static int button(MouseButtonEvent click) {
+		//? if <26.3 {
+		return click.button();
+		//?} else {
+		/*return ModuleKeys.button(click.button());
+		*///?}
+	}
+
+	/** Clicks handled by the widgets of the screen (search box and text settings). */
+	boolean clickWidgets(MouseButtonEvent click, boolean doubled) {
+		return super.mouseClicked(click, doubled);
+	}
+
+	boolean typeInWidgets(KeyEvent input) {
+		return super.keyPressed(input);
+	}
+
+	/** Grabs the scrollbar of the visible page. */
+	boolean grabBars(double mx, double my) {
+		boolean panelShown = this.panel.get() > 0.5F && this.panelOpen();
+		return panelShown ? this.grabBar(mx, my, BAR_PANEL) : this.grabBar(mx, my, BAR_CARDS);
+	}
+
+	/** Whatever waits for a click first: open menus and lists, scrollbars, a setting waiting for its key. */
+	boolean clickModal(double mx, double my, int button) {
 		if (this.contextMenu != null) {
 			// Pierwszy klik należy do menu: wybiera pozycję albo tylko zamyka menu.
 			if (this.contextMenu.click(mx, my)) {
@@ -988,6 +1032,7 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 
 		int quickIndex = button == 0 && this.dropdown == null ? this.quickAt(mx, my) : -1;
 		if (quickIndex >= 0) {
+			this.press("quick" + quickIndex);
 			this.capturingMenuKey = false;
 			this.closeEmbedded();
 			this.buildPanel(this.quick.get(quickIndex));
@@ -1004,11 +1049,8 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 		}
 
 		// Paski przewijania: chwyć i przeciągnij (dla myszy bez kółka), klik obok uchwytu przeskakuje w to miejsce.
-		if (button == 0) {
-			boolean panelShown = this.panel.get() > 0.5F && this.panelOpen();
-			if (panelShown ? this.grabBar(mx, my, BAR_PANEL) : this.grabBar(mx, my, BAR_CARDS)) {
-				return true;
-			}
+		if (button == 0 && this.grabBars(mx, my)) {
+			return true;
 		}
 
 		// Podczas czekania na klawisz: środkowy i boczne przyciski myszy (od 2 w górę) się przypisują,
@@ -1045,6 +1087,17 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 			return true;
 		}
 
+		return false;
+	}
+
+	boolean mouseClicked0(MouseButtonEvent click, boolean doubled) {
+		double mx = click.x();
+		double my = click.y();
+		int button = button(click);
+		if (this.clickModal(mx, my, button)) {
+			return true;
+		}
+
 		if (inside(mx, my, this.closeX(), this.wy + 7, 16, 16)) {
 			this.onClose();
 			return true;
@@ -1056,6 +1109,7 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 
 		int entry = this.sideAt(mx, my);
 		if (entry >= 0) {
+			this.press("side" + entry);
 			Ui.click();
 			SideEntry chosen = this.side.get(entry);
 			if (chosen.action != null) {
@@ -1100,6 +1154,7 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 
 		int chip = button == 0 ? this.chipAt(mx, my) : -1;
 		if (chip >= 0) {
+			this.press("chip" + chip);
 			Ui.click();
 			switch (chip) {
 				case 0 -> {
@@ -1118,6 +1173,7 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 
 		for (int view = 0; view < 2; view++) {
 			if (button == 0 && inside(mx, my, this.viewX(view), this.chipY(), 16, CHIP_H)) {
+				this.press("view" + view);
 				Ui.click();
 				Modules.GUI_THEME.cardStyle.set(view);
 				ConfigManager.save();
@@ -1128,6 +1184,7 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 
 		Module module = this.cardAt(mx, my);
 		if (module != null) {
+			this.press(module);
 			if (module instanceof GroupModule group && button == 0 && !this.onCardSwitch(module, mx, my)) {
 				if (!expanded.remove(group)) {
 					expanded.add(group);
@@ -1152,17 +1209,17 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 	}
 
 	/** Skopiowana wartość ustawienia (menu pod prawym przyciskiem); wkleić można tylko do ustawienia tego samego typu. */
-	private static com.google.gson.JsonElement copiedValue;
-	private static Class<?> copiedType;
-	private pl.kerf.libs.gui.ContextMenu contextMenu;
+	static com.google.gson.JsonElement copiedValue;
+	static Class<?> copiedType;
+	pl.kerf.libs.gui.ContextMenu contextMenu;
 
-	private void resetSetting(Control control) {
+	void resetSetting(Control control) {
 		control.setting.reset();
 		control.refresh();
 		ConfigManager.save();
 	}
 
-	private void openSettingMenu(Control control, int mx, int my) {
+	void openSettingMenu(Control control, int mx, int my) {
 		Setting<?> setting = control.setting;
 		boolean canPaste = copiedValue != null && copiedType == setting.getClass();
 		this.contextMenu = pl.kerf.libs.gui.ContextMenu.open(this.font, mx, my, this.width, this.height, java.util.List.of(
@@ -1180,7 +1237,7 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 		Ui.click();
 	}
 
-	private void clickPanel(double mx, double my, int button) {
+	void clickPanel(double mx, double my, int button) {
 		int px = this.panelX();
 		int w = this.panelW();
 		int base = this.rowsTop() - Math.round(this.panelScroll.get());
@@ -1197,6 +1254,10 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 				if (button == 1 && control.setting != null) {
 					this.openSettingMenu(control, (int) mx, (int) my);
 					return;
+				}
+
+				if (control.sinks()) {
+					this.press(control);
 				}
 
 				control.click(mx, my, button, px + pad, cy + pad, w - 2 * pad);
@@ -1224,7 +1285,8 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 		return super.mouseDragged(click, offsetX, offsetY);
 	}
 
-	private boolean mouseReleased0(MouseButtonEvent click) {
+	boolean mouseReleased0(MouseButtonEvent click) {
+		this.held = null;
 		this.draggingSlider = null;
 		this.draggingBar = 0;
 		if (this.embedded != null) {
@@ -1237,13 +1299,13 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 	@Override
 	public void mouseMoved(double mouseX, double mouseY) {
 		if (this.embedded != null) {
-			this.embedded.mouseMoved(mouseX - this.contentX, mouseY - this.embedY());
+			this.embedded.mouseMoved(mouseX - this.embedX(), mouseY - this.embedY());
 		}
 
 		super.mouseMoved(mouseX, mouseY);
 	}
 
-	private boolean charTyped0(net.minecraft.client.input.CharacterEvent input) {
+	boolean charTyped0(net.minecraft.client.input.CharacterEvent input) {
 		if (this.embedded != null) {
 			return this.embedded.charTyped(input);
 		}
@@ -1263,6 +1325,16 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 	@Override
 	public void tick() {
 		super.tick();
+		if (Modules.GUI_THEME.menu.get() != this.menuAtOpen) {
+			this.removed();
+			//? if <26.2 {
+			this.minecraft.setScreen(PanelScreen.open(this.parent));
+			//?} else {
+			/*this.minecraft.gui.setScreen(PanelScreen.open(this.parent));
+			*///?}
+			return;
+		}
+
 		if (this.embedded != null) {
 			this.embedded.tick();
 		}
@@ -1279,13 +1351,13 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 	// --- paski przewijania ---
 
 	/** Geometria paska: x, góra, dół, wysokość treści (dla listy modułów albo strony modułu). */
-	private int[] bar(int which) {
+	int[] bar(int which) {
 		return which == BAR_PANEL
 			? new int[] {this.contentX + this.contentW - 6, this.rowsTop(), this.rowsBottom(), this.panelContentH}
 			: new int[] {this.contentX + this.contentW - 6, this.cardsTop(), this.cardsBottom(), this.cardsContentH()};
 	}
 
-	private boolean grabBar(double mx, double my, int which) {
+	boolean grabBar(double mx, double my, int which) {
 		int[] bar = this.bar(which);
 		int view = bar[2] - bar[1];
 		if (bar[3] <= view || mx < bar[0] - 3 || mx >= bar[0] + 6 || my < bar[1] || my >= bar[2]) {
@@ -1302,7 +1374,7 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 		return true;
 	}
 
-	private void dragBar(double my) {
+	void dragBar(double my) {
 		int[] bar = this.bar(this.draggingBar);
 		int view = bar[2] - bar[1];
 		int barH = barHeight(view, bar[3]);
@@ -1318,7 +1390,7 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 		}
 	}
 
-	private static int barHeight(int view, int content) {
+	static int barHeight(int view, int content) {
 		return Math.max(14, view * view / content);
 	}
 
@@ -1328,9 +1400,9 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 		return new double[] {bar[0], bar[1], bar[2], this.cardScrollTarget};
 	}
 
-	private boolean mouseScrolled0(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
+	boolean mouseScrolled0(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
 		if (this.embedded != null) {
-			return this.embedded.mouseScrolled(mouseX - this.contentX, mouseY - this.embedY(), horizontalAmount, verticalAmount);
+			return this.embedded.mouseScrolled(mouseX - this.embedX(), mouseY - this.embedY(), horizontalAmount, verticalAmount);
 		}
 
 		if (this.dropdown != null) {
@@ -1352,7 +1424,7 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 		return super.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount);
 	}
 
-	private boolean keyPressed0(KeyEvent input) {
+	boolean keyPressed0(KeyEvent input) {
 		if (this.contextMenu != null) {
 			// Każdy klawisz zamyka menu pod prawym przyciskiem; Esc nie zamyka przy tym całego okna.
 			this.contextMenu = null;
@@ -1421,6 +1493,11 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 			return this.embedded.keyPressed(input);
 		}
 
+		return this.navigate(input);
+	}
+
+	/** Keys left for the window itself, after everything that captures them. */
+	boolean navigate(KeyEvent input) {
 		//? if <26.3 {
 		if (input.key() == GLFW.GLFW_KEY_ESCAPE) {
 		//?} else {
@@ -1459,16 +1536,16 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 
 	// --- pasek szybkiego wyboru ---
 
-	private int quickX() {
+	int quickX() {
 		return this.wx - QUICK_GAP - QUICK_W;
 	}
 
 	/** Ile przycisków mieści się obok okna (reszta po prostu się nie pokazuje). */
-	private int quickShown() {
+	int quickShown() {
 		return Math.min(this.quick.size(), Math.max(0, (this.wh - 8) / QUICK_ITEM));
 	}
 
-	private int quickAt(double mx, double my) {
+	int quickAt(double mx, double my) {
 		for (int i = 0; i < this.quickShown(); i++) {
 			if (inside(mx, my, this.quickX() + 2, this.wy + 4 + i * QUICK_ITEM, QUICK_W - 4, QUICK_ITEM - 2)) {
 				return i;
@@ -1478,7 +1555,7 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 		return -1;
 	}
 
-	private void renderQuick(GuiGraphics context, int mouseX, int mouseY) {
+	void renderQuick(GuiGraphics context, int mouseX, int mouseY) {
 		int shown = this.quickShown();
 		if (shown == 0) {
 			return;
@@ -1494,14 +1571,16 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 			int y = this.wy + 4 + i * QUICK_ITEM;
 			boolean active = this.panelOpen() && this.panelModule == module && this.embedded == null;
 			float hover = this.quickHover.computeIfAbsent(module, m -> new Anim(0.0F, 18.0F)).to(hovered == i);
+			this.beginPress(context, "quick" + i, x + 2, y, QUICK_W - 4, QUICK_ITEM - 2);
 			if (active) {
 				Draw.roundExact(context, x + 2, y, QUICK_W - 4, QUICK_ITEM - 2, 4, Theme.ACCENT);
 			} else if (hover > 0.01F) {
 				Draw.roundExact(context, x + 2, y, QUICK_W - 4, QUICK_ITEM - 2, 4, Theme.alpha(Theme.SURFACE_HOVER, Math.round((Theme.SURFACE_HOVER >>> 24) * hover)));
 			}
 
-			int color = active ? 0xFFFFFFFF : Theme.mix(module.on() ? Theme.mix(Theme.ACCENT, 0xFFFFFFFF, 0.35F) : Theme.TEXT_3, Theme.TEXT, hover);
+			int color = active ? 0xFFFFFFFF : Theme.mix(Categories.iconColor(module, module.on() ? 1.0F : 0.0F), Theme.TEXT, hover * 0.5F);
 			ModuleIcons.draw(context, module, x + (QUICK_W - 16) / 2, y + (QUICK_ITEM - 2 - 16) / 2, color);
+			Draw.endPress(context);
 			if (hovered == i) {
 				Tip.offer(module.name);
 			}
@@ -1518,14 +1597,23 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 		int mouseX = context.mouseX(), mouseY = context.mouseY(); float deltaTicks = context.partialTicks();
 	*///?}
 		Anim.frame();
+		if (!this.prepare(mouseX, mouseY)) {
+			return;
+		}
+
+		this.paint(context, mouseX, mouseY, deltaTicks);
+	}
+
+	/** Moves the animations and rebuilds the window when needed; false = another screen has just been opened, draw nothing. */
+	boolean prepare(int mouseX, int mouseY) {
 		// Motyw "Panel" ma własny ekran; klasyczne okno zostaje tylko jako edytor otwarty z niego (np. bindy).
-		if (Modules.GUI_THEME.theme.get() == PanelScreen.THEME && !(this.parent instanceof PanelScreen)) {
+		if (Modules.GUI_THEME.classic() && Modules.GUI_THEME.theme.get() == PanelScreen.THEME && !(this.parent instanceof PanelScreen)) {
 			//? if <26.2 {
 			this.minecraft.setScreen(new PanelScreen(this.parent));
 			//?} else {
 			/*this.minecraft.gui.setScreen(new PanelScreen(this.parent));
 			*///?}
-			return;
+			return false;
 		}
 
 		this.cardScroll.to((float) this.cardScrollTarget);
@@ -1536,12 +1624,16 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 			// Nowa skala menu zmienia wirtualne wymiary ekranu (MenuScale): pełne przeliczenie jak przy zmianie okna.
 			com.mojang.blaze3d.platform.Window window = this.minecraft.getWindow();
 			this.resize(window.getGuiScaledWidth(), window.getGuiScaledHeight());
-			return;
+			return false;
 		}
 
 		this.mouseX = mouseX;
 		this.mouseY = mouseY;
 		this.hoveredCard = this.dropdown == null ? this.cardAt(mouseX, mouseY) : null;
+		return true;
+	}
+
+	void paint(GuiGraphics context, int mouseX, int mouseY, float deltaTicks) {
 
 		// Otwarcie: okno rośnie z 94% do 100% wokół środka, a pod koniec ściemnienie znika (fade).
 		float opened = Anim.ease(this.open.to(1.0F));
@@ -1590,13 +1682,7 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 		this.renderClose(context, mouseX, mouseY);
 		this.layoutPanelWidgets();
 
-		//? if <26.1.2 {
-		super.render(context, mouseX, mouseY, deltaTicks);
-		//?} else if <26.4 {
-		/*super.extractRenderState(context, mouseX, mouseY, deltaTicks);
-		*///?} else {
-		/*super.extractRenderState(context);
-		*///?}
+		this.paintWidgets(context, mouseX, mouseY, deltaTicks);
 		if (this.dropdown != null) {
 			this.dropdown.renderList(context, mouseX, mouseY);
 		}
@@ -1613,7 +1699,17 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 		Tip.render(context, mouseX, mouseY);
 	}
 
-	private static String iconName(Draw.Icon icon) {
+	void paintWidgets(GuiGraphics context, int mouseX, int mouseY, float deltaTicks) {
+		//? if <26.1.2 {
+		super.render(context, mouseX, mouseY, deltaTicks);
+		//?} else if <26.4 {
+		/*super.extractRenderState(context, mouseX, mouseY, deltaTicks);
+		*///?} else {
+		/*super.extractRenderState(context);
+		*///?}
+	}
+
+	static String iconName(Draw.Icon icon) {
 		return switch (icon) {
 			case ALL -> "tab_all";
 			case HUD -> "tab_hud";
@@ -1632,7 +1728,7 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 	}
 
 	/** Górny pasek: logo i licznik (lub strona modułu), narzędzia po prawej oraz zakładki kategorii z suwakiem pod aktywną. */
-	private void renderTop(GuiGraphics context, int mouseX, int mouseY) {
+	void renderTop(GuiGraphics context, int mouseX, int mouseY) {
 		Font font = this.font;
 		boolean pageOpen = this.embedded != null || this.panelOpen() && this.panel.get() > 0.5F;
 		if (!pageOpen) {
@@ -1672,6 +1768,7 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 			boolean active = this.embedded != null ? entry.page != null && entry.page.isInstance(this.embedded)
 				: entry.icon == Draw.Icon.GEAR && this.panelModule == Modules.GUI_THEME && this.panelOpen();
 			float hover = this.toolHover.computeIfAbsent(i, k -> new Anim(0.0F, 18.0F)).to(hovered == i);
+			this.beginPress(context, "side" + i, r[0], r[1], r[2], r[3]);
 			if (active) {
 				Draw.roundExact(context, r[0], r[1], r[2], r[3], 4, Theme.ACCENT);
 			} else if (hover > 0.01F) {
@@ -1680,7 +1777,7 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 
 			int color = active ? 0xFFFFFFFF : Theme.mix(Theme.TEXT_3, Theme.TEXT, hover);
 			ModuleIcons.draw(context, iconName(entry.icon), r[0], r[1], color);
-
+			Draw.endPress(context);
 		}
 
 		// Zakładki: pigułka z miękkim tłem, pod aktywną przesuwa się podkreślenie w kolorze akcentu.
@@ -1731,18 +1828,20 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 			int[] r = this.tabRect(i);
 			boolean active = i == activeTab && !searching;
 			float hover = this.tabHover.computeIfAbsent(i, k -> new Anim(0.0F, 18.0F)).to(hovered == i);
+			this.beginPress(context, "side" + i, r[0], r[1], r[2], TAB_H);
 			if (!active && hover > 0.01F) {
 				Draw.roundExact(context, r[0], r[1], r[2], TAB_H, 4, Theme.alpha(Theme.SURFACE_HOVER, Math.round((Theme.SURFACE_HOVER >>> 24) * hover)));
 			}
 
 			int textY = r[1] + (TAB_H - 8) / 2;
-			int tint = entry.category != null ? Theme.mix(pl.kerf.project.gui.Categories.color(entry.category), Theme.TEXT_2, 0.35F) : Theme.TEXT_2;
+			int tint = entry.category != null ? Categories.color(entry.category) : Theme.TEXT_2;
 			ModuleIcons.draw(context, iconName(entry.icon), r[0] + (r[2] - 16) / 2, r[1], active ? 0xFFFFFFFF : Theme.mix(tint, Theme.TEXT, hover));
+			Draw.endPress(context);
 		}
 	}
 
 	/** Strona z innym ekranem (party, waypointy...): wstecz i tytuł u góry, ekran pod spodem w swoim prostokącie. */
-	private void renderEmbedded(GuiGraphics context, int mouseX, int mouseY, float deltaTicks) {
+	void renderEmbedded(GuiGraphics context, int mouseX, int mouseY, float deltaTicks) {
 		Font font = this.font;
 		boolean backHover = inside(mouseX, mouseY, this.contentX + 8, this.wy + 8, 14, 14);
 		if (backHover) {
@@ -1752,18 +1851,22 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 		Draw.icon(context, Draw.Icon.BACK, this.contentX + 11, this.wy + 11, backHover ? Theme.TEXT : Theme.TEXT_3);
 		Draw.text(context, font, Draw.fit(font, this.embedded.getTitle().getString(), this.contentW - 60), this.contentX + 28, this.wy + 11, Theme.TEXT);
 		context.fill(this.contentX + 1, this.wy + TOP_H, this.contentX + this.contentW - 1, this.wy + TOP_H + 1, Theme.DIVIDER);
+		this.paintEmbedded(context, mouseX, mouseY, deltaTicks);
+	}
 
+	void paintEmbedded(GuiGraphics context, int mouseX, int mouseY, float deltaTicks) {
+		int ex = this.embedX();
 		int ey = this.embedY();
-		context.enableScissor(this.contentX + 1, ey, this.contentX + this.contentW - 1, ey + this.embedH());
+		context.enableScissor(ex + 1, ey, ex + this.embedW() - 1, ey + this.embedH());
 		context.pose().pushMatrix();
-		context.pose().translate(this.contentX, ey);
+		context.pose().translate(ex, ey);
 		// Panele strony (bez vanillowego tła ekranu) jako karty w stylu menu.
 		Ui.childBackground = true;
 		try {
 			//? if <26.1.2 {
-			this.embedded.renderBackground(context, mouseX - this.contentX, mouseY - ey, deltaTicks);
+			this.embedded.renderBackground(context, mouseX - ex, mouseY - ey, deltaTicks);
 			//?} else if <26.4 {
-			/*this.embedded.extractBackground(context, mouseX - this.contentX, mouseY - ey, deltaTicks);
+			/*this.embedded.extractBackground(context, mouseX - ex, mouseY - ey, deltaTicks);
 			*///?} else {
 			/*this.embeddedExtract(context, true);
 			*///?}
@@ -1772,9 +1875,9 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 		}
 
 		//? if <26.1.2 {
-		this.embedded.render(context, mouseX - this.contentX, mouseY - ey, deltaTicks);
+		this.embedded.render(context, mouseX - ex, mouseY - ey, deltaTicks);
 		//?} else if <26.4 {
-		/*this.embedded.extractRenderState(context, mouseX - this.contentX, mouseY - ey, deltaTicks);
+		/*this.embedded.extractRenderState(context, mouseX - ex, mouseY - ey, deltaTicks);
 		*///?} else {
 		/*this.embeddedExtract(context, false);
 		*///?}
@@ -1782,7 +1885,7 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 		context.disableScissor();
 	}
 
-	private void renderClose(GuiGraphics context, int mouseX, int mouseY) {
+	void renderClose(GuiGraphics context, int mouseX, int mouseY) {
 		int cx = this.closeX();
 		boolean hover = inside(mouseX, mouseY, cx, this.wy + 7, 16, 16);
 		if (hover) {
@@ -1793,7 +1896,7 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 	}
 
 	/** Lista modułów: tytuł i wyszukiwarka u góry, pod nimi pigułki filtrów i przełącznik widoku, niżej kafelki. */
-	private void renderGrid(GuiGraphics context, int mouseX, int mouseY) {
+	void renderGrid(GuiGraphics context, int mouseX, int mouseY) {
 		Font font = this.font;
 		this.drawSearch(context);
 		context.fill(this.contentX + 1, this.wy + TOP_H, this.contentX + this.contentW - 1, this.wy + TOP_H + 1, Theme.DIVIDER);
@@ -1803,8 +1906,9 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 			int x = this.chipX(i);
 			int w = this.chipW(i);
 			boolean active = this.chipActive(i);
-			boolean hover = inside(mouseX, mouseY, x, this.chipY(), w, CHIP_H);
-			Draw.roundExact(context, x, this.chipY(), w, CHIP_H, 4, active ? Theme.ACCENT : hover ? Theme.SURFACE_HOVER : Theme.SURFACE_2);
+			float hover = this.hovers.get("chip" + i, inside(mouseX, mouseY, x, this.chipY(), w, CHIP_H));
+			this.beginPress(context, "chip" + i, x, this.chipY(), w, CHIP_H);
+			Draw.roundExact(context, x, this.chipY(), w, CHIP_H, 4, active ? Theme.ACCENT : Theme.mix(Theme.SURFACE_2, Theme.SURFACE_HOVER, hover));
 			String label = i < CHIPS.length ? Lang.t(CHIPS[i]) : sortLabel();
 			int lx = x + 6;
 			if (i == 1) {
@@ -1812,7 +1916,8 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 				lx += 10;
 			}
 
-			Draw.text(context, font, label, lx, this.chipY() + 3, active ? 0xFFFFFFFF : Theme.TEXT_2);
+			Draw.text(context, font, label, lx, this.chipY() + 3, active ? 0xFFFFFFFF : Theme.mix(Theme.TEXT_2, Theme.TEXT, hover));
+			Draw.endPress(context);
 		}
 
 		// Widok: siatka albo lista.
@@ -1820,8 +1925,10 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 			int vx = this.viewX(view);
 			boolean active = this.listView() == (view == 1);
 			boolean hover = inside(mouseX, mouseY, vx, this.chipY(), 16, CHIP_H);
-			Draw.roundExact(context, vx, this.chipY(), 16, CHIP_H, 4, active ? Theme.SURFACE_3 : hover ? Theme.SURFACE_2 : 0);
-			int color = active ? Theme.TEXT : Theme.TEXT_3;
+			float glow = this.hovers.get("view" + view, hover);
+			this.beginPress(context, "view" + view, vx, this.chipY(), 16, CHIP_H);
+			Draw.roundExact(context, vx, this.chipY(), 16, CHIP_H, 4, active ? Theme.SURFACE_3 : Theme.alpha(Theme.SURFACE_2, Math.round((Theme.SURFACE_2 >>> 24) * glow)));
+			int color = active ? Theme.TEXT : Theme.mix(Theme.TEXT_3, Theme.TEXT, glow);
 			if (view == 0) {
 				for (int cell = 0; cell < 4; cell++) {
 					int cx = vx + 4 + cell % 2 * 5;
@@ -1834,6 +1941,7 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 				}
 			}
 
+			Draw.endPress(context);
 			if (hover) {
 				Tip.offer(Lang.t(view == 0 ? "Widok: siatka" : "Widok: lista"));
 			}
@@ -1856,11 +1964,14 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 				continue;
 			}
 
+			this.beginPress(context, module, x, y, w, this.cardH());
 			if (this.listView()) {
 				this.renderRow(context, module, x, y, w, module == this.hoveredCard);
 			} else {
 				this.renderTile(context, module, x, y, w, module == this.hoveredCard);
 			}
+
+			Draw.endPress(context);
 		}
 
 		context.disableScissor();
@@ -1868,7 +1979,7 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 	}
 
 	/** Wyszukiwarka w górnym pasku: ciemne pole z lupą, ramka w kolorze akcentu po kliknięciu (jak w OneClient). */
-	private void drawSearch(GuiGraphics context) {
+	void drawSearch(GuiGraphics context) {
 		int sx = this.searchX();
 		boolean focused = this.getFocused() == this.search;
 		Draw.roundExact(context, sx, this.wy + 7, this.searchW(), 16, 4, Theme.INSET);
@@ -1881,7 +1992,7 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 	 * ramkę, włączony moduł dostaje kolor akcentu w ramce i pod ikoną. Klik w przełącznik albo prawym przyciskiem
 	 * włącza/wyłącza, klik w resztę karty otwiera ustawienia.
 	 */
-	private void renderTile(GuiGraphics context, Module module, int x, int y, int w, boolean hovered) {
+	void renderTile(GuiGraphics context, Module module, int x, int y, int w, boolean hovered) {
 		Font font = this.font;
 		int h = this.cardH();
 		float hover = this.cardHover.computeIfAbsent(module, m -> new Anim(0.0F, 16.0F)).to(hovered);
@@ -1901,7 +2012,7 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 		Draw.outlineExact(context, x, cy, w, h, 6, border);
 
 		// Układ jak w EMUtils: mała ikona przy nazwie, pogrubiona nazwa, opis pod spodem na całą szerokość, przełącznik w rogu.
-		ModuleIcons.draw(context, module, x + 7, cy + 5, Theme.mix(Theme.TEXT_2, Theme.mix(Theme.ACCENT, 0xFFFFFFFF, 0.35F), on));
+		ModuleIcons.draw(context, module, x + 7, cy + 5, Categories.iconColor(module, on));
 		int textX = x + 28;
 		int nameW = w - 28 - (module instanceof GroupModule ? 70 : 38);
 		Draw.text(context, font, Draw.fit(font, module.name, nameW), textX, cy + 9, Theme.mix(Theme.TEXT, 0xFFFFFFFF, Math.max(on, hover)));
@@ -1927,13 +2038,13 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 		}
 	}
 	/** Wiersz listy: ikona, nazwa z opisem i przełącznik po prawej. */
-	private void renderRow(GuiGraphics context, Module module, int x, int y, int w, boolean hovered) {
+	void renderRow(GuiGraphics context, Module module, int x, int y, int w, boolean hovered) {
 		Font font = this.font;
 		float hover = this.cardHover.computeIfAbsent(module, m -> new Anim(0.0F, 16.0F)).to(hovered);
 		float on = this.cardSwitch.computeIfAbsent(module, m -> new Anim(m.on() ? 1.0F : 0.0F, 16.0F)).to(module.on());
 		Draw.roundExact(context, x, y, w, LIST_H, 5, Theme.mix(Theme.CARD, Theme.CARD_HOVER, hover));
 		Draw.outlineExact(context, x, y, w, LIST_H, 5, Theme.mix(Theme.BORDER, Theme.BORDER_STRONG, hover));
-		ModuleIcons.draw(context, module, x + 22, y + (LIST_H - 16) / 2, Theme.mix(Theme.TEXT_2, Theme.mix(Theme.ACCENT, 0xFFFFFFFF, 0.35F), on));
+		ModuleIcons.draw(context, module, x + 22, y + (LIST_H - 16) / 2, Categories.iconColor(module, on));
 		int textX = x + 46;
 		int textW = w - 46 - 44;
 		Draw.text(context, font, Draw.fit(font, module.name, textW), textX, y + 6, Theme.mix(Theme.TEXT_2, Theme.TEXT, Math.max(on, hover)));
@@ -1952,7 +2063,7 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 	}
 
 	/** Mniejsza karta członka rozwiniętej grupy: węższa i niższa niż zwykły moduł, bez opisu, z linią akcentu po lewej. */
-	private void renderSubTile(GuiGraphics context, Module module, int x, int y, int w, int h, float hover, float on, boolean hovered) {
+	void renderSubTile(GuiGraphics context, Module module, int x, int y, int w, int h, float hover, float on, boolean hovered) {
 		Font font = this.font;
 		int sx = x + 10;
 		int sw = w - 10;
@@ -1960,7 +2071,7 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 		int sy = y + 6 - Math.round(hover);
 		Draw.roundExact(context, sx, sy, sw, sh, 5, Theme.mix(Theme.alpha(Theme.CARD, 0xB0), Theme.CARD_HOVER, hover));
 		Draw.outlineExact(context, sx, sy, sw, sh, 5, Theme.mix(Theme.mix(Theme.BORDER, Theme.BORDER_STRONG, hover), Theme.ACCENT, 0.3F * on));
-		ModuleIcons.drawSized(context, ModuleIcons.texture(module.id), sx + 6, sy + (sh - 12) / 2, 12, Theme.mix(Theme.TEXT_2, Theme.mix(Theme.ACCENT, 0xFFFFFFFF, 0.35F), on));
+		ModuleIcons.drawSized(context, ModuleIcons.texture(module.id), sx + 6, sy + (sh - 12) / 2, 12, Categories.iconColor(module, on));
 		Draw.text(context, font, Draw.fit(font, module.name, sw - 12 - 18 - 30), sx + 22, sy + (sh - 8) / 2, Theme.mix(Theme.TEXT_2, 0xFFFFFFFF, Math.max(on, hover)));
 		Draw.toggle(context, sx + sw - 26, sy + (sh - 10) / 2, on);
 		if (hovered) {
@@ -1968,7 +2079,7 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 		}
 	}
 	/** Strzałka rozwinięcia grupy: w dół gdy zwinięta, w górę gdy rozwinięta (5 px wysokości). */
-	private void drawChevron(GuiGraphics context, int x, int y, boolean open, boolean hot) {
+	void drawChevron(GuiGraphics context, int x, int y, boolean open, boolean hot) {
 		int color = hot ? Theme.TEXT : Theme.TEXT_3;
 		for (int row = 0; row < 3; row++) {
 			int inset = open ? 2 - row : row;
@@ -1976,7 +2087,7 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 		}
 	}
 
-	private void drawCardStar(GuiGraphics context, Module module, int x, int y) {
+	void drawCardStar(GuiGraphics context, Module module, int x, int y) {
 		boolean favorite = Modules.GUI_THEME.isFavorite(module);
 		boolean hot = inside(this.mouseX, this.mouseY, x - 2, y - 2, 15, 15);
 		int color = favorite ? 0xFFFFD25E : hot ? Theme.TEXT_2 : Theme.alpha(Theme.TEXT_3, 0xA0);
@@ -1986,7 +2097,7 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 		}
 	}
 
-	private void renderScrollbar(GuiGraphics context, int x, int top, int bottom, int content, float scroll) {
+	void renderScrollbar(GuiGraphics context, int x, int top, int bottom, int content, float scroll) {
 		int view = bottom - top;
 		if (content <= view) {
 			return;
@@ -2000,7 +2111,7 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 	}
 
 	/** Strona modułu: wstecz, ikona i nazwa u góry, podgląd (dla elementów HUD i wyglądu), niżej karty ustawień. */
-	private void renderPage(GuiGraphics context, int mouseX, int mouseY) {
+	void renderPage(GuiGraphics context, int mouseX, int mouseY) {
 		Font font = this.font;
 		Module module = this.panelModule;
 		boolean backHover = inside(mouseX, mouseY, this.contentX + 8, this.wy + 8, 14, 14);
@@ -2009,7 +2120,7 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 		}
 
 		Draw.icon(context, Draw.Icon.BACK, this.contentX + 11, this.wy + 11, backHover ? Theme.TEXT : Theme.TEXT_3);
-		ModuleIcons.draw(context, module, this.contentX + 26, this.wy + 7, Theme.mix(Theme.TEXT_2, Theme.ACCENT, 0.6F));
+		ModuleIcons.draw(context, module, this.contentX + 26, this.wy + 7, Categories.color(module.category));
 		String sub = module == Modules.GUI_THEME ? Lang.t("Personalizacja") : module.category.label;
 		int chipW = font.width(sub) + 10;
 		int titleW = this.searchX() - (this.contentX + 46) - chipW - 16;
@@ -2047,11 +2158,13 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 
 			boolean hover = this.dropdown == null && this.contextMenu == null && this.capturing == null && inside(mouseX, mouseY, px, cy, pw, outer - (control.card() ? CARD_GAP : 0))
 				&& mouseY >= rowsTop && mouseY < rowsBottom;
+			float glow = this.hovers.get(control, hover);
+			this.beginPress(context, control, px, cy, pw, outer);
 			if (control.card()) {
 				// Każde ustawienie w swojej karcie, jak w OneClient.
 				int ch = outer - CARD_GAP;
-				Draw.roundExact(context, px, cy, pw, ch, 5, hover ? Theme.CARD_HOVER : Theme.CARD);
-				Draw.outlineExact(context, px, cy, pw, ch, 5, hover ? Theme.BORDER_STRONG : Theme.BORDER);
+				Draw.roundExact(context, px, cy, pw, ch, 5, Theme.mix(Theme.CARD, Theme.CARD_HOVER, glow));
+				Draw.outlineExact(context, px, cy, pw, ch, 5, Theme.mix(Theme.BORDER, Theme.BORDER_STRONG, glow));
 				control.render(context, px + CARD_PAD, cy + CARD_PAD, pw - 2 * CARD_PAD, hover, mouseX, mouseY);
 				if (control.resettable()) {
 					int rx = control.resetX(px + CARD_PAD, pw - 2 * CARD_PAD);
@@ -2067,6 +2180,8 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 			} else {
 				control.render(context, px, cy, pw, hover, mouseX, mouseY);
 			}
+
+			Draw.endPress(context);
 		}
 
 		context.disableScissor();
@@ -2074,7 +2189,7 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 	}
 
 	/** Pola tekstowe na stronie modułu jadą razem z listą i chowają się poza nią. */
-	private void layoutPanelWidgets() {
+	void layoutPanelWidgets() {
 		boolean shown = this.panelModule != null && this.panel.get() > 0.9F;
 		int px = this.panelX() + CARD_PAD;
 		int pw = this.panelW() - 2 * CARD_PAD;
@@ -2109,7 +2224,7 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 	// --- kontrolki panelu ---
 
 	/** Wiersz panelu ustawień. Współrzędne x, w to obszar wiersza (bez marginesów panelu). */
-	private abstract class Control {
+	abstract class Control {
 		int y;
 		/** Ustawienie, które ta kontrolka zmienia (null: nagłówki, akcje, klawisze). */
 		Setting<?> setting;
@@ -2135,6 +2250,11 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 		/** Ustawienie w swojej karcie (nagłówki, notki i przyciski akcji są bez karty). */
 		boolean card() {
 			return true;
+		}
+
+		/** Dips when clicked; off for controls with a value area under the cursor (sliders, text fields). */
+		boolean sinks() {
+			return false;
 		}
 
 		/** Miejsce na stronie: wiersz z marginesem karty i odstępem do następnej. */
@@ -2167,13 +2287,13 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 		}
 	}
 
-	private final class HeaderControl extends Control {
+	final class HeaderControl extends Control {
 		@Override
 		boolean card() {
 			return false;
 		}
 
-		private final String title;
+		final String title;
 
 		HeaderControl(String title) {
 			this.title = title;
@@ -2190,13 +2310,13 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 		}
 	}
 
-	private final class NoteControl extends Control {
+	final class NoteControl extends Control {
 		@Override
 		boolean card() {
 			return false;
 		}
 
-		private final String text;
+		final String text;
 
 		NoteControl(String text) {
 			this.text = text;
@@ -2209,7 +2329,7 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 	}
 
 	/** Wyłączenie od razu; włączenie ("na własne ryzyko") dopiero po oknie z ostrzeżeniem o banie. */
-	private void toggleRememberRisky() {
+	void toggleRememberRisky() {
 		Setting.Bool option = Modules.GUI_THEME.rememberRisky;
 		if (option.on()) {
 			option.set(false);
@@ -2238,9 +2358,9 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 	}
 
 	/** Zablokowana opcja (robi to już inny mod): przyciemniony wiersz bez przełącznika i powód w drugiej linii. */
-	private final class LockedControl extends Control {
-		private final Component label;
-		private final String reason;
+	final class LockedControl extends Control {
+		final Component label;
+		final String reason;
 
 		LockedControl(Component label, String reason) {
 			this.label = label;
@@ -2261,11 +2381,16 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 		}
 	}
 
-	private final class ToggleControl extends Control {
-		private final Component label;
-		private final BooleanSupplier state;
-		private final Runnable toggle;
-		private final Anim anim;
+	final class ToggleControl extends Control {
+		final Component label;
+		final BooleanSupplier state;
+		final Runnable toggle;
+		final Anim anim;
+
+		@Override
+		boolean sinks() {
+			return true;
+		}
 
 		ToggleControl(Component label, BooleanSupplier state, Runnable toggle) {
 			this.label = label;
@@ -2293,11 +2418,11 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 		}
 	}
 
-	private final class KeybindControl extends Control {
-		private final Module module;
+	final class KeybindControl extends Control {
+		final Module module;
 		/** Klawisz ze Sterowania Minecrafta (ten sam obiekt co tam) albo null dla skrótu włączającego moduł. */
-		private final net.minecraft.client.KeyMapping vanilla;
-		private final String label;
+		final net.minecraft.client.KeyMapping vanilla;
+		final String label;
 
 		KeybindControl(Module module) {
 			this(module, null, "Skrót klawiszowy");
@@ -2365,12 +2490,13 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 		}
 	}
 
-	private final class SliderControl extends Control {
-		private final Component label;
-		private final Setting.Num setting;
-		private final Anim anim;
-		private int trackX;
-		private int trackW;
+	final class SliderControl extends Control {
+		final Component label;
+		final Setting.Num setting;
+		final Anim anim;
+		final Anim knob = new Anim(0.0F, 18.0F);
+		int trackX;
+		int trackW;
 
 		SliderControl(Component label, Setting.Num setting) {
 			this.label = label;
@@ -2378,7 +2504,7 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 			this.anim = new Anim(this.fraction(), 22.0F);
 		}
 
-		private float fraction() {
+		float fraction() {
 			return (float) ((this.setting.get() - this.setting.min) / (this.setting.max - this.setting.min));
 		}
 
@@ -2400,11 +2526,17 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 			int filled = Math.round(this.trackW * t);
 			Draw.round(context, this.trackX, ty, Math.max(track, filled), track, 1, axis);
 			boolean active = SettingsScreen.this.draggingSlider == this;
-			int knob = active || hover ? 9 : 8;
+			int knob = 8;
 			int kx = this.trackX + filled - knob / 2;
 			int ky = ty + track / 2 - knob / 2;
+			float grow = 1.0F + 0.25F * this.knob.to(active ? 1.0F : hover ? 0.5F : 0.0F);
+			context.pose().pushMatrix();
+			context.pose().translate(kx + knob / 2.0F, ky + knob / 2.0F);
+			context.pose().scale(grow, grow);
+			context.pose().translate(-kx - knob / 2.0F, -ky - knob / 2.0F);
 			Draw.round(context, kx, ky, knob, knob, knob / 2, 0xFFF2F4F8);
 			Draw.outline(context, kx, ky, knob, knob, knob / 2, Theme.alpha(axis, 0xFF));
+			context.pose().popMatrix();
 			Draw.text(context, font, value, x + w - 4 - font.width(value), y + 6, Theme.TEXT);
 		}
 
@@ -2422,12 +2554,12 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 		}
 	}
 
-	private final class DropdownControl extends Control {
-		private final Component label;
-		private final Setting.Mode setting;
-		private int boxX;
-		private int boxY;
-		private int boxW;
+	final class DropdownControl extends Control {
+		final Component label;
+		final Setting.Mode setting;
+		int boxX;
+		int boxY;
+		int boxW;
 
 		DropdownControl(Component label, Setting.Mode setting) {
 			this.label = label;
@@ -2463,7 +2595,7 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 			}
 		}
 
-		private int listY() {
+		int listY() {
 			int h = this.setting.options.length * 16 + 6;
 			int below = this.boxY + 18;
 			return below + h <= SettingsScreen.this.wy + SettingsScreen.this.wh - 4 ? below : this.boxY - h - 2;
@@ -2512,10 +2644,10 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 		}
 	}
 
-	private final class ColorControl extends Control {
-		private final Component label;
-		private final Setting.Color setting;
-		private final Module module;
+	final class ColorControl extends Control {
+		final Component label;
+		final Setting.Color setting;
+		final Module module;
 
 		ColorControl(Component label, Setting.Color setting, Module module) {
 			this.label = label;
@@ -2547,8 +2679,8 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 		}
 	}
 
-	private final class TextControl extends Control {
-		private final Component label;
+	final class TextControl extends Control {
+		final Component label;
 		final EditBox field;
 
 		TextControl(Component label, Setting.Str setting) {
@@ -2592,7 +2724,7 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 	}
 
 	/** Jeden bind Command Keys: [klawisz] [komenda...] [x]. */
-	private final class BindControl extends Control {
+	final class BindControl extends Control {
 		static final int KEY_W = 64;
 		final Modules.CommandKeys.Bind bind;
 		final EditBox field;
@@ -2658,7 +2790,7 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 	}
 
 	/** Klawisz otwierający to menu (ten sam co w Opcje -> Sterowanie): klik i naciśnij klawisz. */
-	private final class MenuKeyControl extends Control {
+	final class MenuKeyControl extends Control {
 		@Override
 		void render(GuiGraphics context, int x, int y, int w, boolean hover, int mouseX, int mouseY) {
 			this.row(context, x, y, w, hover, Component.literal(Lang.t("Klawisz menu")));
@@ -2681,15 +2813,20 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 	}
 
 	/** Przycisk na całą szerokość panelu (np. otwarcie edytora celownika). */
-	private final class ActionControl extends Control {
+	final class ActionControl extends Control {
 		@Override
 		boolean card() {
 			return false;
 		}
 
-		private final String label;
-		private final Runnable action;
-		private final Anim hover = new Anim(0.0F, 18.0F);
+		final String label;
+		final Runnable action;
+		final Anim hover = new Anim(0.0F, 18.0F);
+
+		@Override
+		boolean sinks() {
+			return true;
+		}
 
 		ActionControl(String label, Runnable action) {
 			this.label = label;
@@ -2718,11 +2855,11 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 
 	//? if >=26.4 {
 	/*/^* 26.4: kursor siedzi w extractorze, więc na czas rysowania osadzonego ekranu przesuwamy go o położenie panelu. ^/
-	private void embeddedExtract(GuiGraphics context, boolean background) {
+	void embeddedExtract(GuiGraphics context, boolean background) {
 		var acc = (pl.kerf.project.mixin.ExtractorMouseAccessor) context;
 		int mx = context.mouseX();
 		int my = context.mouseY();
-		acc.aio$setMouseX(mx - this.contentX);
+		acc.aio$setMouseX(mx - this.embedX());
 		acc.aio$setMouseY(my - this.embedY());
 		try {
 			if (background) {

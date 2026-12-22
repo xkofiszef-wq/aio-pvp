@@ -49,6 +49,14 @@ public class PresetScreen extends Screen implements MenuScale.Scaled {
 		"Start from scratch and pick everything yourself."
 	};
 
+	/** Names of the languages as in the settings, in their own language. */
+	private static final String[] LANGUAGES = {"English", "Polski"};
+	private static final String[] SLAB_BLURBS = {
+		"HUD do walki, hitboxy i poprawki PvP.",
+		"Wygoda na co dzień: koordynaty, kompas, waypointy.",
+		"Zacznij od zera i wybierz wszystko samemu."
+	};
+
 	private final Screen parent;
 	private final List<Object> entries = new ArrayList<>();
 	private final Map<Module, Boolean> chosen = new HashMap<>();
@@ -62,6 +70,7 @@ public class PresetScreen extends Screen implements MenuScale.Scaled {
 	private int py;
 	private int pw;
 	private int ph;
+	private final SlabFrame frame = new SlabFrame();
 
 	public PresetScreen(Screen parent) {
 		super(Component.literal("Kerf Client"));
@@ -104,6 +113,17 @@ public class PresetScreen extends Screen implements MenuScale.Scaled {
 
 	@Override
 	protected void init() {
+		if (Theme.slab) {
+			this.frame.layout(this, false, 600, 340);
+			this.frame.split = Math.max(120, Math.min(170, this.frame.w / 4));
+			this.px = this.frame.x;
+			this.py = this.frame.y;
+			this.pw = this.frame.w;
+			this.ph = this.frame.h;
+			return;
+		}
+
+		this.frame.on = false;
 		this.pw = Math.min(this.width - 16, 600);
 		this.ph = Math.min(this.height - 16, 340);
 		this.px = (this.width - this.pw) / 2;
@@ -113,28 +133,32 @@ public class PresetScreen extends Screen implements MenuScale.Scaled {
 	// --- geometria ---
 
 	private int leftW() {
-		return Math.max(110, this.pw / 4);
+		return Theme.slab ? this.frame.split - 8 : Math.max(110, this.pw / 4);
 	}
 
 	private int presetX() {
-		return this.px + 12;
+		return this.px + (Theme.slab ? 8 : 12);
 	}
 
 	private int presetH() {
-		return (this.ph - 44 - 12 - 2 * 8) / 3;
+		return Theme.slab ? 34 : (this.ph - 44 - 12 - 2 * 8) / 3;
 	}
 
 	private int presetY(int index) {
+		if (Theme.slab) {
+			return this.py + 34 + index * 36;
+		}
+
 		return this.py + 44 + index * (this.presetH() + 8);
 	}
 
 	/** Okno funkcji po prawej: opis presetu u góry, lista, na dole przycisk zatwierdzenia. */
 	private int winX() {
-		return this.presetX() + this.leftW() + 10;
+		return Theme.slab ? this.px + this.frame.split + 6 : this.presetX() + this.leftW() + 10;
 	}
 
 	private int winW() {
-		return this.px + this.pw - 12 - this.winX();
+		return this.px + this.pw - (Theme.slab ? 6 : 12) - this.winX();
 	}
 
 	private int winY() {
@@ -146,11 +170,11 @@ public class PresetScreen extends Screen implements MenuScale.Scaled {
 	}
 
 	private int listTop() {
-		return this.winY() + 28;
+		return Theme.slab ? this.py + 48 : this.winY() + 28;
 	}
 
 	private int listBottom() {
-		return this.winY() + this.winH() - 34;
+		return Theme.slab ? this.py + this.ph - 38 : this.winY() + this.winH() - 34;
 	}
 
 	private int btnW() {
@@ -162,13 +186,18 @@ public class PresetScreen extends Screen implements MenuScale.Scaled {
 	}
 
 	private int btnY() {
-		return this.winY() + this.winH() - 28;
+		return Theme.slab ? this.py + this.ph - 30 : this.winY() + this.winH() - 28;
+	}
+
+	/** Slab look: one description in the chosen language, so the rows are lower. */
+	private static int rowH() {
+		return Theme.slab ? 28 : ROW_H;
 	}
 
 	private int contentH() {
 		int h = 0;
 		for (Object entry : this.entries) {
-			h += entry instanceof Module && !(entry instanceof GroupModule) ? ROW_H : HEAD_H;
+			h += entry instanceof Module && !(entry instanceof GroupModule) ? rowH() : HEAD_H;
 		}
 
 		return h;
@@ -191,6 +220,11 @@ public class PresetScreen extends Screen implements MenuScale.Scaled {
 	*///?}
 		Anim.frame();
 		Font font = this.font;
+		if (Theme.slab) {
+			this.drawSlab(context, mouseX, mouseY);
+			return;
+		}
+
 		Draw.shadow(context, this.px, this.py, this.pw, this.ph, 8, 6);
 		Draw.card(context, this.px, this.py, this.pw, this.ph, 8, Theme.BASE, Theme.BORDER);
 		context.drawString(font, MenuFont.title("Kerf Client"), this.px + 14, this.py + 11, Theme.ACCENT, false);
@@ -218,6 +252,57 @@ public class PresetScreen extends Screen implements MenuScale.Scaled {
 		this.renderList(context, mouseX, mouseY);
 	}
 
+	/** Languages under the presets: {x, y, w} of each name. */
+	private int[][] languages() {
+		int[][] out = new int[2][];
+		int x = this.px + 14;
+		for (int i = 0; i < 2; i++) {
+			int w = this.font.width(LANGUAGES[i]);
+			out[i] = new int[] {x, this.py + this.ph - 22, w};
+			x += w + 12;
+		}
+
+		return out;
+	}
+
+	private void drawSlab(GuiGraphics context, int mouseX, int mouseY) {
+		Font font = this.font;
+		this.frame.draw(context, font, NAMES[this.selected], mouseX, mouseY);
+		Draw.text(context, font, Draw.fit(font, Lang.t("Wybierz preset"), this.frame.split - 24), this.px + 14, this.py + 14, Theme.TEXT_3);
+		for (int i = 0; i < 3; i++) {
+			int y = this.presetY(i);
+			boolean hover = inside(mouseX, mouseY, this.presetX(), y, this.leftW(), this.presetH());
+			if (i == this.selected) {
+				Draw.cut(context, this.presetX(), y, this.leftW(), this.presetH(), 5, Draw.TL | Draw.BL, Theme.PAGE);
+			} else if (hover) {
+				Draw.cut(context, this.presetX(), y, this.leftW() - 8, this.presetH(), 4, Draw.TL | Draw.BR, Theme.SURFACE);
+			}
+
+			int count = i == 0 ? PVP.size() : i == 1 ? SURVIVAL.size() : 0;
+			Draw.text(context, font, NAMES[i], this.presetX() + 10, y + 8, i == this.selected || hover ? Theme.TEXT : Theme.TEXT_2);
+			context.drawString(font, MenuFont.small(i == 2 ? Lang.t("Od zera") : count + " " + Lang.t("modułów")), this.presetX() + 10, y + 19, Theme.TEXT_3, false);
+		}
+
+		for (int i = 0; i < 2; i++) {
+			int[] r = this.languages()[i];
+			boolean chosen = Modules.GUI_THEME.language.is(i);
+			Draw.text(context, font, LANGUAGES[i], r[0], r[1], chosen || inside(mouseX, mouseY, r[0] - 4, r[1] - 4, r[2] + 8, 16) ? Theme.TEXT : Theme.TEXT_3);
+			if (chosen) {
+				context.fill(r[0], r[1] + 10, r[0] + r[2], r[1] + 11, Theme.ACCENT);
+			}
+		}
+
+		Draw.text(context, font, Draw.fit(font, Lang.t(SLAB_BLURBS[this.selected]), this.winW() - 22), this.winX() + 8, this.py + 28, Theme.TEXT_3);
+		int on = 0;
+		for (boolean chosen : this.chosen.values()) {
+			on += chosen ? 1 : 0;
+		}
+
+		context.fill(this.winX() + 8, this.listBottom(), this.winX() + this.winW() - 8, this.listBottom() + 1, Theme.DIVIDER);
+		Draw.text(context, font, Draw.fit(font, Lang.t("Włączonych:") + " " + on, this.btnX() - this.winX() - 16), this.winX() + 8, this.btnY() + 6, Theme.TEXT_2);
+		this.renderList(context, mouseX, mouseY);
+	}
+
 	private void renderList(GuiGraphics context, int mouseX, int mouseY) {
 		Font font = this.font;
 		this.scroll.to((float) this.scrollTarget);
@@ -229,15 +314,19 @@ public class PresetScreen extends Screen implements MenuScale.Scaled {
 		int y = top - Math.round(this.scroll.get());
 		for (Object entry : this.entries) {
 			if (entry instanceof Module module && !(entry instanceof GroupModule)) {
-				if (y + ROW_H >= top && y < bottom) {
+				if (y + rowH() >= top && y < bottom) {
 					this.renderRow(context, module, y, mouseX, mouseY);
 				}
 
-				y += ROW_H;
+				y += rowH();
 			} else {
 				if (y + HEAD_H >= top && y < bottom) {
 					String shown = entry instanceof GroupModule group ? group.name + ": " + group.description + " / " + Lang.en(group.description) : (String) entry;
-					Draw.text(context, font, Draw.fit(font, shown, w0 - 28), x0 + 10, y + 4, Theme.TEXT_4);
+					if (Theme.slab) {
+						shown = entry instanceof GroupModule group ? Lang.t(group.name) : Lang.t("Inne");
+					}
+
+					Draw.text(context, font, Draw.fit(font, shown, w0 - 28), x0 + (Theme.slab ? 8 : 10), y + 4, Theme.slab ? Theme.TEXT_3 : Theme.TEXT_4);
 				}
 
 				y += HEAD_H;
@@ -254,21 +343,40 @@ public class PresetScreen extends Screen implements MenuScale.Scaled {
 		}
 
 		boolean okHover = inside(mouseX, mouseY, this.btnX(), this.btnY(), this.btnW(), 20);
-		Draw.roundExact(context, this.btnX(), this.btnY(), this.btnW(), 20, 4, okHover ? Theme.mix(Theme.ACCENT, 0xFFFFFFFF, 0.15F) : Theme.ACCENT);
-		String ok = "Zatwierdź / Confirm";
-		Draw.text(context, font, ok, this.btnX() + (this.btnW() - font.width(ok)) / 2, this.btnY() + 6, 0xFFFFFFFF);
+		int okColor = okHover ? Theme.mix(Theme.ACCENT, 0xFFFFFFFF, 0.15F) : Theme.ACCENT;
+		if (Theme.slab) {
+			Draw.raised(context, this.btnX(), this.btnY(), this.btnW(), 20, 4, okColor);
+		} else {
+			Draw.roundExact(context, this.btnX(), this.btnY(), this.btnW(), 20, 4, okColor);
+		}
+
+		String ok = Theme.slab ? Lang.t("Zatwierdź") : "Zatwierdź / Confirm";
+		Draw.text(context, font, ok, this.btnX() + (this.btnW() - font.width(ok)) / 2, this.btnY() + 6, Theme.slab ? Theme.ON_ACCENT : 0xFFFFFFFF);
 	}
 
 	private void renderRow(GuiGraphics context, Module module, int y, int mouseX, int mouseY) {
 		Font font = this.font;
 		int x = this.winX() + 8;
 		int w = this.winW() - 22;
-		boolean hover = inside(mouseX, mouseY, x, y, w, ROW_H - 3) && mouseY >= this.listTop() && mouseY < this.listBottom();
+		boolean hover = inside(mouseX, mouseY, x, y, w, rowH() - 3) && mouseY >= this.listTop() && mouseY < this.listBottom();
 		boolean on = this.chosen.getOrDefault(module, false);
 		float t = this.anims.computeIfAbsent(module, m -> new Anim(on ? 1.0F : 0.0F, 16.0F)).to(on);
+		if (Theme.slab) {
+			if (hover) {
+				Draw.cut(context, x, y, w, rowH() - 2, 4, Draw.TL | Draw.BR, Theme.SURFACE);
+			}
+
+			context.fill(x, y + rowH() - 1, x + w, y + rowH(), Theme.DIVIDER);
+			ModuleIcons.styledAt(context, module.id, x + 13, y + 13.0F, 18, 18, 0.45F + 0.55F * t);
+			Draw.text(context, font, Draw.fit(font, module.name, w - 66), x + 30, y + 5, Theme.mix(Theme.TEXT_3, Theme.TEXT, t));
+			context.drawString(font, MenuFont.small(Slab.fit(font, MenuFont::small, Lang.t(module.description), w - 66)), x + 30, y + 16, Theme.TEXT_3, false);
+			Draw.toggle(context, x + w - 26, y + 8, t);
+			return;
+		}
+
 		Draw.roundExact(context, x, y, w, ROW_H - 3, 5, hover ? Theme.CARD_HOVER : Theme.CARD);
 		Draw.outlineExact(context, x, y, w, ROW_H - 3, 5, Theme.mix(hover ? Theme.BORDER_STRONG : Theme.BORDER, Theme.ACCENT, 0.3F * t));
-		ModuleIcons.draw(context, module, x + 8, y + (ROW_H - 3 - 16) / 2, Theme.mix(Theme.TEXT_2, Theme.ACCENT, t));
+		ModuleIcons.draw(context, module, x + 8, y + (ROW_H - 3 - 16) / 2, Categories.iconColor(module, t));
 		int tx = x + 32;
 		int tw = w - 32 - 40;
 		Draw.text(context, font, Draw.fit(font, module.name, tw), tx, y + 3, Theme.mix(Theme.TEXT_2, Theme.TEXT, t));
@@ -290,6 +398,19 @@ public class PresetScreen extends Screen implements MenuScale.Scaled {
 		*///?}
 		if (button != 0) {
 			return super.mouseClicked(click, doubled);
+		}
+
+		if (this.frame.click(this, mx, my)) {
+			return true;
+		}
+
+		for (int i = 0; Theme.slab && i < 2; i++) {
+			int[] r = this.languages()[i];
+			if (inside(mx, my, r[0] - 4, r[1] - 4, r[2] + 8, 16)) {
+				Ui.click();
+				Modules.GUI_THEME.language.set(i);
+				return true;
+			}
 		}
 
 		for (int i = 0; i < 3; i++) {
@@ -316,13 +437,13 @@ public class PresetScreen extends Screen implements MenuScale.Scaled {
 			int y = this.listTop() - Math.round(this.scroll.get());
 			for (Object entry : this.entries) {
 				if (entry instanceof Module module && !(entry instanceof GroupModule)) {
-					if (my >= y && my < y + ROW_H - 3 && mx >= this.winX() + 8 && mx < this.winX() + this.winW() - 14) {
+					if (my >= y && my < y + rowH() - 3 && mx >= this.winX() + 8 && mx < this.winX() + this.winW() - 14) {
 						Ui.click();
 						this.chosen.put(module, !this.chosen.get(module));
 						return true;
 					}
 
-					y += ROW_H;
+					y += rowH();
 				} else {
 					y += HEAD_H;
 				}
@@ -335,7 +456,7 @@ public class PresetScreen extends Screen implements MenuScale.Scaled {
 	@Override
 	public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
 		int max = Math.max(0, this.contentH() - (this.listBottom() - this.listTop()));
-		this.scrollTarget = Math.max(0.0, Math.min(max, this.scrollTarget - verticalAmount * ROW_H));
+		this.scrollTarget = Math.max(0.0, Math.min(max, this.scrollTarget - verticalAmount * rowH()));
 		return true;
 	}
 

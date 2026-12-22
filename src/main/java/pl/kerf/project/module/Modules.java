@@ -128,6 +128,7 @@ public final class Modules {
 	public static final FightReport FIGHT_REPORT = new FightReport();
 	public static final EnemyInfo ENEMY_INFO = new EnemyInfo();
 	public static final CustomF3 CUSTOM_F3 = new CustomF3();
+	public static final pl.kerf.project.hud.JadeHud JADE = new pl.kerf.project.hud.JadeHud();
 	public static final pl.kerf.project.hud.NickAlarmHud NICK_ALARM = new pl.kerf.project.hud.NickAlarmHud();
 	public static final PvpLook.DamageTint DAMAGE_TINT = new PvpLook.DamageTint();
 	public static final InstantHit INSTANT_HIT = new InstantHit();
@@ -235,7 +236,7 @@ public final class Modules {
 	public static final List<Module> ALL = List.of(
 		ARMOR_HUD, ITEM_PREVIEW, POTION_STATUS, KEY_OVERLAY, COMBO, SPEEDOMETER, SERVER_ADDRESS, STOPWATCH, DEATH_COUNTER, SLEEP_TIMER, INVENTORY_VIEWER, ELYTRA_PITCH, BOW_PITCH,
 		COORDINATES, FPS, PING, CPS, REACH, DAY, CLOCK, SPRINT_STATUS, LAG_DETECTOR, COMPASS, MEDIA, PARTY_VOTE, NOTES, PARTY_LIST, HUD_TWEAKER, SATURATION, LOCATOR_BAR,
-		CROSSHAIR, HITBOXES, HIT_COLOR, HEALTH, ENEMY_INFO, NICK_ALARM,
+		CROSSHAIR, HITBOXES, HIT_COLOR, HEALTH, ENEMY_INFO, NICK_ALARM, JADE,
 		//? if <26.4 {
 		CUSTOM_F3,
 		//?}
@@ -248,11 +249,11 @@ public final class Modules {
 	);
 
 	public static final List<HudModule> HUD = List.of(
-		ARMOR_HUD, ITEM_PREVIEW, POTION_STATUS, ELYTRA_PITCH, BOW_PITCH, COORDINATES, FPS, PING, CPS, REACH, DAY, CLOCK, SPRINT_STATUS, LAG_DETECTOR, COMPASS, MEDIA, KEY_OVERLAY, COMBO, SPEEDOMETER, SERVER_ADDRESS, STOPWATCH, PARTY_VOTE, NOTES, PARTY_LIST, DEATH_COUNTER, SLEEP_TIMER, TOOLS_STATS, INVENTORY_VIEWER, NICK_ALARM
+		ARMOR_HUD, ITEM_PREVIEW, POTION_STATUS, ELYTRA_PITCH, BOW_PITCH, COORDINATES, FPS, PING, CPS, REACH, DAY, CLOCK, SPRINT_STATUS, LAG_DETECTOR, COMPASS, MEDIA, KEY_OVERLAY, COMBO, SPEEDOMETER, SERVER_ADDRESS, STOPWATCH, PARTY_VOTE, NOTES, PARTY_LIST, DEATH_COUNTER, SLEEP_TIMER, TOOLS_STATS, INVENTORY_VIEWER, NICK_ALARM, JADE
 	);
 
 	/** Kolejność dodawania modułów od najstarszego (tylko te dodane w nowszych wersjach); reszta ma rangę 0. Służy do sortowania "najnowsze". */
-	private static final List<String> ADDED_ORDER = List.of("waypoints", "markers", "party", "sounds", "optimization", "locator_bar", "reach_display", "party_notes", "motion_blur", "party_list", "inventory_search", "shulker_preview", "auto_reconnect", "auto_clicker", "no_jump_delay", "lock_items", "anti_break", "shulker_glow", "anti_amethyst", "elder_guardian", "anti_strip", "death_counter", "tools_stats", "inventory_viewer", "breeding_timer", "zoom", "hide_foliage", "fishing_line", "clear_glass", "custom_health", "custom_hunger", "custom_xp", "combo", "speedometer", "server_address", "stopwatch", "hide", "world_color", "fog", "time_weather", "light_overlay", "damage_tint", "item_physics", "tnt_timer", "inventory_blur", "entity_distance", "unfocused_fps", "survival", "sleep_timer", "enemy_info", "item_tracker", "enchant_preview", "nick_alarm", "custom_f3");
+	private static final List<String> ADDED_ORDER = List.of("waypoints", "markers", "party", "sounds", "optimization", "locator_bar", "reach_display", "party_notes", "motion_blur", "party_list", "inventory_search", "shulker_preview", "auto_reconnect", "auto_clicker", "no_jump_delay", "lock_items", "anti_break", "shulker_glow", "anti_amethyst", "elder_guardian", "anti_strip", "death_counter", "tools_stats", "inventory_viewer", "breeding_timer", "zoom", "hide_foliage", "fishing_line", "clear_glass", "custom_health", "custom_hunger", "custom_xp", "combo", "speedometer", "server_address", "stopwatch", "hide", "world_color", "fog", "time_weather", "light_overlay", "damage_tint", "item_physics", "tnt_timer", "inventory_blur", "entity_distance", "unfocused_fps", "survival", "sleep_timer", "enemy_info", "item_tracker", "enchant_preview", "nick_alarm", "custom_f3", "jade");
 
 	public static int addedRank(Module module) {
 		return ADDED_ORDER.indexOf(module.id) + 1;
@@ -420,8 +421,12 @@ public final class Modules {
 		/** Serca tylko u graczy bliżej niż tyle bloków: na zatłoczonym serwerze mniej rysowania w każdej klatce. */
 		public final Setting.Num distance = this.add(new Setting.Num("distance", "Maksymalna odległość", 32, 8, 64, 4, " m"));
 
+		public final Setting.Bool mobs = this.add(new Setting.Bool("mobs", "Też nad mobami", false));
+		/** Off by default and named as a risk: many servers treat health of invisible players as a cheat. */
+		public final Setting.Bool invisible = this.add(new Setting.Bool("invisible", "Też niewidzialni (ryzyko bana)", false));
+
 		Health() {
-			super("health", "Player Health Indicators", "Zdrowie graczy przy nicku: serca albo liczba serc.", Category.COMBAT, false);
+			super("health", "Player Health Indicators", "Zdrowie graczy przy nicku: serca albo liczba serc. Można je dodać też mobom i niewidzialnym (tylko bez ściany po drodze; na części serwerów to zakazane).", Category.COMBAT, false);
 		}
 	}
 
@@ -721,6 +726,10 @@ public final class Modules {
 	}
 
 	public static final class GuiTheme extends Module {
+		/** Which menu opens: the new one with slabs or the classic window with its own themes. */
+		public final Setting.Mode menu = this.add(new Setting.Mode("menu", "Menu", 0, "Nowe", "Klasyczne"));
+		public final Setting.Mode palette = this.add(new Setting.Mode("palette", "Motyw", 0, pl.kerf.libs.theme.Theme.SLAB_NAMES));
+		public final Setting.Mode icons = this.add(new Setting.Mode("icons", "Ikony", 0, "3D", "2D kolor", "2D bez koloru"));
 		public final Setting.Mode theme = this.add(new Setting.Mode("theme", "Motyw", 9, pl.kerf.libs.theme.Theme.THEME_NAMES));
 		public final Setting.Bool customAccent = this.add(new Setting.Bool("custom_accent", "Własny kolor akcentu", false));
 		public final Setting.Color accent = this.add(new Setting.Color("accent", "Kolor akcentu", 0xFF8C8CF0, false));
@@ -739,6 +748,9 @@ public final class Modules {
 		/** Gładka czcionka Poppins w menu moda; wyłączona = pikselowa czcionka Minecrafta. */
 		public final Setting.Bool panelAcrylic = this.add(new Setting.Bool("panel_acrylic", "Akryl w motywie Panel", false));
 		public final Setting.Bool smoothFont = this.add(new Setting.Bool("smooth_font", "Gładka czcionka", true));
+		public final Setting.Bool depth = this.add(new Setting.Bool("depth", "Cienie i głębia", true));
+		public final Setting.Bool animations = this.add(new Setting.Bool("animations", "Animacje", true));
+		public final Setting.Bool updateNotice = this.add(new Setting.Bool("update_notice", "Powiadomienia o aktualizacjach", true));
 		/** Gładka czcionka (Poppins) także w elementach HUD moda; wyłączona = pikselowa czcionka Minecrafta. */
 		/** Na własne ryzyko: moduły z szarej strefy (Freelook, Instant Hit) zostają włączone po restarcie gry. Włącza się tylko przez okno z ostrzeżeniem. */
 		public final Setting.Bool rememberRisky = this.add(new Setting.Bool("remember_risky", "Zapamiętuj ryzykowne moduły", false));
@@ -807,8 +819,25 @@ public final class Modules {
 			this.favorites.set(String.join(",", ids));
 		}
 
+		public boolean classic() {
+			return this.menu.is(1);
+		}
+
+		/** Settings that only one of the two menus uses; the other one does not show them. */
+		public boolean unused(Setting<?> setting) {
+			return this.classic() ? setting == this.palette || setting == this.icons || setting == this.depth
+				: setting == this.theme || setting == this.cardStyle || setting == this.panelAcrylic;
+		}
+
 		/** Wołane co tick: zmiana w ustawieniach od razu widać w otwartym menu. */
 		public void sync() {
+			pl.kerf.libs.theme.Anim.enabled = this.animations.on();
+			pl.kerf.libs.theme.Theme.depth = this.depth.on();
+			if (!this.classic()) {
+				pl.kerf.libs.theme.Theme.applySlab(this.palette.get(), this.customAccent.on() ? this.accent.argb() : null, this.menuOpacity.f() / 100.0F);
+				return;
+			}
+
 			pl.kerf.libs.theme.Theme.apply(this.theme.get() == 10 && this.panelAcrylic.on() ? pl.kerf.libs.theme.Theme.PANEL_ACRYLIC : this.theme.get(), this.customAccent.on() ? this.accent.argb() : null, this.menuOpacity.f() / 100.0F);
 		}
 	}

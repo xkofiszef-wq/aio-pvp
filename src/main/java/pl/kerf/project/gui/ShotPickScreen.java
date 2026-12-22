@@ -41,6 +41,8 @@ import pl.kerf.project.module.Modules;
  */
 public class ShotPickScreen extends Screen implements MenuScale.Scaled {
 	private static final int ROW = 14;
+	private static final String NOTE = "Screen trafi na catbox.moe (darmowy hosting bez konta), a party dostanie tylko kod pliku. Każdy, kto zna link, może go zobaczyć.";
+	private int previewBottom;
 	private static final Identifier PREVIEW = Identifier.fromNamespaceAndPath("aio_pvp", "party_shot_pick");
 	private final Screen parent;
 	private final List<Path> files = new ArrayList<>();
@@ -51,6 +53,7 @@ public class ShotPickScreen extends Screen implements MenuScale.Scaled {
 	private final RowScroll scroll = new RowScroll();
 	private int panelX;
 	private int panelW;
+	private final SlabFrame frame = new SlabFrame();
 	private int listW;
 	private int listTop;
 	private int listBottom;
@@ -99,6 +102,12 @@ public class ShotPickScreen extends Screen implements MenuScale.Scaled {
 
 	@Override
 	protected void init() {
+		if (Theme.slab) {
+			this.initSlab();
+			return;
+		}
+
+		this.frame.on = false;
 		this.panelW = Size.atLeast(Math.min(this.width - 12, 440), 0);
 		this.panelX = (this.width - this.panelW) / 2;
 		this.listW = Math.min(170, this.panelW * 42 / 100);
@@ -123,10 +132,94 @@ public class ShotPickScreen extends Screen implements MenuScale.Scaled {
 				this.listTop = r.y();
 				this.listBottom = r.y() + r.h();
 			}).margin(new Insets(0, 7, 0, 6)),
-			Label.paragraph(this.font, Lang.t("Screen trafi na catbox.moe (darmowy hosting bez konta), a party dostanie tylko kod pliku. Każdy, kto zna link, może go zobaczyć."), Theme.TEXT_3).h(28),
+			Label.paragraph(this.font, Lang.t(NOTE), Theme.TEXT_3).h(28),
 			Stack.row(4, pick, Leaf.widget(cancel), Leaf.widget(this.send)).h(20)
 		).padding(new Insets(8, 8, 8, 6));
 		this.root.layout(this.panelX, Ui.PAD, this.panelW, this.height - 2 * Ui.PAD);
+	}
+
+	/** Slab look: the files on the list slab, the chosen picture and the buttons on the page. */
+	private void initSlab() {
+		this.frame.layout(this, false, 560, 330);
+		this.frame.split = Math.min(180, this.frame.w * 2 / 5);
+		this.panelX = this.frame.x;
+		this.panelW = this.frame.w;
+		this.listW = this.frame.split - 16;
+		this.listTop = this.frame.y + SlabFrame.HEAD;
+		int px = this.frame.x + this.frame.split + 14;
+		int pw = this.frame.right() - 14 - px;
+		int by = this.frame.bottom() - 30;
+		java.lang.reflect.Method dialog = fileDialog();
+		int count = dialog != null ? 3 : 2;
+		int bw = (pw - (count - 1) * 4) / count;
+		if (dialog != null) {
+			this.addRenderableWidget(FlatButton.builder(Component.literal(Lang.t("Plik z dysku...")), button -> this.pickFile(dialog)).dimensions(px, by, bw, 20).build());
+		}
+
+		this.addRenderableWidget(FlatButton.builder(Component.literal(Lang.t("Anuluj")), button -> this.onClose()).dimensions(px + (count - 2) * (bw + 4), by, bw, 20).build());
+		this.send = this.addRenderableWidget(FlatButton.builder(Component.literal(Lang.t("Wyślij")), button -> this.upload(this.files.get(this.selected)))
+			.dimensions(px + (count - 1) * (bw + 4), by, bw, 20).style(FlatButton.Style.PRIMARY).build());
+		this.send.active = this.selected >= 0;
+		int note = pl.kerf.libs.theme.Draw.wrap(this.font, Lang.t(NOTE), pw, 3).size() * 10;
+		this.listBottom = this.frame.bottom() - 10;
+		this.previewBottom = by - 8 - note;
+		// The newest picture is the one people usually want to send.
+		if (this.selected < 0 && !this.files.isEmpty()) {
+			this.select(0);
+		}
+	}
+
+	private void drawSlab(GuiGraphics context, int mouseX, int mouseY) {
+		this.frame.draw(context, this.font, this.title.getString(), mouseX, mouseY);
+		Draw.text(context, this.font, Draw.fit(this.font, Lang.t("Screeny") + " (" + this.files.size() + ")", this.frame.split - 24), this.frame.x + 14, this.frame.y + 14, Theme.TEXT_3);
+		int lx = this.frame.x + 8;
+		int px = this.frame.x + this.frame.split + 14;
+		int pw = this.frame.right() - 14 - px;
+		int top = this.frame.y + SlabFrame.HEAD + 4;
+		int ph = this.previewBottom - 6 - top;
+		int y = this.previewBottom;
+		for (String line : Draw.wrap(this.font, Lang.t(NOTE), pw, 3)) {
+			Draw.text(context, this.font, line, px, y, Theme.TEXT_3);
+			y += 10;
+		}
+
+		if (this.files.isEmpty()) {
+			EmptyState.render(context, this.font, px, top, pw, ph, Draw.Icon.IMAGE, Lang.t("Brak screenów"), "Brak screenów w folderze screenshots (F2 robi screena).");
+			return;
+		}
+
+		this.scroll.clamp(this.files.size(), this.rows());
+		this.scroll.frame();
+		int first = this.scroll.first();
+		int off = this.scroll.offset(ROW);
+		int bottom = this.listTop + this.rows() * ROW;
+		context.enableScissor(this.frame.x, this.listTop, this.frame.x + this.frame.split, bottom);
+		for (int i = 0; i <= this.rows() && i + first < this.files.size(); i++) {
+			int index = i + first;
+			int ry = this.listTop + i * ROW - off;
+			boolean chosen = index == this.selected;
+			boolean hover = mouseY >= this.listTop && mouseY < bottom && Ui.inside(mouseX, mouseY, lx, ry, this.listW, ROW);
+			if (chosen) {
+				Draw.cut(context, lx, ry, this.frame.x + this.frame.split - lx, ROW, 4, Draw.TL | Draw.BL, Theme.PAGE);
+			} else if (hover) {
+				Draw.cut(context, lx, ry, this.listW, ROW, 4, Draw.TL | Draw.BR, Theme.SURFACE);
+			}
+
+			String name = this.files.get(index).getFileName().toString();
+			Draw.text(context, this.font, Draw.fit(this.font, name.substring(0, name.length() - 4), this.listW - 10), lx + 6, ry + 3, chosen || hover ? Theme.TEXT : Theme.TEXT_2);
+		}
+
+		context.disableScissor();
+		if (this.previewReady) {
+			float scale = Math.min((float) pw / this.previewW, (float) ph / this.previewH);
+			context.pose().pushMatrix();
+			context.pose().translate(px + (pw - Math.round(this.previewW * scale)) / 2.0F, top + (ph - Math.round(this.previewH * scale)) / 2.0F);
+			context.pose().scale(scale, scale);
+			context.blit(pl.kerf.project.render.Pipelines.GUI_TEXTURED, PREVIEW, 0, 0, 0.0F, 0.0F, this.previewW, this.previewH, this.previewW, this.previewH);
+			context.pose().popMatrix();
+		} else {
+			EmptyState.render(context, this.font, px, top, pw, ph, Draw.Icon.IMAGE, Lang.t("Nie da się wczytać podglądu"), "");
+		}
 	}
 
 	private void pickFile(java.lang.reflect.Method dialog) {
@@ -186,7 +279,9 @@ public class ShotPickScreen extends Screen implements MenuScale.Scaled {
 		int mouseX = context.mouseX(), mouseY = context.mouseY(); float deltaTicks = context.partialTicks();
 		super.extractBackground(context);
 	*///?}
-		Ui.panel(context, this.panelX, Ui.PAD, this.panelW, this.height - 2 * Ui.PAD);
+		if (!Theme.slab) {
+			Ui.panel(context, this.panelX, Ui.PAD, this.panelW, this.height - 2 * Ui.PAD);
+		}
 	}
 
 	@Override
@@ -198,6 +293,18 @@ public class ShotPickScreen extends Screen implements MenuScale.Scaled {
 	/*public void extractRenderState(GuiGraphics context) {
 		int mouseX = context.mouseX(), mouseY = context.mouseY(); float deltaTicks = context.partialTicks();
 	*///?}
+		if (Theme.slab) {
+			this.drawSlab(context, mouseX, mouseY);
+			//? if <26.1.2 {
+			super.render(context, mouseX, mouseY, deltaTicks);
+			//?} else if <26.4 {
+			/*super.extractRenderState(context, mouseX, mouseY, deltaTicks);
+			*///?} else {
+			/*super.extractRenderState(context);
+			*///?}
+			return;
+		}
+
 		int inner = this.panelX + 8;
 		int content = this.panelW - 16;
 		this.root.render(context);
@@ -257,7 +364,7 @@ public class ShotPickScreen extends Screen implements MenuScale.Scaled {
 
 	@Override
 	public boolean mouseClicked(MouseButtonEvent click, boolean doubled) {
-		if (super.mouseClicked(click, doubled)) {
+		if (this.frame.click(this, click.x(), click.y()) || super.mouseClicked(click, doubled)) {
 			return true;
 		}
 

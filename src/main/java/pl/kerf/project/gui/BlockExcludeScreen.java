@@ -43,6 +43,9 @@ public class BlockExcludeScreen extends Screen implements MenuScale.Scaled {
 	private int left;
 	private int panelW;
 	private int listTop;
+	private int top;
+	private int bottom;
+	private final SlabFrame frame = new SlabFrame();
 
 	/** Blok do wyboru: item (to on jest w ręce), ikona i nazwa w języku gry. */
 	private record Block(Item item, String id, ItemStack icon, String name) {
@@ -101,7 +104,11 @@ public class BlockExcludeScreen extends Screen implements MenuScale.Scaled {
 	@Override
 	protected void init() {
 		boolean page = Ui.embedded(this, this.parent);
-		this.panelW = page ? this.width - 4 : Math.min(this.width - 12, 420);
+		this.frame.layout(this, page, 420, 360);
+		// The range of the content: the screen without margins, the window under its title or the page of the menu.
+		this.top = this.frame.on ? this.frame.y + SlabFrame.HEAD - 4 : Theme.slab ? 0 : Ui.PAD;
+		this.bottom = this.frame.on ? this.frame.bottom() - 6 : this.height - (Theme.slab ? 4 : Ui.PAD);
+		this.panelW = this.frame.on ? this.frame.w - 12 : page ? this.width - (Theme.slab ? 12 : 4) : Math.min(this.width - 12, 420);
 		this.left = (this.width - this.panelW) / 2;
 		int inner = this.left + 8;
 		int sw = Math.max(90, Math.min(170, (this.panelW - 16) / 2));
@@ -112,17 +119,17 @@ public class BlockExcludeScreen extends Screen implements MenuScale.Scaled {
 			this.filter();
 		});
 		this.addRenderableWidget(this.search);
-		Stack.row(0, Leaf.of(r -> Fields.place(this.search, r.x() + 16, r.y(), sw - 20, 10)).w(sw)).justify(Align.END).layout(inner, Ui.PAD + 10, this.panelW - 16, 10);
-		this.listTop = Ui.PAD + 32;
-		if (!page) {
+		Stack.row(0, Leaf.of(r -> Fields.place(this.search, r.x() + 16, r.y(), sw - 20, 10)).w(sw)).justify(Align.END).layout(inner, this.top + 10, this.panelW - 16, 10);
+		this.listTop = this.top + 32;
+		if (!page && !this.frame.on) {
 			FlatButton done = FlatButton.builder(CommonComponents.GUI_DONE, button -> this.onClose()).dimensions(0, 0, 10, 20).build();
 			this.addRenderableWidget(done);
-			Stack.row(0, Leaf.widget(done)).layout(inner, this.height - Ui.PAD - 26, this.panelW - 16, 20);
+			Stack.row(0, Leaf.widget(done)).layout(inner, this.bottom - 26, this.panelW - 16, 20);
 		}
 	}
 
 	private int listBottom() {
-		return this.height - Ui.PAD - (Ui.embedded(this, this.parent) ? 26 : 52);
+		return this.bottom - (Theme.slab || Ui.embedded(this, this.parent) ? 26 : 52);
 	}
 
 	/** Rozmieszczenie: nagłówek i siatka wykluczonych, potem nagłówek i siatka wszystkich bloków (po wyszukaniu). */
@@ -174,7 +181,7 @@ public class BlockExcludeScreen extends Screen implements MenuScale.Scaled {
 	/*public void extractBackground(GuiGraphics context) {
 		super.extractBackground(context);
 	*///?}
-		if (!Ui.embedded(this, this.parent)) {
+		if (!Theme.slab && !Ui.embedded(this, this.parent)) {
 			Ui.panel(context, this.left, Ui.PAD, this.panelW, this.height - 2 * Ui.PAD);
 		}
 	}
@@ -188,12 +195,13 @@ public class BlockExcludeScreen extends Screen implements MenuScale.Scaled {
 	/*public void extractRenderState(GuiGraphics context) {
 		int mouseX = context.mouseX(), mouseY = context.mouseY();
 	*///?}
+		this.frame.draw(context, this.font, this.title.getString(), mouseX, mouseY);
 		int inner = this.left + 8;
 		int innerW = this.panelW - 16;
 		String count = Lang.t("Bloki, których auto clicker nie przyspiesza");
 		int sw = this.search.getWidth() + 20;
-		context.drawString(this.font, Ui.ellipsis(this.font, count, innerW - sw - 10), inner, Ui.PAD + 11, Theme.TEXT_3, false);
-		Ui.field(context, this.search.getX() - 16, Ui.PAD + 6, sw, 16, this.getFocused() == this.search, true);
+		context.drawString(this.font, Ui.ellipsis(this.font, count, innerW - sw - 10), inner, this.top + 11, Theme.TEXT_3, false);
+		Ui.field(context, this.search.getX() - 16, this.top + 6, sw, 16, this.getFocused() == this.search, true);
 		int bottom = this.listBottom();
 		this.scroll = Math.max(0, Math.min(this.scroll, Math.max(0, this.contentHeight(inner, innerW) - (bottom - this.listTop))));
 		context.enableScissor(inner - 2, this.listTop - 2, inner + innerW + 2, bottom);
@@ -253,10 +261,15 @@ public class BlockExcludeScreen extends Screen implements MenuScale.Scaled {
 
 	@Override
 	public boolean mouseClicked(MouseButtonEvent click, boolean doubled) {
+		if (this.frame.click(this, click.x(), click.y())) {
+			return true;
+		}
+
 		int inner = this.left + 8;
-		if (click.button() == 0 && click.y() >= this.listTop && click.y() < this.listBottom()) {
+		if (SettingsScreen.button(click) == 0 && click.y() >= this.listTop && click.y() < this.listBottom()) {
 			for (Placed placed : this.layout(inner, this.panelW - 16)) {
 				if (placed.block() != null && Ui.inside(click.x(), click.y(), placed.x(), placed.y(), CELL - 2, CELL - 2)) {
+					Ui.click();
 					Modules.BLOCK_CLICKER.toggleExcluded(placed.block().item());
 					ConfigManager.save();
 					return true;

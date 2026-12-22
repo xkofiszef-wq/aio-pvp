@@ -36,7 +36,6 @@ import pl.kerf.project.Lang;
 import pl.kerf.project.config.ConfigManager;
 import pl.kerf.project.config.PixelGrid;
 import pl.kerf.project.config.Setting;
-import pl.kerf.project.gui.WaypointScreen;
 
 /**
  * Waypointy: punkt z nazwą, kolorem i (opcjonalnie) własną ikoną. Dodasz go w menu waypointów (klawisz albo przycisk
@@ -117,13 +116,13 @@ public final class Waypoints extends Module {
 				// Czat po komendzie zamyka swój ekran, więc menu otwieramy dopiero w następnym kroku pętli klienta.
 				Minecraft client = Minecraft.getInstance();
 				//? if <26.1.2 {
-				client.schedule(() -> client.setScreen(new WaypointScreen(null)));
+				client.schedule(() -> client.setScreen(pl.kerf.project.gui.KerfMenu.tool("tool_waypoints")));
 				//?}
 				//? if >=26.2 {
-				/*client.execute(() -> client.gui.setScreen(new WaypointScreen(null)));
+				/*client.execute(() -> client.gui.setScreen(pl.kerf.project.gui.KerfMenu.tool("tool_waypoints")));
 				*///?}
 				//? if =26.1.2 {
-				/*client.execute(() -> client.setScreen(new WaypointScreen(null)));
+				/*client.execute(() -> client.setScreen(pl.kerf.project.gui.KerfMenu.tool("tool_waypoints")));
 				*///?}
 				return 1;
 			})));
@@ -148,10 +147,10 @@ public final class Waypoints extends Module {
 		while (menuKey != null && menuKey.consumeClick()) {
 			//? if <26.2 {
 			if (this.on() && client.player != null && client.screen == null) {
-				client.setScreen(new WaypointScreen(null));
+				client.setScreen(pl.kerf.project.gui.KerfMenu.tool("tool_waypoints"));
 			//?} else {
 			/*if (this.on() && client.player != null && client.gui.screen() == null) {
-				client.gui.setScreen(new WaypointScreen(null));
+				client.gui.setScreen(pl.kerf.project.gui.KerfMenu.tool("tool_waypoints"));
 			*///?}
 			}
 		}

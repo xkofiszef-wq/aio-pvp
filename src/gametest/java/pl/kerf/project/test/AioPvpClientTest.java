@@ -98,6 +98,1074 @@ public class AioPvpClientTest implements FabricClientGameTest {
 		}
 	}
 
+	private static pl.kerf.project.gui.KerfMenu kerfMenu(net.minecraft.client.Minecraft client) {
+		//? if <26.2 {
+		return (pl.kerf.project.gui.KerfMenu) client.screen;
+		//?} else {
+		/*return (pl.kerf.project.gui.KerfMenu) client.gui.screen();
+		*///?}
+	}
+
+	private static void window(ClientGameTestContext context, int w, int h, int scale) {
+		context.getInput().resizeWindow(w, h);
+		context.runOnClient(client -> {
+			client.options.guiScale().set(scale);
+			//? if <26.1.2 {
+			client.resizeDisplay();
+			//?} else {
+			/*client.resizeGui();
+			*///?}
+		});
+		context.waitTicks(3);
+	}
+
+	/** Clicks the named place of the new menu (see KerfMenu.spotForTest) through the real mouse handlers of the screen. */
+	private static void menuClick(ClientGameTestContext context, String spot, int button) {
+		context.runOnClient(client -> {
+			double[] at = kerfMenu(client).spotForTest(spot);
+			menuPress(kerfMenu(client), at[0], at[1], button);
+		});
+		context.waitTicks(3);
+	}
+
+	private static void menuPress(net.minecraft.client.gui.screens.Screen screen, double x, double y, int button) {
+		var event = new net.minecraft.client.input.MouseButtonEvent(x, y, new net.minecraft.client.input.MouseButtonInfo(button, 0));
+		screen.mouseClicked(event, false);
+		screen.mouseReleased(event);
+	}
+
+	private static void classicMenu() {
+		Modules.GUI_THEME.menu.set(1);
+		Modules.GUI_THEME.sync();
+	}
+
+	/** HUD editor of the new menu: bar, chip of the chosen element, list, undo and the way to the settings of a module. */
+	private static void menuHudEditor(ClientGameTestContext context) {
+		// Opened from the rail like a player does; Done goes back to the menu.
+		context.setScreen(() -> pl.kerf.project.gui.PanelScreen.open(null));
+		context.waitTicks(4);
+		menuClick(context, "nav:tool_hud_editor", 0);
+		context.runOnClient(client -> {
+			double[] at = hudEditor(client).spotForTest("done");
+			menuPress(hudEditor(client), at[0], at[1], 0);
+			expect(kerfMenu(client) != null, "HUD editor: Done goes back to the menu");
+		});
+		context.waitTicks(4);
+		menuClick(context, "nav:tool_hud_editor", 0);
+		context.runOnClient(client -> {
+			double[] grid = hudEditor(client).spotForTest("grid");
+			var event = new net.minecraft.client.input.MouseButtonEvent(grid[0] - 40, grid[1], new net.minecraft.client.input.MouseButtonInfo(0, 0));
+			hudEditor(client).mouseClicked(event, false);
+			hudEditor(client).mouseDragged(event, 0.0, 60.0);
+			hudEditor(client).mouseReleased(event);
+		});
+		context.waitTicks(3);
+		context.runOnClient(client -> {
+			expect(hudEditor(client).spotForTest("grid")[1] > 70, "HUD editor: the bar can be moved");
+			double[] grid = hudEditor(client).spotForTest("grid");
+			var event = new net.minecraft.client.input.MouseButtonEvent(grid[0] - 40, grid[1], new net.minecraft.client.input.MouseButtonInfo(0, 0));
+			hudEditor(client).mouseClicked(event, false);
+			hudEditor(client).mouseDragged(event, 0.0, -60.0);
+			hudEditor(client).mouseReleased(event);
+			hudEditor(client).pickForTest(Modules.ARMOR_HUD);
+		});
+		context.waitTicks(4);
+		context.takeScreenshot("02_hud_editor");
+		float before = context.computeOnClient(client -> Modules.ARMOR_HUD.scale);
+		for (String spot : new String[] {"plus", "plus", "undo", "undo"}) {
+			context.runOnClient(client -> {
+				double[] at = hudEditor(client).spotForTest(spot);
+				menuPress(hudEditor(client), at[0], at[1], 0);
+			});
+			context.waitTicks(2);
+			if (spot.equals("plus")) {
+				context.runOnClient(client -> expect(Modules.ARMOR_HUD.scale > before, "HUD editor: plus"));
+			}
+		}
+
+		context.runOnClient(client -> {
+			expect(Math.abs(Modules.ARMOR_HUD.scale - before) < 0.001F, "HUD editor: undo");
+			double[] at = hudEditor(client).spotForTest("settings");
+			menuPress(hudEditor(client), at[0], at[1], 0);
+		});
+		context.waitTicks(4);
+		context.runOnClient(client -> expect(kerfMenu(client).shownForTest() == Modules.ARMOR_HUD, "HUD editor: Settings opens the page of the element"));
+		window(context, 854, 480, 2);
+		context.setScreen(() -> new HudEditorScreen(null));
+		context.waitTicks(4);
+		context.runOnClient(client -> hudEditor(client).pickForTest(Modules.ARMOR_HUD));
+		context.waitTicks(4);
+		context.takeScreenshot("02_small_hud_editor");
+		window(context, 1920, 1080, 2);
+	}
+
+	private static HudEditorScreen hudEditor(net.minecraft.client.Minecraft client) {
+		//? if <26.2 {
+		return (HudEditorScreen) client.screen;
+		//?} else {
+		/*return (HudEditorScreen) client.gui.screen();
+		*///?}
+	}
+
+	private static void menuClicks(ClientGameTestContext context) {
+		context.runOnClient(client -> SettingsScreen.select(Modules.ARMOR_HUD));
+		context.setScreen(() -> pl.kerf.project.gui.PanelScreen.open(null));
+		context.waitTicks(5);
+		boolean before = context.computeOnClient(client -> Modules.ITEM_PREVIEW.on());
+		menuClick(context, "toggle:" + Modules.ITEM_PREVIEW.id, 0);
+		context.runOnClient(client -> expect(Modules.ITEM_PREVIEW.on() != before, "new menu: a click on the switch of a row"));
+		menuClick(context, "row:" + Modules.ITEM_PREVIEW.id, 1);
+		context.runOnClient(client -> expect(Modules.ITEM_PREVIEW.on() == before, "new menu: a right click on a row"));
+		menuClick(context, "row:" + Modules.ITEM_PREVIEW.id, 0);
+		context.runOnClient(client -> expect(kerfMenu(client).shownForTest() == Modules.ITEM_PREVIEW, "new menu: a click on a row opens its page"));
+		menuClick(context, "star:" + Modules.ITEM_PREVIEW.id, 0);
+		context.runOnClient(client -> {
+			expect(Modules.GUI_THEME.isFavorite(Modules.ITEM_PREVIEW), "new menu: a click on the star");
+			Modules.GUI_THEME.toggleFavorite(Modules.ITEM_PREVIEW);
+		});
+		menuClick(context, "row:" + Modules.ARMOR_HUD.id, 0);
+		// The key of a module is set by a click and a key press, then the menu closes and opens with its own key.
+		menuClick(context, "key", 0);
+		//? if <26.3 {
+		context.getInput().pressKey(GLFW.GLFW_KEY_K);
+		//?} else {
+		/*context.getInput().pressKey(InputConstants.KEY_K);
+		*///?}
+		context.waitTick();
+		context.runOnClient(client -> {
+			expect(Modules.ARMOR_HUD.key == com.mojang.blaze3d.platform.InputConstants.KEY_K, "new menu: key of a module, got " + Modules.ARMOR_HUD.key);
+			Modules.ARMOR_HUD.key = -1;
+		});
+		context.setScreen(() -> null);
+		context.waitTicks(2);
+		//? if <26.3 {
+		context.getInput().pressKey(GLFW.GLFW_KEY_RIGHT_SHIFT);
+		//?} else {
+		/*context.getInput().pressKey(InputConstants.KEY_RSHIFT);
+		*///?}
+		context.waitTicks(4);
+		context.runOnClient(client -> expect(kerfMenu(client).shownForTest() == Modules.ARMOR_HUD, "new menu: opened by its key"));
+		// A change on the page and Ctrl+Z, then the page of every module.
+		context.runOnClient(client -> {
+			var threshold = Modules.ARMOR_HUD.settings.stream().filter(setting -> setting instanceof pl.kerf.project.config.Setting.Bool).map(setting -> (pl.kerf.project.config.Setting.Bool) setting).findFirst().get();
+			boolean was = threshold.on();
+			kerfMenu(client).historyForTest(0);
+			threshold.set(!was);
+			kerfMenu(client).historyForTest(0);
+			kerfMenu(client).historyForTest(1);
+			expect(threshold.on() == was, "new menu: undo");
+		});
+		context.runOnClient(client -> {
+			for (Module module : Modules.ALL) {
+				if (module == Modules.GUI_THEME) {
+					continue;
+				}
+
+				SettingsScreen.select(module);
+				kerfMenu(client).openForTest(module);
+				expect(kerfMenu(client).shownForTest() == module, "new menu: page of " + module.id);
+			}
+
+			kerfMenu(client).openForTest(Modules.ARMOR_HUD);
+		});
+		context.waitTicks(3);
+		context.runOnClient(client -> {
+			float[] a = Modules.ARMOR_HUD.boundsAt(client.getWindow().getGuiScaledWidth(), client.getWindow().getGuiScaledHeight());
+			double[] at = kerfMenu(client).spotForTest("map");
+			menuPress(kerfMenu(client), at[0], at[1], 0);
+			float[] b = Modules.ARMOR_HUD.boundsAt(client.getWindow().getGuiScaledWidth(), client.getWindow().getGuiScaledHeight());
+			expect(a[0] != b[0] || a[1] != b[1], "new menu: the position map moves the element");
+			Modules.ARMOR_HUD.resetPosition();
+			kerfMenu(client).searchForTest("opacity");
+		});
+		context.waitTicks(4);
+		context.takeScreenshot("02_search");
+		context.runOnClient(client -> {
+			expect(kerfMenu(client).rowsForTest() > 0, "new menu: search finds settings");
+			kerfMenu(client).searchForTest("");
+			for (int set = 0; set < 3; set++) {
+				for (Module module : Modules.ALL) {
+					expect(module == Modules.GUI_THEME || module == Modules.PARTY_VOTE || pl.kerf.project.gui.ModuleIcons.hasStyled(module.id, set), "icon of " + module.id + " in style " + set);
+				}
+			}
+
+			// New -> Classic -> New from the settings.
+			kerfMenu(client).sectionForTest(0);
+			Modules.GUI_THEME.menu.set(1);
+		});
+		context.waitTicks(6);
+		context.takeScreenshot("02_classic");
+		context.runOnClient(client -> {
+			//? if <26.2 {
+			var screen = client.screen;
+			//?} else {
+			/*var screen = client.gui.screen();
+			*///?}
+			expect(!(screen instanceof pl.kerf.project.gui.KerfMenu) && !Theme.slab, "Classic brings the old menu back");
+			Modules.GUI_THEME.menu.set(0);
+		});
+		context.waitTicks(6);
+		context.runOnClient(client -> expect(kerfMenu(client) != null && Theme.slab, "New brings the new menu back"));
+	}
+
+	/** Tools of the new menu with some content, clicked through the menu. */
+	private static void menuTools(ClientGameTestContext context) {
+		context.runOnClient(client -> {
+			String[][] points = {{"Base", "10", "-60", "-1"}, {"Treasure", "4", "-60", "5"}, {"Nether portal", "-212", "71", "340"}};
+			int[] colors = {0xFF43C9F0, 0xFFFFB02E, 0xFFB05CE6};
+			for (int i = 0; i < points.length; i++) {
+				Modules.WAYPOINTS.create(client, points[i][0], Integer.parseInt(points[i][1]), Integer.parseInt(points[i][2]), Integer.parseInt(points[i][3]), colors[i], "");
+			}
+
+			Modules.PARTY.notes.create("**Shopping list**\n- [x] 12 golden apples\n- [ ] 2 totems");
+			kerfMenu(client).openTool("tool_waypoints");
+		});
+		context.waitTicks(4);
+		context.runOnClient(client -> {
+			// Second row of the list: 53 px header, rows of 30 px.
+			double[] at = kerfMenu(client).embedForTest(60, 53 + 45);
+			menuPress(kerfMenu(client), at[0], at[1], 0);
+		});
+		context.waitTicks(10);
+		context.takeScreenshot("02_waypoint_chosen");
+		context.runOnClient(client -> kerfMenu(client).openTool("tool_party"));
+		for (int tab = 1; tab < 4; tab++) {
+			int open = tab;
+			context.runOnClient(client -> pl.kerf.project.gui.PartyScreen.tabForTest(kerfMenu(client), open));
+			context.waitTicks(8);
+			context.takeScreenshot("02_party_tab_" + tab);
+		}
+
+		// A party with content: Bob joins, sends a note and a screenshot; a friend with a long conversation.
+		context.runOnClient(client -> {
+			var party = Modules.PARTY;
+			party.setEnabled(true);
+			party.invite("Bob");
+			party.receive(client, "[aio]ack 1 1.0.55 on ~Bob", "Bob");
+			party.receive(client, "Bob whispers to you: [aio]acc ~Bob", "Bob");
+			expect(party.inParty(), "new menu: Bob joined");
+			party.receive(client, "[aio]nt abc123 1000 0 1 " + pl.kerf.project.module.Party.encode("Bob\n**Base plan** 120 64 -300\n- [x] Collect iron\n- [ ] {#E5675F}Enchant{/} the sword\n- [ ] Build a farm") + " ~Bob", "Bob");
+			party.receive(client, "[aio]ss zz9abc.png ~Bob", "Bob");
+			fakeFriends("Alice", "Bob");
+			seedChat(java.util.UUID.nameUUIDFromBytes("Alice".getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString(), true);
+			kerfMenu(client).openTool("tool_waypoints");
+		});
+		context.waitTicks(6);
+		context.takeScreenshot("02_party_waypoints");
+		for (int size = 0; size < 2; size++) {
+			String name = size == 0 ? "02_party_" : "02_small_party_";
+			if (size == 1) {
+				window(context, 854, 480, 2);
+			}
+
+			for (int tab = 0; tab < 4; tab++) {
+				int open = tab;
+				context.runOnClient(client -> {
+					kerfMenu(client).openTool("tool_party");
+					pl.kerf.project.gui.PartyScreen.tabForTest(kerfMenu(client), open);
+				});
+				context.waitTicks(4);
+				context.runOnClient(client -> pl.kerf.project.gui.PartyScreen.clickRowForTest(kerfMenu(client)));
+				context.waitTicks(8);
+				context.takeScreenshot(name + new String[] {"member", "note", "shot", "chat"}[tab]);
+			}
+		}
+
+		window(context, 1920, 1080, 2);
+		context.runOnClient(client -> {
+			fakeFriends();
+			Modules.PARTY.leave();
+			kerfMenu(client).openTool("tool_packs");
+		});
+		for (int tab = 1; tab < 3; tab++) {
+			int open = tab;
+			context.runOnClient(client -> ((pl.kerf.project.gui.PackManagerScreen) kerfMenu(client).childForTest()).tabForTest(open));
+			context.waitTicks(tab == 2 ? 60 : 8);
+			context.takeScreenshot("02_packs_tab_" + tab);
+		}
+
+		context.runOnClient(client -> {
+			kerfMenu(client).openTool("tool_profiles");
+			((pl.kerf.project.gui.ProfilesScreen) kerfMenu(client).childForTest()).importForTest();
+		});
+		context.waitTicks(8);
+		context.takeScreenshot("02_profiles_import");
+		// Opened by the Party key: a new window size keeps it, Esc closes the whole menu, after a click on the rail it is a normal menu.
+		context.setScreen(() -> pl.kerf.project.gui.KerfMenu.tool("tool_party"));
+		context.waitTicks(4);
+		window(context, 1280, 720, 2);
+		context.runOnClient(client -> {
+			expect(kerfMenu(client).childForTest() instanceof pl.kerf.project.gui.PartyScreen, "new menu: Party stays open after a resize");
+			kerfMenu(client).childForTest().onClose();
+			//? if <26.2 {
+			expect(client.screen == null, "new menu: Esc in Party opened by its key closes the menu");
+			//?} else {
+			/*expect(client.gui.screen() == null, "new menu: Esc in Party opened by its key closes the menu");
+			*///?}
+		});
+		window(context, 1920, 1080, 2);
+		// Popup of a vote in each style, then an answer with a click.
+		context.setScreen(() -> null);
+		context.runOnClient(client -> {
+			fakeFriends("Alice");
+			Modules.PARTY.receive(client, "Alice whispers to you: [aio]inv", "Alice");
+			client.player.connection.sendCommand("mparty accept Alice");
+			fakeFriends();
+		});
+		context.waitTicks(3);
+		context.runOnClient(client -> {
+			Modules.PARTY.receive(client, "[aio]state 0 Alice:L " + client.player.getName().getString() + ":M Bob:I", "Alice");
+			Modules.PARTY.receive(client, "[aio]vote 1 coords", "Alice");
+			expect(Modules.PARTY.pendingFor(client) != null, "vote popup: a vote waits");
+			client.gui.getChat().clearMessages(true);
+		});
+		for (int style = 0; style < 5; style++) {
+			int chosen = style;
+			context.runOnClient(client -> {
+				Modules.GUI_THEME.menu.set(chosen == 4 ? 1 : 0);
+				Modules.GUI_THEME.palette.set(chosen == 3 ? 2 : 0);
+				Modules.PARTY.voteStyle.set(chosen < 3 ? chosen : 0);
+			});
+			context.waitTicks(style == 0 ? 25 : 5);
+			context.takeScreenshot("02_vote_style_" + style);
+		}
+
+		context.runOnClient(client -> {
+			Modules.PARTY.voteStyle.set(0);
+			Modules.GUI_THEME.palette.set(0);
+			Modules.GUI_THEME.menu.set(0);
+			float x = Modules.PARTY_VOTE.boundsX;
+			float y = Modules.PARTY_VOTE.boundsY;
+			expect(!Modules.PARTY.clickPopup(x + 40, y + 12), "vote popup: a click next to the buttons does nothing");
+			expect(Modules.PARTY.clickPopup(x + 40, y + 46), "vote popup: a click on Yes");
+			expect(Boolean.TRUE.equals(Modules.PARTY.vote().myAnswer), "vote popup: the answer is yes");
+			Modules.PARTY.receive(client, "[aio]end 1 ok", "Alice");
+			Modules.PARTY.leave();
+		});
+		context.waitTicks(10);
+		// From the theme with a menu of its own (Panel) back to the new menu.
+		context.runOnClient(client -> {
+			Modules.GUI_THEME.theme.set(pl.kerf.project.gui.PanelScreen.THEME);
+			classicMenu();
+		});
+		context.setScreen(() -> pl.kerf.project.gui.PanelScreen.open(null));
+		context.waitTicks(4);
+		context.runOnClient(client -> Modules.GUI_THEME.menu.set(0));
+		context.waitTicks(4);
+		context.runOnClient(client -> {
+			Modules.GUI_THEME.theme.reset();
+			expect(kerfMenu(client) != null, "new menu after the Panel theme");
+		});
+		context.setScreen(() -> pl.kerf.project.gui.PanelScreen.open(null));
+		context.waitTicks(4);
+		context.runOnClient(client -> Modules.GUI_THEME.palette.set(2));
+		context.waitTicks(2);
+		for (String tool : new String[] {"tool_waypoints", "tool_packs", "tool_party"}) {
+			context.runOnClient(client -> kerfMenu(client).openTool(tool));
+			context.waitTicks(8);
+			context.takeScreenshot("02_cream_" + tool);
+		}
+
+		context.runOnClient(client -> Modules.GUI_THEME.palette.set(0));
+		context.waitTicks(2);
+		window(context, 854, 480, 2);
+		for (String tool : new String[] {"tool_party", "tool_waypoints", "tool_profiles", "tool_packs", "tool_gallery"}) {
+			context.runOnClient(client -> kerfMenu(client).openTool(tool));
+			context.waitTicks(8);
+			context.takeScreenshot("02_small_" + tool);
+		}
+
+		window(context, 1920, 1080, 2);
+	}
+
+	/** The new menu: look of every page and what clicks, search, undo and switching to the classic menu do. */
+	/** A private number of a screen, so the tests click where the layout really is. */
+	private static int num(Object screen, String field) {
+		try {
+			var found = screen.getClass().getDeclaredField(field);
+			found.setAccessible(true);
+			return found.getInt(screen);
+		} catch (ReflectiveOperationException e) {
+			throw new IllegalStateException(e);
+		}
+	}
+
+	/** Result of a private method without parameters. */
+	private static Object call(Object screen, String method) {
+		try {
+			var found = screen.getClass().getDeclaredMethod(method);
+			found.setAccessible(true);
+			return found.invoke(screen);
+		} catch (ReflectiveOperationException e) {
+			throw new IllegalStateException(e);
+		}
+	}
+
+	private static void pressButton(net.minecraft.client.gui.screens.Screen screen, String label) {
+		for (var child : screen.children()) {
+			if (child instanceof net.minecraft.client.gui.components.AbstractWidget widget && widget.getMessage().getString().equals(label)) {
+				menuPress(screen, widget.getX() + widget.getWidth() / 2.0, widget.getY() + widget.getHeight() / 2.0, 0);
+				return;
+			}
+		}
+
+		throw new AssertionError("No button: " + label);
+	}
+
+	//? if <26.1.2 {
+	/** Clicks through the redesigned screens and checks what the clicks changed. */
+	private static void screenClicks(ClientGameTestContext context, String friend) {
+		int color = Modules.CROSSHAIR.brush.get();
+		context.setScreen(() -> new ColorScreen(null, Modules.CROSSHAIR.brush, Modules.CROSSHAIR));
+		context.runOnClient(client -> {
+			var screen = client.screen;
+			int size = num(screen, "svSize");
+			menuPress(screen, num(screen, "svX") + num(screen, "svW") - 3, num(screen, "svY") + size / 2.0, 0);
+			expect(Modules.CROSSHAIR.brush.get() != color, "color: the field did not change the color");
+			menuPress(screen, num(screen, "svX") + 6, num(screen, "svY") + size + 16, 0);
+			expect(Modules.CROSSHAIR.brush.get() == color, "color: the old sample did not restore the color");
+		});
+
+		context.setScreen(() -> new pl.kerf.project.gui.CrosshairEditorScreen(null));
+		context.runOnClient(client -> {
+			var screen = client.screen;
+			int[] before = Modules.CROSSHAIR.normalGrid.get().clone();
+			double toolX = num(screen, "toolsX") + num(screen, "toolsW") / 2.0;
+			int mirror = (int) call(screen, "mirrorY0");
+			double px = num(screen, "canvasX") + num(screen, "cell") * 1.5;
+			double py = num(screen, "canvasY") + num(screen, "cell") * 1.5;
+			menuPress(screen, toolX, mirror + 6, 0);
+			menuPress(screen, toolX, mirror + 22, 0);
+			menuPress(screen, px, py, 0);
+			int changed = 0;
+			int[] painted = Modules.CROSSHAIR.normalGrid.get().clone();
+			for (int i = 0; i < before.length; i++) {
+				changed += before[i] != painted[i] ? 1 : 0;
+			}
+
+			expect(changed == 1, "crosshair: one pixel without the mirror changed " + changed);
+			pressButton(screen, pl.kerf.project.Lang.t("Cofnij"));
+			expect(java.util.Arrays.equals(before, Modules.CROSSHAIR.normalGrid.get()), "crosshair: undo did not bring the drawing back");
+			menuPress(screen, toolX, mirror + 6, 0);
+			menuPress(screen, toolX, mirror + 22, 0);
+			menuPress(screen, px, py, 0);
+			changed = 0;
+			painted = Modules.CROSSHAIR.normalGrid.get().clone();
+			for (int i = 0; i < before.length; i++) {
+				changed += before[i] != painted[i] ? 1 : 0;
+			}
+
+			expect(changed == 4, "crosshair: the mirror should paint 4 pixels, painted " + changed);
+			int pattern = num(screen, "previewX") + ((num(screen, "previewW") - 8) / 3 + 4) + 8;
+			menuPress(screen, pattern, (int) call(screen, "patternsY") + 12, 0);
+			expect(!java.util.Arrays.equals(painted, Modules.CROSSHAIR.normalGrid.get()), "crosshair: the pattern was not used");
+			pressButton(screen, pl.kerf.project.Lang.t("Cofnij"));
+			pressButton(screen, pl.kerf.project.Lang.t("Cofnij"));
+		});
+
+		context.setScreen(() -> new pl.kerf.project.gui.SoundsScreen(null));
+		context.runOnClient(client -> {
+			var screen = client.screen;
+			var font = client.font;
+			int x = num(screen, "left") + 8 + font.width(((String[]) call(screen, "tabs"))[0]) + 12;
+			menuPress(screen, x + 8, num(screen, "top") + 14, 0);
+			int before = Modules.SOUNDS.customized();
+			menuPress(screen, (int) call(screen, "sliderX") - 12, num(screen, "listTop") + 11, 0);
+			expect(before == 2 && Modules.SOUNDS.percent("minecraft:ambient.cave") == 100 && Modules.SOUNDS.customized() == 1, "sounds: Changed tab and the reset icon");
+			Modules.SOUNDS.set("minecraft:ambient.cave", 40);
+		});
+
+		context.setScreen(() -> new pl.kerf.project.gui.ArmorColorsScreen(null));
+		context.runOnClient(client -> {
+			var screen = client.screen;
+			var bands = Modules.ENEMY_INFO.bands(pl.kerf.project.module.EnemyInfo.SETS[4]);
+			int before = bands.size();
+			pressButton(screen, pl.kerf.project.Lang.t("+ Przedział"));
+			pressButton(screen, pl.kerf.project.Lang.t("+ Przedział"));
+			expect(bands.size() == before + 2, "armor: + Range did not add ranges");
+		});
+		window(context, 854, 480, 2);
+		context.setScreen(() -> new pl.kerf.project.gui.ArmorColorsScreen(null));
+		context.waitTicks(4);
+		context.takeScreenshot("03_armor_many");
+		context.runOnClient(client -> {
+			var screen = client.screen;
+			var bands = Modules.ENEMY_INFO.bands(pl.kerf.project.module.EnemyInfo.SETS[4]);
+			int rows = (int) call(screen, "rows");
+			expect(num(screen, "listTop") + rows * num(screen, "row") <= num(screen, "bottom") - 24, "armor: the ranges run under the buttons");
+			for (int i = 0; i < 9; i++) {
+				screen.mouseScrolled(screen.width / 2.0, screen.height / 2.0, 0.0, -1.0);
+			}
+
+			int before = bands.size();
+			var last = bands.get(before - 1);
+			menuPress(screen, num(screen, "left") + num(screen, "panelW") - 20, num(screen, "listTop") + (rows - 1) * num(screen, "row") + 11, 0);
+			expect(bands.size() == before - 1 && !bands.contains(last), "armor: the bin of the last range after scrolling");
+			Modules.ENEMY_INFO.resetBands(pl.kerf.project.module.EnemyInfo.SETS[4]);
+		});
+		window(context, 1920, 1080, 2);
+
+		java.util.Map<pl.kerf.project.module.Module, Boolean> state = new java.util.HashMap<>();
+		context.setScreen(() -> new pl.kerf.project.gui.PresetScreen(null));
+		context.runOnClient(client -> {
+			var screen = client.screen;
+			Modules.ALL.forEach(module -> state.put(module, module.on()));
+			int language = Modules.GUI_THEME.language.get();
+			int[][] names = (int[][]) call(screen, "languages");
+			menuPress(screen, names[1][0] + 4, names[1][1] + 4, 0);
+			expect(Modules.GUI_THEME.language.is(1), "preset: the language did not change");
+			Modules.GUI_THEME.language.set(language);
+			menuPress(screen, num(screen, "px") + 30, num(screen, "py") + 34 + 36 + 16, 0);
+			menuPress(screen, (int) call(screen, "btnX") + 20, (int) call(screen, "btnY") + 10, 0);
+			expect(Modules.WAYPOINTS.on() && !Modules.HITBOXES.on(), "preset: Confirm did not use Survival");
+			state.forEach((module, on) -> {
+				if (module.on() != on) {
+					module.setEnabled(on);
+				}
+			});
+		});
+
+		String[] icon = {""};
+		context.setScreen(() -> new pl.kerf.project.gui.WaypointIconScreen(null, "", value -> icon[0] = value));
+		context.runOnClient(client -> {
+			var screen = client.screen;
+			int cell = num(screen, "cell");
+			menuPress(screen, num(screen, "canvasX") + cell * 2.5, num(screen, "canvasY") + cell * 2.5, 0);
+			menuPress(screen, num(screen, "canvasX") + cell * 4.5, num(screen, "canvasY") + cell * 2.5, 0);
+			screen.keyPressed(new net.minecraft.client.input.KeyEvent(GLFW.GLFW_KEY_Z, 0, GLFW.GLFW_MOD_CONTROL));
+			pressButton(screen, net.minecraft.network.chat.CommonComponents.GUI_DONE.getString());
+			int drawn = 0;
+			for (int pixel : pl.kerf.project.config.PixelGrid.decode(icon[0])) {
+				drawn += pixel >>> 24 != 0 ? 1 : 0;
+			}
+
+			expect(drawn == 1, "waypoint icon: two pixels and one undo left " + drawn);
+		});
+
+		context.setScreen(() -> new pl.kerf.project.gui.ShotPickScreen(null, friend));
+		context.runOnClient(client -> {
+			var screen = client.screen;
+			expect(num(screen, "selected") == 0, "screenshots: the newest one is not chosen");
+			menuPress(screen, num(screen, "panelX") + 20, num(screen, "listTop") + 14 + 7, 0);
+			expect(num(screen, "selected") == 1, "screenshots: the second one was not chosen");
+		});
+
+		// The arrow of the menu: one step back in a picker, then out of the page.
+		context.setScreen(() -> pl.kerf.project.gui.PanelScreen.open(null));
+		context.runOnClient(client -> {
+			var menu = kerfMenu(client);
+			java.util.List<java.util.function.Function<net.minecraft.client.gui.screens.Screen, net.minecraft.client.gui.screens.Screen>> pages = java.util.List.of(
+				parent -> new ColorScreen(parent, Modules.CROSSHAIR.brush, Modules.CROSSHAIR), pl.kerf.project.gui.CrosshairEditorScreen::new,
+				pl.kerf.project.gui.SoundsScreen::new, pl.kerf.project.gui.BlockExcludeScreen::new, pl.kerf.project.gui.ArmorColorsScreen::new, pl.kerf.project.gui.ItemTrackerScreen::new);
+			for (var page : pages) {
+				menu.openPageForTest(page);
+				var child = menu.childForTest();
+				double[] arrow = menu.spotForTest("back");
+				if (child instanceof pl.kerf.project.gui.ItemTrackerScreen tracker) {
+					tracker.openForTest(1);
+					menuPress(menu, arrow[0], arrow[1], 0);
+					expect(menu.childForTest() == child, "menu arrow: the item picker left the whole page");
+				}
+
+				menuPress(menu, arrow[0], arrow[1], 0);
+				expect(client.screen == menu && menu.childForTest() == null, "menu arrow did not close " + child.getClass().getSimpleName());
+			}
+		});
+
+		// The bot of a preview stands under the crosshair at a big GUI scale too.
+		window(context, 1920, 1080, 4);
+		context.setScreen(() -> pl.kerf.project.gui.PanelScreen.open(null));
+		context.runOnClient(client -> kerfMenu(client).openPageForTest(parent -> new ColorScreen(parent, Modules.CROSSHAIR.brush, Modules.CROSSHAIR)));
+		context.waitTicks(4);
+		context.takeScreenshot("03_page_color_scale4");
+		window(context, 1920, 1080, 2);
+	}
+	//?}
+
+	/** Editors and small windows in the look of the new menu: as pages of the menu and as windows of their own. */
+	private static void screenTour(ClientGameTestContext context) {
+		String friend = "00000000000000000000000000000000";
+		context.runOnClient(client -> {
+			Modules.CROSSHAIR.scale.set(2.0);
+			Modules.SOUNDS.set("minecraft:ambient.cave", 40);
+			Modules.SOUNDS.set("minecraft:block.anvil.land", 0);
+			Modules.BLOCK_CLICKER.toggleExcluded(net.minecraft.world.item.Items.OBSIDIAN);
+			var tracker = Modules.ITEM_TRACKER;
+			var sword = tracker.add("minecraft:diamond_sword", "", "", null);
+			sword.enchants.put("minecraft:sharpness", 5);
+			sword.enchants.put("minecraft:fire_aspect", 2);
+			tracker.add("minecraft:netherite_chestplate", "Zbroja klanu", "", null).server = "mc.example.net";
+			seedChat(friend, true);
+			try {
+				var images = pl.kerf.project.module.PartyShots.class.getDeclaredField("images");
+				images.setAccessible(true);
+				@SuppressWarnings("unchecked")
+				var map = (java.util.Map<String, pl.kerf.project.module.PartyShots.Image>) images.get(Modules.PARTY.shots);
+				var friends = pl.kerf.project.module.FriendsClient.class.getDeclaredField("friends");
+				friends.setAccessible(true);
+				friends.set(Modules.PARTY.friends(), java.util.List.of(new pl.kerf.project.module.FriendsClient.Entry(friend, "Steve_PvP", true, "")));
+				map.put("tour.png", new pl.kerf.project.module.PartyShots.Image(net.minecraft.resources.Identifier.withDefaultNamespace("textures/gui/title/background/panorama_0.png"), 1024, 576));
+			} catch (ReflectiveOperationException e) {
+				throw new IllegalStateException(e);
+			}
+		});
+
+		// Wait for the picture of the world used by the previews.
+		context.runOnClient(client -> SettingsScreen.select(Modules.CROSSHAIR));
+		context.setScreen(() -> pl.kerf.project.gui.PanelScreen.open(null));
+		context.waitTicks(8);
+
+		java.util.Map<String, java.util.function.Function<net.minecraft.client.gui.screens.Screen, net.minecraft.client.gui.screens.Screen>> pages = new java.util.LinkedHashMap<>();
+		pages.put("color", parent -> new ColorScreen(parent, Modules.CROSSHAIR.brush, Modules.CROSSHAIR));
+		pages.put("crosshair", pl.kerf.project.gui.CrosshairEditorScreen::new);
+		pages.put("sounds", pl.kerf.project.gui.SoundsScreen::new);
+		pages.put("blocks", pl.kerf.project.gui.BlockExcludeScreen::new);
+		pages.put("armor", pl.kerf.project.gui.ArmorColorsScreen::new);
+		pages.put("items", pl.kerf.project.gui.ItemTrackerScreen::new);
+		java.util.Map<String, java.util.function.Supplier<net.minecraft.client.gui.screens.Screen>> windows = new java.util.LinkedHashMap<>();
+		pages.forEach((name, page) -> windows.put(name, () -> page.apply(null)));
+		windows.put("color_alone", () -> new ColorScreen(null, Modules.HITBOXES.playerColor));
+		windows.put("f3", () -> new CustomF3EditorScreen(null));
+		windows.put("preset", () -> new pl.kerf.project.gui.PresetScreen(null));
+		windows.put("choice", () -> new pl.kerf.project.gui.ChoiceScreen(null, "Delete the profile?", "The profile and its module settings will be deleted. This cannot be undone.", java.util.List.of(
+			new pl.kerf.project.gui.ChoiceScreen.Choice("Delete", () -> { }, true), new pl.kerf.project.gui.ChoiceScreen.Choice("Keep", () -> { }, false))));
+		windows.put("wpicon", () -> new pl.kerf.project.gui.WaypointIconScreen(null, Modules.CROSSHAIR.pixels.get(), value -> { }));
+		windows.put("chat", () -> new pl.kerf.project.gui.FriendChatScreen(null, friend));
+		windows.put("shotpick", () -> new pl.kerf.project.gui.ShotPickScreen(null, friend));
+		windows.put("shotview", () -> new pl.kerf.project.gui.ShotViewScreen(null, new pl.kerf.project.module.PartyShots.Shot("Steve_PvP", "tour.png", System.currentTimeMillis())));
+		for (int size = 0; size < 2; size++) {
+			String suffix = size == 0 ? "" : "_small";
+			if (size == 1) {
+				window(context, 854, 480, 2);
+			}
+
+			for (var page : pages.entrySet()) {
+				context.setScreen(() -> pl.kerf.project.gui.PanelScreen.open(null));
+				context.runOnClient(client -> kerfMenu(client).openPageForTest(page.getValue()));
+				context.waitTicks(4);
+				context.takeScreenshot("03_page_" + page.getKey() + suffix);
+			}
+
+			for (var entry : windows.entrySet()) {
+				context.setScreen(entry.getValue()::get);
+				context.waitTicks(4);
+				context.takeScreenshot("03_win_" + entry.getKey() + suffix);
+			}
+		}
+
+		window(context, 1920, 1080, 2);
+		//? if <26.1.2 {
+		context.setScreen(() -> new CustomF3EditorScreen(null));
+		context.runOnClient(client -> ((CustomF3EditorScreen) client.screen).blockMenuForTest(2));
+		context.waitTicks(4);
+		context.takeScreenshot("03_f3_menu");
+		context.setScreen(() -> new pl.kerf.project.gui.ItemTrackerScreen(null));
+		context.runOnClient(client -> ((pl.kerf.project.gui.ItemTrackerScreen) client.screen).openForTest(1));
+		context.waitTicks(4);
+		context.takeScreenshot("03_items_pick");
+		context.runOnClient(client -> ((pl.kerf.project.gui.ItemTrackerScreen) client.screen).openForTest(2));
+		context.waitTicks(4);
+		context.takeScreenshot("03_items_enchant");
+
+		// A color opened from a page of the menu comes back to that page in the menu.
+		context.setScreen(() -> pl.kerf.project.gui.PanelScreen.open(null));
+		context.runOnClient(client -> {
+			var menu = kerfMenu(client);
+			menu.openPageForTest(pl.kerf.project.gui.CrosshairEditorScreen::new);
+			var child = (pl.kerf.project.gui.CrosshairEditorScreen) menu.childForTest();
+			double[] brush = child.brushForTest();
+			menuPress(child, brush[0], brush[1], 0);
+			expect(client.screen instanceof ColorScreen, "crosshair page: the brush did not open the color");
+			client.screen.onClose();
+			expect(client.screen == menu && menu.childForTest() == child, "crosshair page: closing the color left the menu");
+		});
+		//?}
+
+		//? if <26.1.2 {
+		screenClicks(context, friend);
+		//?}
+
+		// The other themes, own colors and a see-through menu.
+		context.runOnClient(client -> Modules.GUI_THEME.palette.set(2));
+		context.waitTicks(3);
+		for (String name : new String[] {"color", "crosshair", "sounds", "armor", "items", "preset", "chat", "shotpick"}) {
+			context.setScreen(windows.get(name)::get);
+			context.waitTicks(4);
+			context.takeScreenshot("03_cream_" + name);
+		}
+
+		context.runOnClient(client -> {
+			Modules.GUI_THEME.palette.set(0);
+			Modules.GUI_THEME.customAccent.set(true);
+			Modules.GUI_THEME.accent.set(0xFFE05A3C);
+			Modules.GUI_THEME.menuOpacity.set(60.0);
+		});
+		context.waitTicks(3);
+		for (String name : new String[] {"crosshair", "preset", "wpicon", "items"}) {
+			context.setScreen(windows.get(name)::get);
+			context.waitTicks(4);
+			context.takeScreenshot("03_glass_" + name);
+		}
+
+		context.runOnClient(client -> {
+			Modules.GUI_THEME.menuOpacity.reset();
+			Modules.GUI_THEME.customAccent.reset();
+			Modules.GUI_THEME.accent.reset();
+			Modules.CROSSHAIR.scale.reset();
+			Modules.SOUNDS.reset();
+			Modules.BLOCK_CLICKER.reset();
+			Modules.ITEM_TRACKER.reset();
+			seedChat(friend, false);
+			try {
+				var friends = pl.kerf.project.module.FriendsClient.class.getDeclaredField("friends");
+				friends.setAccessible(true);
+				friends.set(Modules.PARTY.friends(), java.util.List.of());
+			} catch (ReflectiveOperationException e) {
+				throw new IllegalStateException(e);
+			}
+		});
+	}
+
+	/** Previews with a character when the menu has another scale than the game (GUI scale 3, menu 2). */
+	private static void scaleTour(ClientGameTestContext context) {
+		context.setScreen(() -> null);
+		int[] was = new int[2];
+		context.runOnClient(client -> {
+			was[0] = Modules.GUI_THEME.menu.get();
+			was[1] = Modules.GUI_THEME.menuScale.get();
+			Modules.GUI_THEME.menu.set(0);
+			Modules.GUI_THEME.menuScale.set(2);
+			Modules.GUI_THEME.sync();
+		});
+		window(context, 1920, 1080, 3);
+		for (var module : new pl.kerf.project.module.Module[] {Modules.HIT_COLOR, Modules.HITBOXES, Modules.CROSSHAIR, Modules.HEALTH, Modules.NAMETAGS, Modules.DAMAGE_CALC}) {
+			context.runOnClient(client -> {
+				SettingsScreen.select(module);
+			});
+			context.setScreen(() -> pl.kerf.project.gui.PanelScreen.open(null));
+			context.waitTicks(8);
+			context.takeScreenshot("05_scaled_" + module.id);
+		}
+
+		context.runOnClient(client -> {
+			Modules.GUI_THEME.menu.set(was[0]);
+			Modules.GUI_THEME.menuScale.set(was[1]);
+			Modules.GUI_THEME.sync();
+		});
+		window(context, 1920, 1080, 2);
+	}
+
+	/** HUD editor: the chip next to an element, still and while the element is being moved. */
+	private static void chipTour(ClientGameTestContext context) {
+		int menu = context.computeOnClient(client -> {
+			int before = Modules.GUI_THEME.menu.get();
+			Modules.GUI_THEME.menu.set(0);
+			Modules.GUI_THEME.sync();
+			return before;
+		});
+		context.setScreen(() -> new HudEditorScreen(null));
+		context.waitTicks(4);
+		context.runOnClient(client -> hudEditor(client).pickForTest(Modules.ARMOR_HUD));
+		context.waitTicks(4);
+		context.takeScreenshot("06_chip_still");
+		float[] start = context.computeOnClient(client -> hudEditor(client).middleForTest(Modules.ARMOR_HUD));
+		context.runOnClient(client -> {
+			var info = new net.minecraft.client.input.MouseButtonInfo(0, 0);
+			hudEditor(client).mouseClicked(new net.minecraft.client.input.MouseButtonEvent(start[0], start[1], info), false);
+			hudEditor(client).mouseDragged(new net.minecraft.client.input.MouseButtonEvent(start[0] + 60, start[1] - 40, info), 60.0, -40.0);
+		});
+		context.waitTicks(10);
+		context.takeScreenshot("06_chip_moving");
+		context.runOnClient(client -> {
+			float[] now = hudEditor(client).middleForTest(Modules.ARMOR_HUD);
+			expect(Math.abs(now[0] - start[0]) > 20, "HUD editor: the element moves");
+			hudEditor(client).mouseReleased(new net.minecraft.client.input.MouseButtonEvent(now[0], now[1], new net.minecraft.client.input.MouseButtonInfo(0, 0)));
+		});
+		context.waitTicks(3);
+		context.runOnClient(client -> {
+			double[] undo = hudEditor(client).spotForTest("undo");
+			menuPress(hudEditor(client), undo[0], undo[1], 0);
+		});
+		context.waitTicks(3);
+		context.runOnClient(client -> expect(Math.abs(hudEditor(client).middleForTest(Modules.ARMOR_HUD)[0] - start[0]) < 1, "HUD editor: undo of a move"));
+		context.setScreen(() -> null);
+		context.runOnClient(client -> {
+			Modules.GUI_THEME.menu.set(menu);
+			Modules.GUI_THEME.sync();
+		});
+		context.waitTicks(2);
+	}
+
+	/** Nick Alarm: the arrow points at a player around us, also when the camera looks another way than the head. */
+	private static void alarmTour(ClientGameTestContext context) {
+		expect(Math.abs(pl.kerf.project.hud.NickAlarmHud.angle(0, 5, 0)) < 0.01F, "alarm arrow: ahead");
+		expect(Math.abs(pl.kerf.project.hud.NickAlarmHud.angle(-5, 0, 0) - 90) < 0.01F, "alarm arrow: right");
+		expect(Math.abs(pl.kerf.project.hud.NickAlarmHud.angle(5, 0, 0) + 90) < 0.01F, "alarm arrow: left");
+		expect(Math.abs(pl.kerf.project.hud.NickAlarmHud.angle(5, 0, -90)) < 0.01F, "alarm arrow: ahead after a turn");
+		expect(Math.abs(Math.abs(pl.kerf.project.hud.NickAlarmHud.angle(0, -5, 0)) - 180) < 0.01F, "alarm arrow: behind");
+		//? if <26.1.2 {
+		context.setScreen(() -> null);
+		var profile = new com.mojang.authlib.GameProfile(net.minecraft.core.UUIDUtil.createOfflinePlayerUUID("Enemy_"), "Enemy_");
+		boolean[] was = new boolean[1];
+		var bot = context.computeOnClient(client -> {
+			was[0] = Modules.NICK_ALARM.on();
+			Modules.NICK_ALARM.setEnabled(true);
+			tabList(client).put(profile.id(), new net.minecraft.client.multiplayer.PlayerInfo(profile, false));
+			var made = new net.minecraft.client.player.RemotePlayer(client.level, profile);
+			made.setId(-7001);
+			client.level.addEntity(made);
+			return made;
+		});
+		// Name, turn from the camera and distance in blocks.
+		Object[][] places = {{"ahead", 0, 6}, {"right_front", 35, 14}, {"right", 90, 30}, {"behind", 180, 4}, {"left_back", -140, 44}};
+		for (Object[] place : places) {
+			context.runOnClient(client -> {
+				double yaw = Math.toRadians(client.player.getYRot() + (int) place[1]);
+				int far = (int) place[2];
+				bot.setPos(client.player.getX() - Math.sin(yaw) * far, client.player.getY(), client.player.getZ() + Math.cos(yaw) * far);
+				bot.setOldPosAndRot();
+			});
+			context.waitTicks(12);
+			context.takeScreenshot("04_alarm_" + place[0]);
+		}
+
+		// Third person from the front: the enemy behind the player's back is ahead of the camera.
+		context.runOnClient(client -> client.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT));
+		context.waitTicks(12);
+		context.takeScreenshot("04_alarm_front_view");
+		context.runOnClient(client -> {
+			client.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
+			client.level.removeEntity(bot.getId(), net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);
+			tabList(client).remove(profile.id());
+			Modules.NICK_ALARM.setEnabled(was[0]);
+		});
+		//?}
+	}
+
+	//? if <26.1.2 {
+	@SuppressWarnings("unchecked")
+	private static java.util.Map<java.util.UUID, net.minecraft.client.multiplayer.PlayerInfo> tabList(net.minecraft.client.Minecraft client) {
+		try {
+			var field = net.minecraft.client.multiplayer.ClientPacketListener.class.getDeclaredField("playerInfoMap");
+			field.setAccessible(true);
+			return (java.util.Map<java.util.UUID, net.minecraft.client.multiplayer.PlayerInfo>) field.get(client.getConnection());
+		} catch (ReflectiveOperationException e) {
+			throw new IllegalStateException(e);
+		}
+	}
+	//?}
+
+	private static void menuTour(ClientGameTestContext context) {
+		context.runOnClient(client -> {
+			Modules.ALL.forEach(Module::reset);
+			for (Module module : new Module[] {Modules.ARMOR_HUD, Modules.ZOOM, Modules.FPS}) {
+				if (!Modules.GUI_THEME.isFavorite(module)) {
+					Modules.GUI_THEME.toggleFavorite(module);
+				}
+			}
+
+			SettingsScreen.select(Modules.ARMOR_HUD);
+		});
+		try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
+			window(context, 1920, 1080, 2);
+			if ("alarm".equals(System.getenv("AIO_MENU"))) {
+				alarmTour(context);
+				scaleTour(context);
+				chipTour(context);
+				return;
+			}
+
+			if ("screens".equals(System.getenv("AIO_MENU"))) {
+				screenTour(context);
+				context.setScreen(() -> null);
+				return;
+			}
+
+			context.setScreen(() -> pl.kerf.project.gui.PanelScreen.open(null));
+			context.waitTicks(10);
+			context.takeScreenshot("02_menu");
+			for (int palette = 1; palette < 4; palette++) {
+				int chosen = palette;
+				context.runOnClient(client -> Modules.GUI_THEME.palette.set(chosen));
+				context.waitTicks(3);
+				context.takeScreenshot("02_palette_" + palette);
+			}
+
+			context.runOnClient(client -> Modules.GUI_THEME.palette.set(0));
+			for (int icons = 1; icons < 3; icons++) {
+				int chosen = icons;
+				context.runOnClient(client -> Modules.GUI_THEME.icons.set(chosen));
+				context.waitTicks(3);
+				context.takeScreenshot("02_icons_" + icons);
+			}
+
+			context.runOnClient(client -> Modules.GUI_THEME.icons.set(0));
+			for (int section = 0; section < 3; section++) {
+				int chosen = section;
+				context.runOnClient(client -> kerfMenu(client).sectionForTest(chosen));
+				context.waitTicks(10);
+				context.takeScreenshot("02_settings_" + section);
+			}
+
+			menuClicks(context);
+			menuTools(context);
+			for (String tool : new String[] {"tool_party", "tool_waypoints", "tool_profiles", "tool_packs", "tool_gallery"}) {
+				context.runOnClient(client -> kerfMenu(client).openTool(tool));
+				context.waitTicks(15);
+				context.takeScreenshot("02_" + tool);
+			}
+
+			// Previews on a screenshot of this world, with a bot where a player is needed.
+			context.setScreen(() -> null);
+			for (String command : new String[] {"fill -9 -60 14 9 -56 14 spruce_log", "fill -8 -59 14 8 -57 14 stone_bricks", "setblock -3 -60 10 lantern", "setblock 4 -60 9 hay_block", "setblock 5 -60 9 barrel", "fill -14 -60 6 -14 -55 6 oak_log", "fill -16 -55 4 -12 -53 8 oak_leaves", "tp @p 0.5 -60 0.5 0 4"}) {
+				singleplayer.getServer().runCommand(command);
+			}
+
+			context.waitTicks(20);
+			for (Module module : new Module[] {Modules.HIT_COLOR, Modules.HITBOXES, Modules.CROSSHAIR, Modules.BLOCK_OUTLINE, Modules.HEALTH, Modules.DAMAGE_CALC, Modules.NAMETAGS, Modules.ARMOR_HUD}) {
+				context.runOnClient(client -> SettingsScreen.select(module));
+				context.setScreen(() -> pl.kerf.project.gui.PanelScreen.open(null));
+				context.waitTicks(8);
+				context.runOnClient(client -> expect(pl.kerf.project.gui.WorldShot.readyForTest(), "preview: no picture of the game"));
+				context.takeScreenshot("02_preview_" + module.id);
+			}
+
+			// Fight Report as its own window and as a page of the menu.
+			context.runOnClient(client -> {
+				String[] names = {"Rywal_", "Steve_PvP", "Kerfuss_"};
+				for (int i = 0; i < names.length; i++) {
+					pl.kerf.project.module.FightTracker.addToHistory(new pl.kerf.project.module.FightTracker.Report(names[i], pl.kerf.project.module.FightTracker.Outcome.values()[(i + 2) % 3],
+						20 * (12 + 35 * i), 15, 12 - 3 * i, 5 + 2 * i, 31.0F, 5, 2.74, i, 37, i == 0 ? null : client.player.getSkin(), 4, 3, 6, 1));
+				}
+			});
+			for (int size = 0; size < 2; size++) {
+				if (size == 1) {
+					window(context, 854, 480, 2);
+				}
+
+				context.setScreen(() -> pl.kerf.project.gui.FightPage.open(null));
+				context.waitTicks(30);
+				context.takeScreenshot(size == 0 ? "02_fight" : "02_small_fight");
+			}
+
+			window(context, 1920, 1080, 2);
+			context.runOnClient(client -> Modules.GUI_THEME.palette.set(2));
+			context.setScreen(() -> pl.kerf.project.gui.FightPage.open(null));
+			context.waitTicks(30);
+			context.takeScreenshot("02_fight_cream");
+			context.runOnClient(client -> {
+				Modules.GUI_THEME.palette.set(0);
+				SettingsScreen.select(Modules.FIGHT_REPORT);
+			});
+			context.setScreen(() -> pl.kerf.project.gui.PanelScreen.open(null));
+			context.waitTicks(4);
+			context.runOnClient(client -> kerfMenu(client).fightForTest());
+			context.waitTicks(30);
+			context.takeScreenshot("02_fight_menu");
+			context.getInput().pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE);
+			context.waitTicks(3);
+			context.runOnClient(client -> expect(kerfMenu(client) != null, "Esc on the Fight Report goes back to the menu"));
+			context.setScreen(() -> null);
+			// Hearts over a mob, an invisible mob and an invisible player; the options are off by default.
+			for (String command : new String[] {"summon cow -2.5 -60 7 {NoAI:1b,Rotation:[180f,0f]}", "summon zombie 0.5 -60 7 {NoAI:1b,Silent:1b,Rotation:[180f,0f],Health:7f}", "summon mannequin 3.5 -60 7",
+				"effect give @e[type=zombie] invisibility infinite", "effect give @e[type=mannequin] invisibility infinite", "gamemode creative @p"}) {
+				singleplayer.getServer().runCommand(command);
+			}
+
+			context.waitTicks(20);
+			context.runOnClient(client -> {
+				var health = Modules.HEALTH;
+				health.setEnabled(true);
+				int[] shown = new int[3];
+				for (int step = 0; step < 3; step++) {
+					health.mobs.set(step == 1);
+					health.invisible.set(step == 2);
+					for (var entity : client.level.entitiesForRendering()) {
+						if (entity instanceof net.minecraft.world.entity.LivingEntity living && pl.kerf.project.render.HealthLabel.extra(living, false) != null) {
+							shown[step]++;
+						}
+					}
+				}
+
+				expect(shown[0] == 0 && shown[1] == 1 && shown[2] == 2, "hearts of mobs and invisible: " + java.util.Arrays.toString(shown));
+				health.mobs.set(true);
+				health.style.set(0);
+			});
+			context.waitTicks(4);
+			context.takeScreenshot("02_hearts_extra");
+			context.runOnClient(client -> Modules.HEALTH.reset());
+			singleplayer.getServer().runCommand("kill @e[type=!player]");
+			singleplayer.getServer().runCommand("setblock 0 -59 3 furnace[facing=north]");
+			singleplayer.getServer().runCommand("item replace block 0 -59 3 container.0 with porkchop 5");
+			singleplayer.getServer().runCommand("item replace block 0 -59 3 container.1 with coal 3");
+			context.runOnClient(client -> {
+				Modules.JADE.setEnabled(true);
+				Modules.JADE.scale = 1.5F;
+			});
+			for (int look = 0; look < 4; look++) {
+				int chosen = look;
+				context.runOnClient(client -> {
+					Modules.GUI_THEME.menu.set(chosen == 3 ? 1 : 0);
+					Modules.GUI_THEME.palette.set(chosen < 3 ? chosen : 0);
+				});
+				context.waitTicks(look == 0 ? 60 : 5);
+				context.takeScreenshot("02_waila_" + look);
+				context.runOnClient(client -> expect(chosen == 3 == pl.kerf.project.gui.FightPage.open(null) instanceof pl.kerf.project.gui.FightReportScreen, "Fight Report follows the menu look"));
+			}
+
+			context.runOnClient(client -> {
+				Modules.GUI_THEME.menu.set(0);
+				Modules.GUI_THEME.palette.set(0);
+				Modules.JADE.reset();
+			});
+			// A color of the player's own and a see-through menu; the same potions of a brewing stand share a line.
+			String potion = "count:1,components:{\"minecraft:potion_contents\":{potion:\"minecraft:";
+			singleplayer.getServer().runCommand("setblock 0 -59 3 brewing_stand{Fuel:9b,Items:[{Slot:0b,id:\"minecraft:potion\"," + potion + "swiftness\"}}},{Slot:1b,id:\"minecraft:potion\"," + potion + "healing\"}}},{Slot:2b,id:\"minecraft:potion\"," + potion + "swiftness\"}}}]}");
+			context.runOnClient(client -> {
+				Modules.JADE.setEnabled(true);
+				Modules.JADE.scale = 1.5F;
+				Modules.GUI_THEME.customAccent.set(true);
+				Modules.GUI_THEME.accent.set(0xFFFF4FA3);
+			});
+			context.waitTicks(30);
+			context.takeScreenshot("02_waila_own_color");
+			context.runOnClient(client -> Modules.GUI_THEME.menuOpacity.set(60.0));
+			context.setScreen(() -> pl.kerf.project.gui.FightPage.open(null));
+			context.waitTicks(30);
+			context.takeScreenshot("02_fight_opacity");
+			context.setScreen(() -> null);
+			context.runOnClient(client -> {
+				Modules.GUI_THEME.menuOpacity.reset();
+				Modules.GUI_THEME.customAccent.reset();
+				Modules.GUI_THEME.accent.reset();
+				Modules.JADE.reset();
+			});
+			singleplayer.getServer().runCommand("setblock 0 -59 3 air");
+			context.runOnClient(client -> SettingsScreen.select(Modules.HIT_COLOR));
+			context.setScreen(() -> new pl.kerf.project.gui.ColorScreen(pl.kerf.project.gui.PanelScreen.open(null), Modules.HIT_COLOR.color, Modules.HIT_COLOR));
+			context.waitTicks(8);
+			context.takeScreenshot("02_preview_color");
+			context.setScreen(() -> pl.kerf.project.gui.PanelScreen.open(null));
+			window(context, 854, 480, 2);
+			context.waitTicks(5);
+			context.takeScreenshot("02_small");
+			window(context, 1920, 1080, 2);
+			menuHudEditor(context);
+			screenTour(context);
+			alarmTour(context);
+			scaleTour(context);
+			chipTour(context);
+			context.setScreen(() -> null);
+		}
+
+		// Without a world the previews stand on the panorama of the title screen.
+		context.runOnClient(client -> SettingsScreen.select(Modules.CROSSHAIR));
+		context.setScreen(() -> pl.kerf.project.gui.PanelScreen.open(null));
+		context.waitTicks(10);
+		context.takeScreenshot("02_preview_title");
+		context.setScreen(() -> new net.minecraft.client.gui.screens.TitleScreen());
+	}
+
 	/** Przycisk przywracania i menu pod prawym przyciskiem na stronie modułu (reset, kopiuj, wklej). */
 	private static void settingRowTools(ClientGameTestContext context) {
 		pl.kerf.project.config.Setting.Num[] found = new pl.kerf.project.config.Setting.Num[2];
@@ -783,6 +1851,17 @@ public class AioPvpClientTest implements FabricClientGameTest {
 		}
 
 		//?}
+		if (System.getenv("AIO_MENU") != null) {
+			menuTour(context);
+			return;
+		}
+
+		// The checks below click through the old menu; the new one has its own tour at the end.
+		context.runOnClient(client -> {
+			expect(!Modules.GUI_THEME.classic(), "the new menu is the default one");
+			classicMenu();
+		});
+
 		// Zapis i odczyt configu: wartości wracają po load(), a nie domyślne.
 		context.runOnClient(client -> {
 			Modules.HIT_COLOR.color.set(0xFF123456);
@@ -859,6 +1938,24 @@ public class AioPvpClientTest implements FabricClientGameTest {
 		context.setScreen(() -> new SettingsScreen(null));
 		context.waitTicks(3);
 		context.takeScreenshot("01h_menu_big");
+		//? if <26.3 {
+		// Card under the cursor, then held down with the right button (toggles the module) and released.
+		context.getInput().setCursorPos(790, 475);
+		context.waitTicks(6);
+		context.takeScreenshot("01h2_card_hover");
+		boolean stopwatch = context.computeOnClient(client -> Modules.STOPWATCH.on());
+		context.getInput().holdMouse(GLFW.GLFW_MOUSE_BUTTON_RIGHT);
+		context.waitTicks(6);
+		context.takeScreenshot("01h3_card_held");
+		context.getInput().releaseMouse(GLFW.GLFW_MOUSE_BUTTON_RIGHT);
+		context.waitTicks(8);
+		context.takeScreenshot("01h4_card_released");
+		context.runOnClient(client -> {
+			expect(Modules.STOPWATCH.on() != stopwatch, "Right click on a card did not toggle the module");
+			Modules.STOPWATCH.setEnabled(stopwatch);
+		});
+		context.getInput().setCursorPos(5, 5);
+		//?}
 		context.runOnClient(client -> libChecks());
 		// Znajomi i okno rozmowy przy różnych skalach GUI (tekst i przyciski nie mogą wychodzić poza panel).
 		for (int scale : new int[] {2, 4, 6}) {
@@ -3127,9 +4224,9 @@ public class AioPvpClientTest implements FabricClientGameTest {
 			context.runOnClient(client -> client.player.connection.sendCommand(pl.kerf.project.module.FightTracker.COMMAND));
 			context.waitTicks(3);
 			//? if <26.2 {
-			if (!context.computeOnClient(client -> client.screen instanceof pl.kerf.project.gui.FightReportScreen)) {
+			if (!context.computeOnClient(client -> Theme.slab ? client.screen instanceof pl.kerf.project.gui.FightPage : client.screen instanceof pl.kerf.project.gui.FightReportScreen)) {
 			//?} else {
-			/*if (!context.computeOnClient(client -> client.gui.screen() instanceof pl.kerf.project.gui.FightReportScreen)) {
+			/*if (!context.computeOnClient(client -> Theme.slab ? client.gui.screen() instanceof pl.kerf.project.gui.FightPage : client.gui.screen() instanceof pl.kerf.project.gui.FightReportScreen)) {
 			*///?}
 				throw new AssertionError("Fight Report: komenda /fightreport nie otworzyla karty");
 			}
@@ -3255,6 +4352,46 @@ public class AioPvpClientTest implements FabricClientGameTest {
 			context.takeScreenshot("08c_hitboxes_vanilla");
 			context.runOnClient(client -> Modules.HITBOXES.setEnabled(true));
 			context.runOnClient(client -> client.debugEntries.toggleStatus(net.minecraft.client.gui.components.debug.DebugScreenEntries.ENTITY_HITBOXES));
+
+			// Jade: a brewing stand mid-brew, a smelting furnace and a tamed horse under the crosshair.
+			boolean compassWas = context.computeOnClient(client -> Modules.COMPASS.on());
+			context.runOnClient(client -> {
+				Modules.COMPASS.setEnabled(true);
+				Modules.JADE.setEnabled(true);
+				Modules.JADE.animation.set(false);
+				client.player.setXRot(12.0F);
+			});
+			context.waitTicks(5);
+			String jadeAt = context.computeOnClient(client -> {
+				var pos = net.minecraft.core.BlockPos.containing(client.player.getEyePosition().add(client.player.getViewVector(1.0F).scale(3.0)));
+				return pos.getX() + " " + pos.getY() + " " + pos.getZ();
+			});
+			singleplayer.getServer().runCommand("setblock " + jadeAt + " brewing_stand");
+			singleplayer.getServer().runCommand("data merge block " + jadeAt + " {Items:[{Slot:0b,id:\"minecraft:potion\",count:1,components:{\"minecraft:potion_contents\":{potion:\"minecraft:awkward\"}}},{Slot:1b,id:\"minecraft:potion\",count:1,components:{\"minecraft:potion_contents\":{potion:\"minecraft:awkward\"}}},{Slot:2b,id:\"minecraft:potion\",count:1,components:{\"minecraft:potion_contents\":{potion:\"minecraft:awkward\"}}},{Slot:3b,id:\"minecraft:sugar\",count:1},{Slot:4b,id:\"minecraft:blaze_powder\",count:1}]}");
+			context.runOnClient(client -> client.player.setXRot(16.0F));
+			context.waitTicks(80);
+			context.takeScreenshot("08jade_brewing");
+			context.runOnClient(client -> client.player.setXRot(12.0F));
+			singleplayer.getServer().runCommand("setblock " + jadeAt + " air");
+			singleplayer.getServer().runCommand("setblock " + jadeAt + " furnace");
+			singleplayer.getServer().runCommand("item replace block " + jadeAt + " container.0 with porkchop 5");
+			singleplayer.getServer().runCommand("item replace block " + jadeAt + " container.1 with coal 3");
+			context.waitTicks(260);
+			context.takeScreenshot("08jade_furnace");
+			singleplayer.getServer().runCommand("setblock " + jadeAt + " air");
+			String horseAt = context.computeOnClient(client -> {
+				String[] at = jadeAt.split(" ");
+				return at[0] + ".5 " + client.player.getY() + " " + at[2] + ".5";
+			});
+			singleplayer.getServer().runCommand("summon horse " + horseAt + " {Tame:1b,NoAI:1b,Health:13f}");
+			context.waitTicks(10);
+			context.takeScreenshot("08jade_horse");
+			singleplayer.getServer().runCommand("kill @e[type=horse]");
+			context.runOnClient(client -> {
+				Modules.JADE.setEnabled(false);
+				Modules.COMPASS.setEnabled(compassWas);
+				client.player.setXRot(5.0F);
+			});
 
 			//? if <26.4 {
 			// Custom F3: ten sam ekran F3 z ukrytymi liniami systemowymi i kolorami grup (XYZ żółte, FPS zielone), potem wyłączony moduł (vanilla).
@@ -3824,7 +4961,7 @@ public class AioPvpClientTest implements FabricClientGameTest {
 			context.takeScreenshot("23b_theme_polnoc_custom_accent");
 			context.runOnClient(client -> {
 				Modules.GUI_THEME.reset();
-				Modules.GUI_THEME.sync();
+				classicMenu();
 			});
 			context.setScreen(() -> null);
 
@@ -4064,6 +5201,9 @@ public class AioPvpClientTest implements FabricClientGameTest {
 			context.getInput().setCursorPos(swordAt[0], swordAt[1]);
 			context.waitTicks(3);
 			context.takeScreenshot("08b_hotbar_layout_inventory_tooltip");
+			context.runOnClient(client -> client.player.getInventory().setItem(9, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.COOKED_PORKCHOP)));
+			context.waitTicks(3);
+			context.takeScreenshot("08b2_food_tooltip");
 			context.setScreen(() -> null);
 			context.runOnClient(client -> {
 				Modules.HOTBAR_GUARD.clear(client);
@@ -4175,5 +5315,7 @@ public class AioPvpClientTest implements FabricClientGameTest {
 			context.takeScreenshot("08e_auto_gg_chat");
 			context.runOnClient(client -> Modules.MEDIA.setEnabled(mediaWas));
 		}
+
+		menuTour(context);
 	}
 }

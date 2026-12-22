@@ -29,6 +29,16 @@ public final class Ui {
 		return parent instanceof SettingsScreen host && host.embeds(self);
 	}
 
+	/** The screen to come back to from a screen opened by self: the menu when self is its page, otherwise self. */
+	public static net.minecraft.client.gui.screens.Screen host(net.minecraft.client.gui.screens.Screen self, net.minecraft.client.gui.screens.Screen parent) {
+		return embedded(self, parent) ? parent : self;
+	}
+
+	/** Width of the list slab when the screen is a tool of the new menu (its left part lies on the list, the rest on the page), otherwise 0. */
+	public static int split(net.minecraft.client.gui.screens.Screen self, net.minecraft.client.gui.screens.Screen parent) {
+		return parent instanceof KerfMenu menu && menu.embeds(self) ? menu.listW() : 0;
+	}
+
 	/** Pole tekstowe w stylu menu: ciemne tło, ramka w kolorze akcentu, gdy jest aktywne, opcjonalna lupa. */
 	public static void field(GuiGraphics context, int x, int y, int w, int h, boolean focused, boolean searchIcon) {
 		Widgets.field(context, x, y, w, h, focused, searchIcon);
@@ -74,6 +84,11 @@ public final class Ui {
 	/** Okno pomocnicze: mocniej kryjące niż menu, bo bywa nad światem bez rozmycia (edytor HUD). */
 	public static void panel(GuiGraphics context, int x, int y, int w, int h) {
 		if (childBackground) {
+			if (Theme.slab) {
+				// The page slab of the menu is already there.
+				return;
+			}
+
 			card(context, x, y, w, h, false);
 			return;
 		}

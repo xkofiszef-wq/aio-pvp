@@ -86,7 +86,7 @@ public final class ScreenExtras {
 			int x = accessor.aio$left() + accessor.aio$width() / 2 - w / 2;
 			box = new EditBox(client.font, x, Math.max(4, accessor.aio$top() - 24), w, 16, Component.literal(Lang.t("Szukaj")));
 			box.setMaxLength(40);
-			box.setHint(Component.literal(Lang.t("Szukaj przedmiotów…")).withColor(Theme.TEXT_4 & 0xFFFFFF));
+			box.setHint(Component.literal(Lang.t("Szukaj przedmiotów…")).withColor(Theme.slab ? 0x9A9A9A : Theme.TEXT_4 & 0xFFFFFF));
 			box.setValue(query);
 			box.setResponder(text -> query = text);
 			//? if <26.1.2 {
@@ -101,7 +101,7 @@ public final class ScreenExtras {
 		if (search != null) {
 			// Z aktywnym polem klawisze trafiają do niego, a nie do ekwipunku (E zamykałoby okno, cyfry zamieniałyby sloty).
 			ScreenKeyboardEvents.allowKeyPress(screen).register((current, event) -> {
-				if (search.isFocused() && event.key() != 256) {
+				if (search.isFocused() && event.key() != com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE) {
 					search.keyPressed(event);
 					return false;
 				}
@@ -321,7 +321,7 @@ public final class ScreenExtras {
 		final boolean[] cancelled = {false};
 		final ServerData server = lastServer;
 		ScreenKeyboardEvents.allowKeyPress(screen).register((current, event) -> {
-			if (event.key() == 256) {
+			if (event.key() == com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE) {
 				cancelled[0] = true;
 			}
 

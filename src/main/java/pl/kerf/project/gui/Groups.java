@@ -28,7 +28,7 @@ public final class Groups {
 	public static final GroupModule SURVIVAL = new GroupModule("group_survival", "Survival",
 		"Przydatne w survivalu: blokada przedmiotów, ochrona narzędzi i bloków, liczniki i ekwipunek na ekranie",
 		List.of(Modules.LOCK_ITEMS, Modules.ANTI_BREAK, Modules.SHULKER_GLOW, Modules.ANTI_AMETHYST, Modules.ELDER_GUARDIAN,
-			Modules.ANTI_STRIP, Modules.DEATH_COUNTER, Modules.TOOLS_STATS, Modules.BREEDING_TIMER, Modules.INVENTORY_VIEWER));
+			Modules.ANTI_STRIP, Modules.DEATH_COUNTER, Modules.TOOLS_STATS, Modules.BREEDING_TIMER, Modules.INVENTORY_VIEWER, Modules.SLEEP_TIMER));
 
 	public static final GroupModule TEXTURE = new GroupModule("group_texture", "Texture",
 		"Wygląd świata i interfejsu: ukrywanie roślin i szkła, żyłka wędki, kolory serc, głodu i XP",

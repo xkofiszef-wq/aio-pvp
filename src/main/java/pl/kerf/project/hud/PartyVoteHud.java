@@ -23,9 +23,11 @@ import pl.kerf.project.module.Party;
  * Przyciski klika się, gdy kursor jest wolny (czat, ekwipunek, menu party), albo klawiszami z Opcje -> Sterowanie.
  */
 public final class PartyVoteHud extends HudModule {
-	private static final int HEIGHT = 40;
-	private static final int BUTTON_W = 70;
-	private static final int BUTTON_H = 15;
+	private static final int HEIGHT = 66;
+	private static final int PAD = 8;
+	private static final int FACE = 24;
+	private static final int BUTTON_H = 16;
+	private static final int GAP = 5;
 	/** Czas wejścia (spadek z górą i jedno odbicie) i wyjścia okienka w milisekundach. */
 	private static final long ENTER_MS = 700L;
 	private static final long LEAVE_MS = 320L;
@@ -35,7 +37,9 @@ public final class PartyVoteHud extends HudModule {
 	private long enterAt;
 	private long leaveAt;
 	private boolean wasPending;
-	private String lastTitle;
+	/** Who asked and for what in the last vote, shown while the popup leaves; answer = the button that was used. */
+	private String[] last;
+	private Boolean answer;
 	private int lastSeconds = 59;
 	private float animY;
 
@@ -46,8 +50,19 @@ public final class PartyVoteHud extends HudModule {
 	/** Tło okienka: własne (zaokrąglone) albo panel z gry (Vanilla GUI = oryginalna tekstura, Resourcepack GUI = z texturepacka); panel z gry skaluje się razem z elementem. */
 	private void panel(GuiGraphics context, int w) {
 		int style = Modules.PARTY.voteStyle.get();
+		if (style == 0 && Theme.slab) {
+			int cut = Modules.PARTY.voteRounding.i();
+			int corners = Draw.TR | Draw.BL;
+			if (Theme.depth) {
+				Draw.cut(context, 0, 2, w, HEIGHT, cut, corners, Theme.alpha(0xFF000000, 0x70));
+			}
+
+			Draw.cut(context, 0, 0, w, HEIGHT, cut, corners, themed() ? Theme.alpha(Theme.PAGE, 0xF2) : Modules.PARTY.voteBackground.argb());
+			return;
+		}
+
 		if (style == 0) {
-			Draw.roundExact(context, 0, 0, w, HEIGHT, Modules.PARTY.voteRounding.i(), Modules.PARTY.voteBackground.argb());
+			Draw.roundExact(context, 0, 0, w, HEIGHT, Modules.PARTY.voteRounding.i(), themed() ? Theme.POPUP : Modules.PARTY.voteBackground.argb());
 			Draw.outlineExact(context, 0, 0, w, HEIGHT, Modules.PARTY.voteRounding.i(), Theme.BORDER_STRONG);
 			return;
 		}
@@ -56,20 +71,40 @@ public final class PartyVoteHud extends HudModule {
 	}
 
 	/** Przycisk Tak/Nie: własny kolorowy albo panel z gry z półprzezroczystym kolorem na wierzchu (zielony/czerwony). */
-	private void button(GuiGraphics context, int x, int y, int argb) {
+	private void button(GuiGraphics context, Font font, int x, int y, int w, int argb, String key, String label) {
 		int style = Modules.PARTY.voteStyle.get();
-		if (style == 0) {
-			Draw.roundExact(context, x, y, BUTTON_W, BUTTON_H, 3, argb);
-			return;
+		if (style != 0) {
+			VanillaGui.effectPanel(context, x, y, w, BUTTON_H, true, style == 2);
+			context.fill(x + 2, y + 2, x + w - 2, y + BUTTON_H - 2, Theme.alpha(argb, (argb >>> 24) * 0x90 / 255));
+		} else if (Theme.slab) {
+			Draw.raised(context, x, y, w, BUTTON_H, 3, argb);
+		} else {
+			Draw.roundExact(context, x, y, w, BUTTON_H, 3, argb);
 		}
 
-		VanillaGui.effectPanel(context, x, y, BUTTON_W, BUTTON_H, true, style == 2);
-		context.fill(x + 2, y + 2, x + BUTTON_W - 2, y + BUTTON_H - 2, Theme.alpha(argb, 0x90));
+		// The key in a darker box, then the answer; a long name of a key (mouse button) is shortened.
+		int text = Theme.alpha(0xFFFFFFFF, argb >>> 24);
+		String shown = Draw.fit(font, key, w - font.width(label) - 22);
+		int cap = font.width(shown) + 7;
+		int left = x + (w - cap - 5 - font.width(label)) / 2;
+		context.fill(left, y + 2, left + cap, y + BUTTON_H - 3, Theme.alpha(0xFF000000, (argb >>> 24) * 0x48 / 255));
+		context.drawString(font, shown, left + 4, y + 4, text, false);
+		context.drawString(font, label, left + cap + 5, y + 4, text, false);
+	}
+
+	/** The popup takes the colors of the menu theme until the player picks a background color. */
+	private static boolean themed() {
+		return Modules.PARTY.voteStyle.get() == 0 && Modules.PARTY.voteBackground.isDefault();
+	}
+
+	/** Darker button that was not chosen while the popup leaves. */
+	private int faded(int argb, boolean yes) {
+		return this.answer != null && this.answer != yes ? Theme.alpha(argb, 0x50) : argb;
 	}
 
 	/** Czy okienko jeszcze znika po udzielonej odpowiedzi (animacja wyjścia). */
 	private boolean leaving() {
-		return Modules.PARTY.voteAnimation.on() && this.leaveAt != 0L && this.lastTitle != null && System.currentTimeMillis() - this.leaveAt < LEAVE_MS;
+		return Modules.PARTY.voteAnimation.on() && this.leaveAt != 0L && this.last != null && System.currentTimeMillis() - this.leaveAt < LEAVE_MS;
 	}
 
 	/** Przesunięcie w pionie (px, ujemne = wyżej): wejście spada z góry, odbija się raz i staje; wyjście wjeżdża w górę. */
@@ -94,23 +129,23 @@ public final class PartyVoteHud extends HudModule {
 	}
 
 	/** Głosowanie czekające na ciebie albo null; w edytorze zawsze pokazujemy przykład. */
-	private String title(Minecraft client, boolean editing) {
+	private String[] title(Minecraft client, boolean editing) {
 		Party.Vote vote = Modules.PARTY.pendingFor(client);
 		if (vote != null) {
-			return vote.proposer + Lang.t(vote.permanent() ? " chce zrobić stałe party" : " chce włączyć koordynaty w party");
+			return new String[] {vote.proposer, Lang.t(vote.permanent() ? " chce zrobić stałe party" : " chce włączyć koordynaty w party").trim()};
 		}
 
 		if (editing) {
-			return "Leader" + Lang.t(" chce włączyć koordynaty w party");
+			return new String[] {"Leader", Lang.t(" chce włączyć koordynaty w party").trim()};
 		}
 
-		return this.leaving() ? this.lastTitle : null;
+		return this.leaving() ? this.last : null;
 	}
 
 	@Override
 	public int width(Minecraft client, boolean editing) {
-		String title = this.title(client, editing);
-		return title == null ? 0 : Math.max(190, client.font.width(title) + 20);
+		String[] title = this.title(client, editing);
+		return title == null ? 0 : Math.max(190, 2 * PAD + FACE + 7 + Math.max(client.font.width(title[1]), client.font.width(title[0]) + 30));
 	}
 
 	@Override
@@ -120,21 +155,23 @@ public final class PartyVoteHud extends HudModule {
 
 	@Override
 	protected void draw(GuiGraphics context, Minecraft client, DeltaTracker tickCounter, boolean editing) {
-		String title = this.title(client, editing);
+		String[] title = this.title(client, editing);
 		boolean pending = Modules.PARTY.pendingFor(client) != null;
 		long now = System.currentTimeMillis();
 		if (pending && !this.wasPending) {
 			this.enterAt = now;
 			this.leaveAt = 0L;
+			this.answer = null;
 		}
 
 		if (!pending && this.wasPending) {
 			this.leaveAt = now;
+			this.answer = Modules.PARTY.vote() == null ? null : Modules.PARTY.vote().myAnswer;
 		}
 
 		this.wasPending = pending;
 		if (pending && title != null) {
-			this.lastTitle = title;
+			this.last = title;
 		}
 
 		this.animY = editing || !Modules.PARTY.voteAnimation.on() ? 0.0F : this.animationOffset(now, pending);
@@ -155,25 +192,50 @@ public final class PartyVoteHud extends HudModule {
 		context.pose().pushMatrix();
 		context.pose().translate(0.0F, this.animY);
 		this.panel(context, w);
-		context.drawString(font, title, (w - font.width(title)) / 2, 6, 0xFFFFFFFF, true);
-		int by = 19;
-		int yx = w / 2 - BUTTON_W - 4;
-		int nx = w / 2 + 4;
-		this.button(context, yx, by, Modules.PARTY.voteYes.argb());
-		this.button(context, nx, by, Modules.PARTY.voteNo.argb());
-		String yes = "[" + Party.yesKey.getTranslatedKeyMessage().getString() + "] " + Lang.t("Tak");
-		String no = "[" + Party.noKey.getTranslatedKeyMessage().getString() + "] " + Lang.t("Nie");
-		context.drawString(font, yes, yx + (BUTTON_W - font.width(yes)) / 2, by + 4, 0xFFFFFFFF, false);
-		context.drawString(font, no, nx + (BUTTON_W - font.width(no)) / 2, by + 4, 0xFFFFFFFF, false);
+		boolean themed = themed();
+		int main = themed ? Theme.TEXT : 0xFFFFFFFF;
+		int side = themed ? Theme.TEXT_2 : 0xFFC4C8D2;
+		boolean shadow = !themed;
+		this.face(context, client, title[0]);
+		int tx = PAD + FACE + 7;
 		String left = seconds + "s";
-		context.drawString(font, left, w - 4 - font.width(left), HEIGHT - 10, 0xFFA0A4B0, false);
+		context.drawString(font, title[0], tx, PAD + 3, main, shadow);
+		context.drawString(font, title[1], tx, PAD + 14, side, shadow);
+		context.drawString(font, left, w - PAD - font.width(left), PAD + 3, seconds <= 10 ? themed ? Theme.DANGER : 0xFFFF7070 : side, shadow);
+		int by = PAD + FACE + 6;
+		int bw = (w - 2 * PAD - GAP) / 2;
+		int nx = w - PAD - bw;
+		this.button(context, font, PAD, by, bw, this.faded(Modules.PARTY.voteYes.argb(), true), Party.yesKey.getTranslatedKeyMessage().getString(), Lang.t("Tak"));
+		this.button(context, font, nx, by, bw, this.faded(Modules.PARTY.voteNo.argb(), false), Party.noKey.getTranslatedKeyMessage().getString(), Lang.t("Nie"));
+		// Time left as a bar that gets shorter.
+		float part = vote == null ? seconds / 60.0F : Math.max(0.0F, Math.min(1.0F, (vote.expires - now) / (float) Party.VOTE_MS));
+		context.fill(PAD, HEIGHT - 8, w - PAD, HEIGHT - 6, Theme.alpha(main, 0x28));
+		context.fill(PAD, HEIGHT - 8, PAD + Math.round((w - 2 * PAD) * part), HEIGHT - 6, seconds <= 10 ? Theme.DANGER : themed ? Theme.ACCENT : 0xD0FFFFFF);
 		context.pose().popMatrix();
-		this.store(0, yx, Math.round(by + this.animY));
-		this.store(1, nx, Math.round(by + this.animY));
+		this.store(0, PAD, Math.round(by + this.animY), bw);
+		this.store(1, nx, Math.round(by + this.animY), bw);
 	}
 
-	private void store(int index, int x, int y) {
-		this.buttons[index] = new float[] {this.boundsX + x * this.scale, this.boundsY + y * this.scale, BUTTON_W * this.scale, BUTTON_H * this.scale};
+	/** Face of the player who asks; the icon of the module when the skin is not known (also the example in the editor). */
+	private void face(GuiGraphics context, Minecraft client, String name) {
+		var info = client.getConnection() == null ? null : client.getConnection().getPlayerInfo(name);
+		if (info != null) {
+			pl.kerf.project.gui.SkinFaces.remember(name, info);
+			//? if <26.1.2 {
+			net.minecraft.client.gui.components.PlayerFaceRenderer.draw(context, info.getSkin(), PAD, PAD, FACE);
+			//?} else {
+			/*net.minecraft.client.gui.components.PlayerFaceExtractor.extractRenderState(context, info.getSkin(), PAD, PAD, FACE);
+			*///?}
+			return;
+		}
+
+		if (!pl.kerf.project.gui.SkinFaces.draw(context, name, null, PAD, PAD, FACE, 0xFFFFFFFF)) {
+			pl.kerf.project.gui.ModuleIcons.styledAt(context, "party_vote", PAD + FACE / 2, PAD + FACE / 2, FACE, FACE, 1.0F);
+		}
+	}
+
+	private void store(int index, int x, int y, int w) {
+		this.buttons[index] = new float[] {this.boundsX + x * this.scale, this.boundsY + y * this.scale, w * this.scale, BUTTON_H * this.scale};
 	}
 
 	/** Klik w Tak albo Nie (współrzędne GUI); true, gdy kliknięcie zostało obsłużone. */

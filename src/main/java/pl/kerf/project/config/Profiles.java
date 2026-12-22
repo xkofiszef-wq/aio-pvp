@@ -57,7 +57,7 @@ public final class Profiles {
 	private static final Map<String, Set<String>> PRIVATE = Map.of(
 		"party", Set.of("saved_party", "personal_notes"),
 		"waypoints", Set.of("data", "shared"),
-		"gui_theme", Set.of("language", "menu_scale"));
+		"gui_theme", Set.of("language", "menu_scale", "menu"));
 
 	private static final List<Profile> LIST = new ArrayList<>();
 	private static String active;

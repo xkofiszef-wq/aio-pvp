@@ -1,20 +1,36 @@
 package pl.kerf.project.module;
 
+import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.network.chat.FontDescription;
 import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.network.chat.Style;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
+import pl.kerf.project.AioPvp;
 import pl.kerf.project.Lang;
+import pl.kerf.project.render.SaturationOutline;
 import pl.kerf.project.config.Setting;
 
 /** Lepsze tooltipy: wytrzymałość liczbą, co daje jedzenie, maksymalny poziom enchantu i kara kowadła. */
 public final class Tooltips extends Module {
+	/** Markers in the food line: the tooltip_icons font makes them 9 px wide, {@link #drawIcons} draws the icons. */
+	private static final int FOOD_MARK = 0xE000;
+	private static final int SATURATION_MARK = 0xE001;
+	private static final Style ICON_STYLE = Style.EMPTY.withFont(new FontDescription.Resource(Identifier.fromNamespaceAndPath(AioPvp.MOD_ID, "tooltip_icons")));
+	/** Food whose tooltip is being built (its icon is drawn from its model, so from the resource pack). */
+	private static ItemStack foodStack = ItemStack.EMPTY;
+
 	public final Setting.Bool durability = this.add(new Setting.Bool("durability", "Wytrzymałość liczbą", true));
 	public final Setting.Bool food = this.add(new Setting.Bool("food", "Głód i nasycenie z jedzenia", true));
 	public final Setting.Bool maxLevel = this.add(new Setting.Bool("max_level", "Maksymalny poziom enchantu", true));
@@ -46,13 +62,50 @@ public final class Tooltips extends Module {
 
 		var properties = stack.get(DataComponents.FOOD);
 		if (this.food.on() && properties != null) {
-			lines.add(Component.literal(Lang.t("Głód: +") + properties.nutrition() + "  " + Lang.t("Nasycenie: +")
-				+ String.format(java.util.Locale.ROOT, "%.1f", properties.saturation())).withColor(0xE0B060));
+			foodStack = stack;
+			// Markers use their own font, so they must not be the parent of the numbers (which would inherit it).
+			lines.add(Component.empty()
+				.append(Component.literal(Character.toString(FOOD_MARK)).setStyle(ICON_STYLE))
+				.append(Component.literal("+" + properties.nutrition() + "   ").withColor(0xE0B060))
+				.append(Component.literal(Character.toString(SATURATION_MARK)).setStyle(ICON_STYLE))
+				.append(Component.literal("+" + String.format(java.util.Locale.ROOT, "%.1f", properties.saturation())).withColor(0xE0B060)));
 		}
 
 		Integer cost = stack.get(DataComponents.REPAIR_COST);
 		if (this.repair.on() && cost != null && cost > 0) {
 			lines.add(Component.literal(Lang.t("Kara kowadła: ") + cost + Lang.t(" poz.")).withColor(cost >= 31 ? 0xFF5555 : 0x9AA0AA));
+		}
+	}
+
+	/** Draws the icons at the food line markers: the food model (9x9) and the saturation outline from the HUD bar. */
+	public static void drawIcons(GuiGraphics context, Font font, FormattedCharSequence text, int x, int y) {
+		List<int[]> marks = new ArrayList<>();
+		int[] count = {0};
+		text.accept((index, style, codepoint) -> {
+			if (codepoint == FOOD_MARK || codepoint == SATURATION_MARK) {
+				marks.add(new int[] {count[0], codepoint});
+			}
+
+			count[0]++;
+			return true;
+		});
+		for (int[] mark : marks) {
+			// Width of the text before the marker.
+			int[] seen = {0};
+			int before = font.width((FormattedCharSequence) sink -> text.accept((index, style, codepoint) -> seen[0]++ < mark[0] && sink.accept(index, style, codepoint)));
+			if (mark[1] == SATURATION_MARK) {
+				SaturationOutline.drawIcon(context, x + before, y);
+			} else if (!foodStack.isEmpty()) {
+				context.pose().pushMatrix();
+				context.pose().translate((float) (x + before), (float) y);
+				context.pose().scale(9.0F / 16.0F, 9.0F / 16.0F);
+				//? if <26.1.2 {
+				context.renderItem(foodStack, 0, 0);
+				//?} else {
+				/*context.item(foodStack, 0, 0);
+				*///?}
+				context.pose().popMatrix();
+			}
 		}
 	}
 

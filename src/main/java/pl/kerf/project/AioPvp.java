@@ -22,7 +22,6 @@ import net.minecraft.world.InteractionResult;
 //? if <26.1.2 {
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 //?}
-import pl.kerf.project.gui.FightReportScreen;
 import pl.kerf.project.hud.LagDetectorHud;
 import pl.kerf.project.module.FightTracker;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
@@ -57,6 +56,7 @@ public class AioPvp implements ClientModInitializer {
 	public void onInitializeClient() {
 		// Kerf Libs (GUI): tłumaczenia moda i okna, które w menu stają się kartą.
 		pl.kerf.libs.KerfLibs.translator = Lang::t;
+		pl.kerf.libs.theme.Draw.iconPainter = pl.kerf.project.gui.ModuleIcons::small;
 		pl.kerf.libs.theme.Widgets.windowPainter = pl.kerf.project.gui.Ui::panel;
 		ConfigManager.load();
 		Modules.GUI_THEME.sync();
@@ -93,9 +93,9 @@ public class AioPvp implements ClientModInitializer {
 			Modules.GUI_THEME.sync();
 			if (FightTracker.consumeOpenRequest() && FightTracker.last() != null) {
 				//? if <26.2 {
-				client.setScreen(new FightReportScreen(null, FightTracker.last()));
+				client.setScreen(pl.kerf.project.gui.FightPage.open(null));
 				//?} else {
-				/*client.gui.setScreen(new FightReportScreen(null, FightTracker.last()));
+				/*client.gui.setScreen(pl.kerf.project.gui.FightPage.open(null));
 				*///?}
 			}
 		});

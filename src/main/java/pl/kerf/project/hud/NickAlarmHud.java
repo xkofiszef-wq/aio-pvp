@@ -20,7 +20,9 @@ import pl.kerf.project.module.Modules;
  */
 public final class NickAlarmHud extends InfoHud {
 	private static final int ARROW_RADIUS = 46;
-	private static final int ARROW_COLOR = 0xFFE5453B;
+	private static final int ARROW_COLOR = 0xFFF0483C;
+	private static final int ARROW_PIXELS = 64;
+	private static final net.minecraft.resources.Identifier ARROW = net.minecraft.resources.Identifier.fromNamespaceAndPath("aio_pvp", "textures/gui/alarm_arrow.png");
 
 	public final Setting.Mode mode = this.add(new Setting.Mode("mode", "Kto jest wrogiem", 0, "Wszyscy poza wyjątkami", "Tylko lista wrogów"));
 	public final Setting.Str enemies = this.add(new Setting.Str("enemies", "Lista wrogów (nicki po przecinku)", ""));
@@ -130,23 +132,30 @@ public final class NickAlarmHud extends InfoHud {
 			return;
 		}
 
-		float partial = tickCounter.getGameTimeDeltaPartialTick(true);
-		double dx = this.target.getX() - client.player.getX();
-		double dz = this.target.getZ() - client.player.getZ();
-		float toTarget = (float) Math.toDegrees(Math.atan2(-dx, dz));
-		float relative = net.minecraft.util.Mth.wrapDegrees(toTarget - client.player.getViewYRot(partial));
+		// The camera, not the head: with Freelook or in third person the arrow has to match what is on the screen.
+		//? if <26.2 {
+		net.minecraft.client.Camera camera = client.gameRenderer.getMainCamera();
+		//?} else {
+		/*net.minecraft.client.Camera camera = client.gameRenderer.mainCamera();
+		*///?}
+		var from = client.player.getPosition(tickCounter.getGameTimeDeltaPartialTick(true));
+		var to = this.target.getPosition(tickCounter.getGameTimeDeltaPartialTick(false));
+		double dx = to.x - from.x;
+		double dz = to.z - from.z;
+		// Closer is bigger: 12 px at the edge of the range, 18 px next to the player.
+		float near = 1.0F - Math.clamp((float) (Math.sqrt(dx * dx + dz * dz) / this.range.get()), 0.0F, 1.0F);
+		float scale = (12.0F + 6.0F * near) / ARROW_PIXELS;
 		context.pose().pushMatrix();
 		context.pose().translate(context.guiWidth() / 2.0F, context.guiHeight() / 2.0F);
-		context.pose().rotate((float) Math.toRadians(relative));
-		// Strzałka rysowana od czubka w dół (obrót wokół środka ekranu); ciemny obrys pod czerwonym wypełnieniem.
-		for (int i = 0; i < 8; i++) {
-			context.fill(-i - 1, -ARROW_RADIUS + i, i + 2, -ARROW_RADIUS + i + 1, 0xFF000000);
-		}
-
-		for (int i = 0; i < 7; i++) {
-			context.fill(-i, -ARROW_RADIUS + i + 1, i + 1, -ARROW_RADIUS + i + 2, ARROW_COLOR);
-		}
-
+		context.pose().rotate((float) Math.toRadians(angle(dx, dz, camera.yRot())));
+		context.pose().translate(0.0F, -ARROW_RADIUS);
+		context.pose().scale(scale, scale);
+		context.blit(pl.kerf.project.render.Pipelines.GUI_TEXTURED, ARROW, -ARROW_PIXELS / 2, -ARROW_PIXELS / 2, 0.0F, 0.0F, ARROW_PIXELS, ARROW_PIXELS, ARROW_PIXELS, ARROW_PIXELS, ARROW_COLOR);
 		context.pose().popMatrix();
+	}
+
+	/** Turn of the arrow in degrees: 0 = straight ahead, 90 = to the right, 180 = behind. */
+	public static float angle(double dx, double dz, float cameraYaw) {
+		return net.minecraft.util.Mth.wrapDegrees((float) Math.toDegrees(Math.atan2(-dx, dz)) - cameraYaw);
 	}
 }

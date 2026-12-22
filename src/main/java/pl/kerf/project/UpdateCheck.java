@@ -118,6 +118,10 @@ public final class UpdateCheck {
 			return;
 		}
 
+		if (!pl.kerf.project.module.Modules.GUI_THEME.updateNotice.on()) {
+			return;
+		}
+
 		long now = System.currentTimeMillis();
 		if (shownAt == 0L) {
 			shownAt = now;

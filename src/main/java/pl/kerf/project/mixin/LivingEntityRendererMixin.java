@@ -45,9 +45,49 @@ public class LivingEntityRendererMixin {
 		}
 
 		((LivingStateExt) state).aio$setEnemyInfo(info);
+		net.minecraft.network.chat.Component hearts = pl.kerf.project.render.HealthLabel.extra(entity, state.nameTag != null);
+		((LivingStateExt) state).aio$setHearts(hearts);
+		if (hearts != null && state.nameTag == null) {
+			// Vanilla looks for the place of the name only when there is a name.
+			state.nameTagAttachment = entity.getAttachments().getNullable(net.minecraft.world.entity.EntityAttachment.NAME_TAG, 0, entity.getYRot(tickProgress));
+		}
+
 		((LivingStateExt) state).aio$setArmorTint(Modules.ENEMY_INFO.armorTints(entity));
 		// Item Tracker "tylko przedmiot": kolory części tylko, gdy encja nie świeci już cała (np. efekt Glowing).
 		((LivingStateExt) state).aio$setPartGlow(state.outlineColor == 0 ? Modules.ITEM_TRACKER.partGlow(entity) : null);
+	}
+
+	/** Hearts over mobs and invisible players; HealthLabel.extra leaves out those behind a wall. */
+	@Inject(
+		//? if <26.1.2 {
+		method = "submit(Lnet/minecraft/client/renderer/entity/state/LivingEntityRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/state/CameraRenderState;)V",
+		//?} else {
+		/*method = "submit(Lnet/minecraft/client/renderer/entity/state/LivingEntityRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/state/level/CameraRenderState;)V",
+		*///?}
+		at = @At("TAIL")
+	)
+	//? if <26.1.2 {
+	private void aio$hearts(LivingEntityRenderState state, com.mojang.blaze3d.vertex.PoseStack matrices, net.minecraft.client.renderer.SubmitNodeCollector queue, net.minecraft.client.renderer.state.CameraRenderState camera, CallbackInfo ci) {
+	//?} else {
+	/*private void aio$hearts(LivingEntityRenderState state, com.mojang.blaze3d.vertex.PoseStack matrices, net.minecraft.client.renderer.SubmitNodeCollector queue, net.minecraft.client.renderer.state.level.CameraRenderState camera, CallbackInfo ci) {
+	*///?}
+		net.minecraft.network.chat.Component hearts = ((LivingStateExt) state).aio$hearts();
+		if (hearts == null || state.nameTagAttachment == null) {
+			return;
+		}
+
+		boolean label = state.nameTag != null || state instanceof net.minecraft.client.renderer.entity.state.AvatarRenderState avatar && avatar.scoreText != null;
+		int y = (label ? -10 : 0) + Modules.HEALTH.offset.i();
+		pl.kerf.project.render.HealthLabel.submitting = true;
+		try {
+			//? if <26.2 {
+			queue.submitNameTag(matrices, state.nameTagAttachment, y, hearts, true, state.lightCoords, state.distanceToCameraSq, camera);
+			//?} else {
+			/*queue.submitNameTag(matrices, state.nameTagAttachment, y, hearts, true, state.lightCoords, camera);
+			*///?}
+		} finally {
+			pl.kerf.project.render.HealthLabel.submitting = false;
+		}
 	}
 
 	/**

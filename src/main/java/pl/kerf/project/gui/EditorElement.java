@@ -51,6 +51,11 @@ abstract class EditorElement {
 
 	abstract void reset();
 
+	/** Place, scale and switch of the element, for undo in the editor. */
+	abstract float[] state();
+
+	abstract void restore(float[] state);
+
 	/** Pozycja (lewy górny róg z ramką) przy ekranie o danym rozmiarze w px GUI: {x, y, flaga wypchnięcia} albo null, gdy nie da się policzyć. */
 	float[] placementAt(int guiW, int guiH) {
 		return null;
@@ -141,6 +146,27 @@ abstract class EditorElement {
 		@Override
 		void reset() {
 			this.module.resetPosition();
+		}
+
+		@Override
+		float[] state() {
+			HudModule m = this.module;
+			return new float[] {m.ax, m.ay, m.px, m.py, m.ox, m.oy, m.scale, m.on() ? 1.0F : 0.0F};
+		}
+
+		@Override
+		void restore(float[] state) {
+			HudModule m = this.module;
+			m.ax = state[0];
+			m.ay = state[1];
+			m.px = state[2];
+			m.py = state[3];
+			m.ox = state[4];
+			m.oy = state[5];
+			m.scale = state[6];
+			if (m.on() != state[7] > 0.0F) {
+				m.setEnabled(!m.on());
+			}
 		}
 
 		@Override
@@ -264,6 +290,21 @@ abstract class EditorElement {
 			this.tweak.x.reset();
 			this.tweak.y.reset();
 			this.tweak.scale.reset();
+		}
+
+		@Override
+		float[] state() {
+			return new float[] {this.tweak.x.f(), this.tweak.y.f(), this.tweak.scale.f(), tweaking() ? 1.0F : 0.0F};
+		}
+
+		@Override
+		void restore(float[] state) {
+			this.tweak.x.set((double) state[0]);
+			this.tweak.y.set((double) state[1]);
+			this.tweak.scale.set((double) state[2]);
+			if (tweaking() != state[3] > 0.0F) {
+				Modules.HUD_TWEAKER.setEnabled(!tweaking());
+			}
 		}
 
 		@Override

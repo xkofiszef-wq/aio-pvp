@@ -115,6 +115,12 @@ public final class SaturationOutline {
 		}
 	}
 
+	/** A full 9x9 saturation outline at a position (for the food tooltip), from the current resource pack sprites. */
+	public static void drawIcon(GuiGraphics context, int x, int y) {
+		build(0);
+		outline(context, 0, 0, x, y, 0xFFFFFFFF);
+	}
+
 	private static int x(int j, int right) {
 		return j < recorded ? ICON_X[j] : right - j * 8 - 9;
 	}

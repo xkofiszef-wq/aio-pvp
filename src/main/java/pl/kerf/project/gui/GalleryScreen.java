@@ -43,7 +43,7 @@ import pl.kerf.libs.theme.Tip;
  * strzałkami, usuwanie (z potwierdzeniem) i otwarcie folderu. Miniatury dekodują się w tle (po jednej naraz) i trafiają na
  * teksturę w wątku gry, więc otwarcie galerii z setkami zrzutów nie zacina gry. Strona w oknie menu.
  */
-public class GalleryScreen extends Screen implements MenuScale.Scaled {
+public class GalleryScreen extends Screen implements MenuScale.Scaled, KerfMenu.SlabPage {
 	private static final int PAD = 10;
 	private static final int THUMB_W = 120;
 	private static final int THUMB_H = 68;
@@ -61,6 +61,8 @@ public class GalleryScreen extends Screen implements MenuScale.Scaled {
 	});
 
 	private final Screen parent;
+	/** Width of the list slab in the new menu, 0 = classic look. */
+	private int split;
 	private final List<Path> shots = new ArrayList<>();
 	private final Map<Path, Identifier> thumbs = new HashMap<>();
 	private final java.util.Set<Path> requested = new java.util.HashSet<>();
@@ -100,6 +102,11 @@ public class GalleryScreen extends Screen implements MenuScale.Scaled {
 		} catch (IOException e) {
 			this.say(Lang.t("Nie udało się wczytać folderu zrzutów."), Theme.DANGER);
 		}
+
+		this.split = Ui.split(this, this.parent);
+		if (this.split > 0 && !this.shots.isEmpty()) {
+			this.openFull(Math.max(0, Math.min(this.viewing, this.shots.size() - 1)));
+		}
 	}
 
 	private void say(String text, int color) {
@@ -110,25 +117,34 @@ public class GalleryScreen extends Screen implements MenuScale.Scaled {
 	// --- geometria ---
 
 	private int gridTop() {
-		return 32;
+		return this.split > 0 ? 30 : 32;
 	}
 
 	private int gridBottom() {
-		return this.height - 34;
+		return this.height - (this.split > 0 ? 32 : 34);
 	}
 
 	private int columns() {
-		return Math.max(1, (this.width - 2 * PAD + GAP) / (THUMB_W + GAP));
+		return this.split > 0 ? Slab.small(this.split) ? 1 : 2 : Math.max(1, (this.width - 2 * PAD + GAP) / (THUMB_W + GAP));
+	}
+
+	/** Size of a miniature: two in a row on the list slab, fixed in the classic look. */
+	private int thumbW() {
+		return this.split > 0 ? (this.split - 28 - (this.columns() - 1) * GAP) / this.columns() : THUMB_W;
+	}
+
+	private int thumbH() {
+		return this.split > 0 ? this.thumbW() * 9 / 16 : THUMB_H;
 	}
 
 	private int cellH() {
-		return THUMB_H + 14 + GAP;
+		return this.thumbH() + 14 + GAP;
 	}
 
 	private int cellX(int index) {
 		int cols = this.columns();
-		int used = cols * THUMB_W + (cols - 1) * GAP;
-		return (this.width - used) / 2 + index % cols * (THUMB_W + GAP);
+		int used = cols * this.thumbW() + (cols - 1) * GAP;
+		return (this.split > 0 ? 14 : (this.width - used) / 2) + index % cols * (this.thumbW() + GAP);
 	}
 
 	private int cellY(int index) {
@@ -239,7 +255,9 @@ public class GalleryScreen extends Screen implements MenuScale.Scaled {
 		this.mouseY = mouseY;
 		this.scroll.to((float) this.scrollTarget);
 		this.registerReady();
-		if (this.viewing >= 0) {
+		if (this.split > 0) {
+			this.renderSlab(context);
+		} else if (this.viewing >= 0) {
 			this.renderViewer(context);
 		} else {
 			this.renderGrid(context);
@@ -249,35 +267,45 @@ public class GalleryScreen extends Screen implements MenuScale.Scaled {
 	}
 
 	private void renderGrid(GuiGraphics context) {
-		Draw.text(context, this.font, Lang.t("Zrzuty ekranu") + " (" + this.shots.size() + ")", PAD, 12, Theme.TEXT);
+		boolean slab = this.split > 0;
+		Draw.text(context, this.font, Lang.t("Zrzuty ekranu") + " (" + this.shots.size() + ")", slab ? 14 : PAD, slab ? 14 : 12, slab ? Theme.TEXT_3 : Theme.TEXT);
 		if (this.shots.isEmpty()) {
-			Draw.text(context, this.font, Lang.t("Brak zrzutów. Zrób zrzut klawiszem F2."), PAD, 40, Theme.TEXT_3);
+			int ty = 40;
+			for (String line : Draw.wrap(this.font, Lang.t("Brak zrzutów. Zrób zrzut klawiszem F2."), (slab ? this.split : this.width) - 28, 3)) {
+				Draw.text(context, this.font, line, slab ? 14 : PAD, ty, Theme.TEXT_3);
+				ty += 10;
+			}
 		}
 
-		context.enableScissor(0, this.gridTop(), this.width, this.gridBottom());
+		int thumbW = this.thumbW();
+		int thumbH = this.thumbH();
+		context.enableScissor(0, this.gridTop(), slab ? this.split : this.width, this.gridBottom());
 		for (int i = 0; i < this.shots.size(); i++) {
 			int x = this.cellX(i);
 			int y = this.cellY(i);
-			if (y + THUMB_H + 14 < this.gridTop() || y > this.gridBottom()) {
+			if (y + thumbH + 14 < this.gridTop() || y > this.gridBottom()) {
 				continue;
 			}
 
 			Path path = this.shots.get(i);
 			this.request(path);
-			boolean hover = inside(this.mouseX, this.mouseY, x, y, THUMB_W, THUMB_H + 14) && this.mouseY >= this.gridTop() && this.mouseY < this.gridBottom();
+			boolean hover = inside(this.mouseX, this.mouseY, x, y, thumbW, thumbH + 14) && this.mouseY >= this.gridTop() && this.mouseY < this.gridBottom();
 			float t = this.hoverAnim.computeIfAbsent(path, p -> new Anim(0.0F, 16.0F)).to(hover);
-			Draw.roundExact(context, x, y, THUMB_W, THUMB_H, 5, Theme.INSET);
+			boolean current = slab && i == this.viewing;
+			Draw.roundExact(context, x, y, thumbW, thumbH, slab ? 2 : 5, Theme.INSET);
 			Identifier thumb = this.thumbs.get(path);
 			if (thumb != null) {
-				context.blit(pl.kerf.project.render.Pipelines.GUI_TEXTURED, thumb, x + 1, y + 1, 0.0F, 0.0F, THUMB_W - 2, THUMB_H - 2, 1, 1, 1, 1);
+				context.blit(pl.kerf.project.render.Pipelines.GUI_TEXTURED, thumb, x + 1, y + 1, 0.0F, 0.0F, thumbW - 2, thumbH - 2, 1, 1, 1, 1);
 			}
 
-			Draw.outlineExact(context, x, y, THUMB_W, THUMB_H, 5, Theme.mix(Theme.BORDER, Theme.ACCENT, t));
-			Draw.text(context, this.font, Draw.fit(this.font, path.getFileName().toString().replace(".png", ""), THUMB_W), x, y + THUMB_H + 3, Theme.mix(Theme.TEXT_3, Theme.TEXT, t));
+			Draw.outlineExact(context, x, y, thumbW, thumbH, slab ? 2 : 5, Theme.mix(Theme.BORDER, Theme.ACCENT, current ? 1.0F : t));
+			Draw.text(context, this.font, Draw.fit(this.font, path.getFileName().toString().replace(".png", ""), thumbW), x, y + thumbH + 3, Theme.mix(Theme.TEXT_3, Theme.TEXT, current ? 1.0F : t));
 		}
 
 		context.disableScissor();
-		this.renderFooter(context);
+		if (!slab) {
+			this.renderFooter(context);
+		}
 	}
 
 	private void renderFooter(GuiGraphics context) {
@@ -294,7 +322,133 @@ public class GalleryScreen extends Screen implements MenuScale.Scaled {
 	}
 
 	private int closeX() {
-		return this.width - 6 - 20 - 4;
+		// In the new menu the close button of the whole menu lies in the corner.
+		return this.width - 6 - 20 - 4 - (this.split > 0 ? 26 : 0);
+	}
+
+	// --- new menu: miniatures on the list slab, the chosen screenshot on the page ---
+
+	private record Button(int x, int y, int w, Runnable action) {
+	}
+
+	private final List<Button> buttons = new ArrayList<>();
+
+	private int slabButton(GuiGraphics context, String label, int x, int y, int w, boolean enabled, Runnable action) {
+		boolean hover = enabled && inside(this.mouseX, this.mouseY, x, y, w, 17);
+		Draw.raised(context, x, y, w, 17, 4, !enabled ? Theme.alpha(Theme.CTL, 0x70) : hover ? Theme.CTL_2 : Theme.CTL);
+		Draw.text(context, this.font, Draw.fit(this.font, label, w - 6), x + Math.max(3, (w - this.font.width(label)) / 2), y + 5, enabled ? Theme.TEXT : Theme.TEXT_4);
+		if (enabled) {
+			this.buttons.add(new Button(x, y, w, action));
+		}
+
+		return x + w + 5;
+	}
+
+	private void renderSlab(GuiGraphics context) {
+		this.buttons.clear();
+		((KerfMenu) this.parent).childTab(-1, 0);
+		if (this.maximized && this.viewing >= 0) {
+			context.fill(0, 0, this.width, this.height, Theme.PAGE);
+			this.renderMaximized(context);
+			return;
+		}
+
+		this.renderGrid(context);
+		this.slabButton(context, Lang.t("Otwórz folder"), 8, this.height - 25, this.split - 16, true, this::openFolder);
+		if (this.viewing < 0) {
+			return;
+		}
+
+		int x = Slab.pageX(this.split);
+		int w = Slab.pageW(this.width, this.split);
+		Path path = this.shots.get(this.viewing);
+		ModuleIcons.styledAt(context, "tool_gallery", x + 13, Slab.headY(this.split) + 10, 26, 26, 1.0F);
+		String info = this.status.isEmpty() ? Lang.t("%s z %s").formatted(this.viewing + 1, this.shots.size()) + ",  " + this.fullW + " x " + this.fullH : this.status;
+		int y = Slab.head(context, this.font, this.split, this.width, path.getFileName().toString().replace(".png", ""), info, 0);
+		// Two rows of buttons when they do not fit in one.
+		String[] labels = {Lang.t("Poprzedni"), Lang.t("Następny"), Lang.t("Kopiuj ścieżkę"), Lang.t("Pełny ekran"), Lang.t(this.confirmDelete ? "Na pewno usunąć?" : "Usuń")};
+		Runnable[] actions = {() -> this.openFull(this.viewing - 1), () -> this.openFull(this.viewing + 1), this::copyPath, () -> this.maximized = true, this::askDelete};
+		boolean[] enabled = {this.viewing > 0, this.viewing < this.shots.size() - 1, true, true, true};
+		int total = -5;
+		for (String label : labels) {
+			total += this.font.width(label) + 21;
+		}
+
+		boolean twoRows = total > w;
+		int by = this.height - 29;
+		int areaH = by - (twoRows ? 22 : 0) - 8 - y;
+		if (this.fullTexture != null && areaH > 10) {
+			float k = Math.min((float) w / this.fullW, (float) areaH / this.fullH);
+			int iw = Math.max(1, Math.round(this.fullW * k));
+			int ih = Math.max(1, Math.round(this.fullH * k));
+			context.blit(pl.kerf.project.render.Pipelines.GUI_TEXTURED, this.fullTexture, x, y, 0.0F, 0.0F, iw, ih, this.fullW, this.fullH, this.fullW, this.fullH);
+			this.buttons.add(new Button(x, y, -iw, () -> this.maximized = true));
+			this.imageH = ih;
+		}
+
+		int bx = x;
+		for (int i = 0; i < labels.length; i++) {
+			int bw = this.font.width(labels[i]) + 16;
+			if (i == labels.length - 1) {
+				bx = x + w - bw;
+			}
+
+			boolean upper = twoRows && i < 2;
+			this.slabButton(context, labels[i], bx, upper ? by - 22 : by, bw, enabled[i], actions[i]);
+			bx = twoRows && i == 1 ? x : bx + bw + 5;
+		}
+	}
+
+	private int imageH;
+
+	private void copyPath() {
+		this.minecraft.keyboardHandler.setClipboard(this.shots.get(this.viewing).toAbsolutePath().toString());
+		this.say(Lang.t("Ścieżka skopiowana."), Theme.SUCCESS);
+	}
+
+	/** The first click asks, the second one deletes. */
+	private void askDelete() {
+		if (!this.confirmDelete) {
+			this.confirmDelete = true;
+			return;
+		}
+
+		int at = this.viewing;
+		this.deleteCurrent();
+		if (this.split > 0 && !this.shots.isEmpty()) {
+			this.openFull(Math.min(at, this.shots.size() - 1));
+		}
+	}
+
+	private boolean clickSlab(double mx, double my) {
+		if (this.maximized && this.viewing >= 0) {
+			return this.clickViewer(mx, my);
+		}
+
+		boolean asked = this.confirmDelete;
+		for (Button button : List.copyOf(this.buttons)) {
+			// A negative width marks the picture itself.
+			if (inside(mx, my, button.x, button.y, Math.abs(button.w), button.w < 0 ? this.imageH : 17)) {
+				Ui.click();
+				button.action.run();
+				this.confirmDelete = this.confirmDelete && !asked;
+				return true;
+			}
+		}
+
+		this.confirmDelete = false;
+		if (mx < this.split && my >= this.gridTop() && my < this.gridBottom()) {
+			for (int i = 0; i < this.shots.size(); i++) {
+				if (inside(mx, my, this.cellX(i), this.cellY(i), this.thumbW(), this.thumbH() + 14)) {
+					Ui.click();
+					this.status = "";
+					this.openFull(i);
+					return true;
+				}
+			}
+		}
+
+		return false;
 	}
 
 	private void renderMaximized(GuiGraphics context) {
@@ -368,6 +522,10 @@ public class GalleryScreen extends Screen implements MenuScale.Scaled {
 	public boolean mouseClicked(MouseButtonEvent click, boolean doubled) {
 		double mx = click.x();
 		double my = click.y();
+		if (this.split > 0) {
+			return this.clickSlab(mx, my);
+		}
+
 		if (this.viewing >= 0) {
 			return this.clickViewer(mx, my);
 		}
@@ -428,8 +586,7 @@ public class GalleryScreen extends Screen implements MenuScale.Scaled {
 		int copyX = nextX + this.font.width(Lang.t("Następny")) + 22;
 		if (inside(mx, my, copyX, by, this.font.width(Lang.t("Kopiuj ścieżkę")) + 16, 18)) {
 			Ui.click();
-			this.minecraft.keyboardHandler.setClipboard(this.shots.get(this.viewing).toAbsolutePath().toString());
-			this.say(Lang.t("Ścieżka skopiowana."), Theme.SUCCESS);
+			this.copyPath();
 			return true;
 		}
 
@@ -446,12 +603,7 @@ public class GalleryScreen extends Screen implements MenuScale.Scaled {
 		int dw = this.font.width(delete) + 16;
 		if (inside(mx, my, this.width - PAD - dw, by, dw, 18)) {
 			Ui.click();
-			if (!this.confirmDelete) {
-				this.confirmDelete = true;
-				return true;
-			}
-
-			this.deleteCurrent();
+			this.askDelete();
 			return true;
 		}
 
@@ -486,7 +638,7 @@ public class GalleryScreen extends Screen implements MenuScale.Scaled {
 
 	@Override
 	public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
-		if (this.viewing >= 0) {
+		if (this.viewing >= 0 && (this.split == 0 || this.maximized || mouseX >= this.split)) {
 			return true;
 		}
 
@@ -537,7 +689,7 @@ public class GalleryScreen extends Screen implements MenuScale.Scaled {
 			return;
 		}
 
-		if (this.viewing >= 0) {
+		if (this.viewing >= 0 && this.split == 0) {
 			this.releaseFull();
 			return;
 		}

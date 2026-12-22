@@ -33,7 +33,7 @@ import pl.kerf.project.module.Modules;
 /**
  * Menu w motywie "Panel": płaskie okno z zakładkami u góry, filtrem kategorii z lewej i siatką kwadratowych kafelków
  * (nazwa, ikona, przełącznik). Strona funkcji to lista ustawień z przełącznikami z lewej, suwakami na całą szerokość
- * i wyborem "‹ wartość ›". Ikony to własne grafiki wektorowe (tools/IconGen.java), rysowane gładko w rozdzielczości ekranu.
+ * i wyborem "‹ wartość ›". Ikony to własne grafiki wektorowe (tools/icons), rysowane gładko w rozdzielczości ekranu.
  * Specjalne edytory (kolor, celownik, party, dźwięki, waypointy, profile, edytor HUD) otwierają się jako osobne ekrany.
  */
 public class PanelScreen extends Screen implements MenuScale.Scaled {
@@ -84,6 +84,10 @@ public class PanelScreen extends Screen implements MenuScale.Scaled {
 
 	/** Menu w wybranym motywie: "Panel" ma własny ekran, pozostałe motywy klasyczne okno. */
 	public static Screen open(Screen parent) {
+		if (!Modules.GUI_THEME.classic()) {
+			return new KerfMenu(parent);
+		}
+
 		return Modules.GUI_THEME.theme.get() == THEME ? new PanelScreen(parent) : new SettingsScreen(parent);
 	}
 
@@ -187,7 +191,7 @@ public class PanelScreen extends Screen implements MenuScale.Scaled {
 		}
 
 		for (Setting<?> setting : module.settings) {
-			if (!setting.hidden && Lang.t(setting.label).toLowerCase(Locale.ROOT).contains(q)) {
+			if (!setting.hidden && !Modules.GUI_THEME.unused(setting) && Lang.t(setting.label).toLowerCase(Locale.ROOT).contains(q)) {
 				return true;
 			}
 		}
@@ -263,7 +267,7 @@ public class PanelScreen extends Screen implements MenuScale.Scaled {
 
 		boolean header = false;
 		for (Setting<?> setting : module.settings) {
-			if (setting.hidden) {
+			if (setting.hidden || Modules.GUI_THEME.unused(setting)) {
 				continue;
 			}
 
@@ -332,9 +336,9 @@ public class PanelScreen extends Screen implements MenuScale.Scaled {
 	/*public void extractRenderState(GuiGraphics context) {
 		int mouseX = context.mouseX(), mouseY = context.mouseY(); float deltaTicks = context.partialTicks();
 	*///?}
-		if (Modules.GUI_THEME.theme.get() != THEME) {
+		if (Modules.GUI_THEME.theme.get() != THEME || !Modules.GUI_THEME.classic()) {
 			// Motyw zmieniony na inny w zakładce Ustawienia: klasyczne okno od razu.
-			this.go(new SettingsScreen(this.parent));
+			this.go(open(this.parent));
 			return;
 		}
 

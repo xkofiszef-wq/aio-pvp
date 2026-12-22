@@ -19,6 +19,7 @@ public final class MenuFont {
 	private static final FontDescription[] UI = variants("ui");
 	private static final FontDescription[] TITLE = variants("ui_title");
 	private static final FontDescription[] SMALL = variants("ui_small");
+	private static final FontDescription[] BRAND = variants("ui_brand");
 	/** Tekstury z literami Poppins (FontTextureMixin): GlyphRenderStateMixin rysuje je z wygładzaniem. */
 	public static final java.util.Set<Object> SMOOTH_TEXTURES = java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
 	//? if <26.3 {
@@ -30,6 +31,8 @@ public final class MenuFont {
 	*///?}
 	/** Większe od zera: teraz rysuje się HUD (albo inna rzecz spoza menu), czcionka zostaje pikselowa. */
 	public static int suspended;
+	/** Set while a screen that is not in the scale of the menu (HUD editor) draws its own panels with the smooth font. */
+	static boolean panel;
 
 	private MenuFont() {
 	}
@@ -61,7 +64,7 @@ public final class MenuFont {
 	}
 
 	public static boolean active() {
-		return suspended == 0 && current() instanceof MenuScale.Scaled && Modules.GUI_THEME.smoothFont.on();
+		return suspended == 0 && (panel || current() instanceof MenuScale.Scaled) && Modules.GUI_THEME.smoothFont.on();
 	}
 
 	private static Screen current() {
@@ -75,6 +78,11 @@ public final class MenuFont {
 	/** Duży tytuł strony (np. nazwa modułu), z pikselową czcionką gdy gładka jest wyłączona. */
 	public static MutableComponent title(String text) {
 		return styled(text, pick(TITLE));
+	}
+
+	/** Name of the client next to the logo. */
+	public static MutableComponent brand(String text) {
+		return styled(text, pick(BRAND));
 	}
 
 	/** Mały szary opis pod nazwą ustawienia. */

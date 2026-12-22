@@ -44,6 +44,9 @@ public class FriendChatScreen extends Screen implements MenuScale.Scaled {
 	private String text = "";
 	private int panelX;
 	private int panelW;
+	private int top;
+	private int panelH;
+	private final SlabFrame frame = new SlabFrame();
 	private int histTop;
 	private int histBottom;
 	/** Przewinięcie liczone od najnowszej wiadomości (0 = dół). */
@@ -70,12 +73,18 @@ public class FriendChatScreen extends Screen implements MenuScale.Scaled {
 	protected void init() {
 		this.panelW = Size.atLeast(Math.min(this.width - 12, 460), 0);
 		this.panelX = (this.width - this.panelW) / 2;
+		this.frame.layout(this, false, 460, 340);
+		this.top = Theme.slab ? this.frame.y : Ui.PAD;
+		this.panelH = Theme.slab ? this.frame.h : this.height - 2 * Ui.PAD;
 		this.friends().openChat = this.uuid;
 		this.friends().markRead(this.uuid);
 		FriendsClient.Entry e = this.entry();
 		boolean online = e != null && e.online();
 		FlatButton close = FlatButton.builder(Component.literal(Lang.t("Zamknij")), button -> this.onClose()).dimensions(0, 0, 56, 16).build();
-		this.addRenderableWidget(close);
+		if (!Theme.slab) {
+			this.addRenderableWidget(close);
+		}
+
 		boolean canInvite = online && Modules.PARTY.on() && Minecraft.getInstance().player != null && Modules.PARTY.canInvite(Minecraft.getInstance());
 		FlatButton invite = FlatButton.builder(Component.literal(Lang.t("Zaproś do party")), button -> {
 			Modules.PARTY.invite(e.name());
@@ -105,7 +114,7 @@ public class FriendChatScreen extends Screen implements MenuScale.Scaled {
 
 		// Drzewo układu: nagłówek (przyciski przy prawej krawędzi), historia (reszta miejsca), rząd wpisywania.
 		Node root = Stack.column(0,
-			Stack.row(4, Leaf.widget(invite).w(84).h(16).margin(new Insets(0, 10, 0, 0)), Leaf.widget(close).w(56).h(16).margin(new Insets(0, 10, 0, 0))).justify(Align.END).h(36),
+			Stack.row(4, Leaf.widget(invite).w(84).h(16).margin(new Insets(0, 10, 0, 0)), (Theme.slab ? Leaf.spacer() : Leaf.widget(close)).w(Theme.slab ? 18 : 56).h(16).margin(new Insets(0, 10, 0, 0))).justify(Align.END).h(36),
 			Leaf.of(r -> {
 				this.histTop = r.y();
 				this.histBottom = r.y() + r.h();
@@ -114,7 +123,7 @@ public class FriendChatScreen extends Screen implements MenuScale.Scaled {
 				Fields.inFrame(this.field),
 				Leaf.widget(shot).w(64), Leaf.widget(send).w(64)).h(18)
 		).padding(new Insets(10, 0, 10, 10));
-		root.layout(this.panelX, Ui.PAD, this.panelW, this.height - 2 * Ui.PAD);
+		root.layout(this.panelX, this.top, this.panelW, this.panelH);
 		this.seenVersion = this.friends().version();
 	}
 
@@ -166,7 +175,9 @@ public class FriendChatScreen extends Screen implements MenuScale.Scaled {
 		int mouseX = context.mouseX(), mouseY = context.mouseY(); float deltaTicks = context.partialTicks();
 		super.extractBackground(context);
 	*///?}
-		Ui.panel(context, this.panelX, Ui.PAD, this.panelW, this.height - 2 * Ui.PAD);
+		if (!Theme.slab) {
+			Ui.panel(context, this.panelX, Ui.PAD, this.panelW, this.height - 2 * Ui.PAD);
+		}
 	}
 
 	@Override
@@ -179,20 +190,24 @@ public class FriendChatScreen extends Screen implements MenuScale.Scaled {
 		int mouseX = context.mouseX(), mouseY = context.mouseY(); float deltaTicks = context.partialTicks();
 	*///?}
 		Minecraft client = Minecraft.getInstance();
+		this.frame.draw(context, this.font, "", mouseX, mouseY);
 		int inner = this.panelX + 10;
 		int content = this.panelW - 20;
 		FriendsClient.Entry e = this.entry();
 		if (e == null) {
-			context.drawString(this.font, Lang.t("Ten znajomy nie jest już na liście."), inner, Ui.PAD + 14, Theme.TEXT_3, false);
+			context.drawString(this.font, Lang.t("Ten znajomy nie jest już na liście."), inner, this.top + 14, Theme.TEXT_3, false);
 		} else {
-			int status = e.online() ? ONLINE_GREEN : Theme.TEXT_4;
-			context.fill(inner, Ui.PAD + 8, inner + 26, Ui.PAD + 34, status);
-			this.head(context, client, e, inner + 1, Ui.PAD + 9, 24);
-			context.drawString(this.font, Ui.ellipsis(this.font, e.name(), content - 190), inner + 34, Ui.PAD + 11, Theme.TEXT, false);
-			context.drawString(this.font, Lang.t(e.online() ? "Online" : "Offline"), inner + 34, Ui.PAD + 23, status, false);
+			int status = Theme.slab ? e.online() ? Theme.SUCCESS : Theme.TEXT_3 : e.online() ? ONLINE_GREEN : Theme.TEXT_4;
+			if (!Theme.slab) {
+				context.fill(inner, Ui.PAD + 8, inner + 26, Ui.PAD + 34, status);
+			}
+
+			this.head(context, client, e, inner + 1, this.top + 9, 24);
+			context.drawString(this.font, Ui.ellipsis(this.font, e.name(), content - 190), inner + 34, this.top + 11, Theme.TEXT, false);
+			context.drawString(this.font, Lang.t(e.online() ? "Online" : "Offline"), inner + 34, this.top + 23, status, false);
 		}
 
-		context.fill(inner, Ui.PAD + 40, inner + content, Ui.PAD + 41, Theme.DIVIDER);
+		context.fill(inner, this.top + 40, inner + content, this.top + 41, Theme.DIVIDER);
 		if (this.field != null) {
 			Ui.field(context, this.field.getX() - 6, this.field.getY() - 5, this.field.getWidth() + 12, 18, this.getFocused() == this.field, false);
 		}
@@ -250,8 +265,8 @@ public class FriendChatScreen extends Screen implements MenuScale.Scaled {
 
 			int w = entry.shot() ? 110 : Math.min(maxText + 12, Text.widest(this.font, lines) + 12);
 			int x = entry.mine() ? inner + viewW - w - 2 : inner + 6;
-			Draw.roundExact(context, x, y, w, h, 4, entry.mine() ? Theme.ACCENT : Theme.SURFACE_3);
-			int textColor = entry.mine() ? 0xFF0C1020 : Theme.TEXT;
+			Draw.roundExact(context, x, y, w, h, 4, entry.mine() ? Theme.ACCENT : Theme.slab ? Theme.CTL : Theme.SURFACE_3);
+			int textColor = entry.mine() ? Theme.slab ? Theme.ON_ACCENT : 0xFF0C1020 : Theme.TEXT;
 			if (entry.shot()) {
 				var status = Modules.PARTY.shots.status(entry.text());
 				String label = Lang.t(status == PartyShots.Status.READY ? "Otwórz screena" : status == PartyShots.Status.LOADING ? "Pobieranie..." : entry.mine() ? "Wysłany screen" : "Pobierz screena");
@@ -273,7 +288,7 @@ public class FriendChatScreen extends Screen implements MenuScale.Scaled {
 
 	@Override
 	public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
-		if ((event.key() == 257 || event.key() == 335) && this.field != null && this.getFocused() == this.field) {
+		if ((event.key() == com.mojang.blaze3d.platform.InputConstants.KEY_RETURN || event.key() == com.mojang.blaze3d.platform.InputConstants.KEY_NUMPADENTER) && this.field != null && this.getFocused() == this.field) {
 			this.send();
 			return true;
 		}
@@ -283,7 +298,7 @@ public class FriendChatScreen extends Screen implements MenuScale.Scaled {
 
 	@Override
 	public boolean mouseClicked(MouseButtonEvent click, boolean doubled) {
-		if (super.mouseClicked(click, doubled)) {
+		if (this.frame.click(this, click.x(), click.y()) || super.mouseClicked(click, doubled)) {
 			return true;
 		}
 

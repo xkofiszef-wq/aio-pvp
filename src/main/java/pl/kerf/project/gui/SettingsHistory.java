@@ -162,16 +162,16 @@ public final class SettingsHistory {
 
 	/** Ctrl+Z (cofnij), Ctrl+Y albo Ctrl+Shift+Z (ponów); na macOS też Cmd. 0 = nie ten skrót. */
 	public static int shortcut(int key, int modifiers) {
-		boolean ctrl = (modifiers & (0x2 | 0x8)) != 0;
-		boolean shift = (modifiers & 0x1) != 0;
+		boolean ctrl = (modifiers & (com.mojang.blaze3d.platform.InputConstants.MOD_CONTROL | com.mojang.blaze3d.platform.InputConstants.MOD_SUPER)) != 0;
+		boolean shift = (modifiers & com.mojang.blaze3d.platform.InputConstants.MOD_SHIFT) != 0;
 		if (!ctrl) {
 			return 0;
 		}
 
-		if (key == 90) {
+		if (key == com.mojang.blaze3d.platform.InputConstants.KEY_Z) {
 			return shift ? 2 : 1;
 		}
 
-		return key == 89 ? 2 : 0;
+		return key == com.mojang.blaze3d.platform.InputConstants.KEY_Y ? 2 : 0;
 	}
 }

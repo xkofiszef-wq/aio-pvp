@@ -58,7 +58,7 @@ import pl.kerf.project.module.PartyShots;
  * Notatki: wspólne notatki party z formatowaniem i zadaniami do odhaczania; notatkę można przypiąć na ekran.
  * Screeny: screeny wysłane przez party (hosting catbox.moe) z podglądem; swój wysyłasz przyciskiem na dole.
  */
-public class PartyScreen extends Screen implements MenuScale.Scaled {
+public class PartyScreen extends Screen implements MenuScale.Scaled, KerfMenu.SlabPage {
 	private static final int ROW = 40;
 	private static final int HEAD = 28;
 	private static final int NOTE_ROW = 30;
@@ -91,6 +91,12 @@ public class PartyScreen extends Screen implements MenuScale.Scaled {
 	private int rightW;
 	private int top;
 	private int listTop;
+	/** Width of the list slab in the new menu, 0 = classic look. */
+	private int split;
+	/** Top of the right part; the same as top in the classic look. */
+	private int pageTop;
+	/** Member chosen in the new menu: their name, place and actions stand above the party settings. */
+	private static String selectedMember;
 	/** Edytor notatki: null = podgląd, "" = nowa notatka, inaczej id edytowanej. */
 	private String editingId;
 	/** Lista "kto może zmieniać notatkę" zamiast jej treści. */
@@ -141,16 +147,32 @@ public class PartyScreen extends Screen implements MenuScale.Scaled {
 		boolean page = Ui.embedded(this, this.parent);
 		int total = page ? this.width - 20 : Math.min(this.width - 12, 460);
 		int x0 = (this.width - total) / 2;
+		this.split = Ui.split(this, this.parent);
 		this.top = Ui.PAD + TAB_H + 6;
 		this.leftW = total * (tab == 0 || tab == 3 ? 56 : 46) / 100;
 		this.leftX = x0;
 		this.rightX = x0 + this.leftW + 6;
 		this.rightW = total - this.leftW - 6;
+		if (this.split > 0) {
+			// New menu: list on the left slab, everything else is the page.
+			this.top = Slab.tabsBottom(this.font, tabNames(), this.split, 14) - 2;
+			this.leftX = 6;
+			this.leftW = this.split - 12;
+			this.rightX = Slab.pageX(this.split) - 8;
+			this.rightW = Slab.pageW(this.width, this.split) + 16;
+		}
+
+		this.pageTop = this.split == 0 ? this.top : tab == 3 && this.chatOpen() ? 4 : tab == 1 && this.editingId == null ? 28 : 18;
 		this.listTop = this.top + 20;
 		this.editor = null;
-		String[] names = {Lang.t("Członkowie"), Lang.t("Notatki"), Lang.t("Screeny"), Lang.t("Znajomi")};
+		String[] names = tabNames();
 		// Nagłówek: zakładki z lewej, "Logi" i "Gotowe" przy prawej krawędzi.
 		this.tabButtons.clear();
+		if (this.split > 0) {
+			this.initTab();
+			return;
+		}
+
 		List<Node> header = new ArrayList<>(Tabs.create(this.font, names, tab, TAB_H, this::switchTab, button -> {
 			this.addRenderableWidget(button);
 			this.tabButtons.add(button);
@@ -167,6 +189,49 @@ public class PartyScreen extends Screen implements MenuScale.Scaled {
 		}
 
 		Stack.row(4, header.toArray(new Node[0])).layout(x0, Ui.PAD, total, TAB_H);
+		this.initTab();
+	}
+
+	private static String[] tabNames() {
+		return new String[] {Lang.t("Członkowie"), Lang.t("Notatki"), Lang.t("Screeny"), Lang.t("Znajomi")};
+	}
+
+	/** Color of a text on the accent color. */
+	private static int onAccent() {
+		return Theme.slab ? Theme.ON_ACCENT : 0xFF0C1020;
+	}
+
+	/** Heading of the right part: big at the top of the page in the new menu, a line of text in the classic one. */
+	private void heading(GuiGraphics context, String text, int color) {
+		if (this.split > 0) {
+			Slab.title(context, this.font, text, this.rightX + 8, Slab.headY(this.split) + 5, this.rightW - 16 - Slab.CLOSE);
+		} else {
+			context.drawString(this.font, text, this.rightX + 8, this.pageTop + 8, color, false);
+		}
+	}
+
+	/** Background of a row: a card in the classic look; in the new menu only the chosen row stands out, as a part of the page slab. */
+	private void rowBack(GuiGraphics context, int x, int y, int w, int h, boolean selected, int classic) {
+		if (this.split == 0) {
+			Draw.roundExact(context, x, y, w, h, 4, classic);
+		} else if (selected) {
+			this.choseRow = true;
+			Slab.choose(this.parent, y, h, 0, this.height);
+		}
+	}
+
+	private boolean choseRow;
+
+	/** Box of a text field without a border, drawn under it. */
+	private void fieldBox(GuiGraphics context, EditBox field) {
+		if (this.split > 0) {
+			Slab.field(context, field.getX() - 5, field.getY() - 5, field.getWidth() + 10, 18, this.getFocused() == field);
+		} else {
+			Ui.field(context, field.getX() - 5, field.getY() - 5, field.getWidth() + 10, 18, this.getFocused() == field, false);
+		}
+	}
+
+	private void initTab() {
 		if (Minecraft.getInstance().player == null) {
 			// Menu otwarte z menu głównego (Mod Menu): bez świata nie ma party.
 			return;
@@ -185,6 +250,7 @@ public class PartyScreen extends Screen implements MenuScale.Scaled {
 			tab = index;
 			// Nowa zakładka: treść paneli wyłania się z tła okna (pasek pod zakładką przejeżdża sam).
 			this.tabFade = Animation.of(180, Easing.OUT_CUBIC).forwards();
+			this.tabFade = this.split > 0 ? this.tabFade.jump(1.0F) : this.tabFade;
 			this.scroll = 0;
 			this.bodyScroll = 0;
 			this.editingId = null;
@@ -245,8 +311,9 @@ public class PartyScreen extends Screen implements MenuScale.Scaled {
 			return;
 		}
 
-		int y = this.top + 22;
+		int y = this.pageTop + 22;
 		EditBox field = Fields.plain(this.font, "Nick gracza", "Nick gracza", 16);
+		field.setTextColor(Theme.TEXT);
 		field.setValue(this.friendName);
 		Fields.place(field, inner + 5, y + 5, content - 10, 10);
 		field.setResponder(text -> this.friendName = text);
@@ -271,15 +338,16 @@ public class PartyScreen extends Screen implements MenuScale.Scaled {
 	private void initChat(int inner, int content) {
 		int row2 = this.height - Ui.PAD - 4 - 18;
 		int fieldY = row2 - 22;
-		this.histTop = this.top + 36;
+		this.histTop = this.pageTop + 36;
 		this.histBottom = fieldY - 6;
 		boolean online = this.friendOnline(selectedFriend);
 		this.addRenderableWidget(FlatButton.builder(Component.literal(Lang.t("Ustawienia")), button -> {
 			selectedFriend = "";
 			this.msgScroll = 0;
 			this.rebuildWidgets();
-		}).dimensions(inner + content - 60, this.top + 8, 60, 16).tooltip(tip("Wróć do dodawania znajomych i ustawień.")).build());
+		}).dimensions(inner + content - 60 - (this.split > 0 ? Slab.CLOSE : 0), this.pageTop + 8, 60, 16).tooltip(tip("Wróć do dodawania znajomych i ustawień.")).build());
 		EditBox message = Fields.plain(this.font, "Wiadomość", online ? "Napisz wiadomość..." : "Znajomy jest offline", 200);
+		message.setTextColor(Theme.TEXT);
 		message.setValue(this.messageText);
 		Fields.place(message, inner + 5, fieldY + 5, content - 10, 10);
 		message.setResponder(text -> this.messageText = text);
@@ -336,7 +404,7 @@ public class PartyScreen extends Screen implements MenuScale.Scaled {
 		var f = this.party().friends();
 		List<FriendRow> rows = this.friendRows();
 		long online = f.friends().stream().filter(e -> e.online()).count();
-		context.drawString(this.font, Lang.t("Znajomi") + " (" + online + "/" + f.friends().size() + ")", this.leftX + 8, this.top + 8, Theme.TEXT, false);
+		context.drawString(this.font, Lang.t("Znajomi") + " (" + online + "/" + f.friends().size() + ")", this.leftX + 8, this.top + 8, this.split > 0 ? Theme.TEXT_3 : Theme.TEXT, false);
 		if (rows.isEmpty()) {
 			this.empty(context, Draw.Icon.PROFILE, f.connected() ? "Brak znajomych" : "Łączenie...", f.connected() ? "Nikogo tu jeszcze nie ma. Dodaj kogoś po nicku." : "Łączenie z serwerem relay...");
 		}
@@ -349,7 +417,7 @@ public class PartyScreen extends Screen implements MenuScale.Scaled {
 			int rx = this.leftX + 6;
 			int ry = this.listTop + i * FRIEND_ROW;
 			int rw = this.leftW - 12;
-			Draw.roundExact(context, rx, ry, rw, FRIEND_ROW - 4, 4, e.uuid().equals(selectedFriend) ? Theme.SURFACE_HOVER : Theme.SURFACE);
+			this.rowBack(context, rx, ry, rw, FRIEND_ROW - 2, e.uuid().equals(selectedFriend) && this.chatOpen(), e.uuid().equals(selectedFriend) ? Theme.SURFACE_HOVER : Theme.SURFACE);
 			boolean on = row.kind() == 0 && e.online();
 			int frame = row.kind() == 0 ? (on ? ONLINE_GREEN : Theme.TEXT_4) : Theme.WARNING;
 			// Głowa w ramce: zielonej, gdy znajomy jest online, szarej, gdy offline.
@@ -369,7 +437,7 @@ public class PartyScreen extends Screen implements MenuScale.Scaled {
 				int badgeW = this.font.width(badge) + 8;
 				int badgeX = rx + rw - 18 - 4 - btnW - badgeW - 4;
 				Draw.roundExact(context, badgeX, ry + 8, badgeW, 12, 6, Theme.ACCENT);
-				context.drawString(this.font, badge, badgeX + 4, ry + 10, 0xFF0C1020, false);
+				context.drawString(this.font, badge, badgeX + 4, ry + 10, onAccent(), false);
 			}
 
 			int bx = rx + rw - 18;
@@ -381,7 +449,7 @@ public class PartyScreen extends Screen implements MenuScale.Scaled {
 				boolean over = Ui.inside(mouseX, mouseY, ax, ry + 6, btnW, 14);
 				context.fill(ax, ry + 6, ax + btnW, ry + 20, over ? Theme.SURFACE_3 : Theme.ACCENT);
 				String label = Lang.t(row.kind() == 1 ? "Przyjmij" : this.friendInvitedMe(e.name()) ? "Dołącz" : "Zaproś");
-				context.drawString(this.font, label, ax + (btnW - this.font.width(label)) / 2, ry + 9, 0xFF0C1020, false);
+				context.drawString(this.font, label, ax + (btnW - this.font.width(label)) / 2, ry + 9, onAccent(), false);
 			}
 		}
 
@@ -390,9 +458,9 @@ public class PartyScreen extends Screen implements MenuScale.Scaled {
 		var chosen = this.chatOpen() ? f.friends().stream().filter(x -> x.uuid().equals(selectedFriend)).findFirst().orElse(null) : null;
 		if (chosen == null) {
 			String state = f.connected() ? Lang.t("Połączono") : Lang.t("Łączenie...");
-			context.drawString(this.font, Lang.t("Dodaj znajomego") + "  ·  " + state, inner, this.top + 8, f.connected() ? Theme.TEXT : Theme.TEXT_3, false);
-			int infoY = this.top + 22 + 52 + 22 + 8;
-			this.wrapped(context, Lang.t("Kliknij znajomego, żeby otworzyć duże okno rozmowy. Zaproszenie do party idzie przez serwer: znajomy dostaje je na dowolnym serwerze."), inner, infoY, content, Theme.TEXT_4);
+			this.heading(context, this.split > 0 ? Lang.t("Dodaj znajomego") : Lang.t("Dodaj znajomego") + "  ·  " + state, f.connected() ? Theme.TEXT : Theme.TEXT_3);
+			int infoY = this.pageTop + 22 + 52 + 22 + 8;
+			this.wrapped(context, Lang.t(this.split > 0 ? "Kliknij znajomego, żeby otworzyć rozmowę. Zaproszenie do party idzie przez serwer: znajomy dostaje je na dowolnym serwerze." : "Kliknij znajomego, żeby otworzyć duże okno rozmowy. Zaproszenie do party idzie przez serwer: znajomy dostaje je na dowolnym serwerze."), inner, infoY, content, Theme.TEXT_4);
 		} else {
 			this.renderChat(context, client, chosen, mouseX, mouseY, inner, content);
 		}
@@ -401,12 +469,12 @@ public class PartyScreen extends Screen implements MenuScale.Scaled {
 	private void renderChat(GuiGraphics context, Minecraft client, pl.kerf.project.module.FriendsClient.Entry chosen, int mouseX, int mouseY, int inner, int content) {
 		var f = this.party().friends();
 		int online = chosen.online() ? ONLINE_GREEN : Theme.TEXT_4;
-		context.fill(inner, this.top + 7, inner + 22, this.top + 29, online);
-		this.friendHead(context, client, chosen, inner + 1, this.top + 8, 20);
-		context.drawString(this.font, Ui.ellipsis(this.font, chosen.name(), content - 92), inner + 28, this.top + 9, Theme.TEXT, false);
-		context.drawString(this.font, Lang.t(chosen.online() ? "Online" : "Offline"), inner + 28, this.top + 19, online, false);
+		context.fill(inner, this.pageTop + 7, inner + 22, this.pageTop + 29, online);
+		this.friendHead(context, client, chosen, inner + 1, this.pageTop + 8, 20);
+		context.drawString(this.font, Ui.ellipsis(this.font, chosen.name(), content - 92 - (this.split > 0 ? Slab.CLOSE : 0)), inner + 28, this.pageTop + 9, Theme.TEXT, false);
+		context.drawString(this.font, Lang.t(chosen.online() ? "Online" : "Offline"), inner + 28, this.pageTop + 19, online, false);
 		if (this.messageField != null) {
-			Ui.field(context, this.messageField.getX() - 5, this.messageField.getY() - 5, this.messageField.getWidth() + 10, 18, this.getFocused() == this.messageField, false);
+			this.fieldBox(context, this.messageField);
 		}
 
 		Ui.inset(context, inner - 2, this.histTop - 2, content + 4, this.histBottom - this.histTop + 4);
@@ -441,7 +509,7 @@ public class PartyScreen extends Screen implements MenuScale.Scaled {
 			int w = entry.shot() ? 96 : Math.min(maxText + 12, lines.stream().mapToInt(this.font::width).max().orElse(0) + 12);
 			int x = entry.mine() ? inner + content - w - 4 : inner + 4;
 			Draw.roundExact(context, x, y, w, h, 4, entry.mine() ? Theme.ACCENT : Theme.SURFACE_3);
-			int textColor = entry.mine() ? 0xFF0C1020 : Theme.TEXT;
+			int textColor = entry.mine() ? onAccent() : Theme.TEXT;
 			if (entry.shot()) {
 				var status = this.shots().status(entry.text());
 				String label = Lang.t(status == PartyShots.Status.READY ? "Otwórz screena" : status == PartyShots.Status.LOADING ? "Pobieranie..." : entry.mine() ? "Wysłany screen" : "Pobierz screena");
@@ -520,6 +588,14 @@ public class PartyScreen extends Screen implements MenuScale.Scaled {
 
 			if (row.kind() == 0 && Ui.inside(click.x(), click.y(), rx, ry, this.leftW - 12, FRIEND_ROW - 4)) {
 				Ui.click();
+				if (this.split > 0) {
+					// The page is big enough for the whole conversation.
+					selectedFriend = e.uuid();
+					this.msgScroll = 0;
+					this.rebuildWidgets();
+					return true;
+				}
+
 				//? if <26.2 {
 				this.minecraft.setScreen(new FriendChatScreen(this.host(), e.uuid()));
 				//?} else {
@@ -548,10 +624,73 @@ public class PartyScreen extends Screen implements MenuScale.Scaled {
 	private Party.Vote voteShown;
 	private long voteSeconds;
 
+	/** Height of the block with the chosen member above the party settings. */
+	private static final int MEMBER_H = 78;
+
+	/** Name of the chosen member when the page has room for the block about them, otherwise null. */
+	private String shownMember() {
+		return this.split > 0 && this.height >= 380 && selectedMember != null && this.party().roles().containsKey(selectedMember) ? selectedMember : null;
+	}
+
+	private void initMemberBlock(Minecraft client, String name, int inner) {
+		boolean canManage = this.party().isLeader(client) && !name.equals(client.player.getName().getString()) && this.party().roles().get(name) != Party.Role.LEADER;
+		int x = inner;
+		for (ContextMenu.Entry entry : this.memberActions(name)) {
+			FlatButton button = FlatButton.builder(Component.literal(Lang.t(entry.label())), b -> {
+				entry.action().run();
+				this.rebuildWidgets();
+			}).dimensions(x, 46, this.font.width(Lang.t(entry.label())) + 14, 17).build();
+			button.active = entry.enabled();
+			this.addRenderableWidget(button);
+			x += button.getWidth() + 5;
+		}
+
+		this.pageTop = MEMBER_H - (canManage ? 0 : 4);
+	}
+
+	private void renderMemberBlock(GuiGraphics context, Minecraft client, String name) {
+		int x = this.rightX + 8;
+		int y = Slab.headY(this.split);
+		String me = client.player.getName().getString();
+		this.memberHead(context, client, name, x, y - 3, 26);
+		Slab.title(context, this.font, name, x + 35, y, this.rightW - 16 - 35 - Slab.CLOSE);
+		Party.Role role = this.party().roles().get(name);
+		String where = !(this.party().isOnline(name) || name.equals(me)) ? Lang.t("Offline (poza serwerem)")
+			: this.party().isElsewhere(name) ? Lang.t("Inny serwer w sieci") : this.coordsText(client, name, me);
+		Draw.text(context, this.font, role.label, x + 35, y + 15, role.color);
+		Draw.text(context, this.font, Draw.fit(this.font, where, this.rightW - 60 - this.font.width(role.label)), x + 41 + this.font.width(role.label), y + 15, Theme.TEXT_3);
+	}
+
+	private void memberHead(GuiGraphics context, Minecraft client, String name, int x, int y, int size) {
+		PlayerInfo entry = client.getConnection() == null ? null : client.getConnection().getPlayerInfo(name);
+		if (entry != null) {
+			SkinFaces.remember(name, entry);
+			//? if <26.1.2 {
+			PlayerFaceRenderer.draw(context, entry.getSkin(), x, y, size);
+			//?} else {
+			/*PlayerFaceExtractor.extractRenderState(context, entry.getSkin(), x, y, size);
+			*///?}
+		} else if (!SkinFaces.draw(context, name, null, x, y, size, 0xFFFFFFFF)) {
+			context.fill(x, y, x + size, y + size, Theme.SURFACE_3);
+			context.drawString(this.font, "?", x + size / 2 - 3, y + size / 2 - 4, Theme.TEXT, false);
+		}
+	}
+
 	private void initMembers() {
 		Minecraft client = Minecraft.getInstance();
 		int inner = this.rightX + 8;
 		int content = this.rightW - 16;
+		String chosen = this.shownMember();
+		if (chosen != null) {
+			this.initMemberBlock(client, chosen, inner);
+		}
+
+		if (this.split > 0) {
+			this.addRenderableWidget(FlatButton.builder(Component.literal(Lang.t("Logi")), button -> pl.kerf.project.ModLog.openFolder())
+				.dimensions(8, this.height - 25, this.split - 16, 17).tooltip(tip("Otwiera folder z plikiem kerf-client.log. Wyślij go, gdy coś w party nie działa.")).build());
+			content = Math.min(content, 330);
+		}
+
 		List<Node> column = new ArrayList<>();
 		this.voteLabel = null;
 		this.coordsShown = null;
@@ -560,6 +699,7 @@ public class PartyScreen extends Screen implements MenuScale.Scaled {
 		if (this.party().canInvite(client)) {
 			// Pole bez vanillowej ramki: tło w stylu menu rysuje render().
 			EditBox field = Fields.plain(this.font, "Nick gracza", "Nick gracza", 16);
+			field.setTextColor(Theme.TEXT);
 			field.setValue(this.inviteName);
 			this.inviteField = field;
 			field.setResponder(text -> this.inviteName = text);
@@ -642,7 +782,7 @@ public class PartyScreen extends Screen implements MenuScale.Scaled {
 		}
 
 		this.membersRoot = Stack.column(0, column.toArray(new Node[0]));
-		this.membersRoot.layout(inner, this.top + 20, content, Math.max(0, this.height - Ui.PAD - 30 - (this.top + 20)));
+		this.membersRoot.layout(inner, this.pageTop + 20, content, Math.max(0, this.height - Ui.PAD - 30 - (this.pageTop + 20)));
 
 		FlatButton leave = FlatButton.builder(Component.literal(Lang.t("Opuść party")), button -> {
 			this.party().leave();
@@ -657,8 +797,8 @@ public class PartyScreen extends Screen implements MenuScale.Scaled {
 
 	/** Opis stałego party w prawym panelu: tyle linii, ile zmieści się nad przyciskiem wyjścia (całość jest też w podpowiedzi przycisku). */
 	private List<FormattedCharSequence> permLines() {
-		List<FormattedCharSequence> lines = this.font.split(Component.literal(Lang.t(PERM_INFO)), this.rightW - 16);
-		int start = this.top + 20 + 46 + 36 + 34;
+		List<FormattedCharSequence> lines = this.font.split(Component.literal(Lang.t(PERM_INFO)), this.split > 0 ? Math.min(330, this.rightW - 16) : this.rightW - 16);
+		int start = this.pageTop + 20 + 46 + 36 + 34;
 		int room = Math.max(0, (this.height - Ui.PAD - 30 - start) / 9);
 		return lines.size() <= room ? lines : lines.subList(0, Math.max(0, room));
 	}
@@ -670,14 +810,14 @@ public class PartyScreen extends Screen implements MenuScale.Scaled {
 	}
 
 	private int memberRows() {
-		return Math.max(1, (this.height - Ui.PAD - 24 - this.listTop - 4) / ROW);
+		return Math.max(1, (this.height - Ui.PAD - (this.split > 0 ? 40 : 24) - this.listTop - 4) / ROW);
 	}
 
 	private void renderMembers(GuiGraphics context, Minecraft client, int mouseX, int mouseY) {
 		String me = client.player.getName().getString();
 		List<Map.Entry<String, Party.Role>> members = new ArrayList<>(this.party().roles().entrySet());
 		String kind = this.party().inParty() ? Lang.t(this.party().permanent() ? "stałe" : "tymczasowe") : "";
-		context.drawString(this.font, Lang.t("Party") + " (" + members.size() + ")" + (kind.isEmpty() ? "" : ", " + kind), this.leftX + 8, this.top + 8, Theme.TEXT, false);
+		context.drawString(this.font, Lang.t("Party") + " (" + members.size() + ")" + (kind.isEmpty() ? "" : ", " + kind), this.leftX + 8, this.top + 8, this.split > 0 ? Theme.TEXT_3 : Theme.TEXT, false);
 		if (members.isEmpty()) {
 			this.empty(context, Draw.Icon.PROFILE, "Nie jesteś w party", "Nie jesteś w party. Zaproś kogoś po prawej.");
 		}
@@ -692,26 +832,10 @@ public class PartyScreen extends Screen implements MenuScale.Scaled {
 			int ry = this.listTop + i * ROW + this.entrance.offset(i, 8);
 			int rw = this.leftW - 12;
 			float hv = this.hovers.get(name, this.menu == null && Ui.inside(mouseX, mouseY, rx, ry, rw, ROW - 4));
-			Draw.roundExact(context, rx, ry, rw, ROW - 4, 4, Theme.mix(Theme.SURFACE, Theme.SURFACE_HOVER, hv * 0.6F));
-			PlayerInfo entry = client.getConnection() == null ? null : client.getConnection().getPlayerInfo(name);
+			this.rowBack(context, rx, ry, rw, ROW - 4, name.equals(this.shownMember()), Theme.mix(Theme.SURFACE, Theme.SURFACE_HOVER, hv * 0.6F));
 			int hx = rx + 4;
 			int hy = ry + 4;
-			if (entry != null) {
-				SkinFaces.remember(name, entry);
-			}
-
-			if (entry == null && SkinFaces.draw(context, name, null, hx, hy, HEAD, 0xFFFFFFFF)) {
-				// zapamiętana twarz już narysowana
-			} else if (entry != null) {
-				//? if <26.1.2 {
-				PlayerFaceRenderer.draw(context, entry.getSkin(), hx, hy, HEAD);
-				//?} else {
-				/*PlayerFaceExtractor.extractRenderState(context, entry.getSkin(), hx, hy, HEAD);
-				*///?}
-			} else {
-				context.fill(hx, hy, hx + HEAD, hy + HEAD, Theme.SURFACE_3);
-				context.drawString(this.font, "?", hx + 11, hy + 10, Theme.TEXT, false);
-			}
+			this.memberHead(context, client, name, hx, hy, HEAD);
 
 			if (leader && role != Party.Role.LEADER && Ui.inside(mouseX, mouseY, hx, hy, HEAD, HEAD)) {
 				//? if <26.1.2 {
@@ -756,7 +880,7 @@ public class PartyScreen extends Screen implements MenuScale.Scaled {
 		}
 
 		if (leader) {
-			context.drawString(this.font, Lang.t("Klik w głowę: ranga Inviter"), this.leftX + 8, this.height - Ui.PAD - 12, Theme.TEXT_3, false);
+			context.drawString(this.font, Lang.t("Klik w głowę: ranga Inviter"), this.leftX + 8, this.height - Ui.PAD - (this.split > 0 ? 34 : 12), Theme.TEXT_3, false);
 		}
 
 		this.renderMembersRight(context, client);
@@ -792,7 +916,14 @@ public class PartyScreen extends Screen implements MenuScale.Scaled {
 	}
 
 	private void renderMembersRight(GuiGraphics context, Minecraft client) {
-		context.drawString(this.font, Lang.t("Ustawienia party"), this.rightX + 8, this.top + 8, Theme.TEXT, false);
+		String chosen = this.shownMember();
+		if (chosen != null) {
+			this.renderMemberBlock(context, client, chosen);
+			context.drawString(this.font, Lang.t("Ustawienia party"), this.rightX + 8, this.pageTop + 6, Theme.TEXT_3, false);
+		} else {
+			this.heading(context, Lang.t("Ustawienia party"), Theme.TEXT);
+		}
+
 		// Teksty zależne od stanu; Label ustawia się tylko przy zmianie.
 		boolean coords = this.party().coordsEnabled();
 		if (this.coordsShown == null || this.coordsShown != coords) {
@@ -834,6 +965,10 @@ public class PartyScreen extends Screen implements MenuScale.Scaled {
 
 	/** Menu członka: kopiowanie nicku i koordynatów, a dla lidera ranga Inviter i wyrzucenie. */
 	private void openMemberMenu(String name, int mx, int my) {
+		this.menu = ContextMenu.open(this.font, mx, my, this.width, this.height, this.memberActions(name));
+	}
+
+	private List<ContextMenu.Entry> memberActions(String name) {
 		Minecraft client = Minecraft.getInstance();
 		String me = client.player.getName().getString();
 		boolean leader = this.party().isLeader(client);
@@ -848,7 +983,23 @@ public class PartyScreen extends Screen implements MenuScale.Scaled {
 			entries.add(ContextMenu.Entry.of("Wyrzuć z party", () -> this.party().kick(name)));
 		}
 
-		this.menu = ContextMenu.open(this.font, mx, my, this.width, this.height, entries);
+		return entries;
+	}
+
+	/** Clicks the first row of the open list that is not the player themself. */
+	public static void clickRowForTest(KerfMenu menu) {
+		PartyScreen screen = (PartyScreen) menu.childForTest();
+		int row = tab == 0 ? ROW : 0;
+		//? if <26.3 {
+		int left = 0;
+		//?} else {
+		/*int left = 1;
+		*///?}
+		screen.mouseClicked(new MouseButtonEvent(100, screen.listTop + row + 14, new net.minecraft.client.input.MouseButtonInfo(left, 0)), false);
+	}
+
+	public static void tabForTest(KerfMenu menu, int index) {
+		((PartyScreen) menu.childForTest()).switchTab(index);
 	}
 
 	/** Do testu: menu pod prawym przyciskiem dla pierwszego członka party. */
@@ -865,7 +1016,7 @@ public class PartyScreen extends Screen implements MenuScale.Scaled {
 
 	private boolean clickMembers(MouseButtonEvent click) {
 		Minecraft client = Minecraft.getInstance();
-		if (click.button() == 1) {
+		if (SettingsScreen.button(click) == 1) {
 			String name = this.memberAt(click.x(), click.y());
 			if (name != null) {
 				this.openMemberMenu(name, (int) click.x(), (int) click.y());
@@ -877,7 +1028,7 @@ public class PartyScreen extends Screen implements MenuScale.Scaled {
 		}
 
 		if (!this.party().isLeader(client)) {
-			return false;
+			return this.chooseMember(click);
 		}
 
 		List<Map.Entry<String, Party.Role>> members = new ArrayList<>(this.party().roles().entrySet());
@@ -904,7 +1055,20 @@ public class PartyScreen extends Screen implements MenuScale.Scaled {
 			}
 		}
 
-		return false;
+		return this.chooseMember(click);
+	}
+
+	/** New menu: a click in a row shows the member on the page, a second one goes back to the party settings alone. */
+	private boolean chooseMember(MouseButtonEvent click) {
+		String name = this.split > 0 ? this.memberAt(click.x(), click.y()) : null;
+		if (name == null) {
+			return false;
+		}
+
+		selectedMember = name.equals(selectedMember) ? null : name;
+		Ui.click();
+		this.rebuildWidgets();
+		return true;
 	}
 
 	// ---------- notatki ----------
@@ -939,7 +1103,7 @@ public class PartyScreen extends Screen implements MenuScale.Scaled {
 			this.editingId = "";
 			this.draft = "";
 			this.rebuildWidgets();
-		}).dimensions(this.leftX + 8, bottom, this.leftW - 16, 20).style(FlatButton.Style.PRIMARY).build();
+		}).dimensions(this.split > 0 ? 8 : this.leftX + 8, this.split > 0 ? this.height - 25 : bottom, this.split > 0 ? this.split - 16 : this.leftW - 16, this.split > 0 ? 17 : 20).style(FlatButton.Style.PRIMARY).build();
 		create.active = this.editingId == null;
 		this.addRenderableWidget(create);
 		if (this.editingId != null) {
@@ -968,7 +1132,7 @@ public class PartyScreen extends Screen implements MenuScale.Scaled {
 			this.addRenderableWidget(FlatButton.builder(Component.literal(Lang.t("Dostęp")), button -> {
 				this.accessMode = true;
 				this.rebuildWidgets();
-			}).dimensions(inner + content - accessW, this.top + 5, accessW, 14).tooltip(tip("Kto oprócz ciebie i leadera może zmieniać tę notatkę")).build());
+			}).dimensions(inner + content - accessW, this.pageTop + 5, accessW, 14).tooltip(tip("Kto oprócz ciebie i leadera może zmieniać tę notatkę")).build());
 		}
 
 		int third = (content - 8) / 3;
@@ -993,7 +1157,7 @@ public class PartyScreen extends Screen implements MenuScale.Scaled {
 	}
 
 	private void initEditor(int inner, int content, int bottom) {
-		this.toolbarY = this.top + 20;
+		this.toolbarY = this.pageTop + 20;
 		int ty = this.toolbarY;
 		this.addRenderableWidget(FlatButton.builder(Component.literal("B").withStyle(Style.EMPTY.withBold(true)), button -> this.wrap("**", "**"))
 			.dimensions(inner, ty, 18, 16).tooltip(tip("Pogrubienie zaznaczonego tekstu")).build());
@@ -1103,7 +1267,7 @@ public class PartyScreen extends Screen implements MenuScale.Scaled {
 
 	private void renderNotes(GuiGraphics context, int mouseX, int mouseY) {
 		List<PartyNotes.Note> list = this.notes().all();
-		context.drawString(this.font, Lang.t("Notatki") + " (" + list.size() + ")", this.leftX + 8, this.top + 8, Theme.TEXT, false);
+		context.drawString(this.font, Lang.t("Notatki") + " (" + list.size() + ")", this.leftX + 8, this.top + 8, this.split > 0 ? Theme.TEXT_3 : Theme.TEXT, false);
 		if (!this.party().inParty() && list.isEmpty()) {
 			this.empty(context, Draw.Icon.PIN, "Brak notatek", "Bez party notatki widzisz tylko ty. W party nowe notatki są wspólne.");
 		} else if (list.isEmpty()) {
@@ -1119,7 +1283,7 @@ public class PartyScreen extends Screen implements MenuScale.Scaled {
 			int ry = this.listTop + i * NOTE_ROW;
 			int rw = this.leftW - 12;
 			boolean hover = Ui.inside(mouseX, mouseY, rx, ry, rw, NOTE_ROW - 2);
-			Draw.roundExact(context, rx, ry, rw, NOTE_ROW - 2, 4, note == current ? Theme.SURFACE_3 : hover ? Theme.SURFACE_2 : Theme.SURFACE);
+			this.rowBack(context, rx, ry, rw, NOTE_ROW - 2, note == current, note == current ? Theme.SURFACE_3 : hover ? Theme.SURFACE_2 : Theme.SURFACE);
 			String title = note.title().isEmpty() ? Lang.t("(pusta)") : note.title();
 			context.drawString(this.font, Ui.ellipsis(this.font, title, rw - 26), rx + 6, ry + 5, Theme.TEXT, false);
 			int[] tasks = note.tasks();
@@ -1139,7 +1303,7 @@ public class PartyScreen extends Screen implements MenuScale.Scaled {
 		int content = this.rightW - 16;
 		if (this.editingId != null) {
 			String heading = this.editingId.isEmpty() ? (this.party().inParty() ? "Nowa notatka" : "Nowa notatka (tylko ty)") : "Edycja notatki";
-			context.drawString(this.font, Lang.t(heading), inner, this.top + 8, Theme.TEXT, false);
+			this.heading(context, Lang.t(heading), Theme.TEXT);
 			// Kolory: klik otacza zaznaczenie znacznikiem koloru.
 			for (int i = 0; i < NoteFormat.PALETTE.length; i++) {
 				int sx = this.swatchX + i * 14;
@@ -1156,14 +1320,18 @@ public class PartyScreen extends Screen implements MenuScale.Scaled {
 		}
 
 		if (note == null) {
-			context.drawString(this.font, Lang.t("Notatka"), inner, this.top + 8, Theme.TEXT, false);
+			this.heading(context, Lang.t("Notatka"), Theme.TEXT);
 			return;
 		}
 
+		if (this.split > 0) {
+			this.heading(context, note.title().isEmpty() ? Lang.t("(pusta)") : note.title(), Theme.TEXT);
+		}
+
 		String by = note.local ? Lang.t("Notatka osobista (tylko ty)") : Lang.t("od ") + note.author;
-		context.drawString(this.font, by, inner, this.top + 8, NoteFormat.NAME, false);
-		context.drawString(this.font, "  " + ago(System.currentTimeMillis() - note.updated), inner + this.font.width(by), this.top + 8, Theme.TEXT_3, false);
-		int bodyTop = this.top + 22;
+		context.drawString(this.font, by, inner, this.pageTop + 8, NoteFormat.NAME, false);
+		context.drawString(this.font, "  " + ago(System.currentTimeMillis() - note.updated), inner + this.font.width(by), this.pageTop + 8, Theme.TEXT_3, false);
+		int bodyTop = this.pageTop + 22;
 		if (this.accessMode) {
 			this.renderAccess(context, mouseX, mouseY, note, inner, bodyTop);
 			return;
@@ -1278,7 +1446,7 @@ public class PartyScreen extends Screen implements MenuScale.Scaled {
 		}
 
 		PartyNotes.Note note = this.selected();
-		int bodyTop = this.top + 22;
+		int bodyTop = this.pageTop + 22;
 		int bodyBottom = this.height - Ui.PAD - 32;
 		if (note == null || click.y() < bodyTop || click.y() >= bodyBottom) {
 			return false;
@@ -1344,7 +1512,7 @@ public class PartyScreen extends Screen implements MenuScale.Scaled {
 			//?} else {
 			/*this.minecraft.gui.setScreen(new ShotPickScreen(this.host()));
 			*///?}
-		}).dimensions(this.leftX + 8, bottom, this.leftW - 16, 20).style(FlatButton.Style.PRIMARY).build();
+		}).dimensions(this.split > 0 ? 8 : this.leftX + 8, this.split > 0 ? this.height - 25 : bottom, this.split > 0 ? this.split - 16 : this.leftW - 16, this.split > 0 ? 17 : 20).style(FlatButton.Style.PRIMARY).build();
 		send.active = this.party().inParty() && !this.shots().uploading();
 		this.addRenderableWidget(send);
 		PartyShots.Shot shot = this.selectedShot();
@@ -1384,7 +1552,7 @@ public class PartyScreen extends Screen implements MenuScale.Scaled {
 
 	private void renderShots(GuiGraphics context, int mouseX, int mouseY) {
 		List<PartyShots.Shot> list = this.shots().all();
-		context.drawString(this.font, Lang.t("Screeny party") + " (" + list.size() + ")", this.leftX + 8, this.top + 8, Theme.TEXT, false);
+		context.drawString(this.font, Lang.t("Screeny party") + " (" + list.size() + ")", this.leftX + 8, this.top + 8, this.split > 0 ? Theme.TEXT_3 : Theme.TEXT, false);
 		if (list.isEmpty()) {
 			this.empty(context, Draw.Icon.IMAGE, "Brak screenów", this.party().inParty() ? "Nikt jeszcze nie wysłał screena." : "Dołącz do party, żeby wysyłać screeny.");
 		}
@@ -1398,7 +1566,7 @@ public class PartyScreen extends Screen implements MenuScale.Scaled {
 			int ry = this.listTop + i * SHOT_ROW;
 			int rw = this.leftW - 12;
 			boolean hover = Ui.inside(mouseX, mouseY, rx, ry, rw, SHOT_ROW - 2);
-			Draw.roundExact(context, rx, ry, rw, SHOT_ROW - 2, 4, shot == current ? Theme.SURFACE_3 : hover ? Theme.SURFACE_2 : Theme.SURFACE);
+			this.rowBack(context, rx, ry, rw, SHOT_ROW - 2, shot == current, shot == current ? Theme.SURFACE_3 : hover ? Theme.SURFACE_2 : Theme.SURFACE);
 			Draw.icon(context, Draw.Icon.IMAGE, rx + 6, ry + 6, Theme.TEXT_3);
 			context.drawString(this.font, Ui.ellipsis(this.font, shot.from(), rw - 70), rx + 20, ry + 6, NoteFormat.NAME, false);
 			String when = ago(now - shot.time());
@@ -1417,12 +1585,12 @@ public class PartyScreen extends Screen implements MenuScale.Scaled {
 		int inner = this.rightX + 8;
 		int content = this.rightW - 16;
 		if (shot == null) {
-			context.drawString(this.font, Lang.t("Podgląd"), inner, this.top + 8, Theme.TEXT, false);
+			this.heading(context, Lang.t("Podgląd"), Theme.TEXT);
 			return;
 		}
 
-		context.drawString(this.font, Lang.t("od ") + shot.from(), inner, this.top + 8, NoteFormat.NAME, false);
-		int boxTop = this.top + 22;
+		this.heading(context, Lang.t("od ") + shot.from(), NoteFormat.NAME);
+		int boxTop = this.pageTop + 22;
 		int boxH = this.height - Ui.PAD - 32 - boxTop;
 		PartyShots.Status status = this.shots().status(shot.file());
 		if (status == PartyShots.Status.NONE) {
@@ -1463,7 +1631,7 @@ public class PartyScreen extends Screen implements MenuScale.Scaled {
 		}
 
 		PartyShots.Shot shot = this.selectedShot();
-		int boxTop = this.top + 22;
+		int boxTop = this.pageTop + 22;
 		if (shot != null && Ui.inside(click.x(), click.y(), this.rightX + 8, boxTop, this.rightW - 16, this.height - Ui.PAD - 32 - boxTop)) {
 			this.openShot(shot);
 			return true;
@@ -1521,6 +1689,10 @@ public class PartyScreen extends Screen implements MenuScale.Scaled {
 		int mouseX = context.mouseX(), mouseY = context.mouseY(); float deltaTicks = context.partialTicks();
 		super.extractBackground(context);
 	*///?}
+		if (this.split > 0) {
+			return;
+		}
+
 		int h = this.height - this.top - Ui.PAD;
 		Ui.panel(context, this.leftX, this.top, this.leftW, h);
 		Ui.panel(context, this.rightX, this.top, this.rightW, h);
@@ -1536,14 +1708,17 @@ public class PartyScreen extends Screen implements MenuScale.Scaled {
 		int mouseX = context.mouseX(), mouseY = context.mouseY(); float deltaTicks = context.partialTicks();
 	*///?}
 		Minecraft client = Minecraft.getInstance();
+		this.choseRow = false;
+		if (this.split > 0) {
+			Slab.drawTabs(context, this.font, tabNames(), this.split, 14, tab, mouseX, mouseY);
+		}
+
 		if (this.friendField != null && tab == 3) {
-			EditBox field = this.friendField;
-			Ui.field(context, field.getX() - 5, field.getY() - 5, field.getWidth() + 10, 18, this.getFocused() == field, false);
+			this.fieldBox(context, this.friendField);
 		}
 
 		if (this.inviteField != null && tab == 0) {
-			EditBox field = this.inviteField;
-			Ui.field(context, field.getX() - 5, field.getY() - 5, field.getWidth() + 10, 18, this.getFocused() == field, false);
+			this.fieldBox(context, this.inviteField);
 		}
 
 		if (client.player == null) {
@@ -1553,6 +1728,10 @@ public class PartyScreen extends Screen implements MenuScale.Scaled {
 			case 2 -> this.renderShots(context, mouseX, mouseY);
 			case 3 -> this.renderFriends(context, client, mouseX, mouseY);
 			default -> this.renderMembers(context, client, mouseX, mouseY);
+		}
+
+		if (this.split > 0 && !this.choseRow) {
+			((KerfMenu) this.parent).childTab(-1, 0);
 		}
 
 		//? if <26.1.2 {
@@ -1588,7 +1767,7 @@ public class PartyScreen extends Screen implements MenuScale.Scaled {
 		}
 
 		// Enter w polu wiadomości wysyła ją, w polu nicku dodaje znajomego.
-		if (tab == 3 && (event.key() == 257 || event.key() == 335)) {
+		if (tab == 3 && (event.key() == com.mojang.blaze3d.platform.InputConstants.KEY_RETURN || event.key() == com.mojang.blaze3d.platform.InputConstants.KEY_NUMPADENTER)) {
 			if (this.messageField != null && this.getFocused() == this.messageField) {
 				this.sendMessage();
 				return true;
@@ -1615,6 +1794,13 @@ public class PartyScreen extends Screen implements MenuScale.Scaled {
 		}
 
 		if (super.mouseClicked(click, doubled)) {
+			return true;
+		}
+
+		int over = this.split > 0 ? Slab.tabAt(this.font, tabNames(), this.split, 14, click.x(), click.y()) : -1;
+		if (over >= 0) {
+			Ui.click();
+			this.switchTab(over);
 			return true;
 		}
 

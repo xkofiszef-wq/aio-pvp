@@ -38,6 +38,8 @@ public class HudEditorScreen extends Screen {
 	private static boolean grid;
 	private static boolean scalePreview;
 	private static boolean pickerOpen;
+	/** The list of the new menu opens by itself the first time, when the window has room for it. */
+	private static boolean pickerTouched;
 
 	private final Screen parent;
 	private final List<EditorElement> elements = new ArrayList<>();
@@ -69,6 +71,7 @@ public class HudEditorScreen extends Screen {
 	/** Otwiera lub zamyka okienko HUDs (np. żeby edytor otworzył się od razu z nim). */
 	public static void setPickerOpen(boolean open) {
 		pickerOpen = open;
+		pickerTouched = true;
 	}
 
 	public HudEditorScreen(Screen parent) {
@@ -79,6 +82,11 @@ public class HudEditorScreen extends Screen {
 	@Override
 	protected void init() {
 		this.elements.clear();
+		this.undo.clear();
+		if (Theme.slab && !pickerTouched) {
+			pickerOpen = this.width >= 600;
+		}
+
 		for (HudModule module : Modules.HUD) {
 			this.elements.add(new EditorElement.Hud(module));
 		}
@@ -90,9 +98,10 @@ public class HudEditorScreen extends Screen {
 		this.elements.add(new EditorElement.TabList());
 
 		String query = this.search == null ? "" : this.search.getValue();
-		this.search = Fields.plain(this.font, "Szukaj", "Szukaj HUD-ów…", 32);
+		this.search = Fields.plain(this.font, "Szukaj", Theme.slab ? "Szukaj elementów" : "Szukaj HUD-ów…", 32);
 		this.search.setRectangle(100, 12, 0, 0);
 		this.search.setValue(query);
+		this.search.setTextColor(Theme.TEXT);
 		this.search.setResponder(text -> this.pickerScroll = 0.0);
 		this.addRenderableWidget(this.search);
 		this.layoutPicker();
@@ -102,29 +111,51 @@ public class HudEditorScreen extends Screen {
 
 	/** Przycisk HUDs: sama ikona na prawej krawędzi, w połowie wysokości ekranu. */
 	private static final int HUDS_SIZE = 17;
+	/** Width of the tab that slides the list in and out in the new menu. */
+	private static final int HUDS_W = 14;
 
 	private int hudsX() {
+		if (Theme.slab) {
+			return this.width - (pickerOpen ? this.pickerW() : 0) - HUDS_W;
+		}
+
 		return this.width - HUDS_SIZE - 4;
 	}
 
 	private int hudsY() {
+		if (Theme.slab) {
+			return this.pickerY() + 12;
+		}
+
 		return this.height / 2 - HUDS_SIZE / 2;
 	}
 
 	private int pickerW() {
+		if (Theme.slab) {
+			return this.width < 600 ? 140 : 180;
+		}
+
 		return Math.min(180, this.width - HUDS_SIZE - 20);
 	}
 
 	/** Panel otwiera się tuż obok przycisku, żeby go nie zasłaniać. */
 	private int pickerX() {
+		if (Theme.slab) {
+			return this.width - this.pickerW();
+		}
+
 		return this.hudsX() - this.pickerW() - 4;
 	}
 
 	private int pickerY() {
-		return 24;
+		return Theme.slab ? 40 : 24;
 	}
 
 	private int pickerH() {
+		if (Theme.slab) {
+			return this.height - this.pickerY() - 40;
+		}
+
 		return Math.min(210, this.height - this.pickerY() - 8);
 	}
 
@@ -137,7 +168,15 @@ public class HudEditorScreen extends Screen {
 	}
 
 	private int columns() {
-		return this.pickerW() >= 150 ? 2 : 1;
+		return !Theme.slab && this.pickerW() >= 150 ? 2 : 1;
+	}
+
+	private int tileH() {
+		return Theme.slab ? 20 : TILE_H;
+	}
+
+	private int tileGap() {
+		return Theme.slab ? 0 : 6;
 	}
 
 	private int tileW() {
@@ -146,9 +185,9 @@ public class HudEditorScreen extends Screen {
 
 	private void layoutPicker() {
 		pl.kerf.project.render.Compat.visible(this.search, pickerOpen);
-		this.search.setX(this.pickerX() + 22);
-		this.search.setY(this.pickerY() + 18);
-		this.search.setWidth(this.pickerW() - 34);
+		this.search.setX(this.pickerX() + (Theme.slab ? 30 : 22));
+		this.search.setY(this.pickerY() + (Theme.slab ? 14 : 18));
+		this.search.setWidth(this.pickerW() - (Theme.slab ? 44 : 34));
 		if (!pickerOpen && this.getFocused() == this.search) {
 			this.setFocused(null);
 		}
@@ -159,7 +198,7 @@ public class HudEditorScreen extends Screen {
 	}
 
 	private boolean overHudsButton(double mx, double my) {
-		return Ui.inside(mx, my, this.hudsX(), this.hudsY(), HUDS_SIZE, HUDS_SIZE);
+		return Ui.inside(mx, my, this.hudsX(), this.hudsY(), Theme.slab ? HUDS_W : HUDS_SIZE, Theme.slab ? 28 : HUDS_SIZE);
 	}
 
 	private List<HudModule> pickerModules() {
@@ -179,7 +218,7 @@ public class HudEditorScreen extends Screen {
 	}
 
 	private int tileY(int index) {
-		return this.tilesTop() + index / this.columns() * (TILE_H + 6) - (int) this.pickerScroll;
+		return this.tilesTop() + index / this.columns() * (this.tileH() + this.tileGap()) - (int) this.pickerScroll;
 	}
 
 	private HudModule tileAt(double mx, double my) {
@@ -189,7 +228,7 @@ public class HudEditorScreen extends Screen {
 
 		List<HudModule> modules = this.pickerModules();
 		for (int i = 0; i < modules.size(); i++) {
-			if (Ui.inside(mx, my, this.tileX(i), this.tileY(i), this.tileW(), TILE_H)) {
+			if (Ui.inside(mx, my, this.tileX(i), this.tileY(i), this.tileW(), this.tileH())) {
 				return modules.get(i);
 			}
 		}
@@ -199,9 +238,294 @@ public class HudEditorScreen extends Screen {
 
 	private void clampPickerScroll() {
 		int rows = (this.pickerModules().size() + this.columns() - 1) / this.columns();
-		int content = rows * (TILE_H + 6) - 6;
+		int content = rows * (this.tileH() + this.tileGap()) - this.tileGap();
 		int max = Math.max(0, content - (this.tilesBottom() - this.tilesTop()));
 		this.pickerScroll = Math.max(0.0, Math.min(max, this.pickerScroll));
+	}
+
+	// --- undo ---
+
+	private final java.util.ArrayDeque<List<float[]>> undo = new java.util.ArrayDeque<>();
+
+	private List<float[]> state() {
+		return this.elements.stream().map(EditorElement::state).toList();
+	}
+
+	private static boolean same(List<float[]> a, List<float[]> b) {
+		return java.util.Arrays.deepEquals(a.toArray(), b.toArray());
+	}
+
+	/** Called before every change; a state that turns out to be the same as the next one is skipped by {@link #undo}. */
+	private void remember() {
+		List<float[]> now = this.state();
+		if (this.undo.isEmpty() || !same(this.undo.peek(), now)) {
+			this.undo.push(now);
+			if (this.undo.size() > 100) {
+				this.undo.removeLast();
+			}
+		}
+	}
+
+	private boolean canUndo() {
+		return this.undo.size() > 1 || !this.undo.isEmpty() && !same(this.undo.peek(), this.state());
+	}
+
+	private void undo() {
+		List<float[]> now = this.state();
+		while (!this.undo.isEmpty()) {
+			List<float[]> before = this.undo.pop();
+			if (!same(before, now)) {
+				for (int i = 0; i < before.size(); i++) {
+					this.elements.get(i).restore(before.get(i));
+				}
+
+				return;
+			}
+		}
+	}
+
+	// --- panels of the new menu ---
+
+	/** A clickable place of the panels; filled while drawing, read by the clicks. */
+	private record Spot(String id, int x, int y, int w, int h, Runnable action) {
+	}
+
+	private final List<Spot> spots = new ArrayList<>();
+
+	/** Opacity of what slab() and button() draw now: the chip turns see-through while its element is being moved. */
+	private float fade = 1.0F;
+	private final pl.kerf.libs.theme.Anim chipFade = new pl.kerf.libs.theme.Anim(1.0F, 18.0F);
+
+	private int faded(int color) {
+		return Theme.alpha(color, Math.round((color >>> 24) * this.fade));
+	}
+
+	/** Text fades less than its background, so the position can be read while moving. */
+	private int fadedText(int color) {
+		return Theme.alpha(color, Math.round((color >>> 24) * (0.6F + 0.4F * this.fade)));
+	}
+
+	private void slab(GuiGraphics context, int x, int y, int w, int h, int corners, int color) {
+		// The dark layers below would show through a see-through slab.
+		if (Theme.depth && this.fade > 0.99F) {
+			Draw.shadow(context, x, y + 1, w, h, 2, 6);
+			Draw.cut(context, x, y + 2, w, h, 5, corners, Theme.EDGE);
+		}
+
+		Draw.cut(context, x, y, w, h, 5, corners, this.faded(color));
+	}
+
+	private int button(GuiGraphics context, String id, String label, int x, int y, int w, int h, int mouseX, int mouseY, boolean primary, boolean enabled, Runnable action) {
+		boolean hover = enabled && Ui.inside(mouseX, mouseY, x, y, w, h);
+		int fill = !enabled ? Theme.alpha(Theme.CTL, 0x70) : primary ? hover ? Theme.mix(Theme.ACCENT, 0xFFFFFFFF, 0.15F) : Theme.ACCENT : hover ? Theme.CTL_2 : Theme.CTL;
+		Draw.raised(context, x, y, w, h, 3, this.faded(fill));
+		Draw.text(context, this.font, label, x + (w - this.font.width(label) + 1) / 2, y + h / 2 - 4, this.faded(!enabled ? Theme.TEXT_4 : primary ? Theme.ON_ACCENT : Theme.TEXT));
+		if (enabled) {
+			this.spots.add(new Spot(id, x, y, w, h, action));
+		}
+
+		return x + w + 5;
+	}
+
+	private void renderSlabs(GuiGraphics context, int mouseX, int mouseY) {
+		this.spots.clear();
+		if (this.selected != null && this.selected.visible() && this.selected.movable()) {
+			this.fade = this.chipFade.to(this.dragging == null ? 1.0F : 0.45F);
+			this.renderChip(context, mouseX, mouseY, this.selected);
+			this.fade = 1.0F;
+		}
+
+		// Moving an element: nothing may cover the place where it goes.
+		if (this.dragging == null) {
+			this.renderBar(context, mouseX, mouseY);
+		}
+
+		int tx = this.hudsX();
+		int ty = this.hudsY();
+		boolean over = this.overHudsButton(mouseX, mouseY);
+		if (pickerOpen) {
+			this.renderDock(context, mouseX, mouseY);
+		}
+
+		Draw.cut(context, tx, ty, HUDS_W, 28, 4, Draw.TL | Draw.BL, over ? Theme.PAGE : Theme.LIST);
+		// Arrow made of steps: points to where the list goes.
+		for (int i = 0; i < 4; i++) {
+			int column = pickerOpen ? i : 3 - i;
+			context.fill(tx + 5 + i, ty + 10 + column, tx + 6 + i, ty + 18 - column, over ? Theme.TEXT : Theme.TEXT_2);
+		}
+	}
+
+	/** How far the player moved the bar from the top middle, to reach the elements under it. */
+	private static int barX;
+	private static int barY;
+	private boolean barDragged;
+	private double barMoveX;
+	private double barMoveY;
+
+	private void renderBar(GuiGraphics context, int mouseX, int mouseY) {
+		String[] labels = {Lang.t("Siatka"), Lang.t("Cofnij"), Lang.t("Resetuj wszystko"), Lang.t("Gotowe")};
+		boolean[] enabled = {true, this.canUndo(), true, true};
+		Runnable[] actions = {() -> grid = !grid, this::undo, this::resetAll, this::onClose};
+		String title = Lang.t("Edytor HUD");
+		int titleW = this.width < 380 ? 0 : this.font.width(title) + 12;
+		int w = 30 + titleW + 4;
+		for (String label : labels) {
+			w += this.font.width(label) + 21;
+		}
+
+		int x = Math.max(0, Math.min(this.width - w, (this.width - w) / 2 + barX));
+		int y = Math.max(0, Math.min(this.height - 29, 6 + barY));
+		this.spots.add(new Spot("bar", x, y, w, 27, () -> this.barDragged = true));
+		this.slab(context, x, y, w, 27, Draw.TR | Draw.BL, Theme.PAGE);
+		ModuleIcons.styledAt(context, "tool_hud_editor", x + 16, y + 13, 18, 18, 1.0F);
+		if (titleW > 0) {
+			Draw.text(context, this.font, title, x + 30, y + 9, Theme.TEXT);
+		}
+
+		int bx = x + 30 + titleW;
+		for (int i = 0; i < labels.length; i++) {
+			int bw = this.font.width(labels[i]) + 16;
+			bx = this.button(context, new String[] {"grid", "undo", "reset", "done"}[i], labels[i], bx, y + 5, bw, 17, mouseX, mouseY, i == 3, enabled[i], actions[i]);
+			if (i == 0 && grid) {
+				context.fill(bx - 5 - bw + 3, y + 19, bx - 5 - 6, y + 20, Theme.ACCENT);
+			}
+		}
+	}
+
+	private void resetAll() {
+		this.remember();
+		this.elements.forEach(EditorElement::reset);
+	}
+
+	/** Name, place, scale and settings of the chosen element, next to it. */
+	private void renderChip(GuiGraphics context, int mouseX, int mouseY, EditorElement element) {
+		String place = "X " + Math.round(element.x()) + "  Y " + Math.round(element.y());
+		String scale = Math.round(element.scale() * 100.0F) + "%";
+		String settings = Lang.t("Ustawienia");
+		HudModule module = element instanceof EditorElement.Hud hud ? hud.module : null;
+		int nameX = module == null ? 7 : 24;
+		int placeX = nameX + this.font.width(element.name) + 7;
+		int minusX = placeX + this.font.width("X 0000  Y 0000") + 2;
+		int plusX = minusX + 12 + 29;
+		int w = plusX + 12 + 5 + (module == null ? 0 : this.font.width(settings) + 13);
+		int right = this.width - (pickerOpen ? this.pickerW() + HUDS_W : 0) - 4;
+		int x = Math.max(4, Math.min(right - w, Math.round(element.x() + element.w() / 2.0F) - w / 2));
+		int y = Math.round(element.y()) - 27;
+		if (y < 40) {
+			y = Math.round(element.y() + element.h()) + 7;
+		}
+
+		if (y + 21 > this.height) {
+			y = Math.max(40, this.height - 60);
+		}
+
+		this.spots.add(new Spot("chip", x, y, w, 20, null));
+		this.slab(context, x, y, w, 20, Draw.TR | Draw.BL, Theme.PAGE);
+		if (module != null) {
+			ModuleIcons.styledAt(context, module.id, x + 13, y + 10, 15, 15, this.fade);
+		}
+
+		Draw.text(context, this.font, element.name, x + nameX, y + 6, this.fadedText(Theme.TEXT));
+		Draw.text(context, this.font, place, x + placeX, y + 6, this.fadedText(Theme.TEXT));
+		this.button(context, "minus", "-", x + minusX, y + 4, 12, 12, mouseX, mouseY, false, element.scale() > element.minScale() + 0.01F, () -> {
+			this.remember();
+			this.changeScale(element, -0.05F);
+		});
+		Draw.text(context, this.font, scale, x + minusX + 12 + (29 - this.font.width(scale)) / 2, y + 6, this.fadedText(Theme.TEXT_2));
+		this.button(context, "plus", "+", x + plusX, y + 4, 12, 12, mouseX, mouseY, false, element.scale() < element.maxScale() - 0.01F, () -> {
+			this.remember();
+			this.changeScale(element, 0.05F);
+		});
+		if (module != null) {
+			this.button(context, "settings", settings, x + plusX + 16, y + 3, this.font.width(settings) + 10, 14, mouseX, mouseY, false, true, () -> this.openSettings(module));
+		}
+	}
+
+	private void openSettings(HudModule module) {
+		ConfigManager.save();
+		SettingsScreen.select(module);
+		Screen menu = this.parent instanceof KerfMenu ? this.parent : PanelScreen.open(this.parent);
+		//? if <26.2 {
+		this.minecraft.setScreen(menu);
+		//?} else {
+		/*this.minecraft.gui.setScreen(menu);
+		*///?}
+	}
+
+	private void renderDock(GuiGraphics context, int mouseX, int mouseY) {
+		int x = this.pickerX();
+		int y = this.pickerY();
+		int w = this.pickerW();
+		this.slab(context, x, y, w, this.pickerH(), Draw.BL, Theme.LIST);
+		Draw.cut(context, x + 10, y + 9, w - 20, 20, 5, Draw.TR | Draw.BL, Theme.RAIL);
+		ModuleIcons.drawSized(context, ModuleIcons.texture("tool_search"), x + 15, y + 14, 10, this.getFocused() == this.search ? Theme.TEXT : Theme.TEXT_3);
+		Draw.text(context, this.font, Draw.fit(this.font, Lang.t("Przeciągnij na ekran"), w - 24), x + 12, y + 37, Theme.TEXT_3);
+		List<HudModule> modules = this.pickerModules();
+		this.clampPickerScroll();
+		int top = this.tilesTop();
+		int bottom = this.tilesBottom();
+		context.enableScissor(x, top, x + w, bottom);
+		for (int i = 0; i < modules.size(); i++) {
+			HudModule module = modules.get(i);
+			int ty = this.tileY(i);
+			if (ty + 20 < top || ty > bottom) {
+				continue;
+			}
+
+			boolean hover = this.dragging == null && mouseY >= top && mouseY < bottom && Ui.inside(mouseX, mouseY, this.tileX(i), ty, this.tileW(), 20);
+			boolean chosen = this.selected instanceof EditorElement.Hud hud && hud.module == module;
+			if (hover || chosen) {
+				Draw.cut(context, x + 8, ty, w - 8, 20, 4, Draw.TL | Draw.BL, chosen ? Theme.PAGE : Theme.INSET);
+			}
+
+			ModuleIcons.styledAt(context, module.id, x + 23, ty + 10, hover || chosen ? 19 : 17, 17, module.on() ? 1.0F : 0.5F);
+			Draw.text(context, this.font, Draw.fit(this.font, module.name, w - 76), x + 38, ty + 6, module.on() ? Theme.TEXT : Theme.TEXT_3);
+			Draw.toggle(context, x + w - 30, ty + 5, this.toggles.computeIfAbsent(module, key -> new pl.kerf.libs.theme.Anim(module.on() ? 1.0F : 0.0F, 32.0F)).to(module.on()));
+		}
+
+		context.disableScissor();
+	}
+
+	private final java.util.Map<HudModule, pl.kerf.libs.theme.Anim> toggles = new java.util.HashMap<>();
+
+	/** True when the click belongs to the bar or to the chip of the chosen element. */
+	private boolean clickSlabs(double mx, double my) {
+		for (int i = this.spots.size() - 1; i >= 0; i--) {
+			Spot spot = this.spots.get(i);
+			if (Ui.inside(mx, my, spot.x, spot.y, spot.w, spot.h)) {
+				if (spot.action != null) {
+					if (!spot.id.equals("bar")) {
+						Ui.click();
+					}
+
+					spot.action.run();
+				}
+
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/** Middle of a named place for the game test: "grid", "undo", "reset", "done", "minus", "plus", "settings". */
+	public double[] spotForTest(String id) {
+		for (Spot spot : this.spots) {
+			if (spot.id.equals(id)) {
+				return new double[] {spot.x + spot.w / 2.0, spot.y + spot.h / 2.0};
+			}
+		}
+
+		throw new IllegalArgumentException(id);
+	}
+
+	public void pickForTest(HudModule module) {
+		this.pick(this.elementOf(module));
+	}
+
+	public float[] middleForTest(HudModule module) {
+		EditorElement element = this.elementOf(module);
+		return new float[] {element.x() + element.w() / 2.0F, element.y() + element.h() / 2.0F};
 	}
 
 	// --- elementy: geometria ---
@@ -390,12 +714,18 @@ public class HudEditorScreen extends Screen {
 		/*if (this.overHudsButton(mx, my) && ModuleKeys.button(click.button()) == 0) {
 		*///?}
 			pickerOpen = !pickerOpen;
+			pickerTouched = true;
 			this.layoutPicker();
 			return true;
 		}
 
+		if (Theme.slab && !this.overPicker(mx, my) && this.clickSlabs(mx, my)) {
+			return true;
+		}
+
+		this.remember();
 		if (this.overPicker(mx, my)) {
-			if (Ui.inside(mx, my, this.pickerX() + this.pickerW() - 16, this.pickerY() + 3, 12, 12)) {
+			if (!Theme.slab && Ui.inside(mx, my, this.pickerX() + this.pickerW() - 16, this.pickerY() + 3, 12, 12)) {
 				pickerOpen = false;
 				this.layoutPicker();
 				return true;
@@ -470,6 +800,16 @@ public class HudEditorScreen extends Screen {
 
 	@Override
 	public boolean mouseDragged(MouseButtonEvent click, double offsetX, double offsetY) {
+		if (this.barDragged) {
+			this.barMoveX += offsetX;
+			this.barMoveY += offsetY;
+			barX += (int) this.barMoveX;
+			barY += (int) this.barMoveY;
+			this.barMoveX %= 1.0;
+			this.barMoveY %= 1.0;
+			return true;
+		}
+
 		if (this.pressedTile != null) {
 			if (this.placing == null && Math.hypot(click.x() - this.pressX, click.y() - this.pressY) > 4.0) {
 				this.placing = this.pressedTile;
@@ -511,10 +851,16 @@ public class HudEditorScreen extends Screen {
 	@Override
 	public boolean mouseReleased(MouseButtonEvent click) {
 		if (this.pressedTile != null && this.placing == null) {
-			// Zwykły klik w kafelek: dodaj albo usuń element.
-			this.pressedTile.toggle();
+			// Zwykły klik w kafelek: dodaj albo usuń element. In the new menu a click next to the switch only chooses an element that is on.
+			if (Theme.slab && this.pressedTile.on() && this.pressX < this.width - 34) {
+				this.pick(this.elementOf(this.pressedTile));
+			} else {
+				this.pressedTile.toggle();
+			}
+
 		}
 
+		this.barDragged = false;
 		this.pressedTile = null;
 		this.placing = null;
 		this.dragging = null;
@@ -527,13 +873,14 @@ public class HudEditorScreen extends Screen {
 	@Override
 	public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
 		if (this.overPicker(mouseX, mouseY)) {
-			this.pickerScroll -= verticalAmount * (TILE_H + 6) / 2.0;
+			this.pickerScroll -= verticalAmount * (Theme.slab ? 40.0 : (TILE_H + 6) / 2.0);
 			this.clampPickerScroll();
 			return true;
 		}
 
 		EditorElement element = this.at(mouseX, mouseY);
 		if (element != null && verticalAmount != 0.0) {
+			this.remember();
 			this.pick(element);
 			this.changeScale(element, verticalAmount > 0.0 ? 0.05F : -0.05F);
 			return true;
@@ -571,6 +918,11 @@ public class HudEditorScreen extends Screen {
 			}
 
 			return super.keyPressed(input);
+		}
+
+		if (SettingsHistory.shortcut(input.key(), input.modifiers()) == 1) {
+			this.undo();
+			return true;
 		}
 
 		//? if <26.3 {
@@ -623,6 +975,7 @@ public class HudEditorScreen extends Screen {
 				case InputConstants.KEY_DOWN -> dy = step;
 				case InputConstants.KEY_R -> {
 				*///?}
+					this.remember();
 					for (EditorElement each : this.picked.all()) {
 						each.reset();
 					}
@@ -634,6 +987,7 @@ public class HudEditorScreen extends Screen {
 			}
 
 			if (dx != 0 || dy != 0) {
+				this.remember();
 				for (EditorElement each : this.picked.all()) {
 					this.shift(each, dx, dy);
 				}
@@ -708,25 +1062,37 @@ public class HudEditorScreen extends Screen {
 			context.fill(0, gy, this.width, gy + 1, Theme.ACCENT);
 		}
 
-		boolean hudsHover = this.overHudsButton(mouseX, mouseY);
-		this.iconButton(context, this.hudsX(), this.hudsY(), HUDS_SIZE, Draw.Icon.HUD, hudsHover, pickerOpen);
+		if (!Theme.slab) {
+			boolean hudsHover = this.overHudsButton(mouseX, mouseY);
+			this.iconButton(context, this.hudsX(), this.hudsY(), HUDS_SIZE, Draw.Icon.HUD, hudsHover, pickerOpen);
+		}
+
+		MenuFont.panel = Theme.slab;
 		// Podpowiedź tylko przez kilka sekund po otwarciu, potem znika, żeby nie zasłaniała elementów.
 		long shown = System.currentTimeMillis() - this.openedAt;
-		if (!pickerOpen && this.dragging == null && shown < 6000L) {
+		if ((Theme.slab || !pickerOpen) && this.dragging == null && this.selected == null && shown < 6000L) {
 			float fade = shown < 5000L ? 1.0F : (6000L - shown) / 1000.0F;
-			String hint = Ui.ellipsis(this.font, HINT, this.width - 28);
+			String hint = Ui.ellipsis(this.font, HINT, this.width - 28 - (Theme.slab && pickerOpen ? 2 * (this.pickerW() + HUDS_W) : 0));
 			int w = this.font.width(hint) + 14;
 			int hx = this.width / 2 - w / 2;
-			Draw.round(context, hx, 22, w, 14, 4, Theme.alpha(Theme.GLASS_STRONG, Math.round(0xE6 * fade)));
-			Draw.outline(context, hx, 22, w, 14, 4, Theme.alpha(Theme.BORDER, Math.round(0x24 * fade)));
-			Draw.text(context, this.font, hint, hx + 7, 25, Theme.alpha(Theme.TEXT_2, Math.round(255 * fade)));
+			int hy = Theme.slab ? this.height - 60 : 22;
+			if (Theme.slab) {
+				Draw.cut(context, hx, hy - 1, w, 16, 4, Draw.TR | Draw.BL, Theme.alpha(Theme.PAGE, Math.round(0xE6 * fade)));
+			} else {
+				Draw.round(context, hx, hy, w, 14, 4, Theme.alpha(Theme.GLASS_STRONG, Math.round(0xE6 * fade)));
+				Draw.outline(context, hx, hy, w, 14, 4, Theme.alpha(Theme.BORDER, Math.round(0x24 * fade)));
+			}
+
+			Draw.text(context, this.font, hint, hx + 7, hy + 3, Theme.alpha(Theme.TEXT_2, Math.round(255 * fade)));
 		}
 
 		if (scalePreview) {
 			this.drawScalePreview(context);
 		}
 
-		if (pickerOpen) {
+		if (Theme.slab) {
+			this.renderSlabs(context, mouseX, mouseY);
+		} else if (pickerOpen) {
 			this.drawPicker(context, mouseX, mouseY);
 		}
 
@@ -737,6 +1103,7 @@ public class HudEditorScreen extends Screen {
 		*///?} else {
 		/*super.extractRenderState(context);
 		*///?}
+		MenuFont.panel = false;
 	}
 
 	/** Miniatury układu przy skalach GUI 1-6 (klawisz P): pokazują, co się stanie z elementami po zmianie skali. */
@@ -871,7 +1238,7 @@ public class HudEditorScreen extends Screen {
 		}
 
 		// Podpis tylko gdy coś się dzieje: nazwa przy najechaniu, rozmiar podczas przeciągania. Zaznaczony i nieruszany = sama ramka.
-		String label = active ? Math.round(element.w()) + " x " + Math.round(element.h()) : hovered && !isSelected ? element.name : null;
+		String label = Theme.slab && isSelected && element == this.selected ? null : active ? Math.round(element.w()) + " x " + Math.round(element.h()) : hovered && !isSelected ? element.name : null;
 		if (label != null) {
 			int labelW = this.font.width(label) + 6;
 			int lx = Math.max(0, Math.min(this.width - labelW, x1 - 1));

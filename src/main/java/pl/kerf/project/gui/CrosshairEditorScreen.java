@@ -17,6 +17,7 @@ import org.lwjgl.glfw.GLFW;
 //?} else {
 /*import com.mojang.blaze3d.platform.InputConstants;
 *///?}
+import pl.kerf.libs.theme.Draw;
 import pl.kerf.project.config.ConfigManager;
 import pl.kerf.project.config.PixelGrid;
 import pl.kerf.project.module.Modules;
@@ -34,6 +35,7 @@ public class CrosshairEditorScreen extends Screen implements MenuScale.Scaled {
 	private static final int TOOL_PICKER = 3;
 	private static final String[] TOOL_NAMES = {"Ołówek", "Gumka", "Wypełnij", "Pipeta"};
 	private static final String[] STATE_NAMES = {"Bez celu", "Na celu"};
+	private static final String[] PATTERN_NAMES = {"Vanilla", "Kropka", "Plus z obwódką", "Plus z przerwą", "Krzyżyk X", "Kółko"};
 	private static final int[] PALETTE = {
 		0xFFFFFFFF, 0xFF000000, 0xFFFF3030, 0xFF30FF50, 0xFF3080FF, 0xFFFFE030, 0xFF30FFFF, 0xFFFF40FF
 	};
@@ -63,6 +65,14 @@ public class CrosshairEditorScreen extends Screen implements MenuScale.Scaled {
 	private int cell;
 	private int previewX;
 	private int previewW;
+	/** Vertical range of the editor: the screen without margins, the window or the page of the menu. */
+	private int top;
+	private int bottom;
+	private final SlabFrame frame = new SlabFrame();
+	/** Slab look: the ready patterns as pictures instead of names. */
+	private final java.util.List<FlatButton> patterns = new java.util.ArrayList<>();
+	private int[][] patternGrids;
+	private int patternColor;
 
 	public CrosshairEditorScreen(Screen parent) {
 		super(Component.literal(Lang.t("Edytor celownika")));
@@ -76,8 +86,74 @@ public class CrosshairEditorScreen extends Screen implements MenuScale.Scaled {
 		return this.grids[state];
 	}
 
+	/** Slab look: tools, drawing and preview in one window (or on the page of the menu), without separate boxes. */
+	private void initSlab() {
+		boolean page = Ui.embedded(this, this.parent);
+		this.frame.layout(this, page, 640, 330);
+		int left = page ? 0 : this.frame.x;
+		int w = page ? this.width : this.frame.w;
+		this.top = page ? 0 : this.frame.y + SlabFrame.HEAD - 4;
+		this.bottom = page ? this.height : this.frame.bottom();
+		this.toolsW = 98;
+		this.toolsX = left + 8;
+		this.previewW = w >= 370 ? Math.max(100, Math.min(170, w / 4)) : 0;
+		this.previewX = left + w - 14 - this.previewW;
+		this.centerLeft = this.toolsX + this.toolsW + 4;
+		this.centerRight = this.previewW > 0 ? this.previewX - 6 : left + w - 8;
+		// Tabs above the drawing; the notice and the buttons under it.
+		int room = this.bottom - this.top - 32 - 48;
+		this.cell = Math.max(4, Math.min(this.centerRight - this.centerLeft - 16, room) / N);
+		int canvas = this.cell * N;
+		this.canvasX = this.centerLeft + (this.centerRight - this.centerLeft - canvas) / 2;
+		this.canvasY = this.top + 32;
+		// On a tall page the buttons stay close to the drawing; the tools need 208 px.
+		this.bottom = Math.min(this.bottom, Math.max(this.canvasY + canvas + 50, this.top + 236));
+		int count = page ? 3 : 4;
+		int bx = this.centerLeft + 8;
+		int bw = (this.centerRight - this.centerLeft - 16 - (count - 1) * 4) / count;
+		this.addButtons(bx, this.bottom - 30, bw);
+		if (!page) {
+			this.addRenderableWidget(FlatButton.builder(CommonComponents.GUI_DONE, button -> this.onClose()).dimensions(bx + 3 * (bw + 4), this.bottom - 30, bw, 20).style(FlatButton.Style.PRIMARY).build());
+		}
+
+		this.patterns.clear();
+		this.patternGrids = null;
+		if (this.previewW > 0) {
+			int pw = (this.previewW - 8) / 3;
+			for (int i = 0; i < PATTERN_NAMES.length; i++) {
+				int index = i;
+				FlatButton pattern = FlatButton.builder(Component.empty(), button -> this.apply(preset(index, this.module.brush.argb())))
+					.dimensions(this.previewX + i % 3 * (pw + 4), this.patternsY() + i / 3 * 28, pw, 24)
+					.tooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(Lang.t(PATTERN_NAMES[i]))))
+					.build();
+				this.patterns.add(this.addRenderableWidget(pattern));
+			}
+		}
+	}
+
+	private int patternsY() {
+		return this.bottom - 62;
+	}
+
+	private void addButtons(int bx, int by, int bw) {
+		this.addRenderableWidget(FlatButton.builder(Component.literal(Lang.t("Cofnij")), button -> this.undo()).dimensions(bx, by, bw, 20).build());
+		this.addRenderableWidget(FlatButton.builder(Component.literal(Lang.t("Wyczyść")), button -> this.apply(new int[N * N])).dimensions(bx + (bw + 4), by, bw, 20).build());
+		this.addRenderableWidget(FlatButton.builder(Component.literal(Lang.t("Kopiuj")), button -> this.apply(this.grids[1 - state].clone()))
+			.dimensions(bx + 2 * (bw + 4), by, bw, 20)
+			.tooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(Lang.t("Kopiuje rysunek z zakładki \"") + Lang.t(STATE_NAMES[1 - state]) + Lang.t("\" do tej"))))
+			.build());
+	}
+
 	@Override
 	protected void init() {
+		if (Theme.slab) {
+			this.initSlab();
+			return;
+		}
+
+		this.frame.on = false;
+		this.top = Ui.PAD;
+		this.bottom = this.height - Ui.PAD;
 		int top = Ui.PAD;
 		int h = this.height - 2 * Ui.PAD;
 		this.toolsW = 92;
@@ -97,16 +173,11 @@ public class CrosshairEditorScreen extends Screen implements MenuScale.Scaled {
 		int count = 4;
 		int bw = (this.centerRight - this.centerLeft - 16 - (count - 1) * 4) / count;
 		int by = this.height - Ui.PAD - 26;
-		this.addRenderableWidget(FlatButton.builder(Component.literal(Lang.t("Cofnij")), button -> this.undo()).dimensions(bx, by, bw, 20).build());
-		this.addRenderableWidget(FlatButton.builder(Component.literal(Lang.t("Wyczyść")), button -> this.apply(new int[N * N])).dimensions(bx + (bw + 4), by, bw, 20).build());
-		this.addRenderableWidget(FlatButton.builder(Component.literal(Lang.t("Kopiuj")), button -> this.apply(this.grids[1 - state].clone()))
-			.dimensions(bx + 2 * (bw + 4), by, bw, 20)
-			.tooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(Lang.t("Kopiuje rysunek z zakładki \"") + Lang.t(STATE_NAMES[1 - state]) + Lang.t("\" do tej"))))
-			.build());
+		this.addButtons(bx, by, bw);
 		this.addRenderableWidget(FlatButton.builder(CommonComponents.GUI_DONE, button -> this.onClose()).dimensions(bx + 3 * (bw + 4), by, bw, 20).style(FlatButton.Style.PRIMARY).build());
 
 		if (this.previewW > 0) {
-			String[] names = {"Vanilla", "Kropka", "Plus z obwódką", "Plus z przerwą", "Krzyżyk X", "Kółko"};
+			String[] names = PATTERN_NAMES;
 			int py = this.height - Ui.PAD - 24 - (names.length - 1) * 20;
 			for (int i = 0; i < names.length; i++) {
 				int preset = i;
@@ -280,7 +351,7 @@ public class CrosshairEditorScreen extends Screen implements MenuScale.Scaled {
 	}
 
 	private int tabY() {
-		return Ui.PAD + 20;
+		return Theme.slab ? this.top + 8 : Ui.PAD + 20;
 	}
 
 	// --- myszka i klawiatura ---
@@ -289,6 +360,17 @@ public class CrosshairEditorScreen extends Screen implements MenuScale.Scaled {
 	public boolean mouseClicked(MouseButtonEvent click, boolean doubled) {
 		double mx = click.x();
 		double my = click.y();
+		if (this.frame.click(this, mx, my)) {
+			return true;
+		}
+
+		if (this.offInGame() && this.onNotice(mx, my)) {
+			Ui.click();
+			this.module.custom.set(true);
+			this.module.setEnabled(true);
+			return true;
+		}
+
 		for (int i = 0; i < 2; i++) {
 			if (Ui.inside(mx, my, this.tabX(i), this.tabY(), this.tabW(), 16)) {
 				state = i;
@@ -374,7 +456,7 @@ public class CrosshairEditorScreen extends Screen implements MenuScale.Scaled {
 	// --- panel narzędzi ---
 
 	private int toolRowY(int index) {
-		return Ui.PAD + 22 + index * 16;
+		return this.top + (Theme.slab ? 8 : 22) + index * 16;
 	}
 
 	private int mirrorY0() {
@@ -383,6 +465,11 @@ public class CrosshairEditorScreen extends Screen implements MenuScale.Scaled {
 
 	private int brushY() {
 		return this.mirrorY0() + 2 * 16 + 14;
+	}
+
+	/** For tests: middle of the brush color. */
+	public double[] brushForTest() {
+		return new double[] {this.toolsX + this.toolsW / 2.0, this.brushY() + 9};
 	}
 
 	private int paletteY() {
@@ -411,9 +498,9 @@ public class CrosshairEditorScreen extends Screen implements MenuScale.Scaled {
 
 		if (Ui.inside(mx, my, x, this.brushY(), w, 18)) {
 			//? if <26.2 {
-			this.minecraft.setScreen(new ColorScreen(this, this.module.brush, this.module));
+			this.minecraft.setScreen(new ColorScreen(Ui.host(this, this.parent), this.module.brush, this.module));
 			//?} else {
-			/*this.minecraft.gui.setScreen(new ColorScreen(this, this.module.brush, this.module));
+			/*this.minecraft.gui.setScreen(new ColorScreen(Ui.host(this, this.parent), this.module.brush, this.module));
 			*///?}
 			return true;
 		}
@@ -448,6 +535,10 @@ public class CrosshairEditorScreen extends Screen implements MenuScale.Scaled {
 		int mouseX = context.mouseX(), mouseY = context.mouseY(); float deltaTicks = context.partialTicks();
 		super.extractBackground(context);
 	*///?}
+		if (Theme.slab) {
+			return;
+		}
+
 		int h = this.height - 2 * Ui.PAD;
 		Ui.panel(context, this.toolsX, Ui.PAD, this.toolsW, h);
 		Ui.panel(context, this.centerLeft, Ui.PAD, this.centerRight - this.centerLeft, h);
@@ -465,10 +556,19 @@ public class CrosshairEditorScreen extends Screen implements MenuScale.Scaled {
 	/*public void extractRenderState(GuiGraphics context) {
 		int mouseX = context.mouseX(), mouseY = context.mouseY(); float deltaTicks = context.partialTicks();
 	*///?}
-		this.drawTools(context, mouseX, mouseY);
-		this.drawTabs(context, mouseX, mouseY);
+		if (Theme.slab) {
+			this.frame.draw(context, this.font, this.title.getString(), mouseX, mouseY);
+			this.drawSlabTools(context, mouseX, mouseY);
+			this.drawSlabTabs(context, mouseX, mouseY);
+		} else {
+			this.drawTools(context, mouseX, mouseY);
+			this.drawTabs(context, mouseX, mouseY);
+		}
+
 		this.drawCanvas(context, mouseX, mouseY);
-		if (this.previewW > 0) {
+		if (Theme.slab && this.previewW > 0) {
+			this.drawSlabPreview(context);
+		} else if (this.previewW > 0) {
 			this.drawPreview(context);
 		}
 
@@ -479,7 +579,135 @@ public class CrosshairEditorScreen extends Screen implements MenuScale.Scaled {
 		*///?} else {
 		/*super.extractRenderState(context);
 		*///?}
+		if (Theme.slab) {
+			this.drawPatterns(context);
+		}
 	}
+
+	// --- slab look ---
+
+	/** The drawing does not show up in the game yet. */
+	private boolean offInGame() {
+		return Theme.slab && !(this.module.custom.on() && this.module.on());
+	}
+
+	private boolean onNotice(double mx, double my) {
+		return Ui.inside(mx, my, this.centerLeft + 8, this.canvasY + this.cell * N + 3, this.centerRight - this.centerLeft - 16, 12);
+	}
+
+	private void drawSlabTabs(GuiGraphics context, int mouseX, int mouseY) {
+		for (int i = 0; i < 2; i++) {
+			int x = this.tabX(i);
+			int y = this.tabY();
+			boolean active = state == i;
+			boolean hover = Ui.inside(mouseX, mouseY, x, y, this.tabW(), 16);
+			if (active) {
+				Draw.raised(context, x, y, this.tabW(), 16, 4, Theme.CTL);
+			} else if (hover) {
+				Draw.cut(context, x, y, this.tabW(), 16, 4, Draw.TL | Draw.BR, Theme.SURFACE);
+			}
+
+			Draw.cut(context, x + 3, y + 1, 14, 14, 2, Draw.TL | Draw.BR, 0xFF2A2F36);
+			CustomCrosshairRenderer.draw(context, this.grids[i], x + 1.5F, y - 0.5F, 1.0F);
+			Draw.text(context, this.font, Draw.fit(this.font, Lang.t(STATE_NAMES[i]), this.tabW() - 26), x + 22, y + 4, active || hover ? Theme.TEXT : Theme.TEXT_3);
+		}
+
+		if (this.offInGame()) {
+			String notice = Draw.fit(this.font, Lang.t("Wyłączony w grze. Kliknij, żeby włączyć"), this.centerRight - this.centerLeft - 16);
+			Draw.text(context, this.font, notice, (this.centerLeft + this.centerRight - this.font.width(notice)) / 2, this.canvasY + this.cell * N + 5, this.onNotice(mouseX, mouseY) ? Theme.TEXT : Theme.WARNING);
+		}
+	}
+
+	private void drawSlabTools(GuiGraphics context, int mouseX, int mouseY) {
+		int x = this.toolsX + 6;
+		int w = this.toolsW - 12;
+		context.fill(this.toolsX + this.toolsW, this.top + 8, this.toolsX + this.toolsW + 1, this.bottom - 10, Theme.DIVIDER);
+		for (int i = 0; i < TOOL_NAMES.length; i++) {
+			int y = this.toolRowY(i);
+			boolean hover = Ui.inside(mouseX, mouseY, x, y, w, 14);
+			if (tool == i) {
+				Draw.raised(context, x, y, w, 14, 3, Theme.CTL);
+			} else if (hover) {
+				Draw.cut(context, x, y, w, 14, 3, Draw.TL | Draw.BR, Theme.SURFACE);
+			}
+
+			Draw.text(context, this.font, Lang.t(TOOL_NAMES[i]), x + 6, y + 3, tool == i || hover ? Theme.TEXT : Theme.TEXT_2);
+		}
+
+		Draw.text(context, this.font, Lang.t("Lustro"), x, this.mirrorY0() - 11, Theme.TEXT_3);
+		for (int i = 0; i < 2; i++) {
+			int y = this.mirrorY0() + i * 16;
+			boolean on = i == 0 ? mirrorX : mirrorY;
+			boolean hover = Ui.inside(mouseX, mouseY, x, y, w, 14);
+			Draw.text(context, this.font, Lang.t(i == 0 ? "Poziomo" : "Pionowo"), x, y + 3, on || hover ? Theme.TEXT : Theme.TEXT_2);
+			Draw.toggle(context, x + w - 20, y + 2, on ? 1.0F : 0.0F);
+		}
+
+		Draw.text(context, this.font, Lang.t("Kolor"), x, this.brushY() - 11, Theme.TEXT_3);
+		int by = this.brushY();
+		Ui.checker(context, x, by, w, 18);
+		context.fill(x, by, x + w, by + 18, this.module.brush.argb());
+		Draw.outlineExact(context, x, by, w, 18, 0, Theme.DIVIDER);
+		if (Ui.inside(mouseX, mouseY, x, by, w, 18)) {
+			Draw.outlineExact(context, x - 1, by - 1, w + 2, 20, 3, Theme.TEXT);
+		}
+
+		for (int i = 0; i < PALETTE.length; i++) {
+			int px = x + i % 4 * 20;
+			int py = this.paletteY() + i / 4 * 20;
+			Draw.cut(context, px, py, 18, 18, 3, Draw.TL | Draw.BR, PALETTE[i]);
+			if (this.module.brush.argb() == PALETTE[i] || Ui.inside(mouseX, mouseY, px, py, 18, 18)) {
+				Draw.outlineExact(context, px - 1, py - 1, 20, 20, 4, Theme.TEXT);
+			}
+		}
+
+		int helpY = this.paletteY() + 48;
+		for (String help : new String[] {"LPM: maluj", "PPM: gumka", "Ctrl+Z: cofnij"}) {
+			if (helpY + 10 < this.bottom - 6) {
+				Draw.text(context, this.font, Lang.t(help), x, helpY, Theme.TEXT_3);
+			}
+
+			helpY += 11;
+		}
+	}
+
+	/** Both drawings in their real size on a picture of the world. */
+	private void drawSlabPreview(GuiGraphics context) {
+		int y = this.top + 8;
+		int h = Math.max(20, Math.min(110, (this.patternsY() - 14 - y - 2 * 12 - 6) / 2));
+		float size = N * this.module.scale.f();
+		for (int s = 0; s < 2; s++) {
+			Draw.text(context, this.font, Lang.t(STATE_NAMES[s]), this.previewX, y, s == state ? Theme.TEXT : Theme.TEXT_3);
+			y += 12;
+			context.enableScissor(this.previewX, y, this.previewX + this.previewW, y + h);
+			WorldShot.scene(context, this.previewX, y, this.previewW, h);
+			CustomCrosshairRenderer.draw(context, this.grids[s], (float) Math.floor(this.previewX + (this.previewW - size) / 2.0F), (float) Math.floor(y + (h - size) / 2.0F), this.module.scale.f());
+			context.disableScissor();
+			y += h + 6;
+		}
+
+		Draw.text(context, this.font, Lang.t("Gotowe wzory"), this.previewX, this.patternsY() - 12, Theme.TEXT_3);
+	}
+
+	private void drawPatterns(GuiGraphics context) {
+		int color = this.module.brush.argb();
+		if (this.patternGrids == null || this.patternColor != color) {
+			this.patternColor = color;
+			this.patternGrids = new int[PATTERN_NAMES.length][];
+			for (int i = 0; i < PATTERN_NAMES.length; i++) {
+				this.patternGrids[i] = preset(i, color);
+			}
+		}
+
+		for (int i = 0; i < this.patterns.size(); i++) {
+			FlatButton button = this.patterns.get(i);
+			// A dark field, so a light pattern is visible in the light theme too.
+			Draw.cut(context, button.getX() + button.getWidth() / 2 - 9, button.getY() + 2, 19, 20, 2, Draw.TL | Draw.BR, 0xFF2A2F36);
+			CustomCrosshairRenderer.draw(context, this.patternGrids[i], button.getX() + (button.getWidth() - N) / 2.0F, button.getY() + (button.getHeight() - N) / 2.0F, 1.0F);
+		}
+	}
+
+	// --- classic look ---
 
 	private void drawTabs(GuiGraphics context, int mouseX, int mouseY) {
 		context.drawString(this.font, this.title, this.centerLeft + 8, Ui.PAD + 7, Theme.TEXT);

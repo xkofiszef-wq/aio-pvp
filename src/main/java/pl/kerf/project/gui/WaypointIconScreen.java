@@ -15,11 +15,12 @@ import pl.kerf.project.Lang;
 import pl.kerf.project.config.PixelGrid;
 import pl.kerf.libs.gui.Leaf;
 import pl.kerf.libs.gui.Stack;
+import pl.kerf.libs.theme.Draw;
 import pl.kerf.libs.theme.FlatButton;
 import pl.kerf.libs.theme.Theme;
 
 /** Mały edytor ikony waypointu: siatka pikseli i wybierak koloru jak w Blockbenchu; lewy przycisk rysuje, prawy gumkuje. */
-public class WaypointIconScreen extends Screen {
+public class WaypointIconScreen extends Screen implements MenuScale.Scaled {
 	private static final int N = PixelGrid.SIZE;
 	private static final int PICKER = 80;
 	private final Screen parent;
@@ -34,6 +35,10 @@ public class WaypointIconScreen extends Screen {
 	private int recentY;
 	private boolean painting;
 	private int paintValue;
+	private final SlabFrame frame = new SlabFrame();
+	private int top;
+	/** Drawings from before each stroke, the newest first. */
+	private final java.util.Deque<int[]> undo = new java.util.ArrayDeque<>();
 
 	public WaypointIconScreen(Screen parent, String icon, Consumer<String> onDone) {
 		super(Component.literal(Lang.t("Ikona waypointu")));
@@ -50,9 +55,19 @@ public class WaypointIconScreen extends Screen {
 	protected void init() {
 		this.cell = Math.max(4, Math.min(12, (this.height - 2 * Ui.PAD - 40) / N));
 		int canvas = this.cell * N;
+		this.top = Ui.PAD;
 		int left = (this.width - this.panelW()) / 2;
 		this.canvasX = left + 8;
 		this.canvasY = Ui.PAD + 22;
+		if (Theme.slab) {
+			this.cell = Math.max(4, Math.min(11, (this.height - 12 - SlabFrame.HEAD - 18) / N));
+			canvas = this.cell * N;
+			this.frame.layout(this, false, canvas + 16 + 184 + 28, canvas + SlabFrame.HEAD + 18);
+			this.canvasX = this.frame.x + 14;
+			this.top = this.frame.y;
+			this.canvasY = this.top + SlabFrame.HEAD + 4;
+		}
+
 		this.sideX = this.canvasX + canvas + 16;
 		this.picker.layout(this.sideX, this.canvasY, PICKER);
 		this.picker.setColor(this.color);
@@ -60,7 +75,10 @@ public class WaypointIconScreen extends Screen {
 		this.addRenderableWidget(this.picker.hexField(this.font, hexX, this.canvasY, 64));
 		this.recentY = this.canvasY + 28;
 		int by = this.canvasY + PICKER + 8;
-		FlatButton clear = FlatButton.builder(Component.literal(Lang.t("Wyczyść")), button -> java.util.Arrays.fill(this.grid, 0)).dimensions(0, 0, 90, 20).build();
+		FlatButton clear = FlatButton.builder(Component.literal(Lang.t("Wyczyść")), button -> {
+			this.remember();
+			java.util.Arrays.fill(this.grid, 0);
+		}).dimensions(0, 0, 90, 20).build();
 		FlatButton done = FlatButton.builder(CommonComponents.GUI_DONE, button -> this.onClose()).dimensions(0, 0, 90, 20).style(FlatButton.Style.PRIMARY).build();
 		this.addRenderableWidget(clear);
 		this.addRenderableWidget(done);
@@ -79,6 +97,10 @@ public class WaypointIconScreen extends Screen {
 		int mouseX = context.mouseX(), mouseY = context.mouseY(); float deltaTicks = context.partialTicks();
 		super.extractBackground(context);
 	*///?}
+		if (Theme.slab) {
+			return;
+		}
+
 		Ui.panel(context, this.canvasX - 8, Ui.PAD, this.panelW(), this.cell * N + 22 + 16);
 	}
 
@@ -91,9 +113,14 @@ public class WaypointIconScreen extends Screen {
 	/*public void extractRenderState(GuiGraphics context) {
 		int mouseX = context.mouseX(), mouseY = context.mouseY(); float deltaTicks = context.partialTicks();
 	*///?}
-		context.drawString(this.font, this.title, this.canvasX, Ui.PAD + 8, Theme.TEXT, false);
 		int canvas = this.cell * N;
-		context.fill(this.canvasX - 1, this.canvasY - 1, this.canvasX + canvas + 1, this.canvasY + canvas + 1, 0xFF000000);
+		if (Theme.slab) {
+			this.frame.draw(context, this.font, this.title.getString(), mouseX, mouseY);
+		} else {
+			context.drawString(this.font, this.title, this.canvasX, Ui.PAD + 8, Theme.TEXT, false);
+			context.fill(this.canvasX - 1, this.canvasY - 1, this.canvasX + canvas + 1, this.canvasY + canvas + 1, 0xFF000000);
+		}
+
 		for (int y = 0; y < N; y++) {
 			for (int x = 0; x < N; x++) {
 				int px = this.canvasX + x * this.cell;
@@ -107,7 +134,23 @@ public class WaypointIconScreen extends Screen {
 
 		this.picker.render(context);
 		this.picker.renderRecent(context, this.sideX + PICKER + 6 + 8 + 8, this.recentY);
-		context.drawString(this.font, Lang.t("Lewy: rysuj, prawy: gumka"), this.sideX, this.canvasY + PICKER + 32, Theme.TEXT, false);
+		int under = this.canvasY + PICKER + 34;
+		if (Theme.slab) {
+			Draw.text(context, this.font, Draw.fit(this.font, Lang.t("Lewy: rysuj, prawy: gumka, Ctrl+Z: cofnij"), 184), this.sideX, under, Theme.TEXT_3);
+			int py = under + 14;
+			int ph = this.canvasY + canvas - py;
+			if (ph >= 24) {
+				// The icon over a picture of the world, in the usual size and twice as big.
+				context.enableScissor(this.sideX, py, this.sideX + 184, py + ph);
+				WorldShot.scene(context, this.sideX, py, 184, ph);
+				pl.kerf.project.render.CustomCrosshairRenderer.draw(context, this.grid, this.sideX + 50 - N / 2.0F, py + (ph - N) / 2.0F, 1.0F);
+				pl.kerf.project.render.CustomCrosshairRenderer.draw(context, this.grid, this.sideX + 124 - N, py + ph / 2.0F - N, 2.0F);
+				context.disableScissor();
+			}
+		} else {
+			context.drawString(this.font, Lang.t("Lewy: rysuj, prawy: gumka"), this.sideX, under - 2, Theme.TEXT, false);
+		}
+
 		//? if <26.1.2 {
 		super.render(context, mouseX, mouseY, deltaTicks);
 		//?} else if <26.4 {
@@ -121,15 +164,42 @@ public class WaypointIconScreen extends Screen {
 		return Ui.inside(mx, my, this.canvasX, this.canvasY, this.cell * N, this.cell * N);
 	}
 
+	private void remember() {
+		this.undo.push(this.grid.clone());
+		while (this.undo.size() > 100) {
+			this.undo.removeLast();
+		}
+	}
+
+	@Override
+	public boolean keyPressed(net.minecraft.client.input.KeyEvent input) {
+		//? if <26.3 {
+		boolean control = (input.modifiers() & org.lwjgl.glfw.GLFW.GLFW_MOD_CONTROL) != 0;
+		//?} else {
+		/*boolean control = (input.modifiers() & com.mojang.blaze3d.platform.InputConstants.MOD_CONTROL) != 0;
+		*///?}
+		if (control && input.key() == com.mojang.blaze3d.platform.InputConstants.KEY_Z && !this.undo.isEmpty()) {
+			System.arraycopy(this.undo.pop(), 0, this.grid, 0, this.grid.length);
+			return true;
+		}
+
+		return super.keyPressed(input);
+	}
+
 	private void paint(double mx, double my) {
 		this.grid[(int) ((my - this.canvasY) / this.cell) * N + (int) ((mx - this.canvasX) / this.cell)] = this.paintValue;
 	}
 
 	@Override
 	public boolean mouseClicked(MouseButtonEvent click, boolean doubled) {
+		if (this.frame.click(this, click.x(), click.y())) {
+			return true;
+		}
+
 		if (this.onCanvas(click.x(), click.y())) {
+			this.remember();
 			this.painting = true;
-			this.paintValue = click.button() == 1 ? 0 : this.color;
+			this.paintValue = SettingsScreen.button(click) == 1 ? 0 : this.color;
 			this.paint(click.x(), click.y());
 			return true;
 		}

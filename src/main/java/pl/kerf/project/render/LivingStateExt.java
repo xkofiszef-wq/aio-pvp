@@ -23,6 +23,11 @@ public interface LivingStateExt {
 
 	void aio$setEnemyInfo(net.minecraft.network.chat.Component info);
 
+	/** Hearts of a mob or of someone invisible (no name to put them next to), or null. */
+	net.minecraft.network.chat.Component aio$hearts();
+
+	void aio$setHearts(net.minecraft.network.chat.Component hearts);
+
 	/** Item Tracker, tryb "tylko przedmiot": kolory części (ItemTracker.PART_*) albo null. */
 	int[] aio$partGlow();
 

@@ -27,6 +27,8 @@ public abstract class HudModule extends Module {
 	public float ox;
 	public float oy;
 	public float scale = 1.0F;
+	/** Scale after reset; an element may be smaller by default. */
+	protected float defScale = 1.0F;
 	/** Ostatnio narysowany prostokąt, w pikselach GUI. */
 	public float boundsX;
 	public float boundsY;
@@ -41,6 +43,11 @@ public abstract class HudModule extends Module {
 		this.defPy = this.py = py;
 		this.defOx = this.ox = ox;
 		this.defOy = this.oy = oy;
+	}
+
+	/** In game an element may move down so it does not cover another (e.g. Jade below the compass); returns the new y. */
+	protected float avoid(float y) {
+		return y;
 	}
 
 	/** Czy element da się przesuwać w edytorze. */
@@ -127,6 +134,10 @@ public abstract class HudModule extends Module {
 			return;
 		}
 
+		if (!editing) {
+			this.boundsY = this.avoid(this.boundsY);
+		}
+
 		context.pose().pushMatrix();
 		context.pose().translate(this.boundsX, this.boundsY);
 		context.pose().scale(this.scale, this.scale);
@@ -196,7 +207,7 @@ public abstract class HudModule extends Module {
 		this.py = this.defPy;
 		this.ox = this.defOx;
 		this.oy = this.defOy;
-		this.scale = 1.0F;
+		this.scale = this.defScale;
 	}
 
 	@Override

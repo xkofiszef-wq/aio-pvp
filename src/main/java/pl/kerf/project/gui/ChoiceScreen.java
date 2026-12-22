@@ -29,6 +29,7 @@ public class ChoiceScreen extends Screen implements MenuScale.Scaled {
 	private final String message;
 	private final List<Choice> choices;
 	private Node root;
+	private pl.kerf.libs.gui.Flow.Rect titleBox;
 	private int panelW;
 	private int panelH;
 
@@ -43,7 +44,8 @@ public class ChoiceScreen extends Screen implements MenuScale.Scaled {
 	protected void init() {
 		this.panelW = Size.atLeast(Math.min(this.width - 12, PANEL_W), 0);
 		List<Node> kids = new ArrayList<>();
-		kids.add(Label.line(this.font, this.title.getString(), Theme.TEXT));
+		// The slab look has the bigger font of titles.
+		kids.add(Theme.slab ? Leaf.of(r -> this.titleBox = r).h(14) : Label.line(this.font, this.title.getString(), Theme.TEXT));
 		kids.add(Label.paragraph(this.font, this.message, Theme.TEXT_3).h(Node.CONTENT).margin(new Insets(0, 6, 0, 8)));
 		for (Choice choice : this.choices) {
 			FlatButton button = FlatButton.builder(Component.literal(choice.label()), b -> {
@@ -55,7 +57,7 @@ public class ChoiceScreen extends Screen implements MenuScale.Scaled {
 		}
 
 		// Okno to Panel z tłem WINDOW: tło i treść rysują się razem z drzewa, rozmiar wynika z treści.
-		this.root = Panel.of(Surface.WINDOW, Stack.column(0, kids.toArray(new Node[0]))).padding(new Insets(10, 10, 10, 6));
+		this.root = Panel.of(Surface.WINDOW, Stack.column(0, kids.toArray(new Node[0]))).padding(Theme.slab ? new Insets(14, 12, 14, 10) : new Insets(10, 10, 10, 6));
 		this.panelH = Math.min(this.root.heightFor(this.panelW), this.height - 2 * Ui.PAD);
 		this.root.layout((this.width - this.panelW) / 2, (this.height - this.panelH) / 2, this.panelW, this.panelH);
 	}
@@ -64,17 +66,26 @@ public class ChoiceScreen extends Screen implements MenuScale.Scaled {
 	//? if <26.1.2 {
 	public void render(GuiGraphics context, int mouseX, int mouseY, float deltaTicks) {
 		this.root.render(context);
+		this.drawTitle(context);
 		super.render(context, mouseX, mouseY, deltaTicks);
 	//?} else if <26.4 {
 	/*public void extractRenderState(GuiGraphics context, int mouseX, int mouseY, float deltaTicks) {
 		this.root.render(context);
+		this.drawTitle(context);
 		super.extractRenderState(context, mouseX, mouseY, deltaTicks);
 	*///?} else {
 	/*public void extractRenderState(GuiGraphics context) {
 		int mouseX = context.mouseX(), mouseY = context.mouseY(); float deltaTicks = context.partialTicks();
 		this.root.render(context);
+		this.drawTitle(context);
 		super.extractRenderState(context);
 	*///?}
+	}
+
+	private void drawTitle(GuiGraphics context) {
+		if (Theme.slab && this.titleBox != null) {
+			Slab.title(context, this.font, this.title.getString(), this.titleBox.x(), this.titleBox.y(), this.titleBox.w());
+		}
 	}
 
 	/** Wybór, który odpala Enter: pierwszy główny (PRIMARY), a gdy żadnego nie ma i wybór jest jeden, ten jeden. */
@@ -91,7 +102,7 @@ public class ChoiceScreen extends Screen implements MenuScale.Scaled {
 	@Override
 	public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
 		// Enter bez przycisku z fokusem (Tab go nadaje) potwierdza główny wybór, jak w zwykłych oknach dialogowych.
-		if ((event.key() == 257 || event.key() == 335) && this.getFocused() == null) {
+		if ((event.key() == com.mojang.blaze3d.platform.InputConstants.KEY_RETURN || event.key() == com.mojang.blaze3d.platform.InputConstants.KEY_NUMPADENTER) && this.getFocused() == null) {
 			Choice choice = this.enterChoice();
 			if (choice != null) {
 				Ui.click();

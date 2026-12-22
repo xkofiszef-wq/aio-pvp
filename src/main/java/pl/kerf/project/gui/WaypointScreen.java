@@ -35,7 +35,7 @@ import pl.kerf.project.module.Waypoints;
  * Menu waypointów: formularz (nazwa, współrzędne, kolor z wybieraka, opcjonalna ikona) i lista z usuwaniem.
  * Współrzędne wpisują się same z twojej pozycji; zmieniasz je tylko, gdy chcesz punkt gdzie indziej.
  */
-public class WaypointScreen extends Screen implements MenuScale.Scaled {
+public class WaypointScreen extends Screen implements MenuScale.Scaled, KerfMenu.SlabPage {
 	private static final int ROW = 26;
 	private static final int FORM_W = 216;
 	/** Szerokość prawej kolumny karty formularza (wybierak koloru, hex, ostatnie kolory). */
@@ -43,6 +43,11 @@ public class WaypointScreen extends Screen implements MenuScale.Scaled {
 	private static final int PICKER = 70;
 	private String query = "";
 	private int formX;
+	/** Width of the list slab in the new menu, 0 = classic look. */
+	private int split;
+	/** Left edge of the box with the drawn icon. */
+	private int iconBoxX;
+	private int formTop;
 	private int listW;
 	private int iconY;
 	private final Screen parent;
@@ -79,9 +84,9 @@ public class WaypointScreen extends Screen implements MenuScale.Scaled {
 
 	private void openIconEditor() {
 		//? if <26.2 {
-		this.minecraft.setScreen(new WaypointIconScreen(this, this.icon, value -> this.icon = value));
+		this.minecraft.setScreen(new WaypointIconScreen(Ui.host(this, this.parent), this.icon, value -> this.icon = value));
 		//?} else {
-		/*this.minecraft.gui.setScreen(new WaypointIconScreen(this, this.icon, value -> this.icon = value));
+		/*this.minecraft.gui.setScreen(new WaypointIconScreen(Ui.host(this, this.parent), this.icon, value -> this.icon = value));
 		*///?}
 	}
 
@@ -98,6 +103,7 @@ public class WaypointScreen extends Screen implements MenuScale.Scaled {
 	@Override
 	protected void init() {
 		this.fields.clear();
+		this.split = Ui.split(this, this.parent);
 		// Jako strona menu: cała szerokość strony bez własnego panelu i przycisku "Gotowe".
 		this.panelW = Ui.embedded(this, this.parent) ? this.width - 4 : Math.min(this.width - 12, 460);
 		this.left = (this.width - this.panelW) / 2;
@@ -113,10 +119,24 @@ public class WaypointScreen extends Screen implements MenuScale.Scaled {
 			this.query = value;
 			this.scroll.reset();
 		});
+		if (this.split > 0) {
+			// New menu: the list on the left slab, the form is the page of the chosen point.
+			inner = 8;
+			this.listW = this.split - 16;
+			this.formX = Slab.pageX(this.split) - 8;
+			Slab.placeSearch(this.fields.get(0).box, this.split);
+			this.fields.remove(0);
+			top = Slab.headBottom(this.font, this.split, this.width, this.pageText());
+			this.addRenderableWidget(FlatButton.builder(Component.literal(Lang.t("Nowy waypoint tutaj")), button -> this.cancelEdit())
+				.dimensions(8, this.height - 25, this.split - 16, 17).style(FlatButton.Style.PRIMARY).build());
+		}
+
+		this.formTop = top;
 		// Karta formularza: po lewej pola i przyciski, po prawej wybierak koloru, żeby całość była niska i mieściła się na stronie menu.
 		int fx = this.formX + 8;
-		int leftW = FORM_W - 8 - PICK_COL - 8 - 8;
-		int rx = fx + leftW + 8;
+		int leftW = this.split > 0 ? Math.min(220, Slab.pageW(this.width, this.split) - PICK_COL - 16) : FORM_W - 8 - PICK_COL - 8 - 8;
+		this.iconBoxX = fx + leftW - 20;
+		int rx = fx + leftW + (this.split > 0 ? 16 : 8);
 		int y = top;
 		this.field(fx, y, leftW, Lang.t("Nazwa"), this.name, 32, null, value -> this.name = value);
 		this.field(fx, y + 22, leftW, "X", this.x, 8, "-?\\d*", value -> this.x = value);
@@ -146,7 +166,13 @@ public class WaypointScreen extends Screen implements MenuScale.Scaled {
 		int saveWidth = this.editing != null ? leftW - 52 : leftW;
 		this.addRenderableWidget(FlatButton.builder(Component.literal(saveLabel), button -> this.add()).dimensions(fx, saveY, saveWidth, 20).style(FlatButton.Style.PRIMARY).build());
 		if (this.editing != null) {
-			this.addRenderableWidget(FlatButton.builder(Component.literal(Lang.t("Anuluj")), button -> this.cancelEdit()).dimensions(fx + saveWidth + 4, saveY, 48, 20).build());
+			this.addRenderableWidget(FlatButton.builder(Component.literal(Lang.t(this.split > 0 ? "Usuń" : "Anuluj")), button -> {
+				if (this.split > 0) {
+					Modules.WAYPOINTS.delete(this.editing);
+				}
+
+				this.cancelEdit();
+			}).dimensions(fx + saveWidth + 4, saveY, 48, 20).build());
 		}
 		this.formBottom = saveY + 20 + 16;
 		if (!Ui.embedded(this, this.parent)) {
@@ -163,6 +189,8 @@ public class WaypointScreen extends Screen implements MenuScale.Scaled {
 	private void field(int fx, int fy, int fw, String hint, String value, int max, String regex, Consumer<String> setter) {
 		EditBox field = new EditBox(this.font, fx + 5, fy + 5, fw - 10, 10, Component.literal(hint));
 		field.setBordered(false);
+		field.setTextShadow(!Theme.slab);
+		field.setTextColor(Theme.TEXT);
 		this.fields.add(new Field(field, fx, fy, fw));
 		field.setMaxLength(max);
 		//? if <26.1.2 {
@@ -172,7 +200,7 @@ public class WaypointScreen extends Screen implements MenuScale.Scaled {
 
 		//?}
 		field.setValue(value);
-		field.setHint(Component.literal(hint).withColor(Theme.TEXT_4 & 0xFFFFFF));
+		field.setHint(pl.kerf.libs.gui.Fields.hint(hint));
 		//? if <26.1.2 {
 		field.setResponder(setter);
 		//?} else {
@@ -263,7 +291,7 @@ public class WaypointScreen extends Screen implements MenuScale.Scaled {
 		this.color = point.color();
 		this.useIcon = !point.icon().isEmpty();
 		this.icon = point.icon();
-		this.message = Lang.t("Edytujesz: ") + point.name();
+		this.message = this.split > 0 ? "" : Lang.t("Edytujesz: ") + point.name();
 		this.messageColor = Theme.WARNING;
 		this.rebuildWidgets();
 	}
@@ -286,12 +314,29 @@ public class WaypointScreen extends Screen implements MenuScale.Scaled {
 	}
 
 	private int listTop() {
-		return Ui.PAD + 22 + 36;
+		return this.split > 0 ? 53 : Ui.PAD + 22 + 36;
+	}
+
+	private int rowH() {
+		return this.split > 0 ? Slab.ROW : ROW;
+	}
+
+	/** Description under the title of the page. */
+	private String pageText() {
+		if (this.editing == null) {
+			return Lang.t("Zapisuje miejsce, w którym stoisz. Możesz też wpisać inne współrzędne.");
+		}
+
+		return Lang.t("Odległość: ") + this.distance(this.editing) + " m" + (this.editing.fromParty() ? ". " + Lang.t("od ") + this.editing.sharedBy() : "") + ".";
+	}
+
+	private long distance(Waypoints.Point point) {
+		return this.minecraft.player == null ? 0 : Math.round(Math.sqrt(this.minecraft.player.distanceToSqr(point.x() + 0.5, point.y(), point.z() + 0.5)));
 	}
 
 	private int visibleRows() {
-		int bottom = Ui.embedded(this, this.parent) ? 8 : 34;
-		return Math.max(1, (this.height - Ui.PAD - bottom - this.listTop()) / ROW);
+		int bottom = this.split > 0 ? 26 : Ui.embedded(this, this.parent) ? 8 : 34;
+		return Math.max(1, (this.height - Ui.PAD - bottom - this.listTop()) / this.rowH());
 	}
 
 	@Override
@@ -323,11 +368,29 @@ public class WaypointScreen extends Screen implements MenuScale.Scaled {
 		int inner = this.left + 8;
 		// Formularz w karcie po prawej, pola z tłem w stylu menu.
 		String formTitle = this.editing != null ? Lang.t("Edycja waypointa") : Lang.t("Nowy waypoint");
-		context.drawString(this.font, formTitle.toUpperCase(java.util.Locale.ROOT), this.formX + 4, Ui.PAD + 8, Theme.TEXT_4, false);
-		Ui.card(context, this.formX, Ui.PAD + 18, FORM_W, this.formBottom - Ui.PAD - 18 - 2, false);
+		if (this.split > 0) {
+			inner = 8;
+			boolean searching = this.getFocused() instanceof EditBox box && box.getX() < this.split;
+			Slab.search(context, this.split, searching);
+			Slab.head(context, this.font, this.split, this.width, this.editing != null ? this.editing.name() : formTitle, this.pageText(), 0);
+			if (this.editing != null) {
+				this.badge(context, this.editing, Slab.pageX(this.split), Slab.headY(this.split) - 3, 26);
+			} else {
+				ModuleIcons.styledAt(context, "tool_waypoints", Slab.pageX(this.split) + 13, Slab.headY(this.split) + 10, 26, 26, 1.0F);
+			}
+		} else {
+			context.drawString(this.font, formTitle.toUpperCase(java.util.Locale.ROOT), this.formX + 4, Ui.PAD + 8, Theme.TEXT_4, false);
+			Ui.card(context, this.formX, Ui.PAD + 18, FORM_W, this.formBottom - Ui.PAD - 18 - 2, false);
+		}
+
 		for (Field field : this.fields) {
 			String error = this.fieldError(field);
-			Ui.field(context, field.x, field.y, field.w, 18, this.getFocused() == field.box, false, error != null);
+			if (this.split > 0 && error == null) {
+				Slab.field(context, field.x, field.y, field.w, 18, this.getFocused() == field.box);
+			} else {
+				Ui.field(context, field.x, field.y, field.w, 18, this.getFocused() == field.box, false, error != null);
+			}
+
 			if (error != null && Ui.inside(mouseX, mouseY, field.x, field.y, field.w, 18)) {
 				Tip.offer(error);
 			}
@@ -341,17 +404,28 @@ public class WaypointScreen extends Screen implements MenuScale.Scaled {
 		this.picker.render(context);
 		this.picker.renderRecent(context, this.pickerRecentX, this.pickerRecentY);
 		if (this.useIcon) {
-			int boxX = this.formX + 8 + FORM_W - 8 - PICK_COL - 8 - 8 - 20;
-			Ui.card(context, boxX, this.iconY, 20, 18, Ui.inside(mouseX, mouseY, boxX, this.iconY, 20, 18));
+			int boxX = this.iconBoxX;
+			boolean over = Ui.inside(mouseX, mouseY, boxX, this.iconY, 20, 18);
+			if (Theme.slab) {
+				Draw.raised(context, boxX, this.iconY, 20, 18, 3, over ? Theme.CTL_2 : Theme.CTL);
+			} else {
+				Ui.card(context, boxX, this.iconY, 20, 18, over);
+			}
+
 			this.drawIcon(context, this.icon, boxX + 2, this.iconY + 1);
 		}
-		context.drawString(this.font, Ui.ellipsis(this.font, this.message, FORM_W - 8), this.formX + 4, this.formBottom - 10, this.messageColor, false);
+		context.drawString(this.font, Ui.ellipsis(this.font, this.message, this.split > 0 ? Slab.pageW(this.width, this.split) : FORM_W - 8), this.formX + (this.split > 0 ? 8 : 4), this.formBottom - 10, this.messageColor, false);
 
 		List<Waypoints.Point> list = this.shown();
 		int top = this.listTop();
-		context.drawString(this.font, (Lang.t("Waypointy w tym świecie") + " (" + list.size() + ")").toUpperCase(java.util.Locale.ROOT), inner, top - 12, Theme.TEXT_4, false);
+		if (this.split > 0) {
+			Draw.text(context, this.font, Draw.fit(this.font, Lang.t("Waypointy w tym świecie") + " (" + list.size() + ")", this.split - 24), 14, 38, Theme.TEXT_3);
+		} else {
+			context.drawString(this.font, (Lang.t("Waypointy w tym świecie") + " (" + list.size() + ")").toUpperCase(java.util.Locale.ROOT), inner, top - 12, Theme.TEXT_4, false);
+		}
+
 		if (list.isEmpty()) {
-			EmptyState.render(context, this.font, inner, top, this.listW, this.visibleRows() * ROW, this.query.isEmpty() ? Draw.Icon.PIN : Draw.Icon.SEARCH,
+			EmptyState.render(context, this.font, inner, top, this.listW, this.visibleRows() * this.rowH(), this.query.isEmpty() ? Draw.Icon.PIN : Draw.Icon.SEARCH,
 					this.query.isEmpty() ? "Brak waypointów w tym świecie." : "Brak wyników.",
 					this.query.isEmpty() ? "Wpisz nazwę w formularzu i kliknij Dodaj: zapisze miejsce, w którym stoisz." : "Zmień albo wyczyść wyszukiwanie.");
 		}
@@ -359,8 +433,13 @@ public class WaypointScreen extends Screen implements MenuScale.Scaled {
 		this.scroll.clamp(list.size(), this.visibleRows());
 		this.scroll.frame();
 		int first = this.scroll.first();
-		int off = this.scroll.offset(ROW);
-		int listBottom = top + this.visibleRows() * ROW;
+		int off = this.scroll.offset(this.rowH());
+		int listBottom = top + this.visibleRows() * this.rowH();
+		if (this.split > 0) {
+			this.renderRows(context, list, mouseX, mouseY, top, listBottom, first, off);
+			list = List.of();
+		}
+
 		// Płynne przewijanie: wiersz zapasu pod spodem, przycięty do pola listy.
 		context.enableScissor(inner - 2, top, inner + this.listW + 2, listBottom);
 		for (int i = 0; i <= this.visibleRows() && i + first < list.size(); i++) {
@@ -417,6 +496,58 @@ public class WaypointScreen extends Screen implements MenuScale.Scaled {
 		}
 	}
 
+	/** Rows of the new menu: badge, name, coordinates and small buttons (in a small window only the eye; the rest is in the right click menu). */
+	private void renderRows(GuiGraphics context, List<Waypoints.Point> list, int mouseX, int mouseY, int top, int bottom, int first, int off) {
+		boolean chosen = false;
+		context.enableScissor(0, top, this.split, bottom);
+		for (int i = 0; i <= this.visibleRows() && i + first < list.size(); i++) {
+			Waypoints.Point point = list.get(i + first);
+			int y = top + i * Slab.ROW - off;
+			boolean over = this.menu == null && mouseY >= top && mouseY < bottom && Ui.inside(mouseX, mouseY, 8, y, this.split - 16, Slab.ROW);
+			boolean selected = point.equals(this.editing);
+			if (selected) {
+				chosen = true;
+				Slab.choose(this.parent, y, Slab.ROW, top, bottom);
+			}
+
+			this.badge(context, point, 14, y + 6, 18);
+			int bx = this.split - 10 - this.buttonsWidth();
+			String info = this.distance(point) + " m,  " + point.x() + " " + point.y() + " " + point.z() + (point.fromParty() ? "  " + Lang.t("od ") + point.sharedBy() : "");
+			Slab.rowText(context, this.font, y, bx - 4, point.name(), info, point.hidden() && !over && !selected ? Theme.TEXT_3 : Theme.TEXT);
+			this.rowIcon(context, mouseX, mouseY, bx, y, point.hidden() ? "tool_eye_off" : "tool_eye", !point.hidden());
+			if (this.shareButton()) {
+				this.rowIcon(context, mouseX, mouseY, bx + 18, y, "tool_share", Modules.WAYPOINTS.isShared(point));
+			}
+		}
+
+		context.disableScissor();
+		if (!chosen) {
+			((KerfMenu) this.parent).childTab(-1, 0);
+		}
+	}
+
+	private boolean shareButton() {
+		return Modules.PARTY.inParty() && (this.split == 0 || !Slab.small(this.split));
+	}
+
+	private void rowIcon(GuiGraphics context, int mouseX, int mouseY, int x, int y, String icon, boolean on) {
+		boolean hover = Ui.inside(mouseX, mouseY, x, y + 6, 16, 18);
+		ModuleIcons.drawSized(context, ModuleIcons.texture(icon), x + 2, y + 9, 12, hover ? Theme.TEXT : on ? Theme.TEXT_2 : Theme.TEXT_3);
+	}
+
+	/** Icon of a point: the one drawn by the player or a round badge with the first letter, like on the HUD. */
+	private void badge(GuiGraphics context, Waypoints.Point point, int x, int y, int size) {
+		if (!point.icon().isEmpty()) {
+			this.drawIcon(context, point.icon(), x + (size - 15) / 2, y + (size - 15) / 2);
+			return;
+		}
+
+		Draw.cut(context, x, y, size, size, size / 4, Draw.TL | Draw.TR | Draw.BR | Draw.BL, point.color());
+		String initial = point.name().isEmpty() ? "?" : point.name().substring(0, 1).toUpperCase(java.util.Locale.ROOT);
+		boolean light = ((point.color() >> 16 & 0xFF) * 3 + (point.color() >> 8 & 0xFF) * 6 + (point.color() & 0xFF)) / 10 > 140;
+		Draw.text(context, this.font, initial, x + (size + 1 - this.font.width(initial)) / 2, y + size / 2 - 4, light ? 0xFF1A1410 : 0xFFFFFFFF);
+	}
+
 	/** Menu pod prawym przyciskiem na wierszu: edycja, kordy do schowka, ukrycie, udostępnienie party, usunięcie. */
 	private void openMenu(Waypoints.Point point, int mx, int my) {
 		List<ContextMenu.Entry> entries = new java.util.ArrayList<>();
@@ -469,6 +600,10 @@ public class WaypointScreen extends Screen implements MenuScale.Scaled {
 
 	/** Szerokość przycisków na końcu wiersza: oczko, udostępnij (tylko w party) i usuń, po 18 px z odstępem 2 px. */
 	private int buttonsWidth() {
+		if (this.split > 0) {
+			return this.shareButton() ? 34 : 16;
+		}
+
 		return Modules.PARTY.inParty() ? 58 : 38;
 	}
 
@@ -510,7 +645,7 @@ public class WaypointScreen extends Screen implements MenuScale.Scaled {
 		}
 
 		int inner = this.left + 8;
-		if (this.useIcon && Ui.inside(click.x(), click.y(), this.formX + 8 + FORM_W - 8 - PICK_COL - 8 - 8 - 20, this.iconY, 20, 18)) {
+		if (this.useIcon && Ui.inside(click.x(), click.y(), this.iconBoxX, this.iconY, 20, 18)) {
 			this.openIconEditor();
 			Ui.click();
 			return true;
@@ -528,13 +663,21 @@ public class WaypointScreen extends Screen implements MenuScale.Scaled {
 
 		List<Waypoints.Point> list = this.shown();
 		int listTop = this.listTop();
-		boolean inList = click.y() >= listTop && click.y() < listTop + this.visibleRows() * ROW;
+		boolean inList = click.y() >= listTop && click.y() < listTop + this.visibleRows() * this.rowH();
 		int first = this.scroll.first();
-		int off = this.scroll.offset(ROW);
+		int off = this.scroll.offset(this.rowH());
+		if (this.split > 0) {
+			if (inList && this.clickRow(click, list, listTop, first, off)) {
+				return true;
+			}
+
+			inList = false;
+		}
+
 		for (int i = 0; inList && i <= this.visibleRows() && i + first < list.size(); i++) {
 			Waypoints.Point point = list.get(i + first);
 			int ry = listTop + i * ROW - off + 1;
-			if (click.button() == 1 && Ui.inside(click.x(), click.y(), inner, ry - 1, this.listW, ROW - 2)) {
+			if (SettingsScreen.button(click) == 1 && Ui.inside(click.x(), click.y(), inner, ry - 1, this.listW, ROW - 2)) {
 				this.openMenu(point, (int) click.x(), (int) click.y());
 				return true;
 			}
@@ -577,6 +720,30 @@ public class WaypointScreen extends Screen implements MenuScale.Scaled {
 		}
 
 		return super.mouseClicked(click, doubled);
+	}
+
+	private boolean clickRow(MouseButtonEvent click, List<Waypoints.Point> list, int top, int first, int off) {
+		int i = (int) Math.floor((click.y() - top + off) / Slab.ROW);
+		if (click.x() < 8 || click.x() >= this.split - 8 || i < 0 || i + first >= list.size()) {
+			return false;
+		}
+
+		Waypoints.Point point = list.get(i + first);
+		int bx = this.split - 10 - this.buttonsWidth();
+		if (SettingsScreen.button(click) == 1) {
+			this.openMenu(point, (int) click.x(), (int) click.y());
+		} else if (click.x() >= bx && click.x() < bx + 17) {
+			Modules.WAYPOINTS.toggleHidden(point);
+		} else if (this.shareButton() && click.x() >= bx + 17) {
+			boolean now = Modules.WAYPOINTS.share(point);
+			this.message = Lang.t(now ? "Udostępniono party: " : "Cofnięto udostępnienie: ") + point.name();
+			this.messageColor = Theme.SUCCESS;
+		} else {
+			this.startEdit(point);
+		}
+
+		Ui.click();
+		return true;
 	}
 
 	@Override

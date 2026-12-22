@@ -8,6 +8,8 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import pl.kerf.libs.gui.ContextMenu;
+import pl.kerf.libs.theme.Draw;
+import pl.kerf.libs.theme.Theme;
 import pl.kerf.project.Lang;
 import pl.kerf.project.config.ConfigManager;
 import pl.kerf.project.module.CustomF3;
@@ -147,13 +149,23 @@ public class CustomF3EditorScreen extends Screen {
 		this.place(block, x, y);
 	}
 
+	/** The menu is measured in the font it is drawn with; this screen is not in the scale of the menu, so the font has to be asked for. */
+	private static ContextMenu openMenu(net.minecraft.client.gui.Font font, int mx, int my, int w, int h, List<ContextMenu.Entry> entries) {
+		MenuFont.panel = Theme.slab;
+		try {
+			return ContextMenu.open(font, mx, my, w, h, entries);
+		} finally {
+			MenuFont.panel = false;
+		}
+	}
+
 	private void groupMenu(int mx, int my, java.util.function.Consumer<CustomF3.Group> pick) {
 		List<ContextMenu.Entry> entries = new ArrayList<>();
 		for (CustomF3.Group group : CustomF3.GROUPS) {
 			entries.add(ContextMenu.Entry.of(group.label(), () -> pick.accept(group)));
 		}
 
-		this.menu = ContextMenu.open(this.font, mx, my, this.width, this.height, entries);
+		this.menu = openMenu(this.font, mx, my, this.width, this.height, entries);
 	}
 
 	/** Lista części tekstu, których kolor można zmienić (osie X, Y, Z tylko w XYZ). */
@@ -170,13 +182,13 @@ public class CustomF3EditorScreen extends Screen {
 
 		entries.add(ContextMenu.Entry.of("Tekst", () -> this.open(new ColorScreen(this, block.text))));
 		entries.add(ContextMenu.Entry.of("Separatory", () -> this.open(new ColorScreen(this, block.separator))));
-		this.menu = ContextMenu.open(this.font, mx, my, this.width, this.height, entries);
+		this.menu = openMenu(this.font, mx, my, this.width, this.height, entries);
 	}
 
 	private void blockMenu(Block block, int mx, int my) {
 		List<Block> blocks = this.module.blocks();
 		this.selected = block;
-		this.menu = ContextMenu.open(this.font, mx, my, this.width, this.height, List.of(
+		this.menu = openMenu(this.font, mx, my, this.width, this.height, List.of(
 			ContextMenu.Entry.of("Usuń", () -> blocks.remove(block)),
 			ContextMenu.Entry.of("Duplikuj", () -> this.duplicate(block)),
 			ContextMenu.Entry.of("Zamień na…", () -> this.groupMenu(mx, my, group -> this.swap(block, group))),
@@ -194,7 +206,7 @@ public class CustomF3EditorScreen extends Screen {
 	}
 
 	private void emptyMenu(int mx, int my) {
-		this.menu = ContextMenu.open(this.font, mx, my, this.width, this.height, List.of(
+		this.menu = openMenu(this.font, mx, my, this.width, this.height, List.of(
 			ContextMenu.Entry.of("Dodaj blok…", () -> this.groupMenu(mx, my, group -> {
 				Block block = new Block(group.id(), 0.0F, 0.0F, 1.0F);
 				this.module.blocks().add(block);
@@ -309,9 +321,9 @@ public class CustomF3EditorScreen extends Screen {
 		if (this.selected != null && this.menu == null) {
 			// GLFW key codes: Delete, Right, Left, Down, Up.
 			int key = input.key();
-			int dx = key == 262 ? 1 : key == 263 ? -1 : 0;
-			int dy = key == 264 ? 1 : key == 265 ? -1 : 0;
-			if (key == 261) {
+			int dx = key == com.mojang.blaze3d.platform.InputConstants.KEY_RIGHT ? 1 : key == com.mojang.blaze3d.platform.InputConstants.KEY_LEFT ? -1 : 0;
+			int dy = key == com.mojang.blaze3d.platform.InputConstants.KEY_DOWN ? 1 : key == com.mojang.blaze3d.platform.InputConstants.KEY_UP ? -1 : 0;
+			if (key == com.mojang.blaze3d.platform.InputConstants.KEY_DELETE) {
 				this.module.blocks().remove(this.selected);
 				this.selected = null;
 				return true;
@@ -347,8 +359,7 @@ public class CustomF3EditorScreen extends Screen {
 	// --- rysowanie ---
 
 	/** Cienka półprzezroczysta ramka wokół bloku; widać ją tylko pod kursorem (albo przy zaznaczonym i przeciąganym). */
-	private static void outline(GuiGraphics context, int x, int y, int w, int h) {
-		int color = 0x80FFFFFF;
+	private static void outline(GuiGraphics context, int x, int y, int w, int h, int color) {
 		context.fill(x - 1, y - 1, x + w + 1, y, color);
 		context.fill(x - 1, y + h, x + w + 1, y + h + 1, color);
 		context.fill(x - 1, y, x, y + h, color);
@@ -379,16 +390,45 @@ public class CustomF3EditorScreen extends Screen {
 			int h = this.h(block);
 			CustomF3.draw(context, this.font, this.lines(block), block.scale, x, y, this.module.backgroundArgb());
 			if (block == hover || block == this.dragging || block == this.selected) {
-				outline(context, x, y, w, h);
+				boolean chosen = block == this.selected || block == this.dragging;
+				outline(context, x, y, w, h, Theme.slab && chosen ? Theme.ACCENT : 0x80FFFFFF);
+				if (Theme.slab && chosen) {
+					this.sizeLabel(context, block, x, y, h);
+				}
 			}
 		}
 
 		String hint = Lang.t("Przeciągnij blok  ·  PPM: menu  ·  kółko: rozmiar  ·  strzałki: 1 px  ·  Del: usuń  ·  Esc: gotowe");
-		int hintX = (this.width - this.font.width(hint)) / 2;
-		context.fill(hintX - 4, this.height - 15, hintX + this.font.width(hint) + 4, this.height - 3, 0x90000000);
-		context.drawString(this.font, hint, hintX, this.height - 13, 0xFFFFFFFF, true);
-		if (this.menu != null) {
-			this.menu.render(context, this.font, mouseX, mouseY);
+		MenuFont.panel = Theme.slab;
+		try {
+			if (Theme.slab) {
+				String shown = Draw.fit(this.font, hint, this.width - 32);
+				int hintW = this.font.width(shown) + 20;
+				int hintX = (this.width - hintW) / 2;
+				Draw.cut(context, hintX, this.height - 22, hintW, 18, 5, Draw.TR | Draw.BL, Theme.PAGE);
+				Draw.text(context, this.font, shown, hintX + 10, this.height - 17, Theme.TEXT_2);
+			} else {
+				int hintX = (this.width - this.font.width(hint)) / 2;
+				context.fill(hintX - 4, this.height - 15, hintX + this.font.width(hint) + 4, this.height - 3, 0x90000000);
+				context.drawString(this.font, hint, hintX, this.height - 13, 0xFFFFFFFF, true);
+			}
+
+			if (this.menu != null) {
+				this.menu.render(context, this.font, mouseX, mouseY);
+			}
+		} finally {
+			MenuFont.panel = false;
 		}
+	}
+
+	/** Size of the chosen block, under it (above it at the bottom of the screen). */
+	private void sizeLabel(GuiGraphics context, Block block, int x, int y, int h) {
+		MenuFont.panel = true;
+		String size = Math.round(block.scale * 100.0F) + "%";
+		int w = this.font.width(size) + 10;
+		int ly = y + h + 3 + 13 > this.height - 24 ? y - 16 : y + h + 3;
+		Draw.cut(context, x, ly, w, 13, 3, Draw.TR | Draw.BL, Theme.PAGE);
+		Draw.text(context, this.font, size, x + 5, ly + 3, Theme.TEXT);
+		MenuFont.panel = false;
 	}
 }

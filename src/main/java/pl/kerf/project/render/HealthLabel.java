@@ -28,6 +28,8 @@ public final class HealthLabel {
 	 * Klucz zawiera styl i wszystkie liczby, od których zależy wygląd.
 	 */
 	private static final java.util.Map<Long, Component> CACHE = new java.util.HashMap<>();
+	/** Tick of the last check and its result (1 = visible) for {@link #extra}. */
+	private static final java.util.Map<net.minecraft.world.entity.Entity, int[]> SEEN = new java.util.WeakHashMap<>();
 
 	private HealthLabel() {
 	}
@@ -56,6 +58,40 @@ public final class HealthLabel {
 		Component text = compose(points, maxHealth, absorptionPoints);
 		CACHE.put(key, text);
 		return text;
+	}
+
+	/**
+	 * Hearts of an entity without a visible name: a mob or someone invisible, when the player turned these options on.
+	 * Players with a visible name have their hearts next to it (PlayerEntityRendererMixin), so here they get null.
+	 */
+	public static Component extra(net.minecraft.world.entity.LivingEntity entity, boolean named) {
+		Modules.Health module = Modules.HEALTH;
+		var client = net.minecraft.client.Minecraft.getInstance();
+		if (!module.on() || !module.mobs.on() && !module.invisible.on() || client.player == null || entity == client.player || entity.isDeadOrDying() || entity.isSpectator()
+			//? if <26.2 {
+			|| client.options.hideGui
+			//?} else {
+			/*|| client.gui.hud.isHidden()
+			*///?}
+			|| entity.distanceToSqr(client.player) > module.distance.get() * module.distance.get()) {
+			return null;
+		}
+
+		boolean invisible = entity.isInvisible();
+		boolean mob = entity instanceof net.minecraft.world.entity.Mob;
+		boolean player = entity instanceof net.minecraft.world.entity.Avatar;
+		if (invisible && !module.invisible.on() || mob && !invisible && !module.mobs.on() || player && (!invisible || named) || !mob && !player) {
+			return null;
+		}
+
+		// A ray through the world is the expensive part, so once per tick for each entity and not every frame.
+		int[] seen = SEEN.computeIfAbsent(entity, key -> new int[] {-1, 0});
+		if (seen[0] != client.player.tickCount) {
+			seen[0] = client.player.tickCount;
+			seen[1] = client.player.hasLineOfSight(entity) ? 1 : 0;
+		}
+
+		return seen[1] == 1 ? build(entity.getHealth(), entity.getMaxHealth(), entity.getAbsorptionAmount()) : null;
 	}
 
 	private static Component compose(int points, float maxHealth, int absorptionPoints) {

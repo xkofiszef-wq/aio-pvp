@@ -50,7 +50,7 @@ public final class FightReportScreen extends Screen {
 	private static final Identifier HEART = Identifier.withDefaultNamespace("hud/heart/full");
 
 	/** Wartość wiersza zależy od postępu animacji 0..1 (liczby rosną od zera); hearts = ikona serca za wartością. */
-	private record Row(String label, DoubleFunction<String> value, boolean hearts, DoubleFunction<String> note) {
+	record Row(String label, DoubleFunction<String> value, boolean hearts, DoubleFunction<String> note) {
 		int height(boolean notes) {
 			return notes && this.note != null ? ROW + 10 : ROW;
 		}
@@ -74,26 +74,34 @@ public final class FightReportScreen extends Screen {
 		this.report = report;
 		this.openedAt = System.currentTimeMillis();
 		this.rows.clear();
+		this.rows.addAll(rows(report));
+	}
+
+	/** The statistics of a fight, the same in both looks. */
+	static List<Row> rows(FightTracker.Report report) {
+		List<Row> rows = new ArrayList<>();
 		int attempts = report.attempts();
-		this.rows.add(new Row("Twoje hity, które weszły", p -> attempts == 0 ? "0"
+		rows.add(new Row("Twoje hity, które weszły", p -> attempts == 0 ? "0"
 			: Math.round(report.landed() * p) + Lang.t(" z ") + attempts + " (" + Math.round(100.0 * report.landed() / attempts * p) + "%)", false, null));
-		this.rows.add(new Row("Zadane obrażenia", p -> hearts(report.damage() * p), true,
+		rows.add(new Row("Zadane obrażenia", p -> hearts(report.damage() * p), true,
 			p -> report.landed() == 0 ? null : Lang.t("średnio ") + hearts(report.damagePerHit() * p) + Lang.t(" na hit")));
-		this.rows.add(new Row("Najdłuższe combo", p -> String.valueOf(Math.round(report.bestCombo() * p)), false, null));
-		this.rows.add(new Row("Średni dystans hitu", p -> report.landed() == 0 ? Lang.t("brak") : String.format(Locale.ROOT, "%.2f m", report.averageDistance() * p), false, null));
-		this.rows.add(new Row("Totemy przeciwnika", p -> String.valueOf(Math.round(report.totems() * p)), false, null));
-		this.rows.add(new Row("Zużycie twojej zbroi", p -> Math.round(report.armorLost() * p) + Lang.t(" pkt"), false, null));
+		rows.add(new Row("Najdłuższe combo", p -> String.valueOf(Math.round(report.bestCombo() * p)), false, null));
+		rows.add(new Row("Średni dystans hitu", p -> report.landed() == 0 ? Lang.t("brak") : String.format(Locale.ROOT, "%.2f m", report.averageDistance() * p), false, null));
+		rows.add(new Row("Totemy przeciwnika", p -> String.valueOf(Math.round(report.totems() * p)), false, null));
+		rows.add(new Row("Zużycie twojej zbroi", p -> Math.round(report.armorLost() * p) + Lang.t(" pkt"), false, null));
 		// Trener: jak bijesz, a nie tylko ile. Wskazówka pod wartością tylko wtedy, gdy jest co poprawić.
 		int landed = report.landed();
-		this.rows.add(new Row("Hity ze sprintem (W-tap)", p -> share(report.sprintHits(), landed, p), false,
+		rows.add(new Row("Hity ze sprintem (W-tap)", p -> share(report.sprintHits(), landed, p), false,
 			landed >= 3 && report.sprintHits() * 2 < landed ? p -> Lang.t("puszczaj W na chwilę między hitami") : null));
-		this.rows.add(new Row("Kryty", p -> share(report.crits(), landed, p), false, null));
-		this.rows.add(new Row("Ciosy z pełnym paskiem", p -> share(report.fullCharge(), attempts, p), false,
+		rows.add(new Row("Kryty", p -> share(report.crits(), landed, p), false, null));
+		rows.add(new Row("Ciosy z pełnym paskiem", p -> share(report.fullCharge(), attempts, p), false,
 			attempts >= 3 && report.fullCharge() * 10 < attempts * 7 ? p -> Lang.t("klikasz za szybko, czekaj na pełny pasek") : null));
 		if (report.swapHits() > 0) {
-			this.rows.add(new Row("Swap i cios w tym samym ticku", p -> String.valueOf(Math.round(report.swapHits() * p)), false,
+			rows.add(new Row("Swap i cios w tym samym ticku", p -> String.valueOf(Math.round(report.swapHits() * p)), false,
 				p -> Lang.t("na serwerach 26.2+ taki swap nie działa")));
 		}
+
+		return rows;
 	}
 
 	/** "3 z 10 (30%)" z animacją nabijania; bez prób "brak". */

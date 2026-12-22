@@ -1,13 +1,13 @@
 package pl.kerf.project.gui;
 
 import pl.kerf.project.Lang;
+import pl.kerf.libs.theme.Theme;
 
 import java.util.HashMap;
 import java.util.Map;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
-import net.minecraft.client.player.LocalPlayer;
 //? if <26.4 {
 import net.minecraft.client.renderer.RenderPipelines;
 //?} else {
@@ -45,6 +45,7 @@ public final class Previews {
 		icon(Modules.BOW_PITCH, Items.BOW);
 		icon(Modules.HUD_TWEAKER, Items.PAINTING);
 		icon(Modules.COORDINATES, Items.MAP);
+		icon(Modules.JADE, Items.EMERALD);
 		icon(Modules.FPS, Items.REDSTONE);
 		icon(Modules.PING, Items.REPEATER);
 		icon(Modules.CPS, Items.STONE_BUTTON);
@@ -178,12 +179,68 @@ public final class Previews {
 		*///?}
 	}
 
+	/** Weak, because the bot holds the world it was made in. */
+	private static java.lang.ref.WeakReference<net.minecraft.client.player.RemotePlayer> lastBot = new java.lang.ref.WeakReference<>(null);
+	private static int botArmor;
+	/** Armor of the bot in the order of the Damage Calculator setting (0 = none). */
+	private static final net.minecraft.world.item.Item[][] ARMOR = {
+		{},
+		{Items.LEATHER_HELMET, Items.LEATHER_CHESTPLATE, Items.LEATHER_LEGGINGS, Items.LEATHER_BOOTS},
+		{Items.CHAINMAIL_HELMET, Items.CHAINMAIL_CHESTPLATE, Items.CHAINMAIL_LEGGINGS, Items.CHAINMAIL_BOOTS},
+		{Items.GOLDEN_HELMET, Items.GOLDEN_CHESTPLATE, Items.GOLDEN_LEGGINGS, Items.GOLDEN_BOOTS},
+		{Items.IRON_HELMET, Items.IRON_CHESTPLATE, Items.IRON_LEGGINGS, Items.IRON_BOOTS},
+		{Items.DIAMOND_HELMET, Items.DIAMOND_CHESTPLATE, Items.DIAMOND_LEGGINGS, Items.DIAMOND_BOOTS},
+		{Items.NETHERITE_HELMET, Items.NETHERITE_CHESTPLATE, Items.NETHERITE_LEGGINGS, Items.NETHERITE_BOOTS}
+	};
+	private static final net.minecraft.world.entity.EquipmentSlot[] ARMOR_SLOTS = {net.minecraft.world.entity.EquipmentSlot.HEAD, net.minecraft.world.entity.EquipmentSlot.CHEST,
+		net.minecraft.world.entity.EquipmentSlot.LEGS, net.minecraft.world.entity.EquipmentSlot.FEET};
+
+	/** A player that exists only in the previews: never added to the world, so nobody else and no module sees it. */
+	private static net.minecraft.client.player.RemotePlayer bot(Minecraft client) {
+		return bot(client, 0);
+	}
+
+	private static net.minecraft.client.player.RemotePlayer bot(Minecraft client, int armor) {
+		var bot = lastBot.get();
+		if (bot == null || bot.level() != client.level) {
+			bot = new net.minecraft.client.player.RemotePlayer(client.level, new com.mojang.authlib.GameProfile(net.minecraft.core.UUIDUtil.createOfflinePlayerUUID("Kerfuss_"), "Kerfuss_"));
+			lastBot = new java.lang.ref.WeakReference<>(bot);
+			botArmor = 0;
+		}
+
+		if (botArmor != armor) {
+			botArmor = armor;
+			for (int i = 0; i < ARMOR_SLOTS.length; i++) {
+				bot.setItemSlot(ARMOR_SLOTS[i], armor == 0 ? ItemStack.EMPTY : new ItemStack(ARMOR[armor][i]));
+			}
+		}
+
+		// High above the player: full light and too far for the game to add its own name tag. The age moves the arms.
+		bot.setPos(client.player.getX(), client.player.getY() + 1000.0, client.player.getZ());
+		bot.tickCount = client.player.tickCount;
+		return bot;
+	}
+
 	private static boolean inWorld(Minecraft client) {
 		return client.player != null && client.level != null;
 	}
 
-	/** Rysuje podgląd funkcji w prostokącie. */
+	/** Draws the preview of a module in a box; in the new menu with the font of the game, like in the world. */
 	public static void draw(GuiGraphics context, Minecraft client, Module module, int x, int y, int w, int h) {
+		if (!Theme.slab) {
+			drawModule(context, client, module, x, y, w, h);
+			return;
+		}
+
+		MenuFont.suspended++;
+		try {
+			drawModule(context, client, module, x, y, w, h);
+		} finally {
+			MenuFont.suspended = Math.max(0, MenuFont.suspended - 1);
+		}
+	}
+
+	private static void drawModule(GuiGraphics context, Minecraft client, Module module, int x, int y, int w, int h) {
 		int cx = x + w / 2;
 		int cy = y + h / 2;
 		// Key Overlay nie potrzebuje świata (rysuje hotbar i klawisze), reszta HUD-u czyta dane gracza.
@@ -193,14 +250,15 @@ public final class Previews {
 		}
 
 		if (module == Modules.HIT_COLOR && inWorld(client)) {
-			int size = Math.min(h / 2 - 4, 40);
-			player(context, client.player, cx - 30, y + 4, cx + 30, y + h - 4, size, true);
+			int size = Math.min(h / 2 - 4, Theme.slab ? 58 : 40);
+			player(context, bot(client), cx - 50, y + 4, cx + 50, y + h - 4, size, true);
 		} else if (module == Modules.HITBOXES && inWorld(client)) {
 			hitboxes(context, client, x, y, w, h);
 		} else if (module == Modules.CROSSHAIR) {
 			crosshair(context, client, cx, cy, w);
 		} else if (module == Modules.BLOCK_OUTLINE) {
-			IsoBlockPreview.draw(context, cx, cy + h / 12, Math.min(w, h) / 3);
+			// In the new menu the block stands on the ground of the picture.
+			IsoBlockPreview.draw(context, cx, Theme.slab ? y + h * 3 / 5 : cy + h / 12, Math.min(w, h) / (Theme.slab ? 4 : 3));
 		} else if (module == Modules.HEALTH) {
 			// Twoje prawdziwe zdrowie (tak samo wyglądają serca nad innymi graczami); bez świata pełne 10 serc.
 			boolean world = client.player != null;
@@ -209,6 +267,7 @@ public final class Previews {
 			float absorption = world && Modules.HEALTH.absorption.on() ? client.player.getAbsorptionAmount() : 0.0F;
 			Component label = HealthLabel.build(health, max, absorption);
 			boolean above = Modules.HEALTH.position.is(0);
+			cy = labelY(context, client, cx, cy, y, h);
 			context.pose().pushMatrix();
 			context.pose().translate(cx, cy);
 			context.pose().scale(1.5F, 1.5F);
@@ -217,10 +276,18 @@ public final class Previews {
 			nametag(context, client, Component.literal(Lang.t("Kerfuss_")), 0, above ? 2 : -10, 0x40000000);
 			context.pose().popMatrix();
 		} else if (module == Modules.DAMAGE_CALC) {
+			if (Theme.slab && inWorld(client) && h >= 110) {
+				// The opponent in the chosen armor, the result on a dark strip below.
+				player(context, bot(client, Modules.DAMAGE_CALC.armor.get()), cx - 50, y + 2, cx + 50, y + h - 40, (h - 44) / 2 - 3, false);
+				context.fill(x, y + h - 48, x + w, y + h, 0xA0000000);
+				cy = y + h - 24;
+			}
+
 			damageCalc(context, client, cx, cy);
 		} else if (module == Modules.NAMETAGS) {
 			boolean white = Modules.NAMETAGS.on() && Modules.NAMETAGS.whiteText.on();
 			int bg = !Modules.NAMETAGS.on() ? 0x40000000 : Modules.NAMETAGS.backgroundEnabled.on() ? Modules.NAMETAGS.background.argb() : 0;
+			cy = labelY(context, client, cx, cy, y, h);
 			context.pose().pushMatrix();
 			context.pose().translate(cx, cy);
 			context.pose().scale(2.0F, 2.0F);
@@ -238,11 +305,21 @@ public final class Previews {
 		}
 	}
 
+	/** Draws the bot in the lower part of a preview of the new menu and returns the height of the name above its head. */
+	private static int labelY(GuiGraphics context, Minecraft client, int cx, int cy, int y, int h) {
+		if (!Theme.slab || !inWorld(client) || h < 110) {
+			return cy;
+		}
+
+		player(context, bot(client), cx - 50, y + 36, cx + 50, y + h - 4, (h - 40) / 2 - 4, false);
+		return y + 24;
+	}
+
 	/**
 	 * Model gracza w GUI. Z {@code hurt} chwilowo udaje trafienie, żeby renderer nałożył kolor trafienia
 	 * (tryb zanikania widać jako pętlę animacji).
 	 */
-	private static void player(GuiGraphics context, LocalPlayer player, int x1, int y1, int x2, int y2, int size, boolean hurt) {
+	private static void player(GuiGraphics context, net.minecraft.world.entity.LivingEntity player, int x1, int y1, int x2, int y2, int size, boolean hurt) {
 		int hurtTime = player.hurtTime;
 		int maxHurtTime = player.hurtDuration;
 		if (hurt) {
@@ -252,6 +329,16 @@ public final class Previews {
 			player.hurtTime = Math.max(1, player.hurtTime);
 		}
 
+		// The game draws the entity at absolute coordinates, so the move of a page inside the menu and the scale of the menu have to be added by hand.
+		var pose = context.pose();
+		float scale = pose.m00();
+		x1 = Math.round(x1 * scale + pose.m20());
+		x2 = Math.round(x2 * scale + pose.m20());
+		y1 = Math.round(y1 * scale + pose.m21());
+		y2 = Math.round(y2 * scale + pose.m21());
+		size = Math.max(1, Math.round(size * scale));
+		pose.pushMatrix();
+		pose.identity();
 		try {
 			//? if <26.1.2 {
 			InventoryScreen.renderEntityInInventoryFollowsMouse(context, x1, y1, x2, y2, size, 0.0625F, (x1 + x2) / 2.0F, (y1 + y2) / 2.0F, player);
@@ -261,6 +348,7 @@ public final class Previews {
 			/*pl.kerf.project.render.Compat.entityFollowsMouse(context, x1, y1, x2, y2, size, 0.0625F, (x1 + x2) / 2.0F, (y1 + y2) / 2.0F, player);
 			*///?}
 		} finally {
+			pose.popMatrix();
 			player.hurtTime = hurtTime;
 			player.hurtDuration = maxHurtTime;
 		}
@@ -268,13 +356,13 @@ public final class Previews {
 
 	private static void hitboxes(GuiGraphics context, Minecraft client, int x, int y, int w, int h) {
 		Modules.Hitboxes module = Modules.HITBOXES;
-		int size = Math.min(h / 2 - 8, 32);
+		int size = Math.min(h / 2 - 8, Theme.slab ? 54 : 32);
 		int[] centers = {x + w / 4 + 4, x + w * 3 / 4 - 4};
 		int[] colors = {module.playerColor.argb(), module.targetColor.argb()};
 		String[] labels = {"Gracz", "Na celu"};
 		for (int i = 0; i < 2; i++) {
 			int c = centers[i];
-			player(context, client.player, c - 20, y + 4, c + 20, y + h - 14, size, false);
+			player(context, bot(client), c - 40, y + 4, c + 40, y + h - 14, size, false);
 			int boxW = Math.round(size * 0.6F);
 			int boxH = Math.round(size * 1.8F);
 			int bottom = y + (h - 14) / 2 + 4 + Math.round(size * 0.9F) + 2;
@@ -299,6 +387,12 @@ public final class Previews {
 	private static void crosshair(GuiGraphics context, Minecraft client, int cx, int cy, int w) {
 		Modules.Crosshair module = Modules.CROSSHAIR;
 		int offset = Math.min(w / 4, 34);
+		boolean scene = Theme.slab && inWorld(client);
+		if (scene) {
+			offset = w / 4;
+			player(context, bot(client), cx + offset - 40, cy - 66, cx + offset + 40, cy + 58, 54, false);
+		}
+
 		for (int i = 0; i < 2; i++) {
 			boolean target = i == 1;
 			int px = cx + (target ? offset : -offset);
@@ -315,9 +409,9 @@ public final class Previews {
 
 			context.pose().popMatrix();
 			//? if <26.1.2 {
-			context.drawCenteredString(client.font, target ? Lang.t("Na celu") : Lang.t("Bez celu"), px, cy + 30, 0xFFD0D0D8);
+			context.drawCenteredString(client.font, target ? Lang.t("Na celu") : Lang.t("Bez celu"), px, cy + (scene ? 62 : 30), scene ? 0xFFFFFFFF : 0xFFD0D0D8);
 			//?} else {
-			/*context.centeredText(client.font, target ? Lang.t("Na celu") : Lang.t("Bez celu"), px, cy + 30, 0xFFD0D0D8);
+			/*context.centeredText(client.font, target ? Lang.t("Na celu") : Lang.t("Bez celu"), px, cy + (scene ? 62 : 30), scene ? 0xFFFFFFFF : 0xFFD0D0D8);
 			*///?}
 		}
 	}

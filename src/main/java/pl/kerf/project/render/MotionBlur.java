@@ -134,6 +134,7 @@ public final class MotionBlur {
 
 	/** Wołane zaraz po narysowaniu świata; modelView to sam obrót kamery, a świat jest rysowany względem jej pozycji. */
 	public static void apply(Matrix4fc modelView, Matrix4fc projection, Vec3 camera) {
+		pl.kerf.project.gui.WorldShot.frame();
 		boolean blur = Modules.MOTION_BLUR.on();
 		boolean grade = Modules.WORLD_COLOR.on();
 		if (!blur && !grade || UNSUPPORTED) {

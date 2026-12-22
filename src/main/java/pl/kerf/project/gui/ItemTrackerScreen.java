@@ -75,6 +75,9 @@ public class ItemTrackerScreen extends Screen implements MenuScale.Scaled {
 	private int left;
 	private int panelW;
 	private int listTop;
+	private int top;
+	private int bottom;
+	private final SlabFrame frame = new SlabFrame();
 	/** Wyniki wyboru: itemy (Pick z ikoną) albo enchanty. */
 	private final List<Pick> picks = new ArrayList<>();
 
@@ -90,7 +93,11 @@ public class ItemTrackerScreen extends Screen implements MenuScale.Scaled {
 	@Override
 	protected void init() {
 		boolean page = Ui.embedded(this, this.parent);
-		this.panelW = page ? this.width - 4 : Math.min(this.width - 12, 460);
+		this.frame.layout(this, page, 460, 320);
+		// The range of the content: the screen without margins, the window under its title or the page of the menu.
+		this.top = this.frame.on ? this.frame.y + SlabFrame.HEAD - 4 : Theme.slab ? 0 : Ui.PAD;
+		this.bottom = this.frame.on ? this.frame.bottom() - 6 : this.height - (Theme.slab ? 4 : Ui.PAD);
+		this.panelW = this.frame.on ? this.frame.w - 12 : page ? this.width - (Theme.slab ? 12 : 4) : Math.min(this.width - 12, 460);
 		this.left = (this.width - this.panelW) / 2;
 		int inner = this.left + 8;
 		int innerW = this.panelW - 16;
@@ -108,16 +115,16 @@ public class ItemTrackerScreen extends Screen implements MenuScale.Scaled {
 		this.addRenderableWidget(this.addButton);
 		this.addRenderableWidget(this.handButton);
 		this.addRenderableWidget(this.backButton);
-		int top = Ui.PAD + 6;
+		int top = this.top + 6;
 		Stack.row(6, Leaf.widget(this.handButton).w(Buttons.fittedWidth(this.font, "Z ręki")),
 			Leaf.widget(this.addButton).w(Buttons.fittedWidth(this.font, "+ Dodaj item"))).justify(Align.END).layout(inner, top, innerW, 18);
 		Stack.row(6, Leaf.of(r -> Fields.place(this.search, r.x() + 16, r.y() + 5, sw - 20, 10)).w(sw),
 			Leaf.widget(this.backButton).w(Buttons.fittedWidth(this.font, "Wróć"))).justify(Align.END).layout(inner, top, innerW, 18);
-		this.listTop = Ui.PAD + 32;
-		if (!page) {
+		this.listTop = this.top + 32;
+		if (!page && !this.frame.on) {
 			FlatButton done = FlatButton.builder(CommonComponents.GUI_DONE, button -> this.onClose()).dimensions(0, 0, 10, 20).build();
 			this.addRenderableWidget(done);
-			Stack.row(0, Leaf.widget(done)).layout(inner, this.height - Ui.PAD - 26, innerW, 20);
+			Stack.row(0, Leaf.widget(done)).layout(inner, this.bottom - 26, innerW, 20);
 		}
 
 		this.open(this.mode, this.target);
@@ -262,7 +269,7 @@ public class ItemTrackerScreen extends Screen implements MenuScale.Scaled {
 	/*public void extractBackground(GuiGraphics context) {
 		super.extractBackground(context);
 	*///?}
-		if (!Ui.embedded(this, this.parent)) {
+		if (!Theme.slab && !Ui.embedded(this, this.parent)) {
 			Ui.panel(context, this.left, Ui.PAD, this.panelW, this.height - 2 * Ui.PAD);
 		}
 	}
@@ -276,16 +283,17 @@ public class ItemTrackerScreen extends Screen implements MenuScale.Scaled {
 	/*public void extractRenderState(GuiGraphics context) {
 		int mouseX = context.mouseX(), mouseY = context.mouseY(); float deltaTicks = context.partialTicks();
 	*///?}
+		this.frame.draw(context, this.font, this.title.getString(), mouseX, mouseY);
 		int inner = this.left + 8;
 		int innerW = this.panelW - 16;
 		if (this.mode == MODE_LIST) {
 			int count = Modules.ITEM_TRACKER.entries().size();
-			context.drawString(this.font, Ui.ellipsis(this.font, count + " " + Lang.t("na liście"), innerW / 2), inner, Ui.PAD + 11, Theme.TEXT_3, false);
+			context.drawString(this.font, Ui.ellipsis(this.font, count + " " + Lang.t("na liście"), innerW / 2), inner, this.top + 11, Theme.TEXT_3, false);
 			this.renderEntries(context, inner, innerW, mouseX, mouseY);
 		} else {
 			String title = this.mode == MODE_ITEMS ? Lang.t("Wybierz item") : Lang.t("Dodaj enchant: ") + (this.target == null ? "" : this.target.displayName());
-			context.drawString(this.font, Ui.ellipsis(this.font, title, innerW - this.search.getWidth() - 80), inner, Ui.PAD + 11, Theme.TEXT_2, false);
-			Ui.field(context, this.search.getX() - 16, Ui.PAD + 6, this.search.getWidth() + 20, 18, this.getFocused() == this.search, true);
+			context.drawString(this.font, Ui.ellipsis(this.font, title, innerW - this.search.getWidth() - 80), inner, this.top + 11, Theme.TEXT_2, false);
+			Ui.field(context, this.search.getX() - 16, this.top + 6, this.search.getWidth() + 20, 18, this.getFocused() == this.search, true);
 			if (this.mode == MODE_ITEMS) {
 				this.renderItemPicks(context, inner, innerW, mouseX, mouseY);
 			} else {
@@ -308,7 +316,7 @@ public class ItemTrackerScreen extends Screen implements MenuScale.Scaled {
 	}
 
 	private int listBottom() {
-		return this.height - Ui.PAD - (Ui.embedded(this, this.parent) ? 6 : 32);
+		return this.bottom - (Theme.slab || Ui.embedded(this, this.parent) ? 6 : 32);
 	}
 
 	private void renderEntries(GuiGraphics context, int inner, int innerW, int mouseX, int mouseY) {
@@ -344,7 +352,10 @@ public class ItemTrackerScreen extends Screen implements MenuScale.Scaled {
 		int ix = x + 7;
 		int iy = y + 5;
 		Draw.roundExact(context, ix, iy, ICON, ICON, 4, Theme.INSET);
-		Draw.outlineExact(context, ix, iy, ICON, ICON, 4, Theme.BORDER);
+		if (!Theme.slab) {
+			Draw.outlineExact(context, ix, iy, ICON, ICON, 4, Theme.BORDER);
+		}
+
 		context.pose().pushMatrix();
 		context.pose().translate(ix + 1, iy + 1);
 		context.pose().scale(2.0F, 2.0F);
@@ -392,7 +403,7 @@ public class ItemTrackerScreen extends Screen implements MenuScale.Scaled {
 		int bx = tx + this.font.width(name) + 5;
 		if (custom) {
 			Draw.roundExact(context, bx, y + 5, badgeW, 11, 3, Theme.alpha(Theme.ACCENT, 0x40));
-			context.drawString(this.font, badge, bx + 4, y + 7, Theme.ACCENT, false);
+			context.drawString(this.font, badge, bx + 4, y + 7, Theme.ACCENT_TEXT, false);
 			bx += badgeW + 4;
 		}
 
@@ -408,7 +419,11 @@ public class ItemTrackerScreen extends Screen implements MenuScale.Scaled {
 		int cy = y + 21;
 		boolean colorHover = Ui.inside(mouseX, mouseY, tx, cy, 18, 18);
 		Draw.roundExact(context, tx, cy, 18, 18, 4, color);
-		Draw.outlineExact(context, tx, cy, 18, 18, 4, colorHover ? Theme.TEXT : Theme.BORDER_STRONG);
+		if (!Theme.slab || colorHover) {
+			Draw.outlineExact(context, tx, cy, 18, 18, 4, colorHover ? Theme.TEXT : Theme.BORDER_STRONG);
+		}
+
+
 		if (colorHover) {
 			Tip.offer("Kolor podświetlenia: obrys i wiązka");
 		}
@@ -416,19 +431,24 @@ public class ItemTrackerScreen extends Screen implements MenuScale.Scaled {
 		// Pole enchantów (niebieskie ze szkicu): chipy enchantów i "+ Enchant".
 		int fx = tx + 24;
 		int fw = x + w - 8 - fx;
-		Draw.roundExact(context, fx, cy, fw, 18, 4, Theme.SURFACE_2);
-		Draw.outlineExact(context, fx, cy, fw, 18, 4, Theme.BORDER);
+		if (Theme.slab) {
+			Ui.inset(context, fx, cy, fw, 18);
+		} else {
+			Draw.roundExact(context, fx, cy, fw, 18, 4, Theme.SURFACE_2);
+			Draw.outlineExact(context, fx, cy, fw, 18, 4, Theme.BORDER);
+		}
+
 		for (Chip chip : this.chips(entry, fx, cy, fw)) {
 			boolean chipHover = Ui.inside(mouseX, mouseY, chip.x, cy + 2, chip.w, 14);
 			if (chip.id == null) {
 				Draw.roundExact(context, chip.x, cy + 2, chip.w, 14, 3, chipHover ? Theme.alpha(Theme.ACCENT, 0x55) : Theme.alpha(Theme.ACCENT, 0x26));
-				context.drawString(this.font, chip.text, chip.x + 5, cy + 5, Theme.ACCENT, false);
+				context.drawString(this.font, chip.text, chip.x + 5, cy + 5, Theme.ACCENT_TEXT, false);
 				if (chipHover) {
 					Tip.offer("Dodaj wymagany enchant");
 				}
 			} else {
 				Draw.roundExact(context, chip.x, cy + 2, chip.w, 14, 3, chipHover ? Theme.SURFACE_HOVER : Theme.SURFACE_3);
-				context.drawString(this.font, chip.text, chip.x + 5, cy + 5, 0xFFB8A8FF, false);
+				context.drawString(this.font, chip.text, chip.x + 5, cy + 5, Theme.slab ? Theme.TEXT : 0xFFB8A8FF, false);
 				boolean xHover = Ui.inside(mouseX, mouseY, chip.x + chip.w - 12, cy + 2, 12, 14);
 				context.drawString(this.font, "×", chip.x + chip.w - 9, cy + 5, xHover ? Theme.DANGER : Theme.TEXT_3, false);
 				if (chipHover) {
@@ -587,7 +607,7 @@ public class ItemTrackerScreen extends Screen implements MenuScale.Scaled {
 			return true;
 		}
 
-		if (super.mouseClicked(click, doubled)) {
+		if (this.frame.click(this, click.x(), click.y()) || super.mouseClicked(click, doubled)) {
 			return true;
 		}
 
@@ -600,7 +620,7 @@ public class ItemTrackerScreen extends Screen implements MenuScale.Scaled {
 		int inner = this.left + 8;
 		int innerW = this.panelW - 16;
 		if (this.mode == MODE_LIST) {
-			return this.clickEntries(mx, my, click.button(), inner, innerW);
+			return this.clickEntries(mx, my, SettingsScreen.button(click), inner, innerW);
 		}
 
 		if (this.mode == MODE_ITEMS) {
@@ -791,7 +811,7 @@ public class ItemTrackerScreen extends Screen implements MenuScale.Scaled {
 
 	/** Kolor wpisu w zwykłym wyborze koloru moda; zapis po każdej zmianie (ColorScreen zapisuje config). */
 	private void openColor(ItemTracker.Entry entry) {
-		ColorScreen screen = new ColorScreen(this, entry.color);
+		ColorScreen screen = new ColorScreen(Ui.host(this, this.parent), entry.color);
 		//? if <26.2 {
 		this.minecraft.setScreen(screen);
 		//?} else {

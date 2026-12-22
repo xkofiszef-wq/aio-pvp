@@ -38,7 +38,6 @@ import net.minecraft.world.phys.Vec3;
 //?}
 import pl.kerf.project.Lang;
 import pl.kerf.project.config.Setting;
-import pl.kerf.project.gui.PartyScreen;
 import pl.kerf.project.gui.Ui;
 import pl.kerf.libs.theme.Draw;
 import pl.kerf.libs.theme.Theme;
@@ -58,7 +57,7 @@ public final class Party extends Module {
 	/** Znacznik rozpoznawczy w wiadomościach moda; odbiorca z modem ukrywa każdą wiadomość z tym tekstem. */
 	private static final String TOKEN = "[aio]";
 	private static final long INVITE_VALID_MS = 60_000L;
-	private static final long VOTE_MS = 60_000L;
+	public static final long VOTE_MS = 60_000L;
 	/** Odstęp między wysyłanymi wiadomościami (ticki): serwery tną zbyt szybkie wiadomości prywatne. */
 	private static final int SEND_GAP_TICKS = 6;
 	private static final double POSITION_MIN_MOVE_SQ = 5.0 * 5.0;
@@ -411,13 +410,13 @@ public final class Party extends Module {
 				// Czat po komendzie zamyka swój ekran, więc menu otwieramy dopiero w następnym kroku pętli klienta.
 				Minecraft client = Minecraft.getInstance();
 				//? if <26.1.2 {
-				client.schedule(() -> client.setScreen(new PartyScreen(null)));
+				client.schedule(() -> client.setScreen(pl.kerf.project.gui.KerfMenu.tool("tool_party")));
 				//?}
 				//? if >=26.2 {
-				/*client.execute(() -> client.gui.setScreen(new PartyScreen(null)));
+				/*client.execute(() -> client.gui.setScreen(pl.kerf.project.gui.KerfMenu.tool("tool_party")));
 				*///?}
 				//? if =26.1.2 {
-				/*client.execute(() -> client.setScreen(new PartyScreen(null)));
+				/*client.execute(() -> client.setScreen(pl.kerf.project.gui.KerfMenu.tool("tool_party")));
 				*///?}
 				return 1;
 			})));
@@ -1584,10 +1583,10 @@ public final class Party extends Module {
 		while (menuKey != null && menuKey.consumeClick()) {
 			//? if <26.2 {
 			if (this.on() && client.screen == null) {
-				client.setScreen(new PartyScreen(null));
+				client.setScreen(pl.kerf.project.gui.KerfMenu.tool("tool_party"));
 			//?} else {
 			/*if (this.on() && client.gui.screen() == null) {
-				client.gui.setScreen(new PartyScreen(null));
+				client.gui.setScreen(pl.kerf.project.gui.KerfMenu.tool("tool_party"));
 			*///?}
 			}
 		}

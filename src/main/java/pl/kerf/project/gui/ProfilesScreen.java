@@ -30,7 +30,7 @@ import pl.kerf.libs.theme.Tip;
  * Zaznaczony profil można wczytać, przemianować, udostępnić kodem (kopiuje się do schowka) albo usunąć;
  * kod od kogoś wklejasz przyciskiem "Importuj kod". Otwiera się jako strona w oknie menu.
  */
-public class ProfilesScreen extends Screen implements MenuScale.Scaled {
+public class ProfilesScreen extends Screen implements MenuScale.Scaled, KerfMenu.SlabPage {
 	private static final int PAD = 10;
 	private static final int CARD_W = 104;
 	private static final int CARD_H = 84;
@@ -45,6 +45,9 @@ public class ProfilesScreen extends Screen implements MenuScale.Scaled {
 	private int mouseY;
 	private ContextMenu menu;
 
+	/** Width of the list slab in the new menu, 0 = classic look. */
+	private int split;
+	private int scroll;
 	private EditBox code;
 	private EditBox name;
 
@@ -57,6 +60,12 @@ public class ProfilesScreen extends Screen implements MenuScale.Scaled {
 	protected void init() {
 		if (this.selected == null || !Profiles.all().contains(this.selected)) {
 			this.selected = Profiles.active();
+		}
+
+		this.split = Ui.split(this, this.parent);
+		if (this.split > 0) {
+			this.initSlab();
+			return;
 		}
 
 		int rowW = this.width - 2 * PAD;
@@ -112,6 +121,154 @@ public class ProfilesScreen extends Screen implements MenuScale.Scaled {
 				})
 			).layout(PAD, this.height - 26, rowW, 18);
 		}
+	}
+
+	/** New menu: profiles on the list slab, name and actions of the chosen one on the page. */
+	private void initSlab() {
+		int half = (this.split - 20) / 2;
+		this.addRenderableWidget(FlatButton.builder(Component.literal(Lang.t("Nowy profil")), button -> this.createNew()).dimensions(8, this.height - 25, half, 17).style(FlatButton.Style.PRIMARY).build());
+		this.addRenderableWidget(FlatButton.builder(Component.literal(Lang.t("Importuj kod")), button -> {
+			this.importing = !this.importing;
+			this.rebuildWidgets();
+		}).dimensions(12 + half, this.height - 25, half, 17).build());
+		int x = Slab.pageX(this.split);
+		int w = Math.min(330, Slab.pageW(this.width, this.split));
+		int y = Slab.headBottom(this.font, this.split, this.width, this.pageText());
+		if (this.importing) {
+			this.code = Fields.plain(this.font, "Kod profilu", "Wklej kod profilu (AIO2-...)", 65536);
+			Fields.place(this.code, x + 6, y + 5, w - 72, 10);
+			this.code.setTextColor(Theme.TEXT);
+			this.addRenderableWidget(this.code);
+			this.setFocused(this.code);
+			this.addRenderableWidget(FlatButton.builder(Component.literal(Lang.t("Dodaj")), button -> this.doImport()).dimensions(x + w - 56, y, 56, 18).style(FlatButton.Style.PRIMARY).build());
+			return;
+		}
+
+		this.name = Fields.plain(this.font, "Nazwa profilu", null, 24);
+		this.name.setValue(this.selected.name);
+		this.name.setTextColor(Theme.TEXT);
+		Fields.place(this.name, x + 6, y + 5, w - 102, 10);
+		this.addRenderableWidget(this.name);
+		Profiles.Profile profile = this.selected;
+		this.addRenderableWidget(FlatButton.builder(Component.literal(Lang.t("Zmień nazwę")), button -> {
+			Profiles.rename(profile, this.name.getValue());
+			this.say(Lang.t("Nazwa zapisana."), Theme.SUCCESS);
+			this.rebuildWidgets();
+		}).dimensions(x + w - 86, y, 86, 18).build());
+		// The same actions as in the right click menu, in two columns.
+		List<ContextMenu.Entry> actions = this.actions(profile);
+		for (int i = 0; i < actions.size(); i++) {
+			ContextMenu.Entry action = actions.get(i);
+			int bw = (w - 6) / 2;
+			FlatButton button = FlatButton.builder(Component.literal(Lang.t(action.label())), b -> action.action().run()).dimensions(x + i % 2 * (bw + 6), y + 28 + i / 2 * 23, bw, 18)
+				.style(i == 0 ? FlatButton.Style.PRIMARY : FlatButton.Style.SECONDARY).build();
+			button.active = action.enabled();
+			this.addRenderableWidget(button);
+		}
+	}
+
+	public void importForTest() {
+		this.importing = true;
+		this.rebuildWidgets();
+	}
+
+	private String pageText() {
+		if (this.importing) {
+			return Lang.t("Wklej kod od znajomego. Jego ustawienia zapiszą się jako nowy profil.");
+		}
+
+		return Lang.t(this.selected == Profiles.active() ? "Aktywny profil: zmiany ustawień zapisują się w nim same." : "Ustawienia wszystkich modułów i miejsca na ekranie zapisane pod jedną nazwą.");
+	}
+
+	private int listTop() {
+		return 30;
+	}
+
+	private int visibleRows() {
+		return Math.max(1, (this.height - 32 - this.listTop()) / Slab.ROW);
+	}
+
+	private void renderSlab(GuiGraphics context, int mouseX, int mouseY) {
+		List<Profiles.Profile> profiles = Profiles.all();
+		Draw.text(context, this.font, Lang.t("Twoje profile") + " (" + profiles.size() + ")", 14, 14, Theme.TEXT_3);
+		this.scroll = Math.max(0, Math.min(this.scroll, profiles.size() - this.visibleRows()));
+		int top = this.listTop();
+		boolean chosen = false;
+		for (int i = 0; i < this.visibleRows() && i + this.scroll < profiles.size(); i++) {
+			Profiles.Profile profile = profiles.get(i + this.scroll);
+			int y = top + i * Slab.ROW;
+			boolean selected = profile == this.selected && !this.importing;
+			boolean active = profile == Profiles.active();
+			boolean hover = this.menu == null && Ui.inside(mouseX, mouseY, 8, y, this.split - 16, Slab.ROW);
+			if (selected) {
+				chosen = true;
+				Slab.choose(this.parent, y, Slab.ROW, top, this.height);
+			}
+
+			ModuleIcons.styledAt(context, "tool_profiles", 23, y + 15, selected ? 23 : hover ? 20 : 18, 18, 1.0F);
+			Slab.rowText(context, this.font, y, this.split - 10, profile.name, Lang.t(active ? "Aktywny" : "Kliknij dwa razy, żeby wczytać"), Theme.TEXT);
+		}
+
+		if (!chosen) {
+			((KerfMenu) this.parent).childTab(-1, 0);
+		}
+
+		int x = Slab.pageX(this.split);
+		int w = Math.min(330, Slab.pageW(this.width, this.split));
+		ModuleIcons.styledAt(context, "tool_profiles", x + 13, Slab.headY(this.split) + 10, 26, 26, 1.0F);
+		int y = Slab.head(context, this.font, this.split, this.width, this.importing ? Lang.t("Importuj kod") : this.selected.name, this.pageText(), 0);
+		EditBox field = this.importing ? this.code : this.name;
+		Slab.field(context, x, y, w - (this.importing ? 62 : 92), 18, this.getFocused() == field);
+		int line = y + (this.importing ? 26 : 80);
+		for (String text : Draw.wrap(this.font, this.status, Slab.pageW(this.width, this.split), 3)) {
+			Draw.text(context, this.font, text, x, line, this.statusColor);
+			line += 10;
+		}
+	}
+
+	private boolean clickSlab(MouseButtonEvent click, boolean doubled) {
+		int i = (int) Math.floor((click.y() - this.listTop()) / Slab.ROW);
+		if (click.x() < 8 || click.x() >= this.split - 8 || i < 0 || i >= this.visibleRows() || i + this.scroll >= Profiles.all().size()) {
+			return false;
+		}
+
+		this.pick(Profiles.all().get(i + this.scroll), click, doubled);
+		return true;
+	}
+
+	@Override
+	public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
+		this.scroll = Math.max(0, this.scroll - (int) Math.signum(verticalAmount));
+		return true;
+	}
+
+	private void createNew() {
+		this.importing = false;
+		this.selected = Profiles.create(Lang.t("Profil"));
+		this.say(Lang.t("Nowy profil z obecnych ustawień. Zmieniaj ustawienia i wczytuj profile, kiedy chcesz."), Theme.SUCCESS);
+		this.rebuildWidgets();
+	}
+
+	/** Click in a profile: the left button chooses it, a double click loads it, the right button opens its menu. */
+	private void pick(Profiles.Profile profile, MouseButtonEvent click, boolean doubled) {
+		this.importing = this.split == 0 && this.importing;
+		this.selected = profile;
+		if (SettingsScreen.button(click) == 1) {
+			this.rebuildWidgets();
+			this.openMenu(profile, (int) click.x(), (int) click.y());
+			return;
+		}
+
+		Ui.click();
+		// Podwójne kliknięcie od razu wczytuje profil.
+		if (doubled && profile != Profiles.active()) {
+			Profiles.switchTo(profile);
+			this.say(Lang.t("Wczytano profil: ") + profile.name, Theme.SUCCESS);
+		} else if (this.split > 0) {
+			this.status = "";
+		}
+
+		this.rebuildWidgets();
 	}
 
 	/** Przycisk akcji o szerokości etykiety; zwraca węzeł do rzędu. */
@@ -208,8 +365,13 @@ public class ProfilesScreen extends Screen implements MenuScale.Scaled {
 
 	/** Menu pod prawym przyciskiem na karcie profilu: wczytaj, kopiuj kod, duplikuj, usuń. */
 	private void openMenu(Profiles.Profile profile, int mx, int my) {
+		this.menu = ContextMenu.open(this.font, mx, my, this.width, this.height, this.actions(profile));
+		Ui.click();
+	}
+
+	private List<ContextMenu.Entry> actions(Profiles.Profile profile) {
 		boolean active = profile == Profiles.active();
-		this.menu = ContextMenu.open(this.font, mx, my, this.width, this.height, List.of(
+		return List.of(
 			new ContextMenu.Entry("Wczytaj", () -> {
 				Profiles.switchTo(profile);
 				this.say(Lang.t("Wczytano profil: ") + profile.name, Theme.SUCCESS);
@@ -237,8 +399,7 @@ public class ProfilesScreen extends Screen implements MenuScale.Scaled {
 					this.say(Lang.t("Usunięto profil: ") + gone, Theme.WARNING);
 					this.rebuildWidgets();
 				}
-			}, Profiles.all().size() > 1)));
-		Ui.click();
+			}, Profiles.all().size() > 1));
 	}
 
 	@Override
@@ -266,32 +427,19 @@ public class ProfilesScreen extends Screen implements MenuScale.Scaled {
 			return true;
 		}
 
-		int card = this.cardAt(click.x(), click.y());
-		if (card > 0 && click.button() == 1) {
-			this.selected = Profiles.all().get(card - 1);
-			this.rebuildWidgets();
-			this.openMenu(this.selected, (int) click.x(), (int) click.y());
-			return true;
+		if (this.split > 0) {
+			return this.clickSlab(click, doubled);
 		}
 
+		int card = this.cardAt(click.x(), click.y());
 		if (card == 0) {
 			Ui.click();
-			this.selected = Profiles.create(Lang.t("Profil"));
-			this.say(Lang.t("Nowy profil z obecnych ustawień. Zmieniaj ustawienia i wczytuj profile, kiedy chcesz."), Theme.SUCCESS);
-			this.rebuildWidgets();
+			this.createNew();
 			return true;
 		}
 
 		if (card > 0) {
-			Ui.click();
-			this.selected = Profiles.all().get(card - 1);
-			// Podwójne kliknięcie od razu wczytuje profil.
-			if (doubled && this.selected != Profiles.active()) {
-				Profiles.switchTo(this.selected);
-				this.say(Lang.t("Wczytano profil: ") + this.selected.name, Theme.SUCCESS);
-			}
-
-			this.rebuildWidgets();
+			this.pick(Profiles.all().get(card - 1), click, doubled);
 			return true;
 		}
 
@@ -309,6 +457,27 @@ public class ProfilesScreen extends Screen implements MenuScale.Scaled {
 	*///?}
 		this.mouseX = mouseX;
 		this.mouseY = mouseY;
+		if (this.split > 0) {
+			this.renderSlab(context, mouseX, mouseY);
+		} else {
+			this.renderCards(context, mouseX, mouseY);
+		}
+
+		//? if <26.1.2 {
+		super.render(context, mouseX, mouseY, deltaTicks);
+		//?} else if <26.4 {
+		/*super.extractRenderState(context, mouseX, mouseY, deltaTicks);
+		*///?} else {
+		/*super.extractRenderState(context);
+		*///?}
+		if (this.menu != null) {
+			this.menu.render(context, this.font, mouseX, mouseY);
+		}
+
+		Tip.render(context, mouseX, mouseY);
+	}
+
+	private void renderCards(GuiGraphics context, int mouseX, int mouseY) {
 		List<Profiles.Profile> profiles = Profiles.all();
 		Draw.text(context, this.font, Lang.t("Twoje profile") + " (" + profiles.size() + ")", PAD, 12, Theme.TEXT);
 
@@ -356,19 +525,6 @@ public class ProfilesScreen extends Screen implements MenuScale.Scaled {
 			String shown = Draw.fit(this.font, this.status, this.width - 2 * PAD);
 			Draw.text(context, this.font, shown, PAD, this.height - 42 + (this.selected == null ? 30 : 0), this.statusColor);
 		}
-
-		//? if <26.1.2 {
-		super.render(context, mouseX, mouseY, deltaTicks);
-		//?} else if <26.4 {
-		/*super.extractRenderState(context, mouseX, mouseY, deltaTicks);
-		*///?} else {
-		/*super.extractRenderState(context);
-		*///?}
-		if (this.menu != null) {
-			this.menu.render(context, this.font, mouseX, mouseY);
-		}
-
-		Tip.render(context, mouseX, mouseY);
 	}
 
 	/** Karta "Nowy profil": plus w kółku. */
@@ -394,12 +550,7 @@ public class ProfilesScreen extends Screen implements MenuScale.Scaled {
 			Draw.outlineExact(context, x + 1, y + 1, CARD_W - 2, CARD_H - 2, 5, border);
 		}
 
-		// Ikona osoby 3x (ostra przy całkowitej skali).
-		context.pose().pushMatrix();
-		context.pose().translate(x + (CARD_W - 27) / 2.0F, y + 12);
-		context.pose().scale(3.0F, 3.0F);
-		Draw.icon(context, Draw.Icon.PROFILE, 0, 0, active ? Theme.TEXT : Theme.TEXT_2);
-		context.pose().popMatrix();
+		ModuleIcons.drawSized(context, ModuleIcons.texture("tool_profiles"), x + (CARD_W - 28) / 2, y + 11, 28, active ? Theme.TEXT : Theme.TEXT_2);
 
 		String label = Draw.fit(this.font, profile.name, CARD_W - 10);
 		Draw.text(context, this.font, label, x + (CARD_W - this.font.width(label)) / 2, y + 48, Theme.TEXT);

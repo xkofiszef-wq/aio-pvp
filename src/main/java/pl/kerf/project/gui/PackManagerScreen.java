@@ -35,7 +35,7 @@ import pl.kerf.project.packs.ModrinthClient;
  * Modrinth z pobieraniem. Otwiera się jako strona w oknie menu. Zmiany resource packów czekają na "Zastosuj",
  * bo przeładowanie zasobów trwa kilka sekund.
  */
-public class PackManagerScreen extends Screen implements MenuScale.Scaled {
+public class PackManagerScreen extends Screen implements MenuScale.Scaled, KerfMenu.SlabPage {
 	private static final int PAD = 10;
 	private static final int ROW_H = 34;
 	/** Wiersz wyniku z Modrinth: ikona projektu 32 px, tytuł, opis i autor z pobraniami. */
@@ -49,6 +49,10 @@ public class PackManagerScreen extends Screen implements MenuScale.Scaled {
 
 	private final Screen parent;
 	private int tab;
+	/** Width of the list slab in the new menu, 0 = classic look. */
+	private int split;
+	/** Chosen row of each tab: id of a pack, name of a shader ("" = off) or id of a project. */
+	private final String[] chosen = new String[3];
 	private double scrollTarget;
 	private final Anim scroll = new Anim(0.0F, 18.0F);
 	private int mouseX;
@@ -91,6 +95,11 @@ public class PackManagerScreen extends Screen implements MenuScale.Scaled {
 		Fields.place(this.search, PAD + 22, 36, this.width - 2 * PAD - 22 - 130, 10);
 		pl.kerf.project.render.Compat.visible(this.search, this.tab == TAB_MODRINTH);
 		this.addRenderableWidget(this.search);
+		this.split = Ui.split(this, this.parent);
+		if (this.split > 0) {
+			Slab.placeSearch(this.search, this.split);
+		}
+
 		this.loadResourcePacks();
 		if (this.tab == TAB_MODRINTH && this.hits.isEmpty() && !this.searching) {
 			this.runSearch();
@@ -186,15 +195,32 @@ public class PackManagerScreen extends Screen implements MenuScale.Scaled {
 	// --- geometria ---
 
 	private int rowH() {
+		if (this.split > 0) {
+			return Slab.ROW;
+		}
+
 		return this.tab == TAB_MODRINTH ? HIT_H : ROW_H;
 	}
 
+	private String[] tabNames() {
+		return new String[] {this.tabLabel(0), this.tabLabel(1), this.tabLabel(2)};
+	}
+
+	/** New menu: Modrinth has the search box above the tabs. */
+	private int tabsY() {
+		return this.tab == TAB_MODRINTH ? 38 : 14;
+	}
+
 	private int listTop() {
+		if (this.split > 0) {
+			return Slab.tabsBottom(this.font, this.tabNames(), this.split, this.tabsY()) + 3;
+		}
+
 		return this.tab == TAB_MODRINTH ? 58 : 34;
 	}
 
 	private int listBottom() {
-		return this.height - 34;
+		return this.height - (this.split > 0 ? 32 : 34);
 	}
 
 	private int count() {
@@ -248,6 +274,23 @@ public class PackManagerScreen extends Screen implements MenuScale.Scaled {
 			this.say(Lang.t("Pobrano. Włącz paczkę na liście i kliknij Zastosuj."), Theme.SUCCESS);
 		}
 
+		if (this.split > 0) {
+			this.renderSlab(context, mouseX, mouseY);
+		} else {
+			this.renderClassic(context, mouseX, mouseY);
+		}
+
+		//? if <26.1.2 {
+		super.render(context, mouseX, mouseY, deltaTicks);
+		//?} else if <26.4 {
+		/*super.extractRenderState(context, mouseX, mouseY, deltaTicks);
+		*///?} else {
+		/*super.extractRenderState(context);
+		*///?}
+		Tip.render(context, mouseX, mouseY);
+	}
+
+	private void renderClassic(GuiGraphics context, int mouseX, int mouseY) {
 		for (int i = 0; i < 3; i++) {
 			int x = this.tabX(i);
 			int w = this.font.width(this.tabLabel(i)) + 30;
@@ -284,14 +327,284 @@ public class PackManagerScreen extends Screen implements MenuScale.Scaled {
 
 		context.disableScissor();
 		this.renderFooter(context, mouseX, mouseY);
-		//? if <26.1.2 {
-		super.render(context, mouseX, mouseY, deltaTicks);
-		//?} else if <26.4 {
-		/*super.extractRenderState(context, mouseX, mouseY, deltaTicks);
-		*///?} else {
-		/*super.extractRenderState(context);
-		*///?}
-		Tip.render(context, mouseX, mouseY);
+	}
+
+	// --- new menu: list on the left slab, the chosen pack on the page ---
+
+	/** A button drawn by hand on the page or under the list; the list is filled while drawing and read by the clicks. */
+	private record Button(int x, int y, int w, Runnable action) {
+	}
+
+	private final List<Button> buttons = new ArrayList<>();
+
+	private int button(GuiGraphics context, String label, int x, int y, int w, boolean primary, boolean enabled, Runnable action) {
+		boolean hover = enabled && inside(this.mouseX, this.mouseY, x, y, w, 17);
+		int fill = !enabled ? Theme.alpha(Theme.CTL, 0x70) : primary ? hover ? Theme.mix(Theme.ACCENT, 0xFFFFFFFF, 0.15F) : Theme.ACCENT : hover ? Theme.CTL_2 : Theme.CTL;
+		Draw.raised(context, x, y, w, 17, 4, fill);
+		String text = Draw.fit(this.font, label, w - 6);
+		Draw.text(context, this.font, text, x + (w - this.font.width(text)) / 2, y + 5, !enabled ? Theme.TEXT_4 : primary ? Theme.ON_ACCENT : Theme.TEXT);
+		if (enabled) {
+			this.buttons.add(new Button(x, y, w, action));
+		}
+
+		return x + w + 5;
+	}
+
+	private int buttonW(String label) {
+		return this.font.width(label) + 16;
+	}
+
+	private String rowId(int index) {
+		return switch (this.tab) {
+			case TAB_RESOURCE -> this.rows.get(index).id();
+			case TAB_SHADERS -> index == 0 ? "" : IrisBridge.installed().get(index - 1);
+			default -> this.hits.get(index).id();
+		};
+	}
+
+	private int chosenIndex() {
+		int count = this.count();
+		for (int i = 0; i < count; i++) {
+			if (this.rowId(i).equals(this.chosen[this.tab])) {
+				return i;
+			}
+		}
+
+		return count > 0 ? 0 : -1;
+	}
+
+	private void renderSlab(GuiGraphics context, int mouseX, int mouseY) {
+		this.buttons.clear();
+		this.registerIcons();
+		pl.kerf.project.render.Compat.visible(this.search, this.tab == TAB_MODRINTH);
+		if (this.tab == TAB_MODRINTH) {
+			Slab.search(context, this.split, this.getFocused() == this.search);
+		}
+
+		Slab.drawTabs(context, this.font, this.tabNames(), this.split, this.tabsY(), this.tab, mouseX, mouseY);
+		int top = this.listTop();
+		int bottom = this.listBottom();
+		int selected = this.chosenIndex();
+		int first = top - Math.round(this.scroll.get());
+		if (selected < 0) {
+			((KerfMenu) this.parent).childTab(-1, 0);
+			String text = this.tab != TAB_MODRINTH ? Lang.t("Brak paczek. Wrzuć je do folderu.") : this.searching ? Lang.t("Szukam…") : this.searchError.isEmpty() ? Lang.t("Nic nie znaleziono.") : this.searchError;
+			int y = top + 6;
+			for (String line : Draw.wrap(this.font, text, this.split - 28, 3)) {
+				Draw.text(context, this.font, line, 14, y, Theme.TEXT_3);
+				y += 10;
+			}
+		} else {
+			Slab.choose(this.parent, first + selected * Slab.ROW, Slab.ROW, top, bottom);
+		}
+
+		context.enableScissor(0, top, this.split, bottom);
+		for (int i = 0; i < this.count(); i++) {
+			int y = first + i * Slab.ROW;
+			if (y + Slab.ROW > top && y < bottom) {
+				this.renderSlabRow(context, i, y);
+			}
+		}
+
+		context.disableScissor();
+		boolean shaders = this.tab == TAB_SHADERS || this.tab == TAB_MODRINTH && this.kind == ModrinthClient.Kind.SHADER;
+		if (this.tab == TAB_MODRINTH) {
+			int half = (this.split - 20) / 2;
+			this.button(context, Lang.t(shaders ? "Shadery" : "Resource packi"), 8, this.height - 25, half, false, true, () -> {
+				this.kind = shaders ? ModrinthClient.Kind.RESOURCE_PACK : ModrinthClient.Kind.SHADER;
+				this.runSearch();
+			});
+			this.button(context, Lang.t("Szukaj"), 12 + half, this.height - 25, half, true, true, this::runSearch);
+		} else {
+			this.button(context, Lang.t("Otwórz folder"), 8, this.height - 25, this.split - 16, false, true, this::openFolder);
+		}
+
+		if (selected >= 0) {
+			switch (this.tab) {
+				case TAB_RESOURCE -> this.renderPackPage(context, this.rows.get(selected), selected);
+				case TAB_SHADERS -> this.renderShaderPage(context, selected);
+				default -> this.renderHitPage(context, this.hits.get(selected));
+			}
+		}
+
+		if (!this.status.isEmpty() && !(this.tab == TAB_RESOURCE && this.pending())) {
+			Draw.text(context, this.font, Draw.fit(this.font, this.status, Slab.pageW(this.width, this.split)), Slab.pageX(this.split), this.height - 20, this.statusColor);
+		}
+	}
+
+	private void renderSlabRow(GuiGraphics context, int index, int y) {
+		if (this.tab == TAB_MODRINTH) {
+			ModrinthClient.Hit hit = this.hits.get(index);
+			this.scaled(context, 14, y + 6, 18.0F / 32.0F, () -> this.drawProjectIcon(context, hit, 0, 0));
+			Slab.rowText(context, this.font, y, this.split - 10, hit.title(), hit.author() + ", " + compact(hit.downloads()) + " " + Lang.t("pobrań"), Theme.TEXT);
+			return;
+		}
+
+		boolean on;
+		String title;
+		String text;
+		if (this.tab == TAB_RESOURCE) {
+			Row row = this.rows.get(index);
+			on = this.order.contains(row.id());
+			title = row.title();
+			text = row.description();
+			this.scaled(context, 14, y + 6, 18.0F / 24.0F, () -> this.packPicture(context, row.id()));
+		} else {
+			String active = IrisBridge.active();
+			String name = this.rowId(index);
+			on = index == 0 ? active == null : name.equals(active);
+			title = index == 0 ? Lang.t("Wyłączone") : name;
+			text = Lang.t(index == 0 ? "Zwykły wygląd gry" : "Shader pack");
+			ModuleIcons.styledAt(context, index == 0 ? "cat_visuals" : "fullbright", 23, y + 15, 18, 18, 1.0F);
+		}
+
+		Slab.rowText(context, this.font, y, this.split - 36, title, text, on ? Theme.TEXT : Theme.TEXT_2);
+		float t = this.toggles.computeIfAbsent(this.tab + this.rowId(index), id -> new Anim(on ? 1.0F : 0.0F, 32.0F)).to(on);
+		Draw.toggle(context, this.split - 30, y + 10, t);
+	}
+
+	/** Picture of a pack, 24 px: its own or the styled icon of packs. */
+	private void packPicture(GuiGraphics context, String id) {
+		if (this.packIcon(id) == null) {
+			ModuleIcons.styledAt(context, "tool_packs", 12, 12, 24, 24, 1.0F);
+		} else {
+			this.drawPackIcon(context, id, 0, 0, Theme.TEXT);
+		}
+	}
+
+	private void scaled(GuiGraphics context, int x, int y, float scale, Runnable draw) {
+		context.pose().pushMatrix();
+		context.pose().translate(x, y);
+		context.pose().scale(scale, scale);
+		draw.run();
+		context.pose().popMatrix();
+	}
+
+	private void renderPackPage(GuiGraphics context, Row row, int index) {
+		int x = Slab.pageX(this.split);
+		int w = Math.min(330, Slab.pageW(this.width, this.split));
+		boolean enabled = this.order.contains(row.id());
+		this.scaled(context, x, Slab.headY(this.split) - 3, 26.0F / 24.0F, () -> this.packPicture(context, row.id()));
+		int y = Slab.head(context, this.font, this.split, this.width, row.title(), row.description(), 0);
+		// A row like the settings of a module; the whole row switches the pack.
+		Draw.text(context, this.font, Lang.t("Włączona"), x, y + 6, Theme.TEXT_2);
+		Draw.toggle(context, x + w - 20, y + 5, this.toggles.computeIfAbsent(this.tab + row.id(), id -> new Anim(enabled ? 1.0F : 0.0F, 32.0F)).get());
+		context.fill(x, y + 20, x + w, y + 21, Theme.DIVIDER);
+		this.buttons.add(new Button(x, y + 2, w, () -> this.togglePack(row.id())));
+		y += 21;
+		if (enabled) {
+			Draw.text(context, this.font, Lang.t("Kolejność (wyżej = ważniejsza)"), x, y + 6, Theme.TEXT_2);
+			int up = this.buttonW(Lang.t("Wyżej"));
+			int down = this.buttonW(Lang.t("Niżej"));
+			this.button(context, Lang.t("Wyżej"), x + w - up - down - 5, y + 2, up, false, index > 0, () -> this.move(row.id(), 1));
+			this.button(context, Lang.t("Niżej"), x + w - down, y + 2, down, false, this.order.indexOf(row.id()) > 0, () -> this.move(row.id(), -1));
+			context.fill(x, y + 20, x + w, y + 21, Theme.DIVIDER);
+			y += 21;
+		}
+
+		if (this.packIcon(row.id()) != null) {
+			int side = Math.min(128, this.height - y - 44);
+			if (side >= 48) {
+				this.scaled(context, x, y + 10, side / 24.0F, () -> this.drawPackIcon(context, row.id(), 0, 0, Theme.TEXT));
+			}
+		}
+
+		boolean pending = this.pending();
+		if (pending) {
+			int right = x + Slab.pageW(this.width, this.split);
+			int aw = this.buttonW(Lang.t("Zastosuj"));
+			Draw.text(context, this.font, Draw.fit(this.font, Lang.t("Zmiany czekają: kliknij Zastosuj."), right - x - aw - 8), x, this.height - 20, Theme.WARNING);
+			this.button(context, Lang.t("Zastosuj"), right - aw, this.height - 25, aw, true, true, this::apply);
+		}
+	}
+
+	private void renderShaderPage(GuiGraphics context, int index) {
+		int x = Slab.pageX(this.split);
+		boolean on = index == 0 ? IrisBridge.active() == null : this.rowId(index).equals(IrisBridge.active());
+		ModuleIcons.styledAt(context, index == 0 ? "cat_visuals" : "fullbright", x + 13, Slab.headY(this.split) + 10, 26, 26, 1.0F);
+		String text = IrisBridge.present() ? Lang.t(on ? "Tak gra wygląda teraz." : "Kliknij Włącz, żeby zmienić wygląd świata.") : Lang.t("Iris nie jest zainstalowany: shadery działają tylko z Iris.");
+		int y = Slab.head(context, this.font, this.split, this.width, index == 0 ? Lang.t("Bez shaderów") : this.rowId(index), text, 0);
+		String label = Lang.t(on ? "Aktywny" : "Włącz");
+		this.button(context, label, x, y, Math.max(70, this.buttonW(label)), true, !on && IrisBridge.present(), () -> this.clickShader(index));
+	}
+
+	private void renderHitPage(GuiGraphics context, ModrinthClient.Hit hit) {
+		int x = Slab.pageX(this.split);
+		this.scaled(context, x, Slab.headY(this.split) - 3, 26.0F / 32.0F, () -> this.drawProjectIcon(context, hit, 0, 0));
+		int y = Slab.head(context, this.font, this.split, this.width, hit.title(), hit.description(), 0);
+		Draw.text(context, this.font, Draw.fit(this.font, Lang.t("autor: ") + hit.author() + ",  " + compact(hit.downloads()) + " " + Lang.t("pobrań"), Slab.pageW(this.width, this.split)), x, y, Theme.TEXT_2);
+		String state = this.installState.getOrDefault(hit.id(), "");
+		String label = Lang.t(state.equals("...") ? "Pobieranie…" : state.equals("ok") ? "Pobrano" : state.equals("err") ? "Błąd, spróbuj ponownie" : "Pobierz");
+		this.button(context, label, x, y + 16, Math.max(80, this.buttonW(label)), true, !state.equals("...") && !state.equals("ok"), () -> this.install(hit));
+	}
+
+	private void openFolder() {
+		Path dir = this.tab == TAB_SHADERS || this.tab == TAB_MODRINTH && this.kind == ModrinthClient.Kind.SHADER
+			? IrisBridge.folder() : this.minecraft.getResourcePackDirectory();
+		try {
+			pl.kerf.project.packs.FolderOpener.open(dir);
+		} catch (java.io.IOException e) {
+			this.say(Lang.t("Nie udało się otworzyć folderu."), Theme.DANGER);
+		}
+	}
+
+	private void togglePack(String id) {
+		if (!this.order.remove(id)) {
+			this.order.add(id);
+		}
+
+		this.rebuildRows();
+	}
+
+	private boolean clickSlab(double mx, double my) {
+		for (Button button : List.copyOf(this.buttons)) {
+			if (inside(mx, my, button.x, button.y, button.w, 17)) {
+				Ui.click();
+				button.action.run();
+				return true;
+			}
+		}
+
+		int tab = Slab.tabAt(this.font, this.tabNames(), this.split, this.tabsY(), mx, my);
+		if (tab >= 0) {
+			Ui.click();
+			this.openTab(tab);
+			return true;
+		}
+
+		int index = (int) Math.floor((my - this.listTop() + this.scroll.get()) / Slab.ROW);
+		if (mx < 8 || mx >= this.split - 8 || my < this.listTop() || my >= this.listBottom() || index < 0 || index >= this.count()) {
+			return false;
+		}
+
+		String id = this.rowId(index);
+		this.chosen[this.tab] = id;
+		if (mx >= this.split - 34 && this.tab == TAB_RESOURCE) {
+			this.togglePack(id);
+		} else if (mx >= this.split - 34 && this.tab == TAB_SHADERS) {
+			this.clickShader(index);
+		}
+
+		Ui.click();
+		return true;
+	}
+
+	public void tabForTest(int index) {
+		this.openTab(index);
+	}
+
+	private void openTab(int index) {
+		if (this.tab == index) {
+			return;
+		}
+
+		this.tab = index;
+		this.scrollTarget = 0.0;
+		this.scroll.set(0.0F);
+		pl.kerf.project.render.Compat.visible(this.search, index == TAB_MODRINTH);
+		if (index == TAB_MODRINTH && this.hits.isEmpty() && !this.searching) {
+			this.runSearch();
+		}
 	}
 
 	private void renderSearchBar(GuiGraphics context, int mouseX, int mouseY) {
@@ -567,17 +880,14 @@ public class PackManagerScreen extends Screen implements MenuScale.Scaled {
 			return true;
 		}
 
+		if (this.split > 0) {
+			return this.clickSlab(mx, my);
+		}
+
 		for (int i = 0; i < 3; i++) {
 			if (inside(mx, my, this.tabX(i), 8, this.font.width(this.tabLabel(i)) + 30, 18) && this.tab != i) {
 				Ui.click();
-				this.tab = i;
-				this.scrollTarget = 0.0;
-				this.scroll.set(0.0F);
-				pl.kerf.project.render.Compat.visible(this.search, i == TAB_MODRINTH);
-				if (i == TAB_MODRINTH && this.hits.isEmpty() && !this.searching) {
-					this.runSearch();
-				}
-
+				this.openTab(i);
 				return true;
 			}
 		}
@@ -586,14 +896,7 @@ public class PackManagerScreen extends Screen implements MenuScale.Scaled {
 		String folder = Lang.t("Otwórz folder");
 		if (inside(mx, my, PAD, by, this.font.width(folder) + 16, 18)) {
 			Ui.click();
-			Path dir = this.tab == TAB_SHADERS || this.tab == TAB_MODRINTH && this.kind == ModrinthClient.Kind.SHADER
-				? IrisBridge.folder() : this.minecraft.getResourcePackDirectory();
-			try {
-				pl.kerf.project.packs.FolderOpener.open(dir);
-			} catch (java.io.IOException e) {
-				this.say(Lang.t("Nie udało się otworzyć folderu."), Theme.DANGER);
-			}
-
+			this.openFolder();
 			return true;
 		}
 
@@ -667,13 +970,7 @@ public class PackManagerScreen extends Screen implements MenuScale.Scaled {
 			Ui.click();
 		} else if (inside(mx, my, right - 4, rowY, 28, ROW_H - 4) || inside(mx, my, PAD, rowY, w - 56, ROW_H - 4)) {
 			Ui.click();
-			if (enabled) {
-				this.order.remove(row.id());
-			} else {
-				this.order.add(row.id());
-			}
-
-			this.rebuildRows();
+			this.togglePack(row.id());
 		}
 	}
 
