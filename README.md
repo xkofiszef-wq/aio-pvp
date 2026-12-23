@@ -1,8 +1,22 @@
+<p align="center"><img src="docs/hero.webp" alt="Kerf Client, one Fabric mod for PvP: movable HUD, combat tools and a cleaner view, all in one menu. For Minecraft 1.21.11, 26.1.2, 26.2, 26.3 and 26.4."></p>
+
 # Kerf Client
 
 All-in-one client mod for PvP and quality of life on Fabric. It adds a movable HUD, combat tools and visual tweaks, and keeps them in one menu instead of a dozen separate mods.
 
 Client side only. It works on any server and in singleplayer.
+
+**[Download the newest version](https://github.com/xkofiszef-wq/aio-pvp/releases)** and pick the jar for your Minecraft version. The [Klin launcher](https://github.com/xkofiszef-wq/klin-releases) can also install it and keep it up to date.
+
+![Over 100 modules, one menu. The same menu shown in its four themes: Lagoon, Cocoa, Cream and Graphite.](docs/menu.webp)
+
+![Drag the HUD where you like. The HUD editor with the list of elements to drag onto the screen.](docs/hud.webp)
+
+![The same fight with Low Fire off and on: without it tall flames cover the bottom of the screen, with it they stay low and faint.](docs/low-fire.webp)
+
+![See why you won the fight. A Fight Report card with hits, damage, combo, distance and crits.](docs/fight.webp)
+
+![What is brewing, and for how long. WAILA shows a brewing stand with its potion, time left and fuel.](docs/waila.webp)
 
 ## Requirements
 
@@ -14,51 +28,10 @@ Client side only. It works on any server and in singleplayer.
 
 Works with Sodium, Iris, ImmediatelyFast and many other popular mods. See [Compatibility](#compatibility) for the tested list and the known notes.
 
-## Compatibility
-
-Tested on all four versions with Fabric Loader 0.20.1: Minecraft 1.21.11 (Fabric API 0.141.6), 26.1.2 (0.155.3), 26.2 (0.161.0) and 26.3 (0.166.2). In each test the game started with the listed mods and with every Kerf Client module turned on. No crash or mixin error came from Kerf Client.
-
-Minecraft 26.4 (Fabric API 0.169.2) has passed the full Kerf Client test with only Fabric API and Mod Menu, on the OpenGL renderer. The new Vulkan renderer of 26.4 has not been tested yet: in the test setup the game crashed on Vulkan (`VK_ERROR_DEVICE_LOST`). If 26.4 crashes for you on Vulkan, switch Graphics API to OpenGL in the video settings. If it crashes before the menu opens, set `preferredGraphicsBackend:"opengl"` in `options.txt` or start the game with the launch argument `--graphicsBackend opengl`.
-
-Not every mod has a 26.x version yet. Hit Color Plus and Old Combat have none, Exordium and Health Indicators have none for 26.2 and 26.3, and Nametag Tweaks and Crosshair Indicator have none for 26.3.
-
-| Group | Mods |
-|---|---|
-| Performance | Sodium 0.8.14, Sodium Extra, Reese's Sodium Options, Iris 1.10.8, Lithium, FerriteCore, ImmediatelyFast 1.14.3, Entity Culling, More Culling, Cull Leaves, Exordium, Dynamic FPS, C2ME |
-| HUD and interface | Zoomify, AppleSkin, BetterF3, Mouse Tweaks, Xaero's Minimap, Xaero's World Map, Jade, Inventory Profiles Next, Shulker Box Tooltip, Controlling, Continuity, Mod Menu |
-| PvP and visuals | Freelook, Perspektive, Gamma Utils, Full Brightness Toggle, Hit Color, Hit Color Plus, Combat Hitbox, Nametag Tweaks, Health Indicators, Dynamic Crosshair, Crosshair Indicator, Toggle Toggle Sprint, Auto Sprint Fix, Old Combat, Not Enough Animations, Particle Rain, Subtle Effects, Debugify |
-
-### Known incompatibilities
-
-These problems come from the other mod, not from Kerf Client:
-
-- **Ok Zoomer** (16.0.0-beta.3 for 1.21.11) crashes the game on start when Minecraft 1.21.11 runs on Java 21. Its mixin config asks for Java 25, so it only starts on Java 25. The 26.x versions of Ok Zoomer work.
-- **Perspektive** 1.4.8 crashes on start on Minecraft 26.2 (`NoSuchFieldError` in its own code). It works on 26.3.
-- **Iris** 1.11.7 does not load next to Sodium 0.9.3 on Minecraft 26.3: Sodium itself blocks Iris 1.12.0 and older. Until Iris releases a version that works with it, use Iris with an older Sodium.
-
-No other mod in the list above is incompatible with Kerf Client.
-
-### Notes
-
-- **Same feature twice.** Mods that do what an Kerf Client module does (hit color, fullbright, freelook, zoom, nametags, crosshair, toggle sprint) load fine together with Kerf Client, but if both are turned on at the same time they may overwrite each other. Turn the feature on in one of them only.
-- **Options locked by other mods.** When another installed mod already does the job, the matching Kerf Client option turns itself off and shows why in the menu:
-  - Sodium: Fog Occlusion, No Error Context and Animate Only Visible Textures.
-  - Exordium: HUD Caching.
-  - Entity Culling (the mod): the Entity Culling option.
-- **Sodium and chunk options.** Sodium replaces the vanilla chunk renderer, so the Kerf Client chunk options (Fog Occlusion, Animate Only Visible Textures) have no effect with it. Sodium has its own versions of these.
-- **Replay Mod** works on all four versions. While it records, its "RECORDING" label sits over the top-left corner of the screen, so move Kerf Client elements away from there if they overlap.
-- **VulkanMod** 0.6.8 works on Minecraft 1.21.11: the full test passes with it. It replaces the whole renderer, so Animate Only Visible Textures is locked with it and Fog Occlusion likely has no effect. HUD Caching works with it from 1.0.57 (before that the cached HUD was drawn upside down).
-- **Seen only in automated tests, not confirmed in normal play:**
-  - Xaero's World Map 1.47.2 on Minecraft 26.1.2 and 26.2: the game froze while leaving a world. Xaero's Minimap alone was fine.
-  - Sodium 0.9.2 on Minecraft 26.1.2: the game crashed while the test took a screenshot (`Global terrain uniforms have not been updated`). Sodium crashed the same way without the other mods in the test.
-
-  No Kerf Client code appeared in either error. If you see the same in normal play, please open an issue with the game log.
-- The test checks that the game starts and runs with the mods. It does not check every feature of every mod. If you find a problem with a specific mod, please open an issue with the game log.
-
 ## Installation
 
 1. Install Fabric Loader for your Minecraft version.
-2. Put Fabric API and `kerf-client-<version>+<minecraft version>.jar` (for example `kerf-client-1.0.52+1.21.11.jar`) into your `mods` folder.
+2. Put Fabric API and `kerf-client-<version>+<minecraft version>.jar` (for example `kerf-client-1.0.92+1.21.11.jar`) into your `mods` folder.
 3. Start the game.
 
 ## How to use
@@ -269,6 +242,46 @@ What this shows:
 
 The benchmark is part of the repository's test code. Run it with `./gradlew :1.21.11:runClientGameTest` and the JVM options `-Daio.bench=true -Dfabric.client.gametest.disableNetworkSynchronizer=true`; the table is written to `versions/1.21.11/build/run/clientGameTest/aio_bench.md`.
 
+## Compatibility
+
+Tested with Fabric Loader 0.20.1: Minecraft 1.21.11 (Fabric API 0.141.6), 26.1.2 (0.155.3), 26.2 (0.161.0) and 26.3 (0.166.2). In each test the game started with the listed mods and with every Kerf Client module turned on. No crash or mixin error came from Kerf Client.
+
+Minecraft 26.4 (Fabric API 0.169.2) has passed the full Kerf Client test with only Fabric API and Mod Menu, on the OpenGL renderer. The new Vulkan renderer of 26.4 has not been tested yet: in the test setup the game crashed on Vulkan (`VK_ERROR_DEVICE_LOST`). If 26.4 crashes for you on Vulkan, switch Graphics API to OpenGL in the video settings. If it crashes before the menu opens, set `preferredGraphicsBackend:"opengl"` in `options.txt` or start the game with the launch argument `--graphicsBackend opengl`.
+
+Not every mod has a 26.x version yet. Hit Color Plus and Old Combat have none, Exordium and Health Indicators have none for 26.2 and 26.3, and Nametag Tweaks and Crosshair Indicator have none for 26.3.
+
+| Group | Mods |
+|---|---|
+| Performance | Sodium 0.8.14, Sodium Extra, Reese's Sodium Options, Iris 1.10.8, Lithium, FerriteCore, ImmediatelyFast 1.14.3, Entity Culling, More Culling, Cull Leaves, Exordium, Dynamic FPS, C2ME |
+| HUD and interface | Zoomify, AppleSkin, BetterF3, Mouse Tweaks, Xaero's Minimap, Xaero's World Map, Jade, Inventory Profiles Next, Shulker Box Tooltip, Controlling, Continuity, Mod Menu |
+| PvP and visuals | Freelook, Perspektive, Gamma Utils, Full Brightness Toggle, Hit Color, Hit Color Plus, Combat Hitbox, Nametag Tweaks, Health Indicators, Dynamic Crosshair, Crosshair Indicator, Toggle Toggle Sprint, Auto Sprint Fix, Old Combat, Not Enough Animations, Particle Rain, Subtle Effects, Debugify |
+
+### Known incompatibilities
+
+These problems come from the other mod, not from Kerf Client:
+
+- **Ok Zoomer** (16.0.0-beta.3 for 1.21.11) crashes the game on start when Minecraft 1.21.11 runs on Java 21. Its mixin config asks for Java 25, so it only starts on Java 25. The 26.x versions of Ok Zoomer work.
+- **Perspektive** 1.4.8 crashes on start on Minecraft 26.2 (`NoSuchFieldError` in its own code). It works on 26.3.
+- **Iris** 1.11.7 does not load next to Sodium 0.9.3 on Minecraft 26.3: Sodium itself blocks Iris 1.12.0 and older. Until Iris releases a version that works with it, use Iris with an older Sodium.
+
+No other mod in the list above is incompatible with Kerf Client.
+
+### Notes
+
+- **Same feature twice.** Mods that do what a Kerf Client module does (hit color, fullbright, freelook, zoom, nametags, crosshair, toggle sprint) load fine together with Kerf Client, but if both are turned on at the same time they may overwrite each other. Turn the feature on in one of them only.
+- **Options locked by other mods.** When another installed mod already does the job, the matching Kerf Client option turns itself off and shows why in the menu:
+  - Sodium: Fog Occlusion, No Error Context and Animate Only Visible Textures.
+  - Exordium: HUD Caching.
+  - Entity Culling (the mod): the Entity Culling option.
+- **Sodium and chunk options.** Sodium replaces the vanilla chunk renderer, so the Kerf Client chunk options (Fog Occlusion, Animate Only Visible Textures) have no effect with it. Sodium has its own versions of these.
+- **Replay Mod** works on Minecraft 1.21.11, 26.1.2, 26.2 and 26.3. While it records, its "RECORDING" label sits over the top-left corner of the screen, so move Kerf Client elements away from there if they overlap.
+- **VulkanMod** 0.6.8 works on Minecraft 1.21.11: the full test passes with it. It replaces the whole renderer, so Animate Only Visible Textures is locked with it and Fog Occlusion likely has no effect. HUD Caching works with it from 1.0.57 (before that the cached HUD was drawn upside down).
+- **Seen only in automated tests, not confirmed in normal play:**
+  - Xaero's World Map 1.47.2 on Minecraft 26.1.2 and 26.2: the game froze while leaving a world. Xaero's Minimap alone was fine.
+  - Sodium 0.9.2 on Minecraft 26.1.2: the game crashed while the test took a screenshot (`Global terrain uniforms have not been updated`). Sodium crashed the same way without the other mods in the test.
+
+  No Kerf Client code appeared in either error. If you see the same in normal play, please open an issue with the game log.
+- The test checks that the game starts and runs with the mods. It does not check every feature of every mod. If you find a problem with a specific mod, please open an issue with the game log.
 
 ## Beta features
 
