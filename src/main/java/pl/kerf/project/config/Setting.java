@@ -170,7 +170,7 @@ public abstract class Setting<T> {
 		}
 	}
 
-	public static final class Mode extends Setting<Integer> {
+	public static class Mode extends Setting<Integer> {
 		public final String[] options;
 
 		public Mode(String key, String label, int def, String... options) {
@@ -199,6 +199,32 @@ public abstract class Setting<T> {
 		public void read(JsonElement json) {
 			int index = json.getAsInt();
 			this.value = index >= 0 && index < this.options.length ? index : this.def;
+		}
+	}
+
+	/** Menu scale in even steps of a half: 0 = Auto, then 1, 1.5, 2... Stored as the scale itself, which is also what configs from before the half steps hold. */
+	public static final class Scale extends Mode {
+		public Scale(String key, String label, String... options) {
+			super(key, label, 0, options);
+		}
+
+		/** The chosen scale, 0 = Auto. */
+		public float scale() {
+			return this.get() == 0 ? 0.0F : (this.get() + 1) / 2.0F;
+		}
+
+		public void setScale(float scale) {
+			this.set(scale <= 0.0F ? 0 : Math.max(1, Math.min(this.options.length - 1, Math.round(scale * 2.0F) - 1)));
+		}
+
+		@Override
+		public JsonElement write() {
+			return new JsonPrimitive(this.scale());
+		}
+
+		@Override
+		public void read(JsonElement json) {
+			this.setScale(json.getAsFloat());
 		}
 	}
 

@@ -1953,6 +1953,14 @@ public final class KerfMenu extends SettingsScreen {
 			}
 		}
 
+		if (name.equals("scale")) {
+			for (Control control : this.controls) {
+				if (control instanceof DropdownControl pick && pick.setting == Modules.GUI_THEME.menuScale) {
+					return new double[] {pick.boxX + pick.boxW / 2.0, pick.boxY + 10};
+				}
+			}
+		}
+
 		String id = name.substring(name.indexOf(':') + 1);
 		for (int i = 0; name.startsWith("nav:") && i < this.nav.size(); i++) {
 			if (this.nav.get(i).icon.equals(id)) {

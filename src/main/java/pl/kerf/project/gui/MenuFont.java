@@ -34,7 +34,38 @@ public final class MenuFont {
 	/** Set while a screen that is not in the scale of the menu (HUD editor) draws its own panels with the smooth font. */
 	static boolean panel;
 
+	/** Clears the text caches of Polydium; null without that mod. */
+	private static final java.lang.invoke.MethodHandle CLEAR_CACHES = clearCaches();
+	/** The font in place of the default one at the last text, null = the font of the game. */
+	private static FontDescription lastFont;
+
 	private MenuFont() {
+	}
+
+	private static java.lang.invoke.MethodHandle clearCaches() {
+		try {
+			return java.lang.invoke.MethodHandles.publicLookup().findStatic(Class.forName("org.polyfrost.polydium.client.perf.FontGeneration"),
+				"bump", java.lang.invoke.MethodType.methodType(void.class));
+		} catch (ReflectiveOperationException e) {
+			return null;
+		}
+	}
+
+	/** Called before a text is measured or prepared: when the font has changed since the last one, caches keyed by text alone are stale. */
+	public static void syncCaches() {
+		if (CLEAR_CACHES == null || !com.mojang.blaze3d.systems.RenderSystem.isOnRenderThread()) {
+			return;
+		}
+
+		FontDescription font = active() ? ui() : null;
+		if (font != lastFont) {
+			lastFont = font;
+			try {
+				CLEAR_CACHES.invokeExact();
+			} catch (Throwable e) {
+				throw new IllegalStateException(e);
+			}
+		}
 	}
 
 	private static FontDescription font(String name) {
@@ -55,8 +86,11 @@ public final class MenuFont {
 		// Skala ekranu menu, a nie ta z chwili rysowania: pomiary szerokości przy układaniu i rysowanie dają ten sam wynik.
 		Screen screen = current();
 		float factor = screen == null ? 1.0F : MenuScale.factor(screen);
-		int scale = Math.round((float) Minecraft.getInstance().getWindow().getGuiScale() * factor);
-		return fonts[Math.max(1, Math.min(fonts.length, scale)) - 1];
+		int half = Math.round((float) Minecraft.getInstance().getWindow().getGuiScale() * factor * 2.0F);
+		// At a half scale letters land between screen pixels: glyphs of twice the density average to the same weight there,
+		// a plain match would leave every other line faint. Above the densest variant the nearest one is good enough.
+		int variant = half % 2 == 1 && half <= fonts.length ? half : (half + 1) / 2;
+		return fonts[Math.max(1, Math.min(fonts.length, variant)) - 1];
 	}
 
 	public static FontDescription ui() {

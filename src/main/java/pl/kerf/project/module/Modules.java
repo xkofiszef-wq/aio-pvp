@@ -465,9 +465,10 @@ public final class Modules {
 		public final Setting.Bool inWall = this.add(new Setting.Bool("in_wall", "Ciemny ekran w bloku", true));
 		public final Setting.Bool waterFog = this.add(new Setting.Bool("water_fog", "Mgła w wodzie", true));
 		public final Setting.Bool lavaFog = this.add(new Setting.Bool("lava_fog", "Mgła w lawie", true));
+		public final Setting.Bool ownParticles = this.add(new Setting.Bool("own_particles", "Własne cząsteczki (jedzenie, mikstury, totem)", true));
 
 		ClearView() {
-			super("clear_view", "Clear View", "Usuwa nakładkę dyni, lunety, ciemny ekran w bloku, mgłę w wodzie i lawie oraz spławik zaczepiony o ciebie.", Category.VISUALS, false);
+			super("clear_view", "Clear View", "Usuwa nakładkę dyni, lunety, ciemny ekran w bloku, mgłę w wodzie i lawie, spławik zaczepiony o ciebie i twoje własne cząsteczki (przeciwnika zostają).", Category.VISUALS, false);
 		}
 	}
 
@@ -743,8 +744,8 @@ public final class Modules {
 		private final Setting.Str favorites = this.add(new Setting.Str("favorites", "Ulubione", "")).hide();
 		/** Język menu i HUD-u moda; domyślnie angielski (patrz {@link pl.kerf.project.Lang}). */
 		public final Setting.Mode language = this.add(new Setting.Mode("language", "Język", 0, "English", "Polski"));
-		/** Skala menu moda niezależna od skali GUI gry: Auto dobiera większe menu na dużym ekranie, liczba = piksele okna na piksel menu. */
-		public final Setting.Mode menuScale = this.add(new Setting.Mode("menu_scale", "Skala menu", 0, "Auto", "1", "2", "3", "4", "5", "6"));
+		/** Scale of the mod menu, independent of the GUI scale of the game: Auto picks a bigger menu on a big screen, 100% = one window pixel per menu pixel. */
+		public final Setting.Scale menuScale = this.add(new Setting.Scale("menu_scale", "Skala menu", "Auto", "100%", "150%", "200%", "250%", "300%", "350%", "400%", "450%", "500%", "550%", "600%"));
 		/** Gładka czcionka Poppins w menu moda; wyłączona = pikselowa czcionka Minecrafta. */
 		public final Setting.Bool panelAcrylic = this.add(new Setting.Bool("panel_acrylic", "Akryl w motywie Panel", false));
 		public final Setting.Bool smoothFont = this.add(new Setting.Bool("smooth_font", "Gładka czcionka", true));

@@ -266,9 +266,10 @@ if (stonecutter.current.parsed.matches('>=26.4')) {
 
 // Test zgodności z modami wydajnościowymi (Sodium, ImmediatelyFast z run/perf-mods, pobrane z Modrinth):
 // ./gradlew :1.21.11:runClientGameTest -Pperf. Fabric sam przemapowuje te jary w grze testowej; bez -Pperf ich nie ma.
+// -Pperf=<folder> loads the mods from another folder.
 if (project.hasProperty('perf')) {
     loom.runs.configureEach {
-        vmArg "-Dfabric.addMods=${file('run/perf-mods').absolutePath}"
+        vmArg "-Dfabric.addMods=${file(project.perf ?: 'run/perf-mods').absolutePath}"
     }
 }
 

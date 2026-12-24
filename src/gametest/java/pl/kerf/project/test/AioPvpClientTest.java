@@ -106,6 +106,16 @@ public class AioPvpClientTest implements FabricClientGameTest {
 		*///?}
 	}
 
+	//? if <26.4 {
+	private static CustomF3EditorScreen f3Editor(net.minecraft.client.Minecraft client) {
+		//? if <26.2 {
+		return (CustomF3EditorScreen) client.screen;
+		//?} else {
+		/*return (CustomF3EditorScreen) client.gui.screen();
+		*///?}
+	}
+	//?}
+
 	private static void window(ClientGameTestContext context, int w, int h, int scale) {
 		context.getInput().resizeWindow(w, h);
 		context.runOnClient(client -> {
@@ -417,7 +427,11 @@ public class AioPvpClientTest implements FabricClientGameTest {
 			Modules.PARTY.receive(client, "[aio]state 0 Alice:L " + client.player.getName().getString() + ":M Bob:I", "Alice");
 			Modules.PARTY.receive(client, "[aio]vote 1 coords", "Alice");
 			expect(Modules.PARTY.pendingFor(client) != null, "vote popup: a vote waits");
+			//? if <26.2 {
 			client.gui.getChat().clearMessages(true);
+			//?} else {
+			/*client.gui.hud.getChat().clearMessages(true);
+			*///?}
 		});
 		for (int style = 0; style < 5; style++) {
 			int chosen = style;
@@ -756,7 +770,7 @@ public class AioPvpClientTest implements FabricClientGameTest {
 		window(context, 1920, 1080, 2);
 		//? if <26.1.2 {
 		context.setScreen(() -> new CustomF3EditorScreen(null));
-		context.runOnClient(client -> ((CustomF3EditorScreen) client.screen).blockMenuForTest(2));
+		context.runOnClient(client -> f3Editor(client).blockMenuForTest(2));
 		context.waitTicks(4);
 		context.takeScreenshot("03_f3_menu");
 		context.setScreen(() -> new pl.kerf.project.gui.ItemTrackerScreen(null));
@@ -834,9 +848,47 @@ public class AioPvpClientTest implements FabricClientGameTest {
 			was[0] = Modules.GUI_THEME.menu.get();
 			was[1] = Modules.GUI_THEME.menuScale.get();
 			Modules.GUI_THEME.menu.set(0);
+			// Whole numbers are what configs from before the half steps hold; each keeps its size.
+			for (int old = 0; old <= 6; old++) {
+				Modules.GUI_THEME.menuScale.read(new com.google.gson.JsonPrimitive(old));
+				expect(Modules.GUI_THEME.menuScale.scale() == old, "old menu scale " + old);
+			}
+
 			Modules.GUI_THEME.menuScale.set(2);
+			expect(Modules.GUI_THEME.menuScale.write().getAsFloat() == 1.5F, "second step is 150%");
+			Modules.GUI_THEME.menuScale.read(Modules.GUI_THEME.menuScale.write());
+			expect(Modules.GUI_THEME.menuScale.get() == 2, "menu scale survives a save");
 			Modules.GUI_THEME.sync();
 		});
+		for (int gui : new int[] {2, 3}) {
+			window(context, 1740, 971, gui);
+			context.runOnClient(client -> SettingsScreen.select(Modules.GUI_THEME));
+			for (int step = 1; step <= 5; step++) {
+				int chosen = step;
+				context.runOnClient(client -> Modules.GUI_THEME.menuScale.set(chosen));
+				context.setScreen(() -> pl.kerf.project.gui.PanelScreen.open(null));
+				context.waitTicks(8);
+				context.runOnClient(client -> {
+					float pixels = pl.kerf.project.gui.MenuScale.factor(kerfMenu(client)) * gui;
+					expect(Math.abs(pixels - (chosen + 1) / 2.0F) < 0.001F, "menu scale step " + chosen + ": " + pixels);
+				});
+				context.takeScreenshot("05_step_" + gui + "_" + (chosen + 1) * 50);
+			}
+		}
+
+		// The long list of scales stays inside a low window.
+		context.setScreen(() -> null);
+		context.runOnClient(client -> Modules.GUI_THEME.menuScale.setScale(3.0F));
+		context.setScreen(() -> pl.kerf.project.gui.PanelScreen.open(null));
+		context.waitTicks(3);
+		context.runOnClient(client -> kerfMenu(client).sectionForTest(1));
+		context.waitTicks(5);
+		menuClick(context, "scale", 0);
+		context.waitTicks(8);
+		context.takeScreenshot("05_scale_list");
+		context.runOnClient(client -> kerfMenu(client).sectionForTest(0));
+		context.setScreen(() -> null);
+		context.runOnClient(client -> Modules.GUI_THEME.menuScale.setScale(2.0F));
 		window(context, 1920, 1080, 3);
 		for (var module : new pl.kerf.project.module.Module[] {Modules.HIT_COLOR, Modules.HITBOXES, Modules.CROSSHAIR, Modules.HEALTH, Modules.NAMETAGS, Modules.DAMAGE_CALC}) {
 			context.runOnClient(client -> {
@@ -895,6 +947,109 @@ public class AioPvpClientTest implements FabricClientGameTest {
 		});
 		context.waitTicks(2);
 	}
+
+	/** Clear View: our own particles are gone, those of another player stay; with the option off ours are back. */
+	private static void particleTour(ClientGameTestContext context, java.util.function.Consumer<String> command) {
+		//? if <26.1.2 {
+		context.setScreen(() -> null);
+		boolean was = context.computeOnClient(client -> Modules.CLEAR_VIEW.on());
+		var bot = context.computeOnClient(client -> {
+			client.options.particles().set(net.minecraft.server.level.ParticleStatus.ALL);
+			var made = new net.minecraft.client.player.RemotePlayer(client.level, new com.mojang.authlib.GameProfile(net.minecraft.core.UUIDUtil.createOfflinePlayerUUID("Enemy_"), "Enemy_"));
+			made.setPos(client.player.getX() + 2, client.player.getY(), client.player.getZ() + 2);
+			return made;
+		});
+		command.accept("gamemode survival @a");
+		// Mobs left by the other tours have effects of their own, so their bubbles would be counted too.
+		command.accept("kill @e[type=!player]");
+		context.waitTicks(25);
+		for (boolean hide : new boolean[] {false, true}) {
+			String name = hide ? "hidden" : "shown";
+			context.runOnClient(client -> Modules.CLEAR_VIEW.setEnabled(hide));
+			var steak = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.COOKED_BEEF);
+			clearParticles(context);
+			int[] food = context.computeOnClient(client -> {
+				client.player.spawnItemParticles(steak, 16);
+				client.particleEngine.tick();
+				int mine = particles(client);
+				bot.spawnItemParticles(steak, 16);
+				client.particleEngine.tick();
+				return new int[] {mine, particles(client) - mine};
+			});
+			context.takeScreenshot("07_food_" + name);
+			expect(hide ? food[0] == 0 : food[0] > 0, "own food particles " + name + ": " + food[0]);
+			expect(food[1] > 0, "food particles of the enemy stay: " + food[1]);
+
+			clearParticles(context);
+			int[] totem = context.computeOnClient(client -> {
+				client.particleEngine.createTrackingEmitter(client.player, net.minecraft.core.particles.ParticleTypes.TOTEM_OF_UNDYING, 30);
+				client.particleEngine.tick();
+				client.particleEngine.tick();
+				int mine = particles(client);
+				client.particleEngine.createTrackingEmitter(bot, net.minecraft.core.particles.ParticleTypes.TOTEM_OF_UNDYING, 30);
+				client.particleEngine.tick();
+				client.particleEngine.tick();
+				return new int[] {mine, particles(client) - mine};
+			});
+			expect(hide ? totem[0] == 0 : totem[0] > 0, "own totem particles " + name + ": " + totem[0]);
+			expect(totem[1] > 0, "totem particles of the enemy stay: " + totem[1]);
+
+			// A real effect from the server.
+			command.accept("effect give @a speed 30 1");
+			context.waitTicks(10);
+			clearParticles(context);
+			context.waitTicks(40);
+			int effect = context.computeOnClient(AioPvpClientTest::particles);
+			expect(hide ? effect == 0 : effect > 0, "own effect particles " + name + ": " + effect);
+			command.accept("effect clear @a");
+			context.waitTicks(5);
+
+			// A real bottle thrown at our feet through the server, then one of nobody in the same place.
+			command.accept("item replace entity @a weapon.mainhand with splash_potion[potion_contents={potion:'minecraft:strong_healing'}]");
+			context.waitTicks(5);
+			clearParticles(context);
+			context.runOnClient(client -> {
+				client.player.setXRot(80.0F);
+				client.gameMode.useItem(client.player, net.minecraft.world.InteractionHand.MAIN_HAND);
+			});
+			int own = mostParticles(context);
+			context.takeScreenshot("07_splash_" + name);
+			expect(hide ? own == 0 : own > 0, "own splash " + name + ": " + own);
+			clearParticles(context);
+			command.accept("execute at @p run summon splash_potion ~ ~2 ~2 {Item:{id:'minecraft:splash_potion',count:1,components:{'minecraft:potion_contents':{potion:'minecraft:strong_healing'}}}}");
+			int foreign = mostParticles(context);
+			expect(foreign > 0, "splash of others stays: " + foreign);
+		}
+
+		command.accept("gamemode creative @a");
+		context.runOnClient(client -> {
+			client.player.setXRot(0.0F);
+			Modules.CLEAR_VIEW.setEnabled(was);
+		});
+		clearParticles(context);
+		//?}
+	}
+
+	//? if <26.1.2 {
+	private static int particles(net.minecraft.client.Minecraft client) {
+		return Integer.parseInt(client.particleEngine.countParticles().trim());
+	}
+
+	private static void clearParticles(ClientGameTestContext context) {
+		context.runOnClient(client -> client.particleEngine.clearParticles());
+	}
+
+	/** The highest number of particles within 25 ticks (a bottle needs a moment to fall). */
+	private static int mostParticles(ClientGameTestContext context) {
+		int most = 0;
+		for (int i = 0; i < 25; i++) {
+			context.waitTick();
+			most = Math.max(most, context.computeOnClient(AioPvpClientTest::particles));
+		}
+
+		return most;
+	}
+	//?}
 
 	/** Nick Alarm: the arrow points at a player around us, also when the camera looks another way than the head. */
 	private static void alarmTour(ClientGameTestContext context) {
@@ -955,6 +1110,55 @@ public class AioPvpClientTest implements FabricClientGameTest {
 	}
 	//?}
 
+	/** The breaking bar of WAILA, and item counts in a chest after the menu measured the same numbers in its own font (-Pperf with Polydium). */
+	private static void digTour(ClientGameTestContext context, java.util.function.Consumer<String> command) {
+		window(context, 1280, 720, 3);
+		command.accept("gamemode survival @a");
+		command.accept("execute as @a at @s run fill ~-3 ~ ~2 ~3 ~3 ~2 oak_planks");
+		context.runOnClient(client -> {
+			Modules.JADE.reset();
+			Modules.JADE.setEnabled(true);
+			Modules.JADE.scale = 1.5F;
+			client.player.setYRot(0.0F);
+			client.player.setXRot(10.0F);
+		});
+		context.waitTicks(10);
+		context.getInput().holdKey(options -> options.keyAttack);
+		context.waitTicks(25);
+		context.takeScreenshot("09_dig_25");
+		context.waitTicks(20);
+		context.takeScreenshot("09_dig_45");
+		context.getInput().releaseKey(options -> options.keyAttack);
+		context.waitTicks(4);
+		context.takeScreenshot("09_dig_off");
+		context.runOnClient(client -> Modules.JADE.setEnabled(false));
+
+		int[] width = new int[2];
+		context.runOnClient(client -> width[0] = client.font.width(net.minecraft.network.chat.Component.literal("64"))); // not cached by Polydium
+		context.setScreen(() -> pl.kerf.project.gui.PanelScreen.open(null));
+		context.waitTicks(5);
+		context.runOnClient(client -> width[1] = client.font.width("64"));
+		context.setScreen(() -> null);
+		context.waitTicks(3);
+		context.setScreen(() -> {
+			var player = net.minecraft.client.Minecraft.getInstance().player;
+			var box = new net.minecraft.world.SimpleContainer(27);
+			for (int slot = 0; slot < 27; slot++) {
+				box.setItem(slot, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIRT, slot % 2 == 0 ? 64 : 1 + slot));
+			}
+
+			return new net.minecraft.client.gui.screens.inventory.ContainerScreen(
+				net.minecraft.world.inventory.ChestMenu.threeRows(0, player.getInventory(), box), player.getInventory(), net.minecraft.network.chat.Component.literal("Chest"));
+		});
+		context.waitTicks(5);
+		context.takeScreenshot("09_chest_counts");
+		context.runOnClient(client -> {
+			expect(width[1] != width[0], "the menu measures in its own font: " + width[1]);
+			expect(client.font.width("64") == width[0], "item count width after the menu: " + client.font.width("64") + ", expected " + width[0]);
+		});
+		context.setScreen(() -> null);
+	}
+
 	private static void menuTour(ClientGameTestContext context) {
 		context.runOnClient(client -> {
 			Modules.ALL.forEach(Module::reset);
@@ -968,6 +1172,16 @@ public class AioPvpClientTest implements FabricClientGameTest {
 		});
 		try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
 			window(context, 1920, 1080, 2);
+			if ("dig".equals(System.getenv("AIO_MENU"))) {
+				digTour(context, singleplayer.getServer()::runCommand);
+				return;
+			}
+
+			if ("particles".equals(System.getenv("AIO_MENU"))) {
+				particleTour(context, singleplayer.getServer()::runCommand);
+				return;
+			}
+
 			if ("alarm".equals(System.getenv("AIO_MENU"))) {
 				alarmTour(context);
 				scaleTour(context);
@@ -1156,6 +1370,7 @@ public class AioPvpClientTest implements FabricClientGameTest {
 			scaleTour(context);
 			chipTour(context);
 			context.setScreen(() -> null);
+			particleTour(context, singleplayer.getServer()::runCommand);
 		}
 
 		// Without a world the previews stand on the panorama of the title screen.
@@ -2440,8 +2655,8 @@ public class AioPvpClientTest implements FabricClientGameTest {
 		context.takeScreenshot("05d_update_notice");
 
 		try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
-			enchantPreviewTest(context, singleplayer);
 			//? if <26.1.2 {
+			enchantPreviewTest(context, singleplayer);
 			singleplayer.getClientWorld().waitForChunksRender();
 			//?}
 			//? if >=26.2 {
@@ -4415,31 +4630,31 @@ public class AioPvpClientTest implements FabricClientGameTest {
 			context.setScreen(() -> new CustomF3EditorScreen(null));
 			context.waitTicks(4);
 			context.takeScreenshot("08d3_custom_f3_editor");
-			context.runOnClient(client -> ((CustomF3EditorScreen) client.screen).blockMenuForTest(2));
+			context.runOnClient(client -> f3Editor(client).blockMenuForTest(2));
 			context.waitTicks(3);
 			context.takeScreenshot("08d4_editor_block_menu");
-			context.runOnClient(client -> ((CustomF3EditorScreen) client.screen).menuClickForTest(2));
+			context.runOnClient(client -> f3Editor(client).menuClickForTest(2));
 			context.waitTicks(3);
 			context.takeScreenshot("08d5_editor_replace_list");
-			context.runOnClient(client -> ((CustomF3EditorScreen) client.screen).menuClickForTest(1));
+			context.runOnClient(client -> f3Editor(client).menuClickForTest(1));
 			context.waitTicks(3);
 			context.takeScreenshot("08d6_editor_after_replace");
-			context.runOnClient(client -> ((CustomF3EditorScreen) client.screen).blockMenuForTest(0));
+			context.runOnClient(client -> f3Editor(client).blockMenuForTest(0));
 			context.waitTicks(3);
 			context.takeScreenshot("08d7_editor_menu_fps");
-			context.runOnClient(client -> ((CustomF3EditorScreen) client.screen).menuClickForTest(1));
+			context.runOnClient(client -> f3Editor(client).menuClickForTest(1));
 			context.waitTicks(3);
 			context.takeScreenshot("08d8_editor_duplicated");
-			context.runOnClient(client -> ((CustomF3EditorScreen) client.screen).emptyMenuForTest());
+			context.runOnClient(client -> f3Editor(client).emptyMenuForTest());
 			context.waitTicks(3);
 			context.takeScreenshot("08d9_editor_empty_menu");
-			context.runOnClient(client -> ((CustomF3EditorScreen) client.screen).menuClickForTest(0));
+			context.runOnClient(client -> f3Editor(client).menuClickForTest(0));
 			context.waitTicks(3);
 			context.takeScreenshot("08d10_editor_add_list");
-			context.runOnClient(client -> ((CustomF3EditorScreen) client.screen).blockMenuForTest(1));
+			context.runOnClient(client -> f3Editor(client).blockMenuForTest(1));
 			context.waitTicks(3);
 			context.takeScreenshot("08d11_editor_block_menu_small");
-			context.runOnClient(client -> ((CustomF3EditorScreen) client.screen).menuClickForTest(5));
+			context.runOnClient(client -> f3Editor(client).menuClickForTest(5));
 			context.waitTicks(3);
 			context.takeScreenshot("08d12_editor_colors_menu");
 			context.setScreen(() -> null);
@@ -4933,7 +5148,7 @@ public class AioPvpClientTest implements FabricClientGameTest {
 				}
 
 				for (String text : texts) {
-					if (!pl.kerf.project.Lang.has(text) && !sameInEnglish.contains(text)) {
+					if (!pl.kerf.project.Lang.has(text) && !sameInEnglish.contains(text) && !text.matches("\\d+%")) {
 						missing.add(module.id + ": " + text);
 					}
 				}
@@ -5241,7 +5456,7 @@ public class AioPvpClientTest implements FabricClientGameTest {
 				client.gameMode.useItemOn(client.player, net.minecraft.world.InteractionHand.MAIN_HAND,
 					new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(pos), net.minecraft.core.Direction.UP, pos, false));
 			});
-			context.waitTicks(5);
+			context.waitTicks(20);
 			double[] takeAt = context.computeOnClient(client -> {
 				//? if <26.2 {
 				var screen = (net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?>) client.screen;

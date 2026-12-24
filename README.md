@@ -48,7 +48,7 @@ A feature's page shows a live preview and each setting in its own card, with "Re
 
 Click "HUD Editor" to move HUD elements. Drag an element to place it, drag a corner to resize it, use the mouse wheel to scale it and right-click to reset it. Arrow keys move it by one pixel, G shows a grid and S toggles snapping.
 
-Settings holds the menu theme (Acrylic by default, other presets or your own accent color), the menu scale (Auto or 1-6, independent of the game's GUI scale), the smooth font (Poppins in menus; the HUD keeps the pixel font), the module view, the language (English or Polish), the menu key and a reset of all settings.
+Settings holds the menu theme (Acrylic by default, other presets or your own accent color), the menu scale (Auto or 100-600%, independent of the game's GUI scale), the smooth font (Poppins in menus; the HUD keeps the pixel font), the module view, the language (English or Polish), the menu key and a reset of all settings.
 
 ### Profiles
 
@@ -77,12 +77,12 @@ Any module can get its own toggle key in its settings.
 | Reach Display | Distance to the target on your last hit, from your eyes to its hitbox (the way the server measures it). Misses don't count. It hides a few seconds after the hit. |
 | Sprint/Sneak Status | Shows `[Sprint (Toggled)]`, `[Sneak]` and similar, useful with Toggle Sprint. |
 | Lag Detector | Warns when the server stops sending packets, so you know a miss was lag. |
-| Direction | Compass strip with cardinal directions. |
+| Direction | Compass strip with the direction you face and the heading in degrees. |
 | Elytra Pitch, Bow Pitch | Your pitch angle while gliding or drawing a bow. |
 | Saturation | Gold outline on the hunger bar for saturation. Holding food blinks what it would add. Follows the shape of your resource pack's icons. |
 | Media Player | What is playing in Spotify or the browser, with play/pause and skip buttons. Windows only. |
 | HUD Tweaker | Position and scale of the title, actionbar, scoreboard, bossbar and the Tab player list, and an option to lift the hotbar off the bottom edge. |
-| WAILA | A panel about the block or creature you look at: its name and mod, crop growth, health, speed and jump of horses, villager level. In singleplayer also what a brewing stand or furnace is making and the time left; most servers don't send that to the client. |
+| WAILA | A panel about the block or creature you look at: its name and mod, how far you have broken it, crop growth, health, speed and jump of horses, villager level. In singleplayer also what a brewing stand or furnace is making and the time left; most servers don't send that to the client. |
 | Notes | Notes pinned to the screen: a "Notes" heading with the note text and its tasks below (ticked ones are crossed out). Pin a note in the party menu, Notes tab. You can write notes without a party too: those are personal (only you see them) and are saved for good; notes made while in a party are shared with it. |
 | Party List | Heads and names of your party members on screen, the leader in gold and offline members dimmed. |
 
@@ -105,7 +105,7 @@ Armor HUD, Item Preview and Potion Status have three styles: plain, Vanilla GUI 
 
 | Module | What it does |
 |---|---|
-| Clear View | Removes the pumpkin and spyglass overlays, the dark screen inside blocks, water and lava fog, and bobbers hooked on you. |
+| Clear View | Removes the pumpkin and spyglass overlays, the dark screen inside blocks, water and lava fog, bobbers hooked on you, and your own particles (food, potion effects, your thrown potions, totem). Particles of other players stay. |
 | Fullbright | Brightness above the vanilla limit. |
 | Block Outline | Color and style of the block highlight (lines, whole block or visible side). |
 | Nametags | White name text and a custom background. |

@@ -40,6 +40,7 @@ import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import pl.kerf.project.Lang;
 import pl.kerf.project.config.Setting;
+import pl.kerf.project.mixin.BreakProgressAccessor;
 import pl.kerf.project.mixin.BrewingStandAccessor;
 import pl.kerf.project.mixin.FurnaceAccessor;
 import pl.kerf.libs.theme.Draw;
@@ -79,6 +80,8 @@ public final class JadeHud extends HudModule {
 	public final Setting.Num opacity = this.add(new Setting.Num("opacity", "Nieprzezroczystość tła", 90, 0, 100, 5, "%"));
 	public final Setting.Bool blocks = this.add(new Setting.Bool("blocks", "Bloki (uprawy, stojak do warzenia, piec)", true));
 	public final Setting.Bool animals = this.add(new Setting.Bool("animals", "Stworzenia (zdrowie, konie, wieśniacy)", true));
+
+	public final Setting.Bool breaking = this.add(new Setting.Bool("breaking", "Pasek postępu kopania", true));
 
 	/** One panel line: text, RGB color, optional icon before the text, optional progress bar (0..1, -1 = none), or a heart before the text. */
 	private record Line(String text, int color, ItemStack icon, float progress, boolean heart) {
@@ -454,6 +457,15 @@ public final class JadeHud extends HudModule {
 		boolean icon = !this.info.icon.isEmpty();
 		int header = this.header();
 		this.panel(context, header, Math.round(this.opacity.f() / 100.0F * alpha));
+		float broken = this.breaking.on() ? editing ? 0.6F : breakProgress(client, tickCounter) : 0.0F;
+		if (broken > 0.0F) {
+			// On the bottom edge of the window, so the window keeps its size when you start to dig.
+			int from = Theme.slab ? CUT : 3;
+			int bar = this.width - from - (Theme.slab ? 0 : 3);
+			context.fill(from, this.height - 2, from + bar, this.height, Theme.alpha(Theme.TEXT, Math.round(0.18F * alpha)));
+			context.fill(from, this.height - 2, from + Math.round(bar * broken), this.height, Theme.alpha(Theme.ACCENT, alpha));
+		}
+
 		if (icon) {
 			this.item(context, this.info.icon, PAD, PAD, 1.0F);
 		}
@@ -493,6 +505,22 @@ public final class JadeHud extends HudModule {
 		}
 
 		context.pose().popMatrix();
+	}
+
+	/** How much of the block under the crosshair is already dug (0..1, 0 = not digging it), smooth between ticks. */
+	private static float breakProgress(Minecraft client, DeltaTracker delta) {
+		if (client.gameMode == null || !client.gameMode.isDestroying() || !(client.hitResult instanceof BlockHitResult hit)) {
+			return 0.0F;
+		}
+
+		BreakProgressAccessor mode = (BreakProgressAccessor) client.gameMode;
+		BlockPos pos = hit.getBlockPos();
+		if (!pos.equals(mode.aio$destroyPos()) || mode.aio$destroyProgress() <= 0.0F) {
+			return 0.0F;
+		}
+
+		float perTick = client.level.getBlockState(pos).getDestroyProgress(client.player, client.level, pos);
+		return Math.min(1.0F, mode.aio$destroyProgress() + perTick * delta.getGameTimeDeltaPartialTick(false));
 	}
 
 	/** Window in the colors of the menu theme: the header lies on the list color, the lines on the page color. */

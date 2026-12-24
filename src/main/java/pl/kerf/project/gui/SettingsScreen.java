@@ -2598,7 +2598,7 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 		int listY() {
 			int h = this.setting.options.length * 16 + 6;
 			int below = this.boxY + 18;
-			return below + h <= SettingsScreen.this.wy + SettingsScreen.this.wh - 4 ? below : this.boxY - h - 2;
+			return below + h <= SettingsScreen.this.wy + SettingsScreen.this.wh - 4 ? below : Math.max(2, this.boxY - h - 2);
 		}
 
 		void renderList(GuiGraphics context, int mouseX, int mouseY) {

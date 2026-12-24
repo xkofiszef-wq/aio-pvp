@@ -12,6 +12,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import pl.kerf.project.module.Modules;
+import pl.kerf.project.render.OwnParticles;
 
 @Mixin(ParticleEngine.class)
 public class ParticleManagerMixin {
@@ -21,6 +22,11 @@ public class ParticleManagerMixin {
 	private void aio$hideParticles(
 		ParticleOptions parameters, double x, double y, double z, double velocityX, double velocityY, double velocityZ, CallbackInfoReturnable<Particle> cir
 	) {
+		if (OwnParticles.splashing) {
+			cir.setReturnValue(null);
+			return;
+		}
+
 		ParticleType<?> type = parameters.getType();
 		if (Modules.NO_EXPLOSION_PARTICLES.on() && (type == ParticleTypes.EXPLOSION || type == ParticleTypes.EXPLOSION_EMITTER)) {
 			cir.setReturnValue(null);
@@ -48,6 +54,14 @@ public class ParticleManagerMixin {
 			}
 		} else if (potions.splash.on() && (type == ParticleTypes.EFFECT || type == ParticleTypes.INSTANT_EFFECT)) {
 			cir.setReturnValue(null);
+		}
+	}
+
+	/** Clear View: the cloud of our own totem (the enemy's one stays). */
+	@Inject(method = "createTrackingEmitter(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/core/particles/ParticleOptions;I)V", at = @At("HEAD"), cancellable = true)
+	private void aio$ownTotem(net.minecraft.world.entity.Entity entity, ParticleOptions parameters, int age, org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci) {
+		if (parameters.getType() == ParticleTypes.TOTEM_OF_UNDYING && OwnParticles.hidden(entity)) {
+			ci.cancel();
 		}
 	}
 

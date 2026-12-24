@@ -204,8 +204,7 @@ public final class ModuleIcons {
 
 	/** Ikona o boku {@code size} pikseli GUI, uśredniona do pikseli ekranu. */
 	public static void drawSized(GuiGraphics context, Identifier source, int x, int y, int size, int color) {
-		int scale = Math.max(1, Math.round((float) Minecraft.getInstance().getWindow().getGuiScale() * pl.kerf.libs.KerfLibs.drawScale));
-		int pixels = size * scale;
+		int pixels = Math.max(size, Math.round(size * (float) Minecraft.getInstance().getWindow().getGuiScale() * pl.kerf.libs.KerfLibs.drawScale));
 		String key = source + "@" + pixels;
 		// Brak pliku zapamiętujemy (null), żeby nie czytać go i nie logować błędu co klatkę; zamiast niego ikona kategorii.
 		if (!CACHE.containsKey(key)) {

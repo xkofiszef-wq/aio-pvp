@@ -8,7 +8,7 @@ import pl.kerf.project.module.Modules;
 /**
  * Własna skala menu moda, niezależna od skali GUI Minecrafta. Ekran oznaczony {@link Scaled} dostaje mniejsze
  * "wirtualne" wymiary, rysuje się powiększony, a pozycja myszy przelicza się sama (mixiny na Screen i MouseHandler),
- * więc kod ekranu nic o skali nie wie. Skala w pikselach okna jest zawsze całkowita, żeby czcionka była ostra.
+ * więc kod ekranu nic o skali nie wie. Skala w pikselach okna to wielokrotność 0,5; MenuFont dobiera do niej wariant czcionki, żeby litery były ostre.
  */
 public final class MenuScale {
 	/** Ekrany menu, które rosną razem z ustawieniem "Skala menu". */
@@ -31,19 +31,19 @@ public final class MenuScale {
 
 		Window window = Minecraft.getInstance().getWindow();
 		int gui = Math.max(1, (int) Math.round(window.getGuiScale()));
-		return (float) target(window, gui) / gui;
+		return target(window, gui) / gui;
 	}
 
 	/** Docelowa skala w pikselach okna na piksel menu. Auto nigdy nie jest mniejsza niż skala GUI gry. */
-	private static int target(Window window, int gui) {
-		int chosen = Modules.GUI_THEME.menuScale.get();
+	private static float target(Window window, int gui) {
+		float chosen = Modules.GUI_THEME.menuScale.scale();
 		int fit = Math.max(1, Math.min(window.getWidth() / AUTO_MIN_W, window.getHeight() / AUTO_MIN_H));
-		if (chosen == 0) {
+		if (chosen == 0.0F) {
 			return Math.max(gui, fit);
 		}
 
 		// Ręcznie wybrana skala, ale nie większa niż to, co mieści się w oknie (menu musi mieć min. 320x200).
-		int max = Math.max(1, Math.min(window.getWidth() / 320, window.getHeight() / 200));
+		float max = Math.max(1.0F, Math.min(window.getWidth() / 160, window.getHeight() / 100) / 2.0F);
 		return Math.min(chosen, max);
 	}
 
