@@ -1551,6 +1551,8 @@ public class AioPvpClientTest implements FabricClientGameTest {
 	private static void menuTour(ClientGameTestContext context) {
 		context.runOnClient(client -> {
 			Modules.ALL.forEach(Module::reset);
+			// This tour clicks the side list; gridTour checks the grid, which is the default.
+			Modules.GUI_THEME.moduleList.set(0);
 			for (Module module : new Module[] {Modules.ARMOR_HUD, Modules.ZOOM, Modules.FPS}) {
 				if (!Modules.GUI_THEME.isFavorite(module)) {
 					Modules.GUI_THEME.toggleFavorite(module);
@@ -2760,8 +2762,6 @@ public class AioPvpClientTest implements FabricClientGameTest {
 	@Override
 	public void runTest(ClientGameTestContext context) {
 		SettingsScreen.instantOpen = true;
-		// The tours of the new menu click its side list; gridTour checks the grid, which is the default.
-		context.runOnClient(client -> Modules.GUI_THEME.moduleList.set(0));
 		// Zrzuty robione zaraz po otwarciu ekranu: bez animacji otwarcia okien (sprawdzana osobno przy ChoiceScreen).
 		pl.kerf.libs.gui.Intro.enabled = false;
 		// Każdy moduł ma swoją ikonę w menu (brak pliku = wyjątek przy każdej klatce siatki modułów w 1.0.80).
