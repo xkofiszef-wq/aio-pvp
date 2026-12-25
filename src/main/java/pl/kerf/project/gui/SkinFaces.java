@@ -16,13 +16,18 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.Base64;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import javax.imageio.ImageIO;
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.multiplayer.PlayerInfo;
+import net.minecraft.client.resources.DefaultPlayerSkin;
+import net.minecraft.world.entity.player.PlayerSkin;
+import net.minecraft.world.item.component.ResolvableProfile;
 import pl.kerf.project.AioPvp;
 import pl.kerf.project.ModLog;
 
@@ -50,6 +55,38 @@ public final class SkinFaces {
 	private static volatile boolean dirty;
 
 	private SkinFaces() {
+	}
+
+	/** Skin of a player from the tab list, also when the server sent it without a signature. */
+	public static PlayerSkin skin(PlayerInfo info) {
+		return skin(info, info.getProfile().id());
+	}
+
+	/**
+	 * The game shows the default skin when the server sends textures without a valid signature (many networks do) or does not list
+	 * the player at all. Player heads (items) have no such rule, so their cache gives the real skin: from the unsigned textures,
+	 * else from Mojang by UUID, or by name on servers with offline UUIDs. The default skin stays until it is loaded.
+	 */
+	public static PlayerSkin skin(PlayerInfo info, UUID uuid) {
+		PlayerSkin listed = info == null ? null : info.getSkin();
+		if (listed != null && !listed.equals(DefaultPlayerSkin.get(info.getProfile().id()))) {
+			return listed;
+		}
+
+		ResolvableProfile profile = null;
+		if (info != null && info.getProfile().properties().containsKey("textures")) {
+			profile = ResolvableProfile.createResolved(info.getProfile());
+		} else if (uuid.version() == 4) {
+			profile = ResolvableProfile.createUnresolved(uuid);
+		} else if (info != null && info.getProfile().name().matches("[A-Za-z0-9_]{3,16}")) {
+			profile = ResolvableProfile.createUnresolved(info.getProfile().name());
+		}
+
+		if (profile != null) {
+			return Minecraft.getInstance().playerSkinRenderCache().getOrDefault(profile).playerSkin();
+		}
+
+		return listed != null ? listed : DefaultPlayerSkin.get(uuid);
 	}
 
 	/** Gracz jest na liście serwera: zapamiętaj jego twarz (raz na sesję, bo skin mógł się zmienić). */

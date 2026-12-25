@@ -10,7 +10,7 @@ import pl.kerf.project.module.Modules;
 public class ChatHudMixin {
 	/** Vanilla ucina historię czatu i wpisanych wiadomości do 100 pozycji. */
 	@ModifyExpressionValue(
-		method = {"addMessageToDisplayQueue", "addMessage", "addRecentChat"}, at = @At(value = "CONSTANT", args = "intValue=100")
+		method = {"addMessageToDisplayQueue", "addMessageToQueue", "addRecentChat"}, at = @At(value = "CONSTANT", args = "intValue=100")
 	)
 	private int aio$historySize(int limit) {
 		return Modules.CHAT_HISTORY.on() ? Math.max(limit, Modules.CHAT_HISTORY.lines.i()) : limit;

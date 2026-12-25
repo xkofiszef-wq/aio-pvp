@@ -140,6 +140,11 @@ public final class FriendsClient {
 		return this.unread.getOrDefault(uuid, 0);
 	}
 
+	/** Unread messages and friend requests that wait for an answer. */
+	public int waiting() {
+		return this.incoming.size() + this.unread.values().stream().mapToInt(Integer::intValue).sum();
+	}
+
 	public void markRead(String uuid) {
 		if (this.unread.remove(uuid) != null) {
 			this.version++;

@@ -36,7 +36,7 @@ public final class KerfMenu extends SettingsScreen {
 	interface SlabPage {
 	}
 
-	private enum Kind { HEAD, GROUP, MODULE, SECTION, NOTE }
+	private enum Kind { HEAD, GROUP, MODULE, SECTION, NOTE, TOOL }
 
 	/** A row of the list; y in the coordinates of the scrolled content. */
 	private record Row(Kind kind, Module module, String text, String note, boolean sub, int y, int h) {
@@ -90,7 +90,7 @@ public final class KerfMenu extends SettingsScreen {
 	/** The menu with one of its tools already open (icon id of the tool); in the classic menu the tool is a screen of its own. */
 	public static Screen tool(String icon) {
 		if (Modules.GUI_THEME.classic()) {
-			return icon.equals("tool_party") ? new PartyScreen(null) : new WaypointScreen(null);
+			return icon.equals("tool_party") ? new PartyScreen(null) : icon.equals("tool_friends") ? new FriendsScreen(null) : new WaypointScreen(null);
 		}
 
 		KerfMenu menu = new KerfMenu(null);
@@ -282,6 +282,7 @@ public final class KerfMenu extends SettingsScreen {
 		}
 
 		this.nav.add(this.toolNav("tool_party", "Party", PartyScreen.class, () -> new PartyScreen(this)));
+		this.nav.add(this.toolNav("tool_friends", "Znajomi", FriendsScreen.class, () -> new FriendsScreen(this)));
 		this.nav.add(this.toolNav("tool_waypoints", "Waypointy", WaypointScreen.class, () -> new WaypointScreen(this)));
 		this.nav.add(this.toolNav("tool_profiles", "Profile", ProfilesScreen.class, () -> new ProfilesScreen(this)));
 		this.nav.add(this.toolNav("tool_packs", "Paczki zasobów", PackManagerScreen.class, () -> new PackManagerScreen(this)));
@@ -309,7 +310,7 @@ public final class KerfMenu extends SettingsScreen {
 		return new Nav(icon, label, -1, () -> {
 			this.leaveSettings();
 			this.embed(screen.get());
-		}, () -> type.isInstance(this.embedded));
+		}, () -> this.embedded != null && this.embedded.getClass() == type);
 	}
 
 	private void go(Screen screen) {
@@ -398,6 +399,13 @@ public final class KerfMenu extends SettingsScreen {
 				this.row(Kind.SECTION, null, SECTIONS[i][0], SECTIONS[i][1], false, 30);
 			}
 		} else if (!q.isEmpty()) {
+			// Pages of the menu (Friends, Waypoints...) first; the "Enabled" filter is only about modules.
+			for (int i = this.toolStart; i < this.nav.size() && !enabledOnly; i++) {
+				if (Lang.t(this.nav.get(i).label).toLowerCase(Locale.ROOT).contains(q)) {
+					this.row(Kind.TOOL, null, this.nav.get(i).label, this.nav.get(i).icon, false, this.rowH());
+				}
+			}
+
 			for (Module module : Modules.ALL) {
 				String found = hidden(module) || enabledOnly && !module.on() ? null : match(module, q);
 				if (found != null) {
@@ -473,7 +481,7 @@ public final class KerfMenu extends SettingsScreen {
 
 	/** Height of the clickable part of a row, without the gap under it. */
 	private int body(Row row) {
-		return row.kind == Kind.GROUP || row.kind == Kind.MODULE ? this.rowH() : row.h;
+		return row.kind == Kind.GROUP || row.kind == Kind.MODULE || row.kind == Kind.TOOL ? this.rowH() : row.h;
 	}
 
 	private int rowY(Row row) {
@@ -571,10 +579,8 @@ public final class KerfMenu extends SettingsScreen {
 			this.controls.removeIf(control -> sectionOf(control) != section);
 		} else {
 			lastModule = module;
-			// On/off is in the header and the quick bar belongs to the classic menu; the keybind goes to the end, before the reset.
-			Control keybind = this.controls.get(1);
-			this.controls.subList(0, 3).clear();
-			this.controls.add(this.controls.size() - 1, keybind);
+			// On/off is in the header and the quick bar belongs to the classic menu.
+			this.controls.subList(0, 2).clear();
 		}
 
 		// The first header would only repeat that these are settings.
@@ -745,6 +751,8 @@ public final class KerfMenu extends SettingsScreen {
 			this.closeEmbedded();
 			this.panelModule = null;
 			this.buildPanel(Modules.GUI_THEME);
+		} else if (row.kind == Kind.TOOL) {
+			this.openTool(row.note);
 		} else if (button == 1 || row.kind == Kind.MODULE && mx >= this.toggleX(row) - 3) {
 			// The right button switches a module (or a whole group) from anywhere in its row.
 			row.module.toggle();
@@ -1250,6 +1258,7 @@ public final class KerfMenu extends SettingsScreen {
 			Nav entry = this.nav.get(i);
 			int y = this.navY(i);
 			boolean active = entry.active.getAsBoolean();
+			int waiting = entry.icon.equals("tool_friends") ? Modules.PARTY.friends().waiting() : 0;
 			float hover = this.hovers.get("nav" + i, hovered == i);
 			this.beginPress(context, "nav" + i, this.navX(), y, this.railW() - 8, h);
 			int base = this.small ? Math.min(13, h) : 16;
@@ -1258,12 +1267,18 @@ public final class KerfMenu extends SettingsScreen {
 			ModuleIcons.styledAt(context, entry.icon, cx, y + h / 2.0F - (active && !this.small ? 1.5F : 0.0F), size, base, 1.0F);
 			if (!this.small) {
 				int color = active ? Theme.TEXT : Theme.mix(Theme.TEXT_3, Theme.TEXT, hover);
-				String count = entry.count < 0 ? "" : Integer.toString(entry.count);
+				String count = waiting > 0 ? waiting > 99 ? "99+" : Integer.toString(waiting) : entry.count < 0 ? "" : Integer.toString(entry.count);
 				int cw = font.width(count);
 				Draw.text(context, font, Draw.fit(font, entry.label, this.listX() - this.navX() - 30 - 10 - cw), this.navX() + 28, y + 6, color);
-				Draw.text(context, font, count, this.listX() - 10 - cw, y + 6, Theme.TEXT_3);
-			} else if (hovered == i) {
-				Tip.offer(entry.label);
+				Draw.text(context, font, count, this.listX() - 10 - cw, y + 6, waiting > 0 ? Theme.ACCENT : Theme.TEXT_3);
+			} else {
+				if (waiting > 0) {
+					context.fill(Math.round(cx) + 5, y + 1, Math.round(cx) + 9, y + 5, Theme.ACCENT);
+				}
+
+				if (hovered == i) {
+					Tip.offer(entry.label);
+				}
 			}
 
 			Draw.endPress(context);
@@ -1316,7 +1331,7 @@ public final class KerfMenu extends SettingsScreen {
 			}
 
 			for (Row row : this.rows) {
-				number += found && row.kind == Kind.MODULE ? 1 : 0;
+				number += found && (row.kind == Kind.MODULE || row.kind == Kind.TOOL) ? 1 : 0;
 			}
 
 			String count = number + " " + Lang.t(found ? "znalezionych" : "włączonych");
@@ -1398,10 +1413,13 @@ public final class KerfMenu extends SettingsScreen {
 		int color = on || selected ? Theme.TEXT : Theme.mix(Theme.TEXT_3, Theme.TEXT, hover);
 		int ix = x + (row.sub ? this.small ? 14 : 17 : row.kind == Kind.GROUP ? 17 : 7);
 		int size = selected ? 23 : 17 + Math.round(hover * 2.0F);
-		String icon = row.kind == Kind.SECTION ? SECTIONS[this.rows.indexOf(row)][2] : row.module.id;
+		String icon = row.kind == Kind.SECTION ? SECTIONS[this.rows.indexOf(row)][2] : row.kind == Kind.TOOL ? row.note : row.module.id;
 		ModuleIcons.styledAt(context, icon, ix + 8.5F + (selected ? 1.0F : 0.0F), y + h / 2.0F - (selected ? 1.5F : 0.0F), size, 17, on ? 1.0F : 0.5F + 0.5F * Math.max(hover, selected ? 1.0F : 0.0F));
 		int tx = ix + 24 + Math.round(hover * 2.0F);
-		if (row.kind == Kind.SECTION) {
+		if (row.kind == Kind.TOOL) {
+			this.triangle(context, this.pageX() - 20, y + h / 2, 0, Theme.TEXT_3);
+			Draw.text(context, font, Draw.fit(font, row.text, this.pageX() - 26 - tx), tx, y + h / 2 - 4, Theme.mix(Theme.TEXT_2, Theme.TEXT, hover));
+		} else if (row.kind == Kind.SECTION) {
 			Draw.text(context, font, row.text, tx, y + 6, Theme.TEXT);
 			context.drawString(font, MenuFont.small(this.fitSmall(Lang.t(row.note), this.pageX() - 10 - tx)), tx, y + 16, Theme.TEXT_3, false);
 		} else if (row.kind == Kind.GROUP) {
@@ -1916,10 +1934,6 @@ public final class KerfMenu extends SettingsScreen {
 		this.choose(module);
 	}
 
-	public void searchForTest(String text) {
-		this.search.setValue(text);
-	}
-
 	public int rowsForTest() {
 		return (int) this.rows.stream().filter(row -> row.kind == Kind.MODULE).count();
 	}
@@ -1927,10 +1941,6 @@ public final class KerfMenu extends SettingsScreen {
 	/** Point of the embedded tool in the coordinates of the menu. */
 	public double[] embedForTest(double x, double y) {
 		return new double[] {this.embedX() + x, this.embedY() + y};
-	}
-
-	public Screen childForTest() {
-		return this.embedded;
 	}
 
 	/** Middle of the named place in menu pixels: "row:id" (name of a module), "toggle:id", "star:id", "close" or "map". */
@@ -1962,6 +1972,12 @@ public final class KerfMenu extends SettingsScreen {
 		}
 
 		String id = name.substring(name.indexOf(':') + 1);
+		for (Row row : this.rows) {
+			if (name.startsWith("found:") && row.kind == Kind.TOOL && row.note.equals(id)) {
+				return new double[] {this.listX() + 60, this.rowY(row) + this.rowH() / 2.0};
+			}
+		}
+
 		for (int i = 0; name.startsWith("nav:") && i < this.nav.size(); i++) {
 			if (this.nav.get(i).icon.equals(id)) {
 				return new double[] {this.navX() + 12, this.navY(i) + this.navH() / 2.0};

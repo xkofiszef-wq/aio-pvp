@@ -204,6 +204,8 @@ public final class Previews {
 		var bot = lastBot.get();
 		if (bot == null || bot.level() != client.level) {
 			bot = new net.minecraft.client.player.RemotePlayer(client.level, new com.mojang.authlib.GameProfile(net.minecraft.core.UUIDUtil.createOfflinePlayerUUID("Kerfuss_"), "Kerfuss_"));
+			// Never added to the world, but since 26.2 the game crashes when it draws an entity without an id.
+			bot.setId(Integer.MIN_VALUE);
 			lastBot = new java.lang.ref.WeakReference<>(bot);
 			botArmor = 0;
 		}

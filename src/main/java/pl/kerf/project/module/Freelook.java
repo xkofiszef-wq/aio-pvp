@@ -15,7 +15,7 @@ public final class Freelook extends RiskyModule {
 	/** Klawisz trzymania (Opcje -> Sterowanie, domyślnie lewy Alt); ustawiany przy rejestracji klawiszy. */
 	public static KeyMapping key;
 	/** Jak w Perspective Mod: klawisz trzymany albo przełączany, i z jakiego widoku się rozglądasz. */
-	public final Setting.Mode keyMode = this.add(new Setting.Mode("key_mode", "Klawisz", 0, "Przytrzymaj", "Przełącz"));
+	public final Setting.Mode keyMode = this.add(new Setting.Mode("key_mode", "Działanie klawisza", 0, "Przytrzymaj", "Przełącz"));
 	public final Setting.Mode view = this.add(new Setting.Mode("view", "Widok", 0, "Trzecia osoba z tyłu", "Trzecia osoba z przodu", "Pierwsza osoba"));
 	private boolean active;
 	private boolean toggled;

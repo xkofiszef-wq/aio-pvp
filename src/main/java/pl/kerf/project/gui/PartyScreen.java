@@ -66,6 +66,8 @@ public class PartyScreen extends Screen implements MenuScale.Scaled, KerfMenu.Sl
 	private static final int TAB_H = 18;
 	/** Ostatnio otwarta zakładka: 0 członkowie, 1 notatki, 2 screeny (zostaje po zamknięciu menu). */
 	private static int tab;
+	/** Tab number of the friends page; it has its own entry in the menu, see {@link FriendsScreen}. */
+	static final int FRIENDS = 3;
 	private static String selectedNote;
 	private static String selectedShot;
 	private final Screen parent;
@@ -107,8 +109,20 @@ public class PartyScreen extends Screen implements MenuScale.Scaled, KerfMenu.Sl
 	private int swatchX;
 
 	public PartyScreen(Screen parent) {
-		super(Component.literal(Lang.t("Party")));
+		this(parent, "Party");
+	}
+
+	PartyScreen(Screen parent, String title) {
+		super(Component.literal(Lang.t(title)));
 		this.parent = parent;
+	}
+
+	int tab() {
+		return tab;
+	}
+
+	private boolean friendsPage() {
+		return this.tab() == FRIENDS;
 	}
 
 	/** Notatki od razu z listą "kto może zmieniać" wybranej notatki (do testów i zrzutów). */
@@ -149,20 +163,20 @@ public class PartyScreen extends Screen implements MenuScale.Scaled, KerfMenu.Sl
 		int x0 = (this.width - total) / 2;
 		this.split = Ui.split(this, this.parent);
 		this.top = Ui.PAD + TAB_H + 6;
-		this.leftW = total * (tab == 0 || tab == 3 ? 56 : 46) / 100;
+		this.leftW = total * (this.tab() == 0 || this.tab() == 3 ? 56 : 46) / 100;
 		this.leftX = x0;
 		this.rightX = x0 + this.leftW + 6;
 		this.rightW = total - this.leftW - 6;
 		if (this.split > 0) {
 			// New menu: list on the left slab, everything else is the page.
-			this.top = Slab.tabsBottom(this.font, tabNames(), this.split, 14) - 2;
+			this.top = this.friendsPage() ? 6 : Slab.tabsBottom(this.font, tabNames(), this.split, 14) - 2;
 			this.leftX = 6;
 			this.leftW = this.split - 12;
 			this.rightX = Slab.pageX(this.split) - 8;
 			this.rightW = Slab.pageW(this.width, this.split) + 16;
 		}
 
-		this.pageTop = this.split == 0 ? this.top : tab == 3 && this.chatOpen() ? 4 : tab == 1 && this.editingId == null ? 28 : 18;
+		this.pageTop = this.split == 0 ? this.top : this.tab() == 3 && this.chatOpen() ? 4 : this.tab() == 1 && this.editingId == null ? 28 : 18;
 		this.listTop = this.top + 20;
 		this.editor = null;
 		String[] names = tabNames();
@@ -173,7 +187,7 @@ public class PartyScreen extends Screen implements MenuScale.Scaled, KerfMenu.Sl
 			return;
 		}
 
-		List<Node> header = new ArrayList<>(Tabs.create(this.font, names, tab, TAB_H, this::switchTab, button -> {
+		List<Node> header = new ArrayList<>(this.friendsPage() ? List.of() : Tabs.create(this.font, names, this.tab(), TAB_H, this::switchTab, button -> {
 			this.addRenderableWidget(button);
 			this.tabButtons.add(button);
 		}));
@@ -193,7 +207,7 @@ public class PartyScreen extends Screen implements MenuScale.Scaled, KerfMenu.Sl
 	}
 
 	private static String[] tabNames() {
-		return new String[] {Lang.t("Członkowie"), Lang.t("Notatki"), Lang.t("Screeny"), Lang.t("Znajomi")};
+		return new String[] {Lang.t("Członkowie"), Lang.t("Notatki"), Lang.t("Screeny")};
 	}
 
 	/** Color of a text on the accent color. */
@@ -237,7 +251,7 @@ public class PartyScreen extends Screen implements MenuScale.Scaled, KerfMenu.Sl
 			return;
 		}
 
-		switch (tab) {
+		switch (this.tab()) {
 			case 1 -> this.initNotes();
 			case 2 -> this.initShots();
 			case 3 -> this.initFriends();
@@ -246,7 +260,7 @@ public class PartyScreen extends Screen implements MenuScale.Scaled, KerfMenu.Sl
 	}
 
 	private void switchTab(int index) {
-		if (tab != index) {
+		if (this.tab() != index) {
 			tab = index;
 			// Nowa zakładka: treść paneli wyłania się z tła okna (pasek pod zakładką przejeżdża sam).
 			this.tabFade = Animation.of(180, Easing.OUT_CUBIC).forwards();
@@ -392,7 +406,7 @@ public class PartyScreen extends Screen implements MenuScale.Scaled, KerfMenu.Sl
 			return;
 		}
 
-		var skin = info != null ? info.getSkin() : net.minecraft.client.resources.DefaultPlayerSkin.get(java.util.UUID.fromString(e.uuid().replaceFirst("(\\p{XDigit}{8})(\\p{XDigit}{4})(\\p{XDigit}{4})(\\p{XDigit}{4})(\\p{XDigit}+)", "$1-$2-$3-$4-$5")));
+		var skin = info != null ? SkinFaces.skin(info) : net.minecraft.client.resources.DefaultPlayerSkin.get(java.util.UUID.fromString(e.uuid().replaceFirst("(\\p{XDigit}{8})(\\p{XDigit}{4})(\\p{XDigit}{4})(\\p{XDigit}{4})(\\p{XDigit}+)", "$1-$2-$3-$4-$5")));
 		//? if <26.1.2 {
 		PlayerFaceRenderer.draw(context, skin, x, y, size);
 		//?} else {
@@ -666,9 +680,9 @@ public class PartyScreen extends Screen implements MenuScale.Scaled, KerfMenu.Sl
 		if (entry != null) {
 			SkinFaces.remember(name, entry);
 			//? if <26.1.2 {
-			PlayerFaceRenderer.draw(context, entry.getSkin(), x, y, size);
+			PlayerFaceRenderer.draw(context, SkinFaces.skin(entry), x, y, size);
 			//?} else {
-			/*PlayerFaceExtractor.extractRenderState(context, entry.getSkin(), x, y, size);
+			/*PlayerFaceExtractor.extractRenderState(context, SkinFaces.skin(entry), x, y, size);
 			*///?}
 		} else if (!SkinFaces.draw(context, name, null, x, y, size, 0xFFFFFFFF)) {
 			context.fill(x, y, x + size, y + size, Theme.SURFACE_3);
@@ -989,7 +1003,7 @@ public class PartyScreen extends Screen implements MenuScale.Scaled, KerfMenu.Sl
 	/** Clicks the first row of the open list that is not the player themself. */
 	public static void clickRowForTest(KerfMenu menu) {
 		PartyScreen screen = (PartyScreen) menu.childForTest();
-		int row = tab == 0 ? ROW : 0;
+		int row = screen.tab() == 0 ? ROW : 0;
 		//? if <26.3 {
 		int left = 0;
 		//?} else {
@@ -1709,21 +1723,21 @@ public class PartyScreen extends Screen implements MenuScale.Scaled, KerfMenu.Sl
 	*///?}
 		Minecraft client = Minecraft.getInstance();
 		this.choseRow = false;
-		if (this.split > 0) {
-			Slab.drawTabs(context, this.font, tabNames(), this.split, 14, tab, mouseX, mouseY);
+		if (this.split > 0 && !this.friendsPage()) {
+			Slab.drawTabs(context, this.font, tabNames(), this.split, 14, this.tab(), mouseX, mouseY);
 		}
 
-		if (this.friendField != null && tab == 3) {
+		if (this.friendField != null && this.tab() == 3) {
 			this.fieldBox(context, this.friendField);
 		}
 
-		if (this.inviteField != null && tab == 0) {
+		if (this.inviteField != null && this.tab() == 0) {
 			this.fieldBox(context, this.inviteField);
 		}
 
 		if (client.player == null) {
-			context.drawString(this.font, Lang.t("Wejdź na serwer albo do świata, żeby używać party."), this.leftX + 8, this.top + 8, Theme.TEXT_3, false);
-		} else switch (tab) {
+			context.drawString(this.font, Lang.t(this.friendsPage() ? "Wejdź na serwer albo do świata, żeby zobaczyć znajomych." : "Wejdź na serwer albo do świata, żeby używać party."), this.leftX + 8, this.top + 8, Theme.TEXT_3, false);
+		} else switch (this.tab()) {
 			case 1 -> this.renderNotes(context, mouseX, mouseY);
 			case 2 -> this.renderShots(context, mouseX, mouseY);
 			case 3 -> this.renderFriends(context, client, mouseX, mouseY);
@@ -1741,8 +1755,8 @@ public class PartyScreen extends Screen implements MenuScale.Scaled, KerfMenu.Sl
 		*///?} else {
 		/*super.extractRenderState(context);
 		*///?}
-		if (tab < this.tabButtons.size()) {
-			FlatButton selected = this.tabButtons.get(tab);
+		if (this.tab() < this.tabButtons.size()) {
+			FlatButton selected = this.tabButtons.get(this.tab());
 			this.tabIndicator.render(context, selected.getX(), selected.getWidth(), selected.getY() + selected.getHeight() + 2);
 		}
 
@@ -1767,7 +1781,7 @@ public class PartyScreen extends Screen implements MenuScale.Scaled, KerfMenu.Sl
 		}
 
 		// Enter w polu wiadomości wysyła ją, w polu nicku dodaje znajomego.
-		if (tab == 3 && (event.key() == com.mojang.blaze3d.platform.InputConstants.KEY_RETURN || event.key() == com.mojang.blaze3d.platform.InputConstants.KEY_NUMPADENTER)) {
+		if (this.tab() == 3 && (event.key() == com.mojang.blaze3d.platform.InputConstants.KEY_RETURN || event.key() == com.mojang.blaze3d.platform.InputConstants.KEY_NUMPADENTER)) {
 			if (this.messageField != null && this.getFocused() == this.messageField) {
 				this.sendMessage();
 				return true;
@@ -1797,7 +1811,7 @@ public class PartyScreen extends Screen implements MenuScale.Scaled, KerfMenu.Sl
 			return true;
 		}
 
-		int over = this.split > 0 ? Slab.tabAt(this.font, tabNames(), this.split, 14, click.x(), click.y()) : -1;
+		int over = this.split > 0 && !this.friendsPage() ? Slab.tabAt(this.font, tabNames(), this.split, 14, click.x(), click.y()) : -1;
 		if (over >= 0) {
 			Ui.click();
 			this.switchTab(over);
@@ -1808,7 +1822,7 @@ public class PartyScreen extends Screen implements MenuScale.Scaled, KerfMenu.Sl
 			return false;
 		}
 
-		return switch (tab) {
+		return switch (this.tab()) {
 			case 1 -> this.clickNotes(click);
 			case 2 -> this.clickShots(click);
 			case 3 -> this.clickFriends(click);
@@ -1822,9 +1836,9 @@ public class PartyScreen extends Screen implements MenuScale.Scaled, KerfMenu.Sl
 			return super.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount);
 		}
 
-		if (tab == 1 && mouseX >= this.rightX) {
+		if (this.tab() == 1 && mouseX >= this.rightX) {
 			this.bodyScroll -= (int) Math.signum(verticalAmount) * 10;
-		} else if (tab == 3 && mouseX >= this.rightX) {
+		} else if (this.tab() == 3 && mouseX >= this.rightX) {
 			this.msgScroll += (int) Math.signum(verticalAmount) * 18;
 		} else {
 			this.scroll -= (int) Math.signum(verticalAmount);

@@ -17,8 +17,6 @@ public class Module {
 	public int columns = 2;
 	/** Czy ekran ustawień pokazuje panel podglądu na żywo. */
 	public boolean preview = true;
-	/** Opcjonalny skrót przełączający funkcję (kod klawisza GLFW); -1 = brak. Domyślnie żadna funkcja nie ma skrótu. */
-	public int key = -1;
 	private final boolean defEnabled;
 	private boolean enabled;
 
@@ -50,7 +48,6 @@ public class Module {
 
 	public void reset() {
 		this.enabled = this.defEnabled;
-		this.key = -1;
 		for (Setting<?> setting : this.settings) {
 			setting.reset();
 		}
@@ -59,7 +56,6 @@ public class Module {
 	public JsonObject write() {
 		JsonObject json = new JsonObject();
 		json.addProperty("enabled", this.enabled);
-		json.addProperty("key", this.key);
 		for (Setting<?> setting : this.settings) {
 			json.add(setting.key, setting.write());
 		}
@@ -68,10 +64,6 @@ public class Module {
 	}
 
 	public void read(JsonObject json) {
-		if (json.has("key")) {
-			this.key = json.get("key").getAsInt();
-		}
-
 		if (json.has("enabled")) {
 			this.enabled = json.get("enabled").getAsBoolean();
 		}

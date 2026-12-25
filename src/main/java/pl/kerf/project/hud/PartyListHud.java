@@ -96,7 +96,7 @@ public final class PartyListHud extends HudModule {
 			int y = PAD + i * ROW;
 			boolean online = sample || party.isOnline(name) || client.player != null && name.equalsIgnoreCase(client.player.getName().getString());
 			PlayerInfo info = client.getConnection() != null ? client.getConnection().getPlayerInfo(name) : null;
-			var skin = info != null ? info.getSkin() : DefaultPlayerSkin.get(UUIDUtil.createOfflinePlayerUUID(name));
+			var skin = info != null ? pl.kerf.project.gui.SkinFaces.skin(info) : DefaultPlayerSkin.get(UUIDUtil.createOfflinePlayerUUID(name));
 			int tint = online ? 0xFFFFFFFF : 0x80FFFFFF;
 			if (info != null) {
 				pl.kerf.project.gui.SkinFaces.remember(name, info);

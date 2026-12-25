@@ -52,9 +52,9 @@ Settings holds the menu theme (Acrylic by default, other presets or your own acc
 
 ### Profiles
 
-Personalization > Profiles keeps sets of all mod settings: enabled features, their settings, keybinds and HUD positions. The active profile saves your changes by itself; loading another profile first saves the current one. "Copy code" puts a short `AIO1-...` code in your clipboard that only holds what differs from the defaults; a friend pastes it with "Import code". No server is involved. Waypoints, party data, notes and your language are not part of a profile, and Freelook and Instant Hit are never turned on from someone else's code.
+Personalization > Profiles keeps sets of all mod settings: enabled features, their settings, Command Keys binds and HUD positions. The active profile saves your changes by itself; loading another profile first saves the current one. "Copy code" puts a short `AIO1-...` code in your clipboard that only holds what differs from the defaults; a friend pastes it with "Import code". No server is involved. Waypoints, party data, notes and your language are not part of a profile, and Freelook and Instant Hit are never turned on from someone else's code.
 
-Any module can get its own toggle key in its settings.
+Modules that do something on a key (Freelook, Zoom, Stopwatch, Markers, Waypoints, Party, Lock Items) have that key in their settings; it is the same key as in Options > Controls. Modules are switched on and off only in the menu.
 
 ### Commands
 
@@ -123,7 +123,7 @@ Armor HUD, Item Preview and Potion Status have three styles: plain, Vanilla GUI 
 
 ### Texture
 
-A "Texture" card in Visuals: Hide Foliage (grass, flowers, optionally leaves), Clear Glass (glass is invisible but still solid), Custom Fishing Line (color and thickness) and Custom Health, Hunger and XP Color (hearts, hunger icons and the XP bar in your color; vanilla poisoned, withered and frozen hearts stay).
+A "Texture" card in Visuals: Hide Foliage (grass, flowers, optionally leaves), Clear Glass (glass is invisible but still solid), Custom Fishing Line (color and thickness) and Custom Health, Hunger and XP Color (hearts, hunger icons, the XP bar and the level number of your resource pack in your color; poisoned, withered and frozen hearts stay).
 
 ### Survival
 
@@ -131,7 +131,7 @@ A "Survival" card in the menu with small modules inside.
 
 | Module | What it does |
 |---|---|
-| Lock Items | Marked items can't be dropped (Q, Ctrl+Q, dropping outside the window). Hover a slot and press L (changeable in Controls) to mark it, with a colored frame around it. Locks follow the slot or the item type, your choice. |
+| Lock Items | Locked items can't be dropped or moved (moving is optional). Hover a slot and press L (changeable in the module) to lock it, with a colored frame around it; with another key than L it also locks the item in your hand. Locks follow the slot or the item type, your choice. |
 | Anti Break Tools | Blocks mining, hitting and using a tool when it has the chosen number of uses left (1 by default). |
 | Anti Amethyst Mining | You can't break budding amethyst. |
 | Anti Strip Log | An axe won't strip a log. Hold Shift to strip anyway. |
@@ -161,7 +161,7 @@ A "Survival" card in the menu with small modules inside.
 | No Sign GUI | Placed signs don't open the edit screen. |
 | Waypoints | Save places with a name, color and icon, with a key or /waypoint; a beam, name and distance show in the world, also far away and underground. The eye button in the list hides a single waypoint. In a party, the share button sends a waypoint to everyone; it stays on the server where it was shared and shows "(party)" next to its name. |
 | Markers | Middle mouse button places a marker where you look (block icon, distance, coordinates); people in your client-side party see it too (`/mparty invite`). |
-| Party (beta) | Client-side party with leader, inviter and member roles, a party menu (heads, ranks, kick), shared markers, shared waypoints and member coordinates enabled by vote. Members' heads show on screen where they are, with distance and name; heads of far members move smoothly between position updates. The menu has three tabs: Members, Notes (shared notes with bold, underline, colours and tasks to tick off; the author and the leader can edit or delete a note) and Screenshots (see below). A party is temporary by default; by vote it becomes permanent, which keeps it for every member even when everyone leaves the game, and it comes back by itself when you meet again. On networks with several servers (like Hypixel lobbies and games) the party stays when members are on different servers, and the menu shows which server each member is on instead of coordinates. |
+| Party (beta) | Client-side party (one for all servers, or a separate one on every server) with leader, inviter and member roles, a party menu (heads, ranks, kick), shared markers, shared waypoints and member coordinates enabled by vote. Members' heads show on screen where they are, with distance and name; heads of far members move smoothly between position updates. The menu has three tabs: Members, Notes (shared notes with bold, underline, colours and tasks to tick off; the author and the leader can edit or delete a note) and Screenshots (see below). A party is temporary by default; by vote it becomes permanent, which keeps it for every member even when everyone leaves the game, and it comes back by itself when you meet again. On networks with several servers (like Hypixel lobbies and games) the party stays when members are on different servers, and the menu shows which server each member is on instead of coordinates. |
 | Party Vote | The vote window of the party (place it in the HUD Editor). It drops in from the top with one bounce, can play a sound and can use the vanilla look. Its settings are in the Party module. |
 | Sounds | Change the volume of any sound by name (0-200%), with search and a hint to turn on subtitles. |
 | Optimization | FPS options, see [Performance](#performance). An option another mod already handles is locked with the reason shown. |

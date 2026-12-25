@@ -67,7 +67,7 @@ public class PanelScreen extends Screen implements MenuScale.Scaled {
 	private double scrollTarget;
 	private Module page;
 	private boolean settingsTab;
-	private Module capturing;
+	private Row capturing;
 	private Row dragging;
 	private Row editing;
 	private EditBox search;
@@ -228,8 +228,8 @@ public class PanelScreen extends Screen implements MenuScale.Scaled {
 			return;
 		}
 
-		if (module != Modules.GUI_THEME) {
-			this.rows.add(Row.key(module));
+		for (ModuleKeys.Action action : ModuleKeys.actions(module)) {
+			this.rows.add(Row.key(action));
 		}
 
 		if (module == Modules.CROSSHAIR) {
@@ -421,6 +421,7 @@ public class PanelScreen extends Screen implements MenuScale.Scaled {
 
 		list.add(null);
 		list.add(new SideEntry("Party", "tool_party", null, false, () -> this.go(new PartyScreen(this))));
+		list.add(new SideEntry("Znajomi", "tool_friends", null, false, () -> this.go(new FriendsScreen(this))));
 		list.add(new SideEntry("Waypointy", "tool_waypoints", null, false, () -> this.go(new WaypointScreen(this))));
 		return list;
 	}
@@ -625,9 +626,9 @@ public class PanelScreen extends Screen implements MenuScale.Scaled {
 				context.drawString(font, label, x + 10, y + 5, hover ? 0xFFFFFFFF : Theme.TEXT, false);
 			}
 			case KEY -> {
-				context.drawString(font, Lang.t("Skrót klawiszowy"), x, y + 5, Theme.TEXT, false);
-				boolean capturing = this.capturing == row.module;
-				String key = capturing ? Lang.t("Wciśnij klawisz...") : ModuleKeys.name(row.module.key);
+				context.drawString(font, label, x, y + 5, Theme.TEXT, false);
+				boolean capturing = this.capturing == row;
+				String key = capturing ? Lang.t("Wciśnij klawisz...") : ModuleKeys.name(row.key);
 				int bw = Math.max(60, font.width(key) + 16);
 				button(context, x + w - bw, y + 2, bw, 14, capturing ? Theme.alpha(Theme.ACCENT, 0x50) : hover ? Theme.CARD_HOVER : Theme.CARD);
 				context.drawString(font, key, x + w - bw + (bw - font.width(key)) / 2, y + 5, capturing ? Theme.TEXT : Theme.TEXT_2, false);
@@ -1050,7 +1051,7 @@ public class PanelScreen extends Screen implements MenuScale.Scaled {
 			}
 			case KEY -> {
 				Ui.click();
-				this.capturing = row.module;
+				this.capturing = row;
 			}
 			case BOOL -> {
 				Setting.Bool bool = (Setting.Bool) row.setting;
@@ -1158,8 +1159,7 @@ public class PanelScreen extends Screen implements MenuScale.Scaled {
 			int key = input.key();
 			if (key != InputConstants.KEY_ESCAPE) {
 				boolean clear = key == InputConstants.KEY_BACKSPACE || key == InputConstants.KEY_DELETE;
-				this.capturing.key = clear ? -1 : key;
-				ConfigManager.save();
+				ModuleKeys.setBinding(this.capturing.key, clear ? -1 : key);
 			}
 
 			this.capturing = null;
@@ -1204,14 +1204,14 @@ public class PanelScreen extends Screen implements MenuScale.Scaled {
 		final Kind kind;
 		final String label;
 		final Setting<?> setting;
-		final Module module;
+		final net.minecraft.client.KeyMapping key;
 		final Runnable action;
 
-		private Row(Kind kind, String label, Setting<?> setting, Module module, Runnable action) {
+		private Row(Kind kind, String label, Setting<?> setting, net.minecraft.client.KeyMapping key, Runnable action) {
 			this.kind = kind;
 			this.label = label;
 			this.setting = setting;
-			this.module = module;
+			this.key = key;
 			this.action = action;
 		}
 
@@ -1223,8 +1223,8 @@ public class PanelScreen extends Screen implements MenuScale.Scaled {
 			return new Row(Kind.ACTION, label, null, null, action);
 		}
 
-		static Row key(Module module) {
-			return new Row(Kind.KEY, "Skrót klawiszowy", null, module, null);
+		static Row key(ModuleKeys.Action action) {
+			return new Row(Kind.KEY, action.label(), null, action.key(), null);
 		}
 
 		static Row of(Setting<?> setting) {

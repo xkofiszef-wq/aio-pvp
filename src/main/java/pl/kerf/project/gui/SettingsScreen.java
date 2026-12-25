@@ -311,9 +311,11 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 
 		//? if <26.2 {
 		this.side.add(new SideEntry(Lang.t("Party (beta)"), Draw.Icon.SHARE, null, () -> this.embed(new PartyScreen(this)), false, PartyScreen.class));
+		this.side.add(new SideEntry(Lang.t("Znajomi"), Draw.Icon.PROFILE, null, () -> this.embed(new FriendsScreen(this)), false, FriendsScreen.class));
 		this.side.add(new SideEntry(Lang.t("Waypointy"), Draw.Icon.PIN, null, () -> this.embed(new WaypointScreen(this)), false, WaypointScreen.class));
 		//?} else {
 		/*this.side.add(new SideEntry(Lang.t("Party (beta)"), Draw.Icon.SHARE, null, () -> this.embed(new PartyScreen(this)), false, PartyScreen.class));
+		this.side.add(new SideEntry(Lang.t("Znajomi"), Draw.Icon.PROFILE, null, () -> this.embed(new FriendsScreen(this)), false, FriendsScreen.class));
 		this.side.add(new SideEntry(Lang.t("Waypointy"), Draw.Icon.PIN, null, () -> this.embed(new WaypointScreen(this)), false, WaypointScreen.class));
 		*///?}
 		if (this.minecraft.player != null) {
@@ -333,9 +335,20 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 		}, false));
 	}
 
+	/** Pages of the menu (Friends, Waypoints...) found by the search, as indices of {@link #side}; buttons above the cards. */
+	final List<Integer> found = new ArrayList<>();
+	private static final int FOUND_H = 20;
+
 	void refresh() {
 		this.visible.clear();
+		this.found.clear();
 		String q = query.trim().toLowerCase(Locale.ROOT);
+		for (int i = 0; i < this.side.size() && !q.isEmpty() && !favoritesOnly && !enabledOnly; i++) {
+			if (this.side.get(i).action != null && this.side.get(i).label.toLowerCase(Locale.ROOT).contains(q)) {
+				this.found.add(i);
+			}
+		}
+
 		for (Module module : Modules.ALL) {
 			// Settings (motyw, język, reset) ma własną pozycję w pasku bocznym, nie kafelek.
 			boolean match = module != Modules.GUI_THEME && module != Modules.PARTY_VOTE && (q.isEmpty() ? category == null || module.category == category : matches(module, q));
@@ -419,7 +432,7 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 	// --- geometria górnego paska ---
 
 	int searchW() {
-		return Math.max(90, Math.min(160, this.contentW * 34 / 100));
+		return Math.max(90, Math.min(160, this.contentW * 29 / 100));
 	}
 
 	int searchX() {
@@ -437,7 +450,54 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 	}
 
 	int cardsTop() {
-		return this.wy + TOP_H + CHIP_H + 12;
+		int top = this.wy + TOP_H + CHIP_H + 12;
+		return this.found.isEmpty() ? top : this.foundRect(this.found.size() - 1)[1] + FOUND_H + 6;
+	}
+
+	/** Place of a found page: {x, y, w, h}. The buttons wrap to the next line. */
+	int[] foundRect(int index) {
+		int x = this.contentX + 10;
+		int y = this.wy + TOP_H + CHIP_H + 12;
+		for (int i = 0; ; i++) {
+			int w = this.font.width(this.side.get(this.found.get(i)).label) + 32;
+			if (x > this.contentX + 10 && x + w > this.contentX + this.contentW - 10) {
+				x = this.contentX + 10;
+				y += FOUND_H + 4;
+			}
+
+			if (i == index) {
+				return new int[] {x, y, w, FOUND_H};
+			}
+
+			x += w + 4;
+		}
+	}
+
+	int foundAt(double mx, double my) {
+		for (int i = 0; i < this.found.size(); i++) {
+			int[] r = this.foundRect(i);
+			if (inside(mx, my, r[0], r[1], r[2], r[3])) {
+				return i;
+			}
+		}
+
+		return -1;
+	}
+
+	/** For the test: middle of the first found page. */
+	public double[] foundForTest() {
+		int[] r = this.foundRect(0);
+		return new double[] {r[0] + r[2] / 2.0, r[1] + r[3] / 2.0};
+	}
+
+	/** For the test: types into the search box. */
+	public void searchForTest(String text) {
+		this.search.setValue(text);
+	}
+
+	/** For the test: the page open inside the menu. */
+	public Screen childForTest() {
+		return this.embedded;
 	}
 
 	int cardsBottom() {
@@ -696,7 +756,6 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 		// Settings nie da się wyłączyć ani przypisać mu skrótu: to ustawienia samego menu.
 		if (module != Modules.GUI_THEME) {
 			this.controls.add(new ToggleControl(Component.literal(Lang.t("Włączona")), module::on, module::toggle));
-			this.controls.add(new KeybindControl(module));
 			this.controls.add(new ToggleControl(Component.literal(Lang.t("Szybki wybór (pasek po lewej)")), () -> Modules.GUI_THEME.isQuick(module), () -> {
 				Modules.GUI_THEME.toggleQuick(module);
 				ConfigManager.save();
@@ -780,8 +839,10 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 			//?} else {
 			/*this.controls.add(new ActionControl("Otwórz menu waypointów", () -> this.embed(new WaypointScreen(this))));
 			*///?}
-			this.controls.add(new KeybindControl(module, pl.kerf.project.module.Waypoints.key, "Klawisz: dodaj waypoint tutaj"));
-			this.controls.add(new KeybindControl(module, pl.kerf.project.module.Waypoints.menuKey, "Klawisz: menu waypointów"));
+		}
+
+		for (ModuleKeys.Action action : ModuleKeys.actions(module)) {
+			this.controls.add(new KeybindControl(action));
 		}
 
 		if (module == Modules.FIGHT_REPORT) {
@@ -1060,7 +1121,7 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 			if (mouseCode >= 0) {
 				this.capturing.assign(mouseCode);
 				ConfigManager.save();
-				Notifications.push(this.capturing.module.name, Lang.t("Skrót: ") + this.capturing.current(), Theme.ACCENT);
+				Notifications.push(this.panelModule.name, Lang.t("Skrót: ") + this.capturing.current(), Theme.ACCENT);
 			}
 
 			this.capturing = null;
@@ -1107,9 +1168,10 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 			return true;
 		}
 
-		int entry = this.sideAt(mx, my);
+		int page = button == 0 && this.embedded == null && !this.panelOpen() ? this.foundAt(mx, my) : -1;
+		int entry = page >= 0 ? this.found.get(page) : this.sideAt(mx, my);
 		if (entry >= 0) {
-			this.press("side" + entry);
+			this.press((page >= 0 ? "found" : "side") + entry);
 			Ui.click();
 			SideEntry chosen = this.side.get(entry);
 			if (chosen.action != null) {
@@ -1432,7 +1494,7 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 		}
 
 		if (this.capturing != null) {
-			Module module = this.capturing.module;
+			Module module = this.panelModule;
 			//? if <26.3 {
 			if (input.key() == GLFW.GLFW_KEY_ESCAPE) {
 			//?} else {
@@ -1660,7 +1722,7 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 
 		this.renderTop(context, mouseX, mouseY);
 		boolean page = this.embedded == null && this.panel.get() > 0.5F && this.panelModule != null;
-		pl.kerf.project.render.Compat.visible(this.search, this.embedded == null);
+		pl.kerf.project.render.Compat.visible(this.search, this.embedded == null && (!this.panelOpen() || this.titleFits()));
 		// Zmiana strony: treść wjeżdża z 10 px niżej, a tło okna nad nią znika (jak w OneClient).
 		float t = Anim.ease(this.pageAnim.to(1.0F));
 		context.pose().pushMatrix();
@@ -1719,12 +1781,16 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 			case MISC -> "tab_misc";
 			case SHARE -> "tool_party";
 			case LAYOUT -> "tool_hud_editor";
-			case PROFILE -> "tool_profile";
+			case PROFILE -> "tool_profiles";
 			case PIN -> "waypoints";
 			case PACKS -> "tool_packs";
 			case GALLERY -> "tool_gallery";
 			default -> "tool_settings";
 		};
+	}
+
+	static String iconName(SideEntry entry) {
+		return entry.page == FriendsScreen.class ? "tool_friends" : iconName(entry.icon);
 	}
 
 	/** Górny pasek: logo i licznik (lub strona modułu), narzędzia po prawej oraz zakładki kategorii z suwakiem pod aktywną. */
@@ -1765,19 +1831,32 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 			}
 
 			int[] r = this.toolRect(i);
-			boolean active = this.embedded != null ? entry.page != null && entry.page.isInstance(this.embedded)
+			boolean active = this.embedded != null ? entry.page == this.embedded.getClass()
 				: entry.icon == Draw.Icon.GEAR && this.panelModule == Modules.GUI_THEME && this.panelOpen();
 			float hover = this.toolHover.computeIfAbsent(i, k -> new Anim(0.0F, 18.0F)).to(hovered == i);
 			this.beginPress(context, "side" + i, r[0], r[1], r[2], r[3]);
-			if (active) {
-				Draw.roundExact(context, r[0], r[1], r[2], r[3], 4, Theme.ACCENT);
-			} else if (hover > 0.01F) {
+			if (hover > 0.01F) {
 				Draw.roundExact(context, r[0], r[1], r[2], r[3], 4, Theme.alpha(Theme.SURFACE_HOVER, Math.round((Theme.SURFACE_HOVER >>> 24) * hover)));
 			}
 
 			int color = active ? 0xFFFFFFFF : Theme.mix(Theme.TEXT_3, Theme.TEXT, hover);
-			ModuleIcons.draw(context, iconName(entry.icon), r[0], r[1], color);
+			ModuleIcons.draw(context, iconName(entry), r[0], r[1], color);
 			Draw.endPress(context);
+			if (hovered == i) {
+				Tip.offer(entry.label);
+			}
+		}
+
+		int waiting = Modules.PARTY.friends().waiting();
+		for (int i = 0; i < this.side.size() && waiting > 0; i++) {
+			if (this.side.get(i).page == FriendsScreen.class) {
+				int[] r = this.toolRect(i);
+				String count = waiting > 9 ? "9+" : Integer.toString(waiting);
+				int w = font.width(count) + 4;
+				int x = r[0] + r[2] + 2 - w;
+				Draw.roundExact(context, x, r[1] - 4, w, 10, 3, Theme.ACCENT);
+				Draw.text(context, font, count, x + 2, r[1] - 3, Theme.ON_ACCENT);
+			}
 		}
 
 		// Zakładki: pigułka z miękkim tłem, pod aktywną przesuwa się podkreślenie w kolorze akcentu.
@@ -1835,8 +1914,11 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 
 			int textY = r[1] + (TAB_H - 8) / 2;
 			int tint = entry.category != null ? Categories.color(entry.category) : Theme.TEXT_2;
-			ModuleIcons.draw(context, iconName(entry.icon), r[0] + (r[2] - 16) / 2, r[1], active ? 0xFFFFFFFF : Theme.mix(tint, Theme.TEXT, hover));
+			ModuleIcons.draw(context, iconName(entry), r[0] + (r[2] - 16) / 2, r[1], active ? 0xFFFFFFFF : Theme.mix(tint, Theme.TEXT, hover));
 			Draw.endPress(context);
+			if (hovered == i) {
+				Tip.offer(entry.label);
+			}
 		}
 	}
 
@@ -1947,7 +2029,25 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 			}
 		}
 
+		int overPage = this.foundAt(mouseX, mouseY);
+		for (int i = 0; i < this.found.size(); i++) {
+			SideEntry entry = this.side.get(this.found.get(i));
+			int[] r = this.foundRect(i);
+			String key = "found" + this.found.get(i);
+			float hover = this.hovers.get(key, overPage == i);
+			this.beginPress(context, key, r[0], r[1], r[2], r[3]);
+			Draw.roundExact(context, r[0], r[1], r[2], r[3], 5, Theme.mix(Theme.CARD, Theme.CARD_HOVER, hover));
+			Draw.outlineExact(context, r[0], r[1], r[2], r[3], 5, Theme.mix(Theme.BORDER, Theme.BORDER_STRONG, hover));
+			ModuleIcons.draw(context, iconName(entry), r[0] + 5, r[1] + 2, Theme.TEXT);
+			Draw.text(context, font, entry.label, r[0] + 25, r[1] + 6, Theme.TEXT);
+			Draw.endPress(context);
+		}
+
 		if (this.visible.isEmpty()) {
+			if (!this.found.isEmpty()) {
+				return;
+			}
+
 			String empty = !query.isBlank() ? Lang.t("Nic nie pasuje do \"") + query.trim() + "\"" : Lang.t("Brak funkcji w tym widoku.");
 			empty = Draw.fit(font, empty, this.contentW - 20);
 			Draw.text(context, font, empty, this.contentX + (this.contentW - font.width(empty)) / 2, this.cardsTop() + 24, Theme.TEXT_3);
@@ -2111,6 +2211,16 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 	}
 
 	/** Strona modułu: wstecz, ikona i nazwa u góry, podgląd (dla elementów HUD i wyglądu), niżej karty ustawień. */
+	String pageChip() {
+		return this.panelModule == Modules.GUI_THEME ? Lang.t("Personalizacja") : this.panelModule.category.label;
+	}
+
+	/** In a small window the title of a module needs the place of the search box, which then waits on the list. */
+	boolean titleFits() {
+		int title = this.font.width(MenuFont.title(this.panelModule.name)) + 8 + this.font.width(this.pageChip()) + 10;
+		return this.contentX + 46 + title + 6 <= this.searchX();
+	}
+
 	void renderPage(GuiGraphics context, int mouseX, int mouseY) {
 		Font font = this.font;
 		Module module = this.panelModule;
@@ -2121,16 +2231,30 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 
 		Draw.icon(context, Draw.Icon.BACK, this.contentX + 11, this.wy + 11, backHover ? Theme.TEXT : Theme.TEXT_3);
 		ModuleIcons.draw(context, module, this.contentX + 26, this.wy + 7, Categories.color(module.category));
-		String sub = module == Modules.GUI_THEME ? Lang.t("Personalizacja") : module.category.label;
+		String sub = this.pageChip();
+		boolean searchShown = this.titleFits();
 		int chipW = font.width(sub) + 10;
-		int titleW = this.searchX() - (this.contentX + 46) - chipW - 16;
-		var title = MenuFont.title(Draw.fit(font, module.name, titleW));
+		int room = (searchShown ? this.searchX() : this.toolsX()) - (this.contentX + 46) - 6;
+		var title = MenuFont.title(module.name);
+		int titleW = font.width(title);
+		if (titleW > room) {
+			// The title font is wider than the one Draw.fit measures with.
+			title = MenuFont.title(Draw.fit(font, module.name, room * font.width(module.name) / titleW));
+			titleW = font.width(title);
+		}
+
 		context.drawString(font, title, this.contentX + 46, this.wy + 10, Theme.TEXT, false);
-		int chipX = this.contentX + 46 + font.width(title) + 8;
-		int chipColor = module == Modules.GUI_THEME ? Theme.TEXT_3 : pl.kerf.project.gui.Categories.color(module.category);
-		Draw.roundExact(context, chipX, this.wy + 9, chipW, 13, 4, Theme.alpha(chipColor, 0x30));
-		Draw.text(context, font, sub, chipX + 5, this.wy + 12, chipColor);
-		this.drawSearch(context);
+		if (titleW + 8 + chipW <= room) {
+			int chipX = this.contentX + 46 + titleW + 8;
+			int chipColor = module == Modules.GUI_THEME ? Theme.TEXT_3 : pl.kerf.project.gui.Categories.color(module.category);
+			Draw.roundExact(context, chipX, this.wy + 9, chipW, 13, 4, Theme.alpha(chipColor, 0x30));
+			Draw.text(context, font, sub, chipX + 5, this.wy + 12, chipColor);
+		}
+
+		if (searchShown) {
+			this.drawSearch(context);
+		}
+
 		context.fill(this.contentX + 1, this.wy + TOP_H, this.contentX + this.contentW - 1, this.wy + TOP_H + 1, Theme.DIVIDER);
 
 		int px = this.panelX();
@@ -2419,19 +2543,12 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 	}
 
 	final class KeybindControl extends Control {
-		final Module module;
-		/** Klawisz ze Sterowania Minecrafta (ten sam obiekt co tam) albo null dla skrótu włączającego moduł. */
-		final net.minecraft.client.KeyMapping vanilla;
+		final net.minecraft.client.KeyMapping key;
 		final String label;
 
-		KeybindControl(Module module) {
-			this(module, null, "Skrót klawiszowy");
-		}
-
-		KeybindControl(Module module, net.minecraft.client.KeyMapping vanilla, String label) {
-			this.vanilla = vanilla;
-			this.label = label;
-			this.module = module;
+		KeybindControl(ModuleKeys.Action action) {
+			this.key = action.key();
+			this.label = action.label();
 		}
 
 		@Override
@@ -2463,19 +2580,15 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 		}
 
 		void assign(int code) {
-			if (this.vanilla != null) {
-				ModuleKeys.setBinding(this.vanilla, code);
-			} else {
-				this.module.key = code;
-			}
+			ModuleKeys.setBinding(this.key, code);
 		}
 
 		boolean unbound() {
-			return this.vanilla != null ? this.vanilla.isUnbound() : this.module.key < 0;
+			return this.key.isUnbound();
 		}
 
 		String current() {
-			return this.vanilla != null ? (this.vanilla.isUnbound() ? Lang.t("Brak") : this.vanilla.getTranslatedKeyMessage().getString()) : ModuleKeys.name(this.module.key);
+			return ModuleKeys.name(this.key);
 		}
 
 		@Override

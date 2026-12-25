@@ -15,7 +15,7 @@ public final class Zoom extends Module {
 	public static KeyMapping key;
 	private static final float MIN = 1.2F;
 	private static final float MAX = 40.0F;
-	public final Setting.Mode keyMode = this.add(new Setting.Mode("key_mode", "Klawisz", 0, "Przytrzymaj", "Przełącz"));
+	public final Setting.Mode keyMode = this.add(new Setting.Mode("key_mode", "Działanie klawisza", 0, "Przytrzymaj", "Przełącz"));
 	public final Setting.Num level = this.add(new Setting.Num("level", "Powiększenie na start", 4.0, MIN, 30.0, 0.5, "x"));
 	public final Setting.Bool scroll = this.add(new Setting.Bool("scroll", "Kółko myszy zmienia powiększenie", true));
 	public final Setting.Bool remember = this.add(new Setting.Bool("remember", "Zapamiętaj powiększenie z kółka", false));
@@ -33,7 +33,7 @@ public final class Zoom extends Module {
 	private boolean savedSmoothCamera;
 
 	Zoom() {
-		super("zoom", "Zoom", "Przybliżenie na klawisz z kółkiem myszy, płynnym przejściem i kamerą filmową. Klawisz w Opcje, Sterowanie.", Category.VISUALS, false);
+		super("zoom", "Zoom", "Przybliżenie na klawisz z kółkiem myszy, płynnym przejściem i kamerą filmową.", Category.VISUALS, false);
 		this.preview = false;
 	}
 

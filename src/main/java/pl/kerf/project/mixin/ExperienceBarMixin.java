@@ -32,7 +32,7 @@ import pl.kerf.project.render.LocatorBarHud;
 /*@Mixin(ExperienceBar.class)
 *///?}
 public class ExperienceBarMixin {
-	/** Custom XP Color: wypełnienie paska rysowane szarym spritem moda w wybranym kolorze. */
+	/** Custom XP Color: the filled part of the bar from the active resource pack, in the chosen color. */
 	//? if <26.1.2 {
 	@WrapOperation(method = "renderBackground", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphics;blitSprite(Lcom/mojang/blaze3d/pipeline/RenderPipeline;Lnet/minecraft/resources/Identifier;IIIIIIII)V", ordinal = 0))
 	//?} else {
@@ -45,7 +45,7 @@ public class ExperienceBarMixin {
 	*///?}
 		Identifier own = pl.kerf.project.render.HudColors.xp(sprite);
 		if (own != null) {
-			graphics.blitSprite(pipeline, own, textureW, textureH, u, v, x, y, w, h, Modules.CUSTOM_XP.color.argb());
+			graphics.blit(pipeline, own, x, y, (float) u, (float) v, w, h, w, h, textureW, textureH, 0xFFFFFFFF);
 		} else {
 			original.call(graphics, pipeline, sprite, textureW, textureH, u, v, x, y, w, h);
 		}

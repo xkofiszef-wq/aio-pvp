@@ -52,6 +52,7 @@ import pl.kerf.libs.theme.Theme;
  */
 public final class Party extends Module {
 	public static KeyMapping menuKey;
+	public static KeyMapping friendsKey;
 	public static KeyMapping yesKey;
 	public static KeyMapping noKey;
 	/** Znacznik rozpoznawczy w wiadomościach moda; odbiorca z modem ukrywa każdą wiadomość z tym tekstem. */
@@ -66,6 +67,7 @@ public final class Party extends Module {
 	/** Po zmianie składu party każdy przez tyle ms wysyła pozycję co odstęp, nawet stojąc: nowy członek zdąży ją odebrać. */
 	private static final long POSITION_BURST_MS = 25_000L;
 
+	public final Setting.Bool perServer = this.add(new Setting.Bool("per_server", "Osobne party na każdym serwerze", false));
 	public final Setting.Str whisper = this.add(new Setting.Str("whisper_command", "Komenda wiadomości prywatnej", "msg"));
 	public final Setting.Num sendGap = this.add(new Setting.Num("send_gap", "Odstęp między wiadomościami party", 1.0, 0.3, 3.0, 0.1, " s"));
 	public final Setting.Num positionInterval = this.add(new Setting.Num("position_interval", "Odświeżaj moją pozycję w party co", 10.0, 5.0, 60.0, 5.0, " s"));
@@ -221,6 +223,17 @@ public final class Party extends Module {
 	private int savedVersion = -1;
 	private long savedAt;
 	private boolean restoreTried;
+	/** Server this party belongs to, "" with one party for all servers (option off), null before the first world. */
+	private String serverKey;
+	/** Temporary parties left on other servers: we ask their members for the party again when we are back there. */
+	private final Map<String, Parked> parked = new HashMap<>();
+	/** A permanent party saved while the option was off; it settles on the first server where one of its members is online. */
+	private boolean oldPartyWaiting;
+	private int oldPartyCheck;
+	private static final long PARKED_MS = 12L * 60L * 60L * 1000L;
+
+	private record Parked(Set<String> names, String room, long time) {
+	}
 	/** Ile ticków po wejściu na serwer (albo po wczytaniu stałego party) czekamy, zanim przywitamy resztę party. */
 	private int helloDelay;
 	/** Notatki i screeny party. */
@@ -1486,7 +1499,7 @@ public final class Party extends Module {
 			hover += (target - hover) * 0.3F;
 			this.headHover.put(name, hover);
 			PlayerInfo entry = client.getConnection() == null ? null : client.getConnection().getPlayerInfo(name);
-			var skin = entry != null ? entry.getSkin() : net.minecraft.client.resources.DefaultPlayerSkin.get(net.minecraft.core.UUIDUtil.createOfflinePlayerUUID(name));
+			var skin = entry != null ? pl.kerf.project.gui.SkinFaces.skin(entry) : net.minecraft.client.resources.DefaultPlayerSkin.get(net.minecraft.core.UUIDUtil.createOfflinePlayerUUID(name));
 			int alphaBits = Math.round(alpha * 255.0F) << 24;
 			context.pose().pushMatrix();
 			context.pose().translate((float) at[0], (float) at[1]);
@@ -1575,10 +1588,22 @@ public final class Party extends Module {
 			return;
 		}
 
+		this.switchServer(this.perServer.on() ? serverKey(client) : "");
 		this.restore(client);
 		this.offline.remove(this.me(client).toLowerCase(java.util.Locale.ROOT));
 		this.trackServer(client);
 		this.persist();
+
+		while (friendsKey != null && friendsKey.consumeClick()) {
+			//? if <26.2 {
+			if (client.screen == null) {
+				client.setScreen(pl.kerf.project.gui.KerfMenu.tool("tool_friends"));
+			//?} else {
+			/*if (client.gui.screen() == null) {
+				client.gui.setScreen(pl.kerf.project.gui.KerfMenu.tool("tool_friends"));
+			*///?}
+			}
+		}
 
 		while (menuKey != null && menuKey.consumeClick()) {
 			//? if <26.2 {
@@ -1811,19 +1836,124 @@ public final class Party extends Module {
 		}
 	}
 
-	/** Raz po starcie gry: stałe party z configu wraca, jeśli jesteś na jego liście. */
-	private void restore(Minecraft client) {
-		if (this.restoreTried) {
+	/** Name under which the party of the current server is kept: the address without the default port. */
+	private static String serverKey(Minecraft client) {
+		net.minecraft.client.multiplayer.ServerData server = client.getCurrentServer();
+		if (server == null || server.ip == null || server.ip.isBlank()) {
+			return "singleplayer";
+		}
+
+		// The address of a Realm changes, its name does not.
+		return server.isRealm() ? "realm:" + server.name : server.ip.strip().toLowerCase(java.util.Locale.ROOT).replaceFirst(":25565$", "").replaceFirst("\\.$", "");
+	}
+
+	/** Another server: its party replaces the current one, which waits until we are back. Nobody gets a "left the party" message. */
+	private void switchServer(String key) {
+		if (key.equals(this.serverKey)) {
 			return;
 		}
 
-		this.restoreTried = true;
-		if (this.inParty() || this.saved.get().isBlank()) {
+		if (this.serverKey != null && this.inParty() && (key.isEmpty() || this.serverKey.isEmpty())) {
+			// The option was just switched: the party you are in stays, only its place in the config changes.
+			com.google.gson.JsonObject parties = this.savedParties();
+			parties.remove(this.serverKey);
+			this.saved.set(parties.isEmpty() ? "" : parties.toString());
+			this.serverKey = key;
+			this.version++;
 			return;
 		}
 
+		if (this.serverKey != null) {
+			if (this.inParty()) {
+				this.resetAll();
+				this.savedAt = 0L;
+				this.savedVersion = -1;
+				this.persist();
+			}
+
+			if (!this.rejoinNames.isEmpty()) {
+				this.parked.put(this.serverKey, new Parked(Set.copyOf(this.rejoinNames), this.rejoinRoom, this.rejoinAt));
+			}
+
+			this.clear();
+			this.outbox.clear();
+			this.pendingAck.clear();
+			this.sentServer = null;
+			this.lastLevel = null;
+			this.myServer = "";
+			this.helloDelay = 0;
+		}
+
+		this.serverKey = key;
+		this.restoreTried = false;
+		this.rejoinRoom = null;
+		this.rejoinDelay = 0;
+		Parked back = this.parked.remove(key);
+		if (back != null && System.currentTimeMillis() - back.time() < PARKED_MS) {
+			this.rejoinNames.addAll(back.names());
+			this.rejoinRoom = back.room();
+			this.rejoinAt = System.currentTimeMillis();
+		}
+	}
+
+	/** Permanent parties from the config: server -> party. The old format was a single party; it is read as the one for all servers (""). */
+	private com.google.gson.JsonObject savedParties() {
 		try {
 			com.google.gson.JsonObject root = com.google.gson.JsonParser.parseString(this.saved.get()).getAsJsonObject();
+			if (!root.has("roles")) {
+				return root;
+			}
+
+			com.google.gson.JsonObject parties = new com.google.gson.JsonObject();
+			parties.add("", root);
+			return parties;
+		} catch (RuntimeException e) {
+			return new com.google.gson.JsonObject();
+		}
+	}
+
+	private static Set<String> membersOf(com.google.gson.JsonObject party) {
+		Set<String> names = new HashSet<>();
+		if (party != null && party.has("roles")) {
+			party.getAsJsonObject("roles").keySet().forEach(name -> names.add(name.toLowerCase(java.util.Locale.ROOT)));
+		}
+
+		return names;
+	}
+
+	/** Once after joining a server: its permanent party comes back from the config, if you are on its list. */
+	private void restore(Minecraft client) {
+		if (this.inParty()) {
+			this.restoreTried = true;
+			return;
+		}
+
+		if (!this.restoreTried) {
+			this.restoreTried = true;
+			com.google.gson.JsonObject parties = this.savedParties();
+			this.oldPartyWaiting = !parties.has(this.serverKey) && parties.has("");
+			if (parties.has(this.serverKey)) {
+				this.load(client, parties.getAsJsonObject(this.serverKey));
+			}
+		} else if (this.oldPartyWaiting && ++this.oldPartyCheck >= 20) {
+			this.oldPartyCheck = 0;
+			com.google.gson.JsonObject parties = this.savedParties();
+			com.google.gson.JsonObject old = parties.getAsJsonObject("");
+			Set<String> online = onlineNames(client);
+			online.remove(this.me(client).toLowerCase(java.util.Locale.ROOT));
+			if (membersOf(old).stream().anyMatch(online::contains)) {
+				this.oldPartyWaiting = false;
+				parties.remove("");
+				parties.add(this.serverKey, old);
+				this.saved.set(parties.toString());
+				pl.kerf.project.config.ConfigManager.save();
+				this.load(client, old);
+			}
+		}
+	}
+
+	private void load(Minecraft client, com.google.gson.JsonObject root) {
+		try {
 			Map<String, Role> parsed = new LinkedHashMap<>();
 			for (Map.Entry<String, com.google.gson.JsonElement> entry : root.getAsJsonObject("roles").entrySet()) {
 				if (this.validName(entry.getKey())) {
@@ -1839,6 +1969,9 @@ public final class Party extends Module {
 			this.roles.putAll(parsed);
 			this.permanent = true;
 			this.coords = root.has("coords") && root.get("coords").getAsBoolean();
+			// Back in the relay room of this party, so its members on other servers can be reached too.
+			String savedRoom = root.has("room") ? root.get("room").getAsString() : "";
+			this.room = savedRoom.matches("[0-9a-f]{32}") ? savedRoom : null;
 			if (root.has("notes")) {
 				this.notes.load(root.getAsJsonObject("notes"));
 			}
@@ -1863,7 +1996,7 @@ public final class Party extends Module {
 		}
 	}
 
-	/** Stałe party zapisuje się po każdej zmianie (najwyżej co 2 s); tymczasowe czyści zapis. */
+	/** Stałe party zapisuje się po każdej zmianie (najwyżej co 2 s), pod kluczem swojego serwera; tymczasowe czyści zapis tego serwera. */
 	private void persist() {
 		if (this.version == this.savedVersion || System.currentTimeMillis() - this.savedAt < 2000L) {
 			return;
@@ -1871,17 +2004,26 @@ public final class Party extends Module {
 
 		this.savedVersion = this.version;
 		this.savedAt = System.currentTimeMillis();
-		String json = "";
+		com.google.gson.JsonObject parties = this.savedParties();
 		if (this.permanent && this.inParty()) {
 			com.google.gson.JsonObject root = new com.google.gson.JsonObject();
 			com.google.gson.JsonObject roles = new com.google.gson.JsonObject();
 			this.roles.forEach((name, role) -> roles.addProperty(name, role.code));
 			root.add("roles", roles);
 			root.addProperty("coords", this.coords);
+			if (this.room != null) {
+				root.addProperty("room", this.room);
+			}
+
 			root.add("notes", this.notes.save());
 			root.add("shots", this.shots.save());
-			json = root.toString();
+			parties.add(this.serverKey, root);
+		} else if (membersOf(parties.getAsJsonObject(this.serverKey)).contains(this.meName().toLowerCase(java.util.Locale.ROOT))) {
+			// Only our own party: another account of this game may keep a different one here.
+			parties.remove(this.serverKey);
 		}
+
+		String json = parties.isEmpty() ? "" : parties.toString();
 
 		if (!json.equals(this.saved.get())) {
 			this.saved.set(json);

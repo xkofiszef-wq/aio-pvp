@@ -222,9 +222,9 @@ public final class PartyVoteHud extends HudModule {
 		if (info != null) {
 			pl.kerf.project.gui.SkinFaces.remember(name, info);
 			//? if <26.1.2 {
-			net.minecraft.client.gui.components.PlayerFaceRenderer.draw(context, info.getSkin(), PAD, PAD, FACE);
+			net.minecraft.client.gui.components.PlayerFaceRenderer.draw(context, pl.kerf.project.gui.SkinFaces.skin(info), PAD, PAD, FACE);
 			//?} else {
-			/*net.minecraft.client.gui.components.PlayerFaceExtractor.extractRenderState(context, info.getSkin(), PAD, PAD, FACE);
+			/*net.minecraft.client.gui.components.PlayerFaceExtractor.extractRenderState(context, pl.kerf.project.gui.SkinFaces.skin(info), PAD, PAD, FACE);
 			*///?}
 			return;
 		}

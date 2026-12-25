@@ -125,6 +125,7 @@ public class GameRendererHudMixin {
 			this.aio$cacheState.reset();
 			GuiGraphics cacheContext = new GuiGraphics(this.minecraft, this.aio$cacheState, (int) this.minecraft.mouseHandler.getScaledXPos(this.minecraft.getWindow()),
 				(int) this.minecraft.mouseHandler.getScaledYPos(this.minecraft.getWindow()));
+			pl.kerf.project.render.LocatorBarHud.beginCapture();
 			HudCache.capturing = true;
 			try {
 				original.call(hud, cacheContext, tickCounter);
@@ -166,6 +167,7 @@ public class GameRendererHudMixin {
 		}
 
 		HudCache.addQuad(context);
+		pl.kerf.project.render.LocatorBarHud.drawLive(context, this.minecraft);
 		Modules.MARKERS.render(context, this.minecraft);
 		Modules.WAYPOINTS.render(context, this.minecraft);
 		Modules.PARTY.renderHeads(context, this.minecraft);

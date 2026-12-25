@@ -141,6 +141,7 @@ public final class HudCache {
 			STATE.reset();
 			GuiGraphics cacheGraphics = new GuiGraphics(client, STATE, (int) client.mouseHandler.getScaledXPos(window),
 				(int) client.mouseHandler.getScaledYPos(window));
+			LocatorBarHud.beginCapture();
 			capturing = true;
 			try {
 				original.accept(cacheGraphics);
@@ -153,6 +154,7 @@ public final class HudCache {
 
 		// Tekstura bufora ma początek na dole, więc v idzie od 1 do 0 (tak samo robi vanilla przy obrazkach w GUI).
 		blitCache(graphics);
+		LocatorBarHud.drawLive(graphics, client);
 		Modules.MARKERS.render(graphics, client);
 		Modules.WAYPOINTS.render(graphics, client);
 		Modules.PARTY.renderHeads(graphics, client);

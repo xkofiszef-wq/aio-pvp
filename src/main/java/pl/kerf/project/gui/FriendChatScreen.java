@@ -155,7 +155,7 @@ public class FriendChatScreen extends Screen implements MenuScale.Scaled {
 			return;
 		}
 
-		var skin = info != null ? info.getSkin() : net.minecraft.client.resources.DefaultPlayerSkin.get(java.util.UUID.fromString(e.uuid().replaceFirst("(\\p{XDigit}{8})(\\p{XDigit}{4})(\\p{XDigit}{4})(\\p{XDigit}{4})(\\p{XDigit}+)", "$1-$2-$3-$4-$5")));
+		var skin = info != null ? SkinFaces.skin(info) : net.minecraft.client.resources.DefaultPlayerSkin.get(java.util.UUID.fromString(e.uuid().replaceFirst("(\\p{XDigit}{8})(\\p{XDigit}{4})(\\p{XDigit}{4})(\\p{XDigit}{4})(\\p{XDigit}+)", "$1-$2-$3-$4-$5")));
 		//? if <26.1.2 {
 		PlayerFaceRenderer.draw(context, skin, x, y, size);
 		//?} else {

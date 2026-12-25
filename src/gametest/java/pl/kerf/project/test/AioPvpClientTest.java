@@ -138,7 +138,16 @@ public class AioPvpClientTest implements FabricClientGameTest {
 		context.waitTicks(3);
 	}
 
+	//? if <26.3 {
+	private static final int LEFT = 0;
+	//?} else {
+	/*private static final int LEFT = 1;
+	*///?}
+
 	private static void menuPress(net.minecraft.client.gui.screens.Screen screen, double x, double y, int button) {
+		//? if >=26.3 {
+		/*button = button == 0 ? 1 : button == 1 ? 3 : 2;
+		*///?}
 		var event = new net.minecraft.client.input.MouseButtonEvent(x, y, new net.minecraft.client.input.MouseButtonInfo(button, 0));
 		screen.mouseClicked(event, false);
 		screen.mouseReleased(event);
@@ -164,7 +173,7 @@ public class AioPvpClientTest implements FabricClientGameTest {
 		menuClick(context, "nav:tool_hud_editor", 0);
 		context.runOnClient(client -> {
 			double[] grid = hudEditor(client).spotForTest("grid");
-			var event = new net.minecraft.client.input.MouseButtonEvent(grid[0] - 40, grid[1], new net.minecraft.client.input.MouseButtonInfo(0, 0));
+			var event = new net.minecraft.client.input.MouseButtonEvent(grid[0] - 40, grid[1], new net.minecraft.client.input.MouseButtonInfo(LEFT, 0));
 			hudEditor(client).mouseClicked(event, false);
 			hudEditor(client).mouseDragged(event, 0.0, 60.0);
 			hudEditor(client).mouseReleased(event);
@@ -173,7 +182,7 @@ public class AioPvpClientTest implements FabricClientGameTest {
 		context.runOnClient(client -> {
 			expect(hudEditor(client).spotForTest("grid")[1] > 70, "HUD editor: the bar can be moved");
 			double[] grid = hudEditor(client).spotForTest("grid");
-			var event = new net.minecraft.client.input.MouseButtonEvent(grid[0] - 40, grid[1], new net.minecraft.client.input.MouseButtonInfo(0, 0));
+			var event = new net.minecraft.client.input.MouseButtonEvent(grid[0] - 40, grid[1], new net.minecraft.client.input.MouseButtonInfo(LEFT, 0));
 			hudEditor(client).mouseClicked(event, false);
 			hudEditor(client).mouseDragged(event, 0.0, -60.0);
 			hudEditor(client).mouseReleased(event);
@@ -234,6 +243,16 @@ public class AioPvpClientTest implements FabricClientGameTest {
 			Modules.GUI_THEME.toggleFavorite(Modules.ITEM_PREVIEW);
 		});
 		menuClick(context, "row:" + Modules.ARMOR_HUD.id, 0);
+		context.takeScreenshot("02_keys_armor");
+		context.runOnClient(client -> {
+			try {
+				kerfMenu(client).spotForTest("key");
+				throw new AssertionError("new menu: Armor HUD still has a key");
+			} catch (IllegalArgumentException expected) {
+				kerfMenu(client).openForTest(Modules.FREELOOK);
+			}
+		});
+		context.waitTicks(6);
 		// The key of a module is set by a click and a key press, then the menu closes and opens with its own key.
 		menuClick(context, "key", 0);
 		//? if <26.3 {
@@ -243,9 +262,24 @@ public class AioPvpClientTest implements FabricClientGameTest {
 		*///?}
 		context.waitTick();
 		context.runOnClient(client -> {
-			expect(Modules.ARMOR_HUD.key == com.mojang.blaze3d.platform.InputConstants.KEY_K, "new menu: key of a module, got " + Modules.ARMOR_HUD.key);
-			Modules.ARMOR_HUD.key = -1;
+			var key = pl.kerf.project.module.Freelook.key;
+			expect(key.saveString().equals("key.keyboard.k"), "new menu: key of Freelook, got " + key.saveString());
+			key.setKey(key.getDefaultKey());
+			net.minecraft.client.KeyMapping.resetMapping();
+			for (var module : Modules.ALL) {
+				for (var action : pl.kerf.project.gui.ModuleKeys.actions(module)) {
+					expect(action.key() != null, module.id + " has a key that is not registered: " + action.label());
+				}
+			}
 		});
+		for (var module : new pl.kerf.project.module.Module[] {Modules.FREELOOK, Modules.ZOOM, Modules.STOPWATCH, Modules.MARKERS, Modules.PARTY}) {
+			context.runOnClient(client -> kerfMenu(client).openForTest(module));
+			context.waitTicks(6);
+			context.takeScreenshot("02_keys_" + module.id);
+		}
+
+		context.runOnClient(client -> kerfMenu(client).openForTest(Modules.ARMOR_HUD));
+
 		context.setScreen(() -> null);
 		context.waitTicks(2);
 		//? if <26.3 {
@@ -341,7 +375,7 @@ public class AioPvpClientTest implements FabricClientGameTest {
 		context.runOnClient(client -> kerfMenu(client).openTool("tool_party"));
 		for (int tab = 1; tab < 4; tab++) {
 			int open = tab;
-			context.runOnClient(client -> pl.kerf.project.gui.PartyScreen.tabForTest(kerfMenu(client), open));
+			context.runOnClient(client -> partyPage(client, open));
 			context.waitTicks(8);
 			context.takeScreenshot("02_party_tab_" + tab);
 		}
@@ -362,6 +396,7 @@ public class AioPvpClientTest implements FabricClientGameTest {
 		});
 		context.waitTicks(6);
 		context.takeScreenshot("02_party_waypoints");
+		friendsButton(context);
 		for (int size = 0; size < 2; size++) {
 			String name = size == 0 ? "02_party_" : "02_small_party_";
 			if (size == 1) {
@@ -372,7 +407,7 @@ public class AioPvpClientTest implements FabricClientGameTest {
 				int open = tab;
 				context.runOnClient(client -> {
 					kerfMenu(client).openTool("tool_party");
-					pl.kerf.project.gui.PartyScreen.tabForTest(kerfMenu(client), open);
+					partyPage(client, open);
 				});
 				context.waitTicks(4);
 				context.runOnClient(client -> pl.kerf.project.gui.PartyScreen.clickRowForTest(kerfMenu(client)));
@@ -483,7 +518,7 @@ public class AioPvpClientTest implements FabricClientGameTest {
 		context.runOnClient(client -> Modules.GUI_THEME.palette.set(0));
 		context.waitTicks(2);
 		window(context, 854, 480, 2);
-		for (String tool : new String[] {"tool_party", "tool_waypoints", "tool_profiles", "tool_packs", "tool_gallery"}) {
+		for (String tool : new String[] {"tool_party", "tool_friends", "tool_waypoints", "tool_profiles", "tool_packs", "tool_gallery"}) {
 			context.runOnClient(client -> kerfMenu(client).openTool(tool));
 			context.waitTicks(8);
 			context.takeScreenshot("02_small_" + tool);
@@ -922,7 +957,7 @@ public class AioPvpClientTest implements FabricClientGameTest {
 		context.takeScreenshot("06_chip_still");
 		float[] start = context.computeOnClient(client -> hudEditor(client).middleForTest(Modules.ARMOR_HUD));
 		context.runOnClient(client -> {
-			var info = new net.minecraft.client.input.MouseButtonInfo(0, 0);
+			var info = new net.minecraft.client.input.MouseButtonInfo(LEFT, 0);
 			hudEditor(client).mouseClicked(new net.minecraft.client.input.MouseButtonEvent(start[0], start[1], info), false);
 			hudEditor(client).mouseDragged(new net.minecraft.client.input.MouseButtonEvent(start[0] + 60, start[1] - 40, info), 60.0, -40.0);
 		});
@@ -931,7 +966,7 @@ public class AioPvpClientTest implements FabricClientGameTest {
 		context.runOnClient(client -> {
 			float[] now = hudEditor(client).middleForTest(Modules.ARMOR_HUD);
 			expect(Math.abs(now[0] - start[0]) > 20, "HUD editor: the element moves");
-			hudEditor(client).mouseReleased(new net.minecraft.client.input.MouseButtonEvent(now[0], now[1], new net.minecraft.client.input.MouseButtonInfo(0, 0)));
+			hudEditor(client).mouseReleased(new net.minecraft.client.input.MouseButtonEvent(now[0], now[1], new net.minecraft.client.input.MouseButtonInfo(LEFT, 0)));
 		});
 		context.waitTicks(3);
 		context.runOnClient(client -> {
@@ -961,6 +996,7 @@ public class AioPvpClientTest implements FabricClientGameTest {
 		});
 		command.accept("gamemode survival @a");
 		// Mobs left by the other tours have effects of their own, so their bubbles would be counted too.
+		command.accept("gamerule spawn_mobs false");
 		command.accept("kill @e[type=!player]");
 		context.waitTicks(25);
 		for (boolean hide : new boolean[] {false, true}) {
@@ -999,8 +1035,11 @@ public class AioPvpClientTest implements FabricClientGameTest {
 			context.waitTicks(10);
 			clearParticles(context);
 			context.waitTicks(40);
-			int effect = context.computeOnClient(AioPvpClientTest::particles);
-			expect(hide ? effect == 0 : effect > 0, "own effect particles " + name + ": " + effect);
+			// Only the bubbles count: another tour can leave something that still smokes or drips.
+			java.util.List<String> kinds = context.computeOnClient(AioPvpClientTest::particleKinds);
+			long effect = kinds.stream().filter(kind -> kind.startsWith("SpellParticle")).count();
+			System.out.println("PARTICLES " + name + " " + kinds);
+			expect(hide ? effect == 0 : effect > 0, "own effect particles " + name + ": " + kinds);
 			command.accept("effect clear @a");
 			context.waitTicks(5);
 
@@ -1014,7 +1053,9 @@ public class AioPvpClientTest implements FabricClientGameTest {
 			});
 			int own = mostParticles(context);
 			context.takeScreenshot("07_splash_" + name);
-			expect(hide ? own == 0 : own > 0, "own splash " + name + ": " + own);
+			// A splash is about a hundred particles; one or two are drops left by another tour.
+			System.out.println("SPLASH " + name + " " + own + " " + context.computeOnClient(AioPvpClientTest::particleKinds));
+			expect(hide ? own < 5 : own > 30, "own splash " + name + ": " + own);
 			clearParticles(context);
 			command.accept("execute at @p run summon splash_potion ~ ~2 ~2 {Item:{id:'minecraft:splash_potion',count:1,components:{'minecraft:potion_contents':{potion:'minecraft:strong_healing'}}}}");
 			int foreign = mostParticles(context);
@@ -1033,6 +1074,25 @@ public class AioPvpClientTest implements FabricClientGameTest {
 	//? if <26.1.2 {
 	private static int particles(net.minecraft.client.Minecraft client) {
 		return Integer.parseInt(client.particleEngine.countParticles().trim());
+	}
+
+	/** Class and place of every particle in the world. */
+	private static java.util.List<String> particleKinds(net.minecraft.client.Minecraft client) {
+		java.util.List<String> kinds = new java.util.ArrayList<>();
+		try {
+			var field = net.minecraft.client.particle.ParticleEngine.class.getDeclaredField("particles");
+			field.setAccessible(true);
+			for (Object group : ((java.util.Map<?, ?>) field.get(client.particleEngine)).values()) {
+				for (Object particle : ((net.minecraft.client.particle.ParticleGroup<?>) group).getAll()) {
+					var box = ((net.minecraft.client.particle.Particle) particle).getBoundingBox();
+					kinds.add(particle.getClass().getSimpleName() + " " + box.getCenter().subtract(client.player.position()));
+				}
+			}
+		} catch (ReflectiveOperationException e) {
+			throw new AssertionError(e);
+		}
+
+		return kinds;
 	}
 
 	private static void clearParticles(ClientGameTestContext context) {
@@ -1159,6 +1219,335 @@ public class AioPvpClientTest implements FabricClientGameTest {
 		context.setScreen(() -> null);
 	}
 
+	/** Moves the real cursor over the slot of the open window that holds this part of the player inventory. */
+	private static double[] hover(ClientGameTestContext context, int inventoryIndex) {
+		double[] at = new double[2];
+		context.runOnClient(client -> {
+			//? if <26.2 {
+			var screen = (net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?>) client.screen;
+			//?} else {
+			/*var screen = (net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?>) client.gui.screen();
+			*///?}
+			var accessor = (pl.kerf.project.mixin.ContainerScreenAccessor) screen;
+			for (var slot : screen.getMenu().slots) {
+				int index = slot instanceof pl.kerf.project.mixin.SlotWrapperAccessor wrapper ? wrapper.aio$target().getContainerSlot() : slot.getContainerSlot();
+				if (slot.container == client.player.getInventory() && index == inventoryIndex) {
+					at[0] = (accessor.aio$left() + slot.x + 8) * client.getWindow().getScreenWidth() / (double) client.getWindow().getGuiScaledWidth();
+					at[1] = (accessor.aio$top() + slot.y + 8) * client.getWindow().getScreenHeight() / (double) client.getWindow().getGuiScaledHeight();
+				}
+			}
+		});
+		context.getInput().setCursorPos(at[0], at[1]);
+		context.waitTicks(3);
+		return at;
+	}
+
+	private static void click(ClientGameTestContext context) {
+		//? if <26.3 {
+		context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
+		//?} else {
+		/*context.getInput().pressMouse(com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT);
+		*///?}
+		context.waitTicks(4);
+	}
+
+	private static void expectSword(ClientGameTestContext context, boolean there, String what) {
+		context.waitTicks(4);
+		context.runOnClient(client -> expect(client.player.getInventory().getItem(0).is(net.minecraft.world.item.Items.DIAMOND_SWORD) == there
+			&& client.player.containerMenu.getCarried().isEmpty(), "lock: " + what));
+	}
+
+	/** Lock Items with real keys and clicks, recolored hearts, food and XP bar, and one party per server. */
+	/** Real skins (needs the internet): a player missing in the tab list, and one whose textures came without a signature. */
+	private static void realHeads(ClientGameTestContext context) {
+		java.util.UUID known = java.util.UUID.fromString("069a79f4-44e9-4726-a5be-fca90e38aaf5");
+		var listed = context.computeOnClient(client -> {
+			var full = client.services().profileResolver().fetchById(known).orElseThrow();
+			var textures = full.properties().get("textures").iterator().next();
+			var bare = new com.mojang.authlib.properties.PropertyMap(com.google.common.collect.ImmutableMultimap.of("textures",
+				new com.mojang.authlib.properties.Property("textures", textures.value(), "")));
+			return new net.minecraft.client.multiplayer.PlayerInfo(new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "Unsigned", bare), false);
+		});
+		String[] skins = new String[3];
+		for (int i = 0; i < 400; i++) {
+			context.runOnClient(client -> {
+				skins[0] = pl.kerf.project.gui.SkinFaces.skin(null, known).body().texturePath().toString();
+				skins[1] = pl.kerf.project.gui.SkinFaces.skin(listed).body().texturePath().toString();
+				skins[2] = listed.getSkin().body().texturePath().toString();
+			});
+			if (skins[0].contains("skins/") && skins[1].contains("skins/")) {
+				break;
+			}
+
+			context.waitTick();
+		}
+
+		System.out.println("HEADS " + java.util.Arrays.toString(skins));
+		expect(skins[0].contains("skins/"), "real skin of a player missing in the tab list: " + skins[0]);
+		expect(skins[1].contains("skins/"), "real skin without a signature: " + skins[1]);
+		expect(!skins[2].contains("skins/"), "the game itself shows the default skin there: " + skins[2]);
+		context.runOnClient(client -> {
+			var icon = new net.minecraft.world.waypoints.Waypoint.Icon();
+			icon.color = java.util.Optional.of(0xFFAA00);
+			client.player.connection.getWaypointManager().trackWaypoint(net.minecraft.world.waypoints.TrackedWaypoint.setAzimuth(
+				known, icon, (float) Math.toRadians(client.player.getYRot() - 15.0F)));
+		});
+		context.waitTicks(10);
+		context.takeScreenshot("13_real_head");
+		context.runOnClient(client -> client.player.connection.getWaypointManager().untrackWaypoint(net.minecraft.world.waypoints.TrackedWaypoint.empty(known)));
+	}
+
+	/** Locator Bar with HUD Caching: the head follows every small turn, in steps smaller than one GUI pixel (3 screen pixels). */
+	private static void locatorTour(ClientGameTestContext context) {
+		boolean caching = Modules.OPTIMIZATION.hudCaching.on();
+		boolean optimization = Modules.OPTIMIZATION.on();
+		context.runOnClient(client -> {
+			var icon = new net.minecraft.world.waypoints.Waypoint.Icon();
+			icon.color = java.util.Optional.of(0x55FF55);
+			client.player.setYRot(0.0F);
+			client.player.setXRot(-60.0F);
+			client.player.connection.getWaypointManager().trackWaypoint(net.minecraft.world.waypoints.TrackedWaypoint.setAzimuth(
+				java.util.UUID.nameUUIDFromBytes("aio-test".getBytes()), icon, (float) Math.toRadians(30.0F)));
+			Modules.LOCATOR_BAR.setEnabled(true);
+			Modules.LOCATOR_BAR.direction.set(true);
+			Modules.LOCATOR_BAR.xpBar.set(true);
+			Modules.OPTIMIZATION.setEnabled(true);
+			Modules.OPTIMIZATION.hudCaching.set(true);
+		});
+		context.waitTicks(20);
+		java.util.List<Integer> places = new java.util.ArrayList<>();
+		for (int i = 0; i < 8; i++) {
+			context.runOnClient(client -> client.player.setYRot(client.player.getYRot() + 0.45F));
+			context.waitTicks(2);
+			try {
+				var image = javax.imageio.ImageIO.read(context.takeScreenshot("13_locator_" + i).toFile());
+				int row = image.getHeight() - 29 * 3 - 8;
+				int x = 0;
+				while (x < image.getWidth() - 1 && (image.getRGB(x, row) & 0xFFFFFF) != 0x55FF55) {
+					x++;
+				}
+
+				places.add(x);
+			} catch (java.io.IOException e) {
+				throw new AssertionError(e);
+			}
+		}
+
+		if (System.getenv("AIO_MENU") != null) {
+			realHeads(context);
+		}
+
+		System.out.println("LOCATOR " + places);
+		for (int i = 1; i < places.size(); i++) {
+			int step = places.get(i - 1) - places.get(i);
+			expect(step >= 1 && step <= 3, "locator: smooth steps " + places);
+		}
+
+		context.runOnClient(client -> {
+			Modules.LOCATOR_BAR.xpBar.set(false);
+			Modules.LOCATOR_BAR.setEnabled(false);
+			Modules.OPTIMIZATION.hudCaching.set(caching);
+			Modules.OPTIMIZATION.setEnabled(optimization);
+			client.player.setXRot(0.0F);
+		});
+	}
+
+	private static void lockTour(ClientGameTestContext context, java.util.function.Consumer<String> command) {
+		window(context, 1280, 720, 3);
+		locatorTour(context);
+		context.runOnClient(client -> Modules.LOCK_ITEMS.setEnabled(true));
+		for (String mode : new String[] {"survival", "creative"}) {
+			command.accept("gamemode " + mode + " @a");
+			command.accept("clear @a");
+			command.accept("item replace entity @a hotbar.0 with diamond_sword");
+			command.accept("item replace entity @a hotbar.3 with golden_apple 5");
+			context.waitTicks(10);
+			for (int kind = 0; kind < 2; kind++) {
+				int chosen = kind;
+				String name = mode + " " + kind + ": ";
+				context.runOnClient(client -> {
+					Modules.LOCK_ITEMS.mode.set(chosen);
+					client.player.getInventory().setSelectedSlot(0);
+				});
+				context.getInput().pressKey(options -> options.keyInventory);
+				context.waitTicks(6);
+				if (mode.equals("creative")) {
+					context.runOnClient(client -> {
+						//? if <26.2 {
+						Object screen = client.screen;
+						//?} else {
+						/*Object screen = client.gui.screen();
+						*///?}
+						try {
+							var select = net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen.class.getDeclaredMethod("selectTab", net.minecraft.world.item.CreativeModeTab.class);
+							select.setAccessible(true);
+							select.invoke(screen, net.minecraft.core.registries.BuiltInRegistries.CREATIVE_MODE_TAB.getValue(net.minecraft.world.item.CreativeModeTabs.INVENTORY));
+						} catch (ReflectiveOperationException e) {
+							throw new AssertionError(e);
+						}
+					});
+					context.waitTicks(3);
+				}
+
+				double[] sword = hover(context, 0);
+				context.getInput().pressKey(options -> pl.kerf.project.module.LockItems.key);
+				context.waitTicks(3);
+				context.runOnClient(client -> expect(Modules.LOCK_ITEMS.locked(0, client.player.getInventory().getItem(0)), "lock: " + name + "the key locks"));
+				click(context);
+				expectSword(context, true, name + "click");
+				context.getInput().pressKey(options -> options.keyDrop);
+				expectSword(context, true, name + "Q in the window");
+				hover(context, 20);
+				context.getInput().pressKey(options -> options.keyHotbarSlots[0]);
+				expectSword(context, true, name + "number key from another slot");
+				try {
+					// The frame starts 9 GUI pixels (3 screen pixels each) up and left of the slot center.
+					int pixel = javax.imageio.ImageIO.read(context.takeScreenshot("10_lock_" + mode + "_" + kind).toFile()).getRGB((int) sword[0] - 26, (int) sword[1]);
+					expect(pixel == Modules.LOCK_ITEMS.color.argb(), "lock: " + name + "no frame on the locked slot, pixel " + Integer.toHexString(pixel));
+				} catch (java.io.IOException e) {
+					throw new AssertionError(e);
+				}
+
+				context.setScreen(() -> null);
+				context.waitTicks(3);
+				context.getInput().pressKey(options -> options.keyDrop);
+				expectSword(context, true, name + "Q in the world");
+				context.takeScreenshot("10_lock_world_" + mode + "_" + kind);
+				context.runOnClient(client -> client.player.getInventory().setSelectedSlot(3));
+				context.getInput().pressKey(options -> options.keyDrop);
+				context.waitTicks(4);
+				int left = 4 - kind;
+				context.runOnClient(client -> expect(client.player.getInventory().getItem(3).getCount() == left, "lock: " + name + "an unlocked item still drops"));
+				// Unlock in the hand: the lock key alone, then Q works again.
+				context.runOnClient(client -> {
+					client.player.getInventory().setSelectedSlot(0);
+					client.options.keyAdvancements.setKey(com.mojang.blaze3d.platform.InputConstants.UNKNOWN);
+					net.minecraft.client.KeyMapping.resetMapping();
+				});
+				context.getInput().pressKey(options -> pl.kerf.project.module.LockItems.key);
+				context.waitTicks(3);
+				context.runOnClient(client -> expect(!Modules.LOCK_ITEMS.locked(0, client.player.getInventory().getItem(0)), "lock: " + name + "the key unlocks in the hand"));
+			}
+
+			context.getInput().pressKey(options -> options.keyDrop);
+			expectSword(context, false, mode + ": Q after unlocking");
+		}
+
+		context.runOnClient(client -> Modules.LOCK_ITEMS.setEnabled(false));
+		hudColorTour(context, command);
+		context.runOnClient(AioPvpClientTest::partyPerServer);
+		for (Module module : new Module[] {Modules.LOCK_ITEMS, Modules.PARTY}) {
+			context.runOnClient(client -> SettingsScreen.select(module));
+			context.setScreen(() -> pl.kerf.project.gui.PanelScreen.open(null));
+			context.waitTicks(8);
+			context.takeScreenshot("12_settings_" + module.id);
+			context.setScreen(() -> null);
+			context.waitTicks(3);
+		}
+	}
+
+	private static void hudColorTour(ClientGameTestContext context, java.util.function.Consumer<String> command) {
+		command.accept("gamemode survival @a");
+		command.accept("xp set @a 30 levels");
+		command.accept("xp set @a 60 points");
+		command.accept("damage @p 7");
+		command.accept("effect give @a hunger 6 120 true");
+		context.waitTicks(160);
+		context.runOnClient(client -> {
+			// Red meat takes the color, white bone stays, a gray icon takes it whole.
+			int[] meat = {0xFFFF0000, 0xFF800000, 0xFFFFFFF0, 0};
+			int[] blue = pl.kerf.project.render.HudColors.recolor(meat, meat, 0x3070FF, true);
+			expect(blue[0] == 0xFF3070FF && blue[1] == 0xFF183880 && blue[2] == 0xFFFFFFF0 && blue[3] == 0, "recolor: " + java.util.Arrays.stream(blue).mapToObj(Integer::toHexString).toList());
+			int[] gray = {0xFFFFFFFF, 0xFF808080};
+			expect(pl.kerf.project.render.HudColors.recolor(gray, gray, 0x3070FF, true)[0] == 0xFF3070FF, "recolor: gray icon");
+		});
+		context.takeScreenshot("11_hud_pack");
+		int[][] colors = {{0xFF3070FF, 0xFFB040FF, 0xFFFF4080}, {0xFF28C85A, 0xFFD9822B, 0xFF30C8FF}};
+		for (int i = 0; i < colors.length; i++) {
+			int[] set = colors[i];
+			context.runOnClient(client -> {
+				Modules.CUSTOM_HEALTH.setEnabled(true);
+				Modules.CUSTOM_HEALTH.color.set(set[0]);
+				Modules.CUSTOM_HUNGER.setEnabled(true);
+				Modules.CUSTOM_HUNGER.color.set(set[1]);
+				Modules.CUSTOM_XP.setEnabled(true);
+				Modules.CUSTOM_XP.color.set(set[2]);
+			});
+			context.waitTicks(3);
+			context.takeScreenshot("11_hud_colors_" + i);
+		}
+
+		context.runOnClient(client -> {
+			Modules.CUSTOM_HEALTH.reset();
+			Modules.CUSTOM_HUNGER.reset();
+			Modules.CUSTOM_XP.reset();
+			Modules.CUSTOM_HEALTH.setEnabled(false);
+			Modules.CUSTOM_HUNGER.setEnabled(false);
+			Modules.CUSTOM_XP.setEnabled(false);
+		});
+	}
+
+	/** Two servers, two permanent parties: each comes back on its own server, and with the option off there is one for all. */
+	private static void partyPerServer(net.minecraft.client.Minecraft client) {
+		var party = Modules.PARTY;
+		String me = client.player.getName().getString();
+		party.setEnabled(true);
+		try {
+			var go = party.getClass().getDeclaredMethod("switchServer", String.class);
+			var restore = party.getClass().getDeclaredMethod("restore", net.minecraft.client.Minecraft.class);
+			var pending = party.getClass().getDeclaredField("pendingJoin");
+			var rejoin = party.getClass().getDeclaredField("rejoinNames");
+			var room = party.getClass().getDeclaredField("room");
+			room.setAccessible(true);
+			go.setAccessible(true);
+			restore.setAccessible(true);
+			pending.setAccessible(true);
+			rejoin.setAccessible(true);
+			java.util.function.BiConsumer<String, String> join = (leader, options) -> {
+				try {
+					((java.util.Set<String>) pending.get(party)).add(leader);
+				} catch (IllegalAccessException e) {
+					throw new AssertionError(e);
+				}
+
+				party.receive(client, "[aio]state 0 " + leader + ":L " + me + ":M" + options, leader);
+				expect(party.roles().containsKey(leader), "party: joined " + leader);
+			};
+			java.util.function.Consumer<String> server = key -> {
+				try {
+					go.invoke(party, key);
+					restore.invoke(party, client);
+				} catch (ReflectiveOperationException e) {
+					throw new AssertionError(e);
+				}
+			};
+			server.accept("one.example");
+			join.accept("Alice", " +perm:1 +room:" + "a1".repeat(16));
+			server.accept("two.example");
+			expect(!party.inParty(), "party: the second server starts without one");
+			join.accept("Carl", " +perm:1");
+			server.accept("one.example");
+			expect(party.roles().containsKey("Alice") && !party.roles().containsKey("Carl"), "party: back on the first server " + party.roles());
+			expect("a1".repeat(16).equals(room.get(party)), "party: back in its relay room");
+			server.accept("two.example");
+			expect(party.roles().containsKey("Carl") && !party.roles().containsKey("Alice"), "party: back on the second server " + party.roles());
+			server.accept("three.example");
+			join.accept("Dave", "");
+			server.accept("two.example");
+			expect(party.roles().containsKey("Carl") && ((java.util.Set<String>) rejoin.get(party)).isEmpty(), "party: a temporary one waits on its server");
+			server.accept("three.example");
+			expect(!party.inParty() && ((java.util.Set<String>) rejoin.get(party)).contains("Dave"), "party: a temporary one is asked for again");
+			server.accept("two.example");
+			server.accept("");
+			expect(party.roles().containsKey("Carl"), "party: switching the option off keeps the current party");
+			party.leave();
+		} catch (ReflectiveOperationException e) {
+			throw new AssertionError(e);
+		} finally {
+			party.setEnabled(false);
+		}
+	}
+
 	private static void menuTour(ClientGameTestContext context) {
 		context.runOnClient(client -> {
 			Modules.ALL.forEach(Module::reset);
@@ -1177,6 +1566,11 @@ public class AioPvpClientTest implements FabricClientGameTest {
 				return;
 			}
 
+			if ("lock".equals(System.getenv("AIO_MENU"))) {
+				lockTour(context, singleplayer.getServer()::runCommand);
+				return;
+			}
+
 			if ("particles".equals(System.getenv("AIO_MENU"))) {
 				particleTour(context, singleplayer.getServer()::runCommand);
 				return;
@@ -1186,6 +1580,11 @@ public class AioPvpClientTest implements FabricClientGameTest {
 				alarmTour(context);
 				scaleTour(context);
 				chipTour(context);
+				return;
+			}
+
+			if ("classic".equals(System.getenv("AIO_MENU"))) {
+				classicTour(context);
 				return;
 			}
 
@@ -1223,7 +1622,7 @@ public class AioPvpClientTest implements FabricClientGameTest {
 
 			menuClicks(context);
 			menuTools(context);
-			for (String tool : new String[] {"tool_party", "tool_waypoints", "tool_profiles", "tool_packs", "tool_gallery"}) {
+			for (String tool : new String[] {"tool_party", "tool_friends", "tool_waypoints", "tool_profiles", "tool_packs", "tool_gallery"}) {
 				context.runOnClient(client -> kerfMenu(client).openTool(tool));
 				context.waitTicks(15);
 				context.takeScreenshot("02_" + tool);
@@ -1635,6 +2034,133 @@ public class AioPvpClientTest implements FabricClientGameTest {
 	}
 
 	/** Podmienia listę znajomych (bez serwera): zaproszenia do party przechodzą tylko od znajomych. */
+	/** Pages of Party by number; 3 = Friends, which is a page of its own. */
+	private static void partyPage(net.minecraft.client.Minecraft client, int index) {
+		if (index == 3) {
+			kerfMenu(client).openTool("tool_friends");
+		} else {
+			pl.kerf.project.gui.PartyScreen.tabForTest(kerfMenu(client), index);
+		}
+	}
+
+	private static void aliceWrites(ClientGameTestContext context) {
+		String alice = java.util.UUID.nameUUIDFromBytes("Alice".getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString();
+		context.runOnClient(client -> {
+			var friends = Modules.PARTY.friends();
+			try {
+				var parse = friends.getClass().getDeclaredMethod("parse", String.class);
+				parse.setAccessible(true);
+				for (int i = 0; i < 3; i++) {
+					parse.invoke(friends, "{\"t\":\"msg\",\"u\":\"" + alice + "\",\"n\":\"Alice\",\"m\":\"hi\"}");
+				}
+			} catch (ReflectiveOperationException e) {
+				throw new AssertionError(e);
+			}
+		});
+	}
+
+	private static SettingsScreen classic(net.minecraft.client.Minecraft client) {
+		//? if <26.2 {
+		return (SettingsScreen) client.screen;
+		//?} else {
+		/*return (SettingsScreen) client.gui.screen();
+		*///?}
+	}
+
+	/** The top bar of the classic menu: icons, a title that fits, pages in the search and the number of waiting messages. */
+	private static void classicTour(ClientGameTestContext context) {
+		int menu = context.computeOnClient(client -> Modules.GUI_THEME.menu.get());
+		context.runOnClient(client -> {
+			classicMenu();
+			fakeFriends("Alice", "Bob");
+			SettingsScreen.select(null);
+		});
+		aliceWrites(context);
+		for (int size = 0; size < 2; size++) {
+			String name = size == 0 ? "02_classic_" : "02_classic_big_";
+			window(context, size == 0 ? 854 : 1920, size == 0 ? 480 : 1080, 2);
+			context.setScreen(() -> new SettingsScreen(null));
+			context.waitTicks(10);
+			context.takeScreenshot(name + "list");
+			for (String text : new String[] {"p", "frie"}) {
+				context.runOnClient(client -> classic(client).searchForTest(text));
+				context.waitTicks(8);
+				context.takeScreenshot(name + "search_" + text);
+			}
+
+			context.runOnClient(client -> {
+				double[] at = classic(client).foundForTest();
+				menuPress(classic(client), at[0], at[1], 0);
+				expect(classic(client).childForTest() instanceof pl.kerf.project.gui.FriendsScreen, "classic menu: Friends found by the search");
+			});
+			context.waitTicks(8);
+			context.takeScreenshot(name + "friends");
+			context.runOnClient(client -> {
+				classic(client).childForTest().onClose();
+				classic(client).searchForTest("");
+			});
+			for (var module : new pl.kerf.project.module.Module[] {Modules.GUI_THEME, Modules.HEALTH}) {
+				context.runOnClient(client -> SettingsScreen.select(module));
+				context.setScreen(() -> new SettingsScreen(null));
+				context.waitTicks(8);
+				context.takeScreenshot(name + "page_" + module.id);
+			}
+
+			context.runOnClient(client -> SettingsScreen.select(null));
+		}
+
+		context.setScreen(() -> null);
+		context.runOnClient(client -> {
+			Modules.GUI_THEME.menu.set(menu);
+			Modules.GUI_THEME.sync();
+		});
+	}
+
+	/** Friends in the rail: click, number of what waits, found by the search, opened by its key. */
+	private static void friendsButton(ClientGameTestContext context) {
+		aliceWrites(context);
+		context.runOnClient(client -> {
+			var friends = Modules.PARTY.friends();
+			expect(friends.waiting() == 3, "friends: three messages wait, not " + friends.waiting());
+			kerfMenu(client).childForTest().onClose();
+		});
+		context.waitTicks(8);
+		context.takeScreenshot("02_friends_badge");
+		context.runOnClient(client -> {
+			double[] at = kerfMenu(client).spotForTest("nav:tool_friends");
+			menuPress(kerfMenu(client), at[0], at[1], 0);
+			expect(kerfMenu(client).childForTest() instanceof pl.kerf.project.gui.FriendsScreen, "friends: the button opens the page");
+		});
+		context.waitTicks(8);
+		context.takeScreenshot("02_friends_page");
+		context.runOnClient(client -> {
+			pl.kerf.project.gui.PartyScreen.clickRowForTest(kerfMenu(client));
+			expect(Modules.PARTY.friends().waiting() == 0, "friends: an open conversation is read");
+			kerfMenu(client).childForTest().onClose();
+			kerfMenu(client).searchForTest("frie");
+		});
+		context.waitTicks(8);
+		context.takeScreenshot("02_friends_search");
+		context.runOnClient(client -> {
+			double[] at = kerfMenu(client).spotForTest("found:tool_friends");
+			menuPress(kerfMenu(client), at[0], at[1], 0);
+			expect(kerfMenu(client).childForTest() instanceof pl.kerf.project.gui.FriendsScreen, "friends: found by the search");
+			kerfMenu(client).childForTest().onClose();
+			kerfMenu(client).searchForTest("");
+			pl.kerf.project.module.Party.friendsKey.setKey(com.mojang.blaze3d.platform.InputConstants.getKey("key.keyboard.keypad.8"));
+			net.minecraft.client.KeyMapping.resetMapping();
+		});
+		context.setScreen(() -> null);
+		context.waitTicks(2);
+		context.getInput().pressKey(pl.kerf.project.module.Party.friendsKey);
+		context.waitTicks(4);
+		context.runOnClient(client -> {
+			expect(kerfMenu(client) != null && kerfMenu(client).childForTest() instanceof pl.kerf.project.gui.FriendsScreen, "friends: the key opens the page");
+			pl.kerf.project.module.Party.friendsKey.setKey(com.mojang.blaze3d.platform.InputConstants.UNKNOWN);
+			net.minecraft.client.KeyMapping.resetMapping();
+		});
+	}
+
 	private static void fakeFriends(String... names) {
 		try {
 			var field = pl.kerf.project.module.FriendsClient.class.getDeclaredField("friends");
@@ -2066,6 +2592,18 @@ public class AioPvpClientTest implements FabricClientGameTest {
 		}
 
 		//?}
+		//? if <26.1.2 {
+		if ("modules".equals(System.getenv("AIO_MENU"))) {
+			ModuleTour.reconnect(context);
+			try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
+				window(context, 854, 480, 2);
+				new ModuleTour(context, singleplayer.getServer()::runCommand).run();
+			}
+
+			return;
+		}
+
+		//?}
 		if (System.getenv("AIO_MENU") != null) {
 			menuTour(context);
 			return;
@@ -2181,16 +2719,9 @@ public class AioPvpClientTest implements FabricClientGameTest {
 				//?} else {
 				/*client.resizeGui();
 				*///?}
-				try {
-					var tab = pl.kerf.project.gui.PartyScreen.class.getDeclaredField("tab");
-					tab.setAccessible(true);
-					tab.setInt(null, 3);
-				} catch (ReflectiveOperationException e) {
-					throw new IllegalStateException(e);
-				}
 			});
 			context.waitTicks(3);
-			context.setScreen(() -> new pl.kerf.project.gui.PartyScreen(null));
+			context.setScreen(() -> new pl.kerf.project.gui.FriendsScreen(null));
 			context.waitTicks(3);
 			context.takeScreenshot("01f_party_friends_s" + scale);
 			context.setScreen(() -> new pl.kerf.project.gui.FriendChatScreen(null, "00000000000000000000000000000000"));
@@ -3299,7 +3830,7 @@ public class AioPvpClientTest implements FabricClientGameTest {
 				for (net.minecraft.world.inventory.Slot slot : client.player.inventoryMenu.slots) {
 					if (slot.container == inventory && slot.getContainerSlot() == 10) {
 						Modules.LOCK_ITEMS.toggle(slot);
-						if (!Modules.LOCK_ITEMS.guardClick(client.player, slot.index, true, false, false)) {
+						if (!Modules.LOCK_ITEMS.guardClick(client.player, slot.index, 0, "THROW")) {
 							throw new AssertionError("Lock Items: zablokowany slot da sie wyrzucic");
 						}
 					}
@@ -3468,6 +3999,10 @@ public class AioPvpClientTest implements FabricClientGameTest {
 			for (int tabIndex = 0; tabIndex < 4; tabIndex++) {
 				int tabValue = tabIndex;
 				scaleShots(context, "party_tab" + tabIndex, () -> {
+					if (tabValue == 3) {
+						return new pl.kerf.project.gui.FriendsScreen(null);
+					}
+
 					try {
 						var tab = pl.kerf.project.gui.PartyScreen.class.getDeclaredField("tab");
 						tab.setAccessible(true);
@@ -5159,7 +5694,11 @@ public class AioPvpClientTest implements FabricClientGameTest {
 			}
 
 			// Panel Settings po angielsku (domyślnie) i całe menu po polsku po zmianie języka.
-			context.runOnClient(client -> SettingsScreen.select(Modules.GUI_THEME));
+			context.runOnClient(client -> {
+				// This screen exists in the game only with the classic look.
+				classicMenu();
+				SettingsScreen.select(Modules.GUI_THEME);
+			});
 			context.setScreen(() -> new SettingsScreen(null));
 			context.waitTicks(10);
 			context.takeScreenshot("23e_settings_panel_en");

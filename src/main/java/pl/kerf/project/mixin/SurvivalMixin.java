@@ -100,15 +100,14 @@ public class SurvivalMixin {
 	//? if <26.1.2 {
 	@Inject(method = "handleInventoryMouseClick", at = @At("HEAD"), cancellable = true)
 	private void aio$lockClick(int containerId, int slotNum, int buttonNum, ClickType type, Player player, CallbackInfo ci) {
-		if (Modules.LOCK_ITEMS.guardClick(player, slotNum, type == ClickType.THROW, type == ClickType.PICKUP, type == ClickType.QUICK_MOVE || type == ClickType.SWAP)) {
+		if (Modules.LOCK_ITEMS.guardClick(player, slotNum, buttonNum, type.name())) {
 			ci.cancel();
 		}
 	}
 	//?} else {
 	/*@Inject(method = "handleContainerInput", at = @At("HEAD"), cancellable = true)
 	private void aio$lockClick(int containerId, int slotNum, int buttonNum, net.minecraft.world.inventory.ContainerInput type, Player player, CallbackInfo ci) {
-		if (Modules.LOCK_ITEMS.guardClick(player, slotNum, type == net.minecraft.world.inventory.ContainerInput.THROW, type == net.minecraft.world.inventory.ContainerInput.PICKUP,
-			type == net.minecraft.world.inventory.ContainerInput.QUICK_MOVE || type == net.minecraft.world.inventory.ContainerInput.SWAP)) {
+		if (Modules.LOCK_ITEMS.guardClick(player, slotNum, buttonNum, type.name())) {
 			ci.cancel();
 		}
 	}

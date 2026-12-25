@@ -104,7 +104,13 @@ public final class SaturationOutline {
 			int x = x(j, right);
 			int y = y(j, top);
 			if (food < j * 2 + 2 && newFood >= j * 2 + 1) {
-				context.blitSprite(pl.kerf.project.render.Pipelines.GUI_TEXTURED, SPRITES[set][newFood >= j * 2 + 2 ? 1 : 2], x, y, 9, 9, color);
+				Identifier sprite = SPRITES[set][newFood >= j * 2 + 2 ? 1 : 2];
+				Identifier own = HudColors.food(sprite);
+				if (own != null) {
+					context.blit(pl.kerf.project.render.Pipelines.GUI_TEXTURED, own, x, y, 0.0F, 0.0F, 9, 9, 9, 9, 9, 9, color);
+				} else {
+					context.blitSprite(pl.kerf.project.render.Pipelines.GUI_TEXTURED, sprite, x, y, 9, 9, color);
+				}
 			}
 
 			// Obwódka, której jeszcze nie ma: cała ikonka albo połówka, gdy obecna saturacja jej nie pokrywa.

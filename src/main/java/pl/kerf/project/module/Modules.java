@@ -95,7 +95,7 @@ public final class Modules {
 		}
 	);
 	public static final InfoHud STOPWATCH = new InfoHud(
-		"stopwatch", "Stopwatch", "Stoper: start/stop i reset klawiszami ze Sterowania.", 1.0F, 0.0F, 1.0F, 0.0F, -4.0F, 174.0F,
+		"stopwatch", "Stopwatch", "Stoper: start/stop i reset klawiszami.", 1.0F, 0.0F, 1.0F, 0.0F, -4.0F, 174.0F,
 		// Biały, gdy stoper chodzi; szary na pauzie.
 		(client, editing) -> Component.literal(pl.kerf.project.hud.Stopwatch.text()).withColor(pl.kerf.project.hud.Stopwatch.running() ? 0xFFFFFF : 0xA0A0A0)
 	);
@@ -183,7 +183,7 @@ public final class Modules {
 	public static final ChatHistory CHAT_HISTORY = new ChatHistory();
 	public static final ChatTweaks CHAT_TWEAKS = new ChatTweaks();
 	public static final Module NO_SIGN_GUI = new Module(
-		"no_sign_gui", "No Sign GUI", "Postawiona tabliczka nie otwiera okna edycji. Skrót też w Sterowaniu.", Category.MISC, false
+		"no_sign_gui", "No Sign GUI", "Postawiona tabliczka nie otwiera okna edycji. Klawisz do przełączania jest w Sterowaniu.", Category.MISC, false
 	);
 	public static final InventorySearch INVENTORY_SEARCH = new InventorySearch();
 	public static final ShulkerPreview SHULKER_PREVIEW = new ShulkerPreview();
