@@ -38,7 +38,7 @@ Works with Sodium, Iris, ImmediatelyFast and many other popular mods. See [Compa
 
 Press Right Shift to open the menu. You can change this key in Options > Controls or in the menu under Personalization > Settings.
 
-There are two menus: the new one (default) and the classic one. Switch between them in Settings with the "Menu" option. The new menu has a list of modules on the left and the settings with a live preview on the right, four themes (Lagoon, Cocoa, Cream, Graphite) and three icon styles (3D, 2D color, 2D without color). "Module list" in Settings changes that list into a grid of tiles that fills the whole window.
+There are two menus: the new one (default) and the classic one. Switch between them in Settings with the "Menu" option. The new menu shows the modules as tiles; a click opens the settings of a module with a live preview. It has four themes (Lagoon, Cocoa, Cream, Graphite) and three icon styles (3D, 2D color, 2D without color). With "Module list" in Settings set to "Side list", the modules stay in a list beside the settings.
 
 The rest of this section describes the classic menu. It is one window. The sidebar on the left has three sections: Features (All, HUD, Combat, Visuals, Items, Misc), Tools (Party, Waypoints, HUD Editor) and Personalization (Profiles, Settings). The top bar shows the page title and the search field, which finds features by name, description or setting.
 

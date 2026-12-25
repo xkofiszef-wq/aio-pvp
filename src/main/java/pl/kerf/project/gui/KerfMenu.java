@@ -1501,15 +1501,14 @@ public final class KerfMenu extends SettingsScreen {
 		float hover = this.hovers.get(key, hovered);
 		this.beginPress(context, key, x, y, this.listW() - 18, h);
 		boolean on = row.module == null || row.module.on();
-		int color = on || selected ? Theme.TEXT : Theme.mix(Theme.TEXT_3, Theme.TEXT, hover);
 		int ix = x + (row.sub ? this.small ? 14 : 17 : row.kind == Kind.GROUP ? 17 : 7);
 		int size = selected ? 23 : 17 + Math.round(hover * 2.0F);
 		String icon = row.kind == Kind.SECTION ? SECTIONS[this.rows.indexOf(row)][2] : row.kind == Kind.TOOL ? row.note : row.module.id;
-		ModuleIcons.styledAt(context, icon, ix + 8.5F + (selected ? 1.0F : 0.0F), y + h / 2.0F - (selected ? 1.5F : 0.0F), size, 17, on ? 1.0F : 0.5F + 0.5F * Math.max(hover, selected ? 1.0F : 0.0F));
+		ModuleIcons.styledAt(context, icon, ix + 8.5F + (selected ? 1.0F : 0.0F), y + h / 2.0F - (selected ? 1.5F : 0.0F), size, 17, on ? 1.0F : 0.85F + 0.15F * Math.max(hover, selected ? 1.0F : 0.0F));
 		int tx = ix + 24 + Math.round(hover * 2.0F);
 		if (row.kind == Kind.TOOL) {
 			this.triangle(context, this.pageX() - 20, y + h / 2, 0, Theme.TEXT_3);
-			Draw.text(context, font, Draw.fit(font, row.text, this.pageX() - 26 - tx), tx, y + h / 2 - 4, Theme.mix(Theme.TEXT_2, Theme.TEXT, hover));
+			Draw.text(context, font, Draw.fit(font, row.text, this.pageX() - 26 - tx), tx, y + h / 2 - 4, Theme.TEXT);
 		} else if (row.kind == Kind.SECTION) {
 			Draw.text(context, font, row.text, tx, y + 6, Theme.TEXT);
 			context.drawString(font, MenuFont.small(this.fitSmall(Lang.t(row.note), this.pageX() - 10 - tx)), tx, y + 16, Theme.TEXT_3, false);
@@ -1525,12 +1524,12 @@ public final class KerfMenu extends SettingsScreen {
 			var note = MenuFont.small(count);
 			int nx = this.pageX() - 14 - font.width(note);
 			context.drawString(font, note, nx, y + h / 2 - 4, Theme.TEXT_3, false);
-			Draw.text(context, font, Draw.fit(font, group.name, nx - tx - 4), tx, y + h / 2 - 4, color);
+			Draw.text(context, font, Draw.fit(font, group.name, nx - tx - 4), tx, y + h / 2 - 4, Theme.TEXT);
 			if (hovered) {
 				Tip.offer(group.description);
 			}
 		} else {
-			this.drawModule(context, row, tx, y, h, hovered, color);
+			this.drawModule(context, row, tx, y, h, hovered);
 		}
 
 		Draw.endPress(context);
@@ -1545,15 +1544,14 @@ public final class KerfMenu extends SettingsScreen {
 		boolean on = module == null || module.on();
 		this.beginPress(context, key, x, y, row.w, h);
 		Draw.cut(context, x, y, row.w, h, 5, Draw.TR | Draw.BL, Theme.mix(Theme.LIST, Theme.CTL, Math.max(selected ? 0.45F : 0.0F, hover * 0.55F)));
-		ModuleIcons.styledAt(context, module == null ? row.note : module.id, x + 16, y + h / 2.0F, 19 + Math.round(hover * 2.0F), 19, on ? 1.0F : 0.5F + 0.5F * hover);
+		ModuleIcons.styledAt(context, module == null ? row.note : module.id, x + 16, y + h / 2.0F, 19 + Math.round(hover * 2.0F), 19, on ? 1.0F : 0.85F + 0.15F * hover);
 		int tx = x + 31;
 		int ty = this.small ? y + h / 2 - 4 : y + 8;
-		int color = on ? Theme.TEXT : Theme.mix(Theme.TEXT_3, Theme.TEXT, hover);
 		if (module == null) {
 			this.triangle(context, x + row.w - 14, y + h / 2, 0, Theme.TEXT_3);
-			Draw.text(context, font, Draw.fit(font, row.text, row.w - 50), tx, y + h / 2 - 4, color);
+			Draw.text(context, font, Draw.fit(font, row.text, row.w - 50), tx, y + h / 2 - 4, Theme.TEXT);
 		} else {
-			this.drawModule(context, row, tx, ty + 4 - this.rowH() / 2, this.rowH(), hovered, color);
+			this.drawModule(context, row, tx, ty + 4 - this.rowH() / 2, this.rowH(), hovered);
 			if (!this.small) {
 				context.drawString(font, MenuFont.small(this.fitSmall(Lang.t(module.description), row.w - 38)), tx, y + 20, Theme.TEXT_3, false);
 			}
@@ -1562,7 +1560,8 @@ public final class KerfMenu extends SettingsScreen {
 		Draw.endPress(context);
 	}
 
-	private void drawModule(GuiGraphics context, Row row, int tx, int y, int h, boolean hovered, int color) {
+	/** The name is as bright for a switched off module as for one that is on: only the switch shows the state. */
+	private void drawModule(GuiGraphics context, Row row, int tx, int y, int h, boolean hovered) {
 		Font font = this.font;
 		Module module = row.module;
 		int sx = this.toggleX(row);
@@ -1578,7 +1577,7 @@ public final class KerfMenu extends SettingsScreen {
 
 		int right = sx - (star ? 20 : 6);
 		String name = Draw.fit(font, module.name, right - tx);
-		Draw.text(context, font, name, tx, y + h / 2 - 4, color);
+		Draw.text(context, font, name, tx, y + h / 2 - 4, Theme.TEXT);
 		int used = font.width(name) + 5;
 		if (!row.note.isEmpty() && right - tx - used > 24) {
 			context.drawString(font, MenuFont.small(this.fitSmall(row.note, right - tx - used)), tx + used, y + h / 2 - 4, Theme.TEXT_3, false);
@@ -1803,7 +1802,7 @@ public final class KerfMenu extends SettingsScreen {
 		int cx = x + w - cw;
 		Component label = this.labelOf(control);
 		int room = w - cw - 8 - (control.resettable() ? 16 : 0);
-		int labelColor = Theme.mix(Theme.TEXT_2, Theme.TEXT, this.hovers.get(control, hover));
+		int labelColor = Theme.TEXT;
 		if (font.width(label) <= room) {
 			context.drawString(font, label, x, ty, labelColor, false);
 		} else {

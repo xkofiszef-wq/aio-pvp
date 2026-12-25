@@ -732,7 +732,7 @@ public final class Modules {
 		public final Setting.Mode menu = this.add(new Setting.Mode("menu", "Menu", 0, "Nowe", "Klasyczne"));
 		public final Setting.Mode palette = this.add(new Setting.Mode("palette", "Motyw", 0, pl.kerf.libs.theme.Theme.SLAB_NAMES));
 		public final Setting.Mode icons = this.add(new Setting.Mode("icons", "Ikony", 0, "3D", "2D kolor", "2D bez koloru"));
-		public final Setting.Mode moduleList = this.add(new Setting.Mode("module_list", "Lista modułów", 0, "Pasek obok", "Siatka na całe okno"));
+		public final Setting.Mode moduleList = this.add(new Setting.Mode("module_list", "Lista modułów", 1, "Pasek obok", "Siatka na całe okno"));
 		public final Setting.Mode theme = this.add(new Setting.Mode("theme", "Motyw", 9, pl.kerf.libs.theme.Theme.THEME_NAMES));
 		public final Setting.Bool customAccent = this.add(new Setting.Bool("custom_accent", "Własny kolor akcentu", false));
 		public final Setting.Color accent = this.add(new Setting.Color("accent", "Kolor akcentu", 0xFF8C8CF0, false));
