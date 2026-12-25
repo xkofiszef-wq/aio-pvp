@@ -50,7 +50,6 @@ public final class HudCache {
 	// Bufor w OpenGL ma początek na dole (v od 1 do 0); VulkanMod rysuje na Vulkanie, gdzie początek jest u góry.
 	private static final boolean TOP_ORIGIN = net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("vulkanmod");
 	private static final float V_TOP = TOP_ORIGIN ? 0.0F : 1.0F;
-	private static final float V_BOTTOM = TOP_ORIGIN ? 1.0F : 0.0F;
 	//? if >=26.1.2 {
 	/*/^* Stan GUI, do którego zbiera się HUD przy odświeżeniu tekstury. ^/
 	public static final GuiRenderState STATE = new GuiRenderState();
@@ -67,6 +66,33 @@ public final class HudCache {
 	*///?}
 
 	private HudCache() {
+	}
+
+	/** The game wanted a crosshair in the last HUD texture (another mod may have removed it). */
+	public static boolean crosshair;
+
+	public static void liveCrosshair(Minecraft client, GuiGraphics graphics) {
+		if (!crosshair) {
+			return;
+		}
+
+		//? if <26.2 {
+		((pl.kerf.project.mixin.CrosshairInvoker) client.gui).aio$crosshair(graphics, client.getDeltaTracker());
+		//?} else if <26.4 {
+		/*((pl.kerf.project.mixin.CrosshairInvoker) client.gui.hud).aio$crosshair(graphics, client.getDeltaTracker());
+		*///?} else {
+		/*((pl.kerf.project.mixin.CrosshairInvoker) client.gui.hud).aio$crosshair(graphics);
+		*///?}
+	}
+
+	/** The GUI is rounded up to whole GUI pixels, so it can be wider than the window; without this the texture is stretched by a pixel or two. */
+	private static float right(Window window) {
+		return (float) (window.getGuiScaledWidth() * (double) window.getGuiScale() / window.getWidth());
+	}
+
+	private static float bottom(Window window) {
+		float end = (float) (window.getGuiScaledHeight() * (double) window.getGuiScale() / window.getHeight());
+		return TOP_ORIGIN ? end : 1.0F - end;
 	}
 
 	/** Ekran F3 jest poza teksturą HUD-u (DebugOverlayCacheMixin), więc rysuje się tu na żywo, jak głowy party. */
@@ -142,6 +168,7 @@ public final class HudCache {
 			GuiGraphics cacheGraphics = new GuiGraphics(client, STATE, (int) client.mouseHandler.getScaledXPos(window),
 				(int) client.mouseHandler.getScaledYPos(window));
 			LocatorBarHud.beginCapture();
+			crosshair = false;
 			capturing = true;
 			try {
 				original.accept(cacheGraphics);
@@ -153,7 +180,8 @@ public final class HudCache {
 		}
 
 		// Tekstura bufora ma początek na dole, więc v idzie od 1 do 0 (tak samo robi vanilla przy obrazkach w GUI).
-		blitCache(graphics);
+		blitCache(graphics, window);
+		liveCrosshair(client, graphics);
 		LocatorBarHud.drawLive(graphics, client);
 		Modules.MARKERS.render(graphics, client);
 		Modules.WAYPOINTS.render(graphics, client);
@@ -195,10 +223,10 @@ public final class HudCache {
 
 	//? if <26.1.2 {
 	/** Dodaje do HUD-u gotową teksturę na cały ekran (obrócona w pionie, bo tekstura bufora ma początek na dole). */
-	public static void addQuad(GuiGraphics context) {
+	public static void addQuad(GuiGraphics context, Window window) {
 		TextureSetup setup = TextureSetup.singleTexture(cache.getColorTextureView(), RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
 		context.guiRenderState.submitGuiElement(new BlitRenderState(pl.kerf.project.render.Pipelines.GUI_TEXTURED_PREMULTIPLIED_ALPHA, setup, new Matrix3x2f(),
-			0, 0, context.guiWidth(), context.guiHeight(), 0.0F, 1.0F, V_TOP, V_BOTTOM, -1, null));
+			0, 0, context.guiWidth(), context.guiHeight(), 0.0F, right(window), V_TOP, bottom(window), -1, null));
 	}
 
 	/** Zwalnia teksturę (wyłączenie opcji, zamknięcie gry). */
@@ -214,9 +242,9 @@ public final class HudCache {
 	}
 
 	//? if >=26.1.2 {
-	/*private static void blitCache(GuiGraphics graphics) {
+	/*private static void blitCache(GuiGraphics graphics, Window window) {
 		((GuiGraphicsAccessor) graphics).aio$innerBlit(pl.kerf.project.render.Pipelines.GUI_TEXTURED_PREMULTIPLIED_ALPHA, cache.getColorTextureView(),
-		RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST), 0, 0, graphics.guiWidth(), graphics.guiHeight(), 0.0F, 1.0F, V_TOP, V_BOTTOM, -1);
+		RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST), 0, 0, graphics.guiWidth(), graphics.guiHeight(), 0.0F, right(window), V_TOP, bottom(window), -1);
 	}
 	*///?}
 }

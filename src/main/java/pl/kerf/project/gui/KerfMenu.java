@@ -39,7 +39,7 @@ public final class KerfMenu extends SettingsScreen {
 	private enum Kind { HEAD, GROUP, MODULE, SECTION, NOTE, TOOL }
 
 	/** A row of the list; y in the coordinates of the scrolled content. */
-	private record Row(Kind kind, Module module, String text, String note, boolean sub, int y, int h) {
+	private record Row(Kind kind, Module module, String text, String note, boolean sub, int x, int y, int w, int h) {
 	}
 
 	/** An entry of the rail on the left; count -1 = a tool, without a number. */
@@ -54,6 +54,7 @@ public final class KerfMenu extends SettingsScreen {
 	};
 	private static final int CUT = 14;
 	private static final int FILLET = 6;
+	private static final int TILE_GAP = 5;
 	private static final int PREVIEW_W = 180;
 	private static final int PREVIEW_H = 150;
 	private static final Identifier HOTBAR = Identifier.withDefaultNamespace("hud/hotbar");
@@ -82,6 +83,8 @@ public final class KerfMenu extends SettingsScreen {
 
 	/** Tool opened straight away by its key or command: closing it closes the whole menu, until the player goes somewhere else. */
 	private String direct;
+	/** Grid view: true = the tiles are on screen, false = the page of the chosen module. */
+	private boolean browsing = true;
 
 	public KerfMenu(Screen parent) {
 		super(parent);
@@ -102,6 +105,11 @@ public final class KerfMenu extends SettingsScreen {
 
 	@Override
 	protected void init() {
+		if (picked) {
+			picked = false;
+			this.browsing = false;
+		}
+
 		WorldShot.request(PREVIEW_W, PREVIEW_H, this.minecraft.getWindow().getWidth() / (float) this.width);
 		this.ww = Math.min(this.width - 16, 820);
 		this.wh = Math.min(this.height - 12, 470);
@@ -118,7 +126,7 @@ public final class KerfMenu extends SettingsScreen {
 		this.search = Fields.plain(this.font, "Szukaj", this.small ? "Szukaj..." : "Szukaj funkcji i ustawień", 32);
 		this.search.setValue(query);
 		this.search.setTextColor(Theme.TEXT);
-		Fields.place(this.search, this.listX() + 27, this.wy + this.top() + 6, this.listW() - 42, 10);
+		Fields.place(this.search, this.listX() + 27, this.wy + this.top() + 6, this.searchWidth() - 24, 10);
 		this.search.setResponder(text -> {
 			query = text;
 			this.cardScrollTarget = 0.0;
@@ -166,7 +174,29 @@ public final class KerfMenu extends SettingsScreen {
 	}
 
 	int listW() {
+		if (this.grid() && !(this.embedded instanceof SlabPage)) {
+			return this.browsing ? this.wx + this.ww - this.listX() : 0;
+		}
+
 		return this.small ? 138 : 212;
+	}
+
+	/** The modules fill the whole window as tiles and a module opens in their place; the menu settings keep their list. */
+	private boolean grid() {
+		return Modules.GUI_THEME.moduleList.is(1) && !this.settingsOpen();
+	}
+
+	private boolean tiles() {
+		return this.grid() && this.browsing && this.embedded == null;
+	}
+
+	private void browse() {
+		this.browsing = true;
+		this.pageAnim.set(0.0F);
+	}
+
+	private int searchWidth() {
+		return this.grid() ? this.small ? 190 : 240 : this.listW() - 18;
 	}
 
 	private int pageX() {
@@ -187,7 +217,7 @@ public final class KerfMenu extends SettingsScreen {
 
 	/** The opened tool lies on the list and the page; other embedded screens only on the page, if it is wide enough for them. */
 	private boolean wide() {
-		return this.embedded instanceof SlabPage || this.embedded != null && this.wx + this.ww - this.pageX() < 400;
+		return this.embedded instanceof SlabPage || this.grid() && !this.browsing || this.embedded != null && this.wx + this.ww - this.pageX() < 400;
 	}
 
 	private boolean settingsOpen() {
@@ -232,6 +262,11 @@ public final class KerfMenu extends SettingsScreen {
 		// Changing the page is not closing the tool the menu was opened for.
 		String opened = this.direct;
 		this.direct = null;
+		if (!(child instanceof SlabPage)) {
+			// A color picker and the like belong to the page of a module.
+			this.browsing = false;
+		}
+
 		super.embed(child);
 		this.direct = opened;
 	}
@@ -302,6 +337,7 @@ public final class KerfMenu extends SettingsScreen {
 			this.leaveSettings();
 			this.search.setValue("");
 			this.cardScrollTarget = 0.0;
+			this.browse();
 			this.refresh();
 		}, () -> !(this.embedded instanceof SlabPage) && !this.settingsOpen() && query.isBlank() && category == entry && favoritesOnly == favorites);
 	}
@@ -442,7 +478,20 @@ public final class KerfMenu extends SettingsScreen {
 			}
 		}
 
-		if (!groups.isEmpty()) {
+		if (!groups.isEmpty() && this.grid()) {
+			for (GroupModule group : groups) {
+				this.row(Kind.HEAD, null, group.name, "", false, 17);
+				for (Module member : group.members) {
+					if (this.listed(member)) {
+						this.row(Kind.MODULE, member, "", "", false, this.rowH());
+					}
+				}
+			}
+
+			if (!single.isEmpty()) {
+				this.row(Kind.HEAD, null, "Moduły", "", false, 17);
+			}
+		} else if (!groups.isEmpty()) {
 			this.row(Kind.HEAD, null, "Grupy", "", false, 17);
 			for (GroupModule group : groups) {
 				boolean open = expanded.contains(group);
@@ -472,7 +521,17 @@ public final class KerfMenu extends SettingsScreen {
 
 	private void row(Kind kind, Module module, String text, String note, boolean sub, int h) {
 		Row last = this.rows.isEmpty() ? null : this.rows.get(this.rows.size() - 1);
-		this.rows.add(new Row(kind, module, text, note, sub, last == null ? 0 : last.y + last.h, h));
+		int y = last == null ? 0 : last.y + last.h;
+		if (!this.grid() || kind != Kind.MODULE && kind != Kind.TOOL) {
+			this.rows.add(new Row(kind, module, text, note, sub, 0, y, this.listW() - 18, h));
+			return;
+		}
+
+		int width = this.wx + this.ww - this.listX() - 18;
+		int columns = Math.max(1, width / (this.small ? 170 : 200));
+		int w = (width - (columns - 1) * TILE_GAP) / columns;
+		boolean beside = last != null && (last.kind == Kind.MODULE || last.kind == Kind.TOOL) && last.x + 2 * w + TILE_GAP <= width;
+		this.rows.add(new Row(kind, module, text, note, false, beside ? last.x + w + TILE_GAP : 0, beside ? last.y : y, w, (this.small ? 22 : 33) + TILE_GAP));
 	}
 
 	private int rowH() {
@@ -481,6 +540,10 @@ public final class KerfMenu extends SettingsScreen {
 
 	/** Height of the clickable part of a row, without the gap under it. */
 	private int body(Row row) {
+		if (this.grid()) {
+			return row.kind == Kind.MODULE || row.kind == Kind.TOOL ? row.h - TILE_GAP : row.h;
+		}
+
 		return row.kind == Kind.GROUP || row.kind == Kind.MODULE || row.kind == Kind.TOOL ? this.rowH() : row.h;
 	}
 
@@ -495,7 +558,8 @@ public final class KerfMenu extends SettingsScreen {
 
 		for (Row row : this.rows) {
 			int y = this.rowY(row);
-			if (my >= y && my < y + this.body(row)) {
+			boolean across = !this.grid() || mx >= this.listX() + 8 + row.x && mx < this.listX() + 8 + row.x + row.w;
+			if (across && my >= y && my < y + this.body(row)) {
 				return row;
 			}
 		}
@@ -528,7 +592,7 @@ public final class KerfMenu extends SettingsScreen {
 	}
 
 	private int toggleX(Row row) {
-		return this.pageX() - (row.sub ? 14 : 10) - 20;
+		return this.grid() ? this.listX() + 8 + row.x + row.w - 28 : this.pageX() - (row.sub ? 14 : 10) - 20;
 	}
 
 	@Override
@@ -560,7 +624,7 @@ public final class KerfMenu extends SettingsScreen {
 
 	@Override
 	int panelW() {
-		return Math.min(330, this.pageRight() - this.panelX() - (this.previewShown() ? PREVIEW_W + 16 : 0) - (this.panelContentH > this.rowsBottom() - this.rowsTop() ? 5 : 0));
+		return Math.min(this.grid() ? 440 : 330, this.pageRight() - this.panelX() - (this.previewShown() ? PREVIEW_W + 16 : 0) - (this.panelContentH > this.rowsBottom() - this.rowsTop() ? 5 : 0));
 	}
 
 	private boolean previewShown() {
@@ -602,7 +666,7 @@ public final class KerfMenu extends SettingsScreen {
 
 		this.panelContentH = y;
 		String text = module == Modules.GUI_THEME ? SECTIONS[section][1] : module.description;
-		this.description = Draw.wrap(this.font, Lang.t(text), Math.min(400, this.pageRight() - this.panelX()), this.small ? 2 : 3);
+		this.description = Draw.wrap(this.font, Lang.t(text), Math.min(400, this.grid() ? this.pageRight() - this.listX() - 14 : this.pageRight() - this.panelX()), this.small ? 2 : 3);
 		if (same) {
 			this.pageAnim.set(1.0F);
 		}
@@ -634,6 +698,8 @@ public final class KerfMenu extends SettingsScreen {
 
 	private void choose(Module module) {
 		this.closeEmbedded();
+		this.browsing = false;
+		this.pageAnim.set(0.0F);
 		if (module != this.panelModule) {
 			this.buildPanel(module);
 		}
@@ -648,7 +714,7 @@ public final class KerfMenu extends SettingsScreen {
 
 	@Override
 	boolean grabBars(double mx, double my) {
-		return !this.wide() && this.grabBar(mx, my, BAR_CARDS) || this.embedded == null && this.grabBar(mx, my, BAR_PANEL);
+		return !this.wide() && this.grabBar(mx, my, BAR_CARDS) || this.embedded == null && !this.tiles() && this.grabBar(mx, my, BAR_PANEL);
 	}
 
 	// --- input ---
@@ -686,7 +752,7 @@ public final class KerfMenu extends SettingsScreen {
 			return true;
 		}
 
-		if (!this.wide() && inside(mx, my, this.listX() + 8, this.wy + this.top(), this.listW() - 18, 20)) {
+		if (!this.wide() && inside(mx, my, this.listX() + 8, this.wy + this.top(), this.searchWidth(), 20)) {
 			this.closeEmbedded();
 			this.setFocused(this.search);
 			this.clickWidgets(click, doubled);
@@ -782,6 +848,12 @@ public final class KerfMenu extends SettingsScreen {
 	}
 
 	private boolean clickPage(double mx, double my, int button) {
+		if (this.grid() && inside(mx, my, this.pageX() + 9, this.wy + (this.small ? 8 : 12), 18, 18)) {
+			Ui.click();
+			this.browse();
+			return true;
+		}
+
 		Module module = this.panelModule;
 		int y = this.wy + (this.small ? 8 : 12);
 		if (module != Modules.GUI_THEME) {
@@ -952,6 +1024,10 @@ public final class KerfMenu extends SettingsScreen {
 	boolean charTyped0(net.minecraft.client.input.CharacterEvent input) {
 		// Typing anywhere in the menu goes to the search box.
 		if (this.embedded == null && this.getFocused() == null) {
+			if (this.grid()) {
+				this.browse();
+			}
+
 			this.setFocused(this.search);
 		}
 
@@ -967,6 +1043,11 @@ public final class KerfMenu extends SettingsScreen {
 				return true;
 			}
 
+			if (this.grid() && !this.browsing) {
+				this.browse();
+				return true;
+			}
+
 			if (!query.isBlank()) {
 				this.search.setValue("");
 				this.showSelected();
@@ -977,6 +1058,12 @@ public final class KerfMenu extends SettingsScreen {
 		boolean list = this.getFocused() == null || this.getFocused() == this.search;
 		if (list && (key == InputConstants.KEY_DOWN || key == InputConstants.KEY_UP)) {
 			this.step(key == InputConstants.KEY_DOWN ? 1 : -1);
+			return true;
+		}
+
+		if (list && key == InputConstants.KEY_RETURN && this.tiles()) {
+			this.setFocused(null);
+			this.choose(this.panelModule);
 			return true;
 		}
 
@@ -1104,7 +1191,7 @@ public final class KerfMenu extends SettingsScreen {
 			}
 
 			this.paintEmbedded(context, mouseX, mouseY, deltaTicks);
-		} else {
+		} else if (!this.tiles()) {
 			this.drawPage(context, mouseX, mouseY);
 		}
 
@@ -1133,7 +1220,7 @@ public final class KerfMenu extends SettingsScreen {
 		context.pose().pushMatrix();
 		context.pose().scale(1.0F / s, 1.0F / s);
 		int right = this.wx + this.ww;
-		boolean split = !wide || this.embedded instanceof SlabPage;
+		boolean split = !wide && !this.tiles() || this.embedded instanceof SlabPage;
 		Draw.cutPx(context, this.wx * s, this.wy * s, this.railW() * s, this.wh * s, CUT * s, Draw.BL, 0, Theme.RAIL);
 
 		int active = -1;
@@ -1310,7 +1397,7 @@ public final class KerfMenu extends SettingsScreen {
 		int x = this.listX() + 8;
 		int top = this.wy + this.top();
 		boolean focused = this.getFocused() == this.search;
-		Draw.cut(context, x, top, this.listW() - 18, 20, 5, Draw.TR | Draw.BL, Theme.RAIL);
+		Draw.cut(context, x, top, this.searchWidth(), 20, 5, Draw.TR | Draw.BL, Theme.RAIL);
 		ModuleIcons.drawSized(context, ModuleIcons.texture("tool_search"), x + 6, top + 5, 10, focused ? Theme.TEXT : Theme.TEXT_3);
 
 		int fy = top + 30;
@@ -1364,7 +1451,11 @@ public final class KerfMenu extends SettingsScreen {
 		for (Row row : this.rows) {
 			int y = this.rowY(row);
 			if (y + row.h > listTop - 2 && y < listBottom) {
-				this.drawRow(context, row, x, y, row == over, row == selected);
+				if (this.grid() && (row.kind == Kind.MODULE || row.kind == Kind.TOOL)) {
+					this.drawTile(context, row, x + row.x, y, row == over, row == selected);
+				} else {
+					this.drawRow(context, row, x, y, row == over, row == selected);
+				}
 			}
 		}
 
@@ -1440,6 +1531,32 @@ public final class KerfMenu extends SettingsScreen {
 			}
 		} else {
 			this.drawModule(context, row, tx, y, h, hovered, color);
+		}
+
+		Draw.endPress(context);
+	}
+
+	private void drawTile(GuiGraphics context, Row row, int x, int y, boolean hovered, boolean selected) {
+		Font font = this.font;
+		Module module = row.module;
+		int h = this.body(row);
+		Object key = module != null ? module : row.text;
+		float hover = this.hovers.get(key, hovered);
+		boolean on = module == null || module.on();
+		this.beginPress(context, key, x, y, row.w, h);
+		Draw.cut(context, x, y, row.w, h, 5, Draw.TR | Draw.BL, Theme.mix(Theme.LIST, Theme.CTL, Math.max(selected ? 0.45F : 0.0F, hover * 0.55F)));
+		ModuleIcons.styledAt(context, module == null ? row.note : module.id, x + 16, y + h / 2.0F, 19 + Math.round(hover * 2.0F), 19, on ? 1.0F : 0.5F + 0.5F * hover);
+		int tx = x + 31;
+		int ty = this.small ? y + h / 2 - 4 : y + 8;
+		int color = on ? Theme.TEXT : Theme.mix(Theme.TEXT_3, Theme.TEXT, hover);
+		if (module == null) {
+			this.triangle(context, x + row.w - 14, y + h / 2, 0, Theme.TEXT_3);
+			Draw.text(context, font, Draw.fit(font, row.text, row.w - 50), tx, y + h / 2 - 4, color);
+		} else {
+			this.drawModule(context, row, tx, ty + 4 - this.rowH() / 2, this.rowH(), hovered, color);
+			if (!this.small) {
+				context.drawString(font, MenuFont.small(this.fitSmall(Lang.t(module.description), row.w - 38)), tx, y + 20, Theme.TEXT_3, false);
+			}
 		}
 
 		Draw.endPress(context);
@@ -1530,7 +1647,12 @@ public final class KerfMenu extends SettingsScreen {
 	}
 
 	private int starX() {
-		return this.panelX() + (this.small ? 27 : 35) + this.font.width(this.pageTitle()) + 8;
+		return this.headX() + (this.small ? 27 : 35) + this.font.width(this.pageTitle()) + 8;
+	}
+
+	/** The header of a page; in the grid view an arrow back to the tiles stands before it. */
+	private int headX() {
+		return this.panelX() + (this.grid() ? 20 : 0);
 	}
 
 	private void drawPage(GuiGraphics context, int mouseX, int mouseY) {
@@ -1539,9 +1661,15 @@ public final class KerfMenu extends SettingsScreen {
 		boolean settings = this.settingsOpen();
 		int x = this.panelX();
 		int y = this.wy + (this.small ? 8 : 12);
+		if (this.grid()) {
+			boolean back = inside(mouseX, mouseY, this.pageX() + 9, y, 18, 18);
+			ModuleIcons.drawSized(context, ModuleIcons.texture("tool_back"), this.pageX() + 12, y + 3, 12, back ? Theme.TEXT : Theme.TEXT_3);
+		}
+
+		int hx = this.headX();
 		int icon = this.small ? 20 : 26;
-		ModuleIcons.styledAt(context, settings ? SECTIONS[section][2] : module.id, x + icon / 2.0F, y + 10.0F, icon, icon, 1.0F);
-		context.drawString(font, this.pageTitle(), x + (this.small ? 27 : 35), y + 5, Theme.TEXT, false);
+		ModuleIcons.styledAt(context, settings ? SECTIONS[section][2] : module.id, hx + icon / 2.0F, y + 10.0F, icon, icon, 1.0F);
+		context.drawString(font, this.pageTitle(), hx + (this.small ? 27 : 35), y + 5, Theme.TEXT, false);
 		if (!settings) {
 			boolean favorite = Modules.GUI_THEME.isFavorite(module);
 			boolean hot = inside(mouseX, mouseY, this.starX() - 3, y + 1, 18, 18);
@@ -1818,7 +1946,7 @@ public final class KerfMenu extends SettingsScreen {
 		int base = top - Math.round(this.panelScroll.get());
 		for (Control control : this.controls) {
 			int y = base + control.y;
-			boolean shown = this.embedded == null && y + 2 >= top && y + this.heightNow(control) <= bottom + 1;
+			boolean shown = this.embedded == null && !this.tiles() && y + 2 >= top && y + this.heightNow(control) <= bottom + 1;
 			if (control instanceof TextControl text) {
 				int cw = this.controlWidth(control, w);
 				text.field.setX(x + w - cw + 5);
@@ -1934,6 +2062,10 @@ public final class KerfMenu extends SettingsScreen {
 		this.choose(module);
 	}
 
+	public boolean tilesForTest() {
+		return this.tiles();
+	}
+
 	public int rowsForTest() {
 		return (int) this.rows.stream().filter(row -> row.kind == Kind.MODULE).count();
 	}
@@ -1945,6 +2077,10 @@ public final class KerfMenu extends SettingsScreen {
 
 	/** Middle of the named place in menu pixels: "row:id" (name of a module), "toggle:id", "star:id", "close" or "map". */
 	public double[] spotForTest(String name) {
+		if (name.equals("tiles")) {
+			return new double[] {this.pageX() + 18, this.wy + 21};
+		}
+
 		if (name.equals("back")) {
 			return new double[] {this.embedX() + 18, this.wy + 21};
 		}
@@ -1986,7 +2122,7 @@ public final class KerfMenu extends SettingsScreen {
 
 		for (Row row : this.rows) {
 			if (row.module != null && row.module.id.equals(id)) {
-				return new double[] {name.startsWith("toggle:") ? this.toggleX(row) + 10 : name.startsWith("star:") ? this.toggleX(row) - 10 : this.listX() + 60, this.rowY(row) + this.rowH() / 2.0};
+				return new double[] {name.startsWith("toggle:") ? this.toggleX(row) + 10 : name.startsWith("star:") ? this.toggleX(row) - 10 : this.listX() + 60 + row.x, this.rowY(row) + this.rowH() / 2.0};
 			}
 		}
 

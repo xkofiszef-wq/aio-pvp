@@ -350,6 +350,23 @@ public class InGameHudMixin {
 		}
 	}
 
+	/** The crosshair inverts the colors of the world behind it, which is not there in the HUD texture, so it is left out and drawn live. */
+	//? if <26.1.2 {
+	@Inject(method = "renderCrosshair", at = @At("HEAD"), cancellable = true)
+	//?} else {
+	/*@Inject(method = "extractCrosshair", at = @At("HEAD"), cancellable = true)
+	*///?}
+	//? if <26.4 {
+	private void aio$liveCrosshair(GuiGraphics context, DeltaTracker tickCounter, CallbackInfo ci) {
+	//?} else {
+	/*private void aio$liveCrosshair(GuiGraphics context, CallbackInfo ci) {
+	*///?}
+		if (pl.kerf.project.render.HudCache.capturing) {
+			pl.kerf.project.render.HudCache.crosshair = true;
+			ci.cancel();
+		}
+	}
+
 	/** Gdy kursor jest na celu, rysuje celownik zwykłym pipeline'em w wybranym kolorze zamiast inwersji kolorów. */
 	@WrapOperation(
 		//? if <26.1.2 {
@@ -378,7 +395,7 @@ public class InGameHudMixin {
 		boolean onTarget = module.on() && this.aio$onTarget();
 		if (module.on() && module.custom.on()) {
 			// Własny rysunek: osobny dla "bez celu" i "na celu".
-			CustomCrosshairRenderer.drawInGame(context, onTarget);
+			CustomCrosshairRenderer.drawInGame(context, onTarget, pipeline);
 		} else if (onTarget && module.recolor.on()) {
 			context.blitSprite(pl.kerf.project.render.Pipelines.GUI_TEXTURED, sprite, x, y, width, height, module.color.argb());
 		} else {

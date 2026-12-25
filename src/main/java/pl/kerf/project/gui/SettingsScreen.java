@@ -61,6 +61,8 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 	/** Zapamiętane między otwarciami: kategoria (null = wszystkie), otwarta strona modułu, wyszukiwanie i filtry. */
 	static Module.Category category;
 	static Module openModule;
+	/** Set by {@link #select}: the menu has to open on the page of the module, also in the grid view of the new menu. */
+	static boolean picked;
 	static String query = "";
 	/** Sortowanie listy: 0 = domyślne, 1 = alfabetycznie, 2 = najnowsze. */
 	static int sortMode;
@@ -160,6 +162,7 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 	public static void select(Module module) {
 		category = module == null ? null : module.category;
 		openModule = module;
+		picked = module != null;
 		query = "";
 	}
 

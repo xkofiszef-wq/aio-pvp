@@ -1583,6 +1583,17 @@ public class AioPvpClientTest implements FabricClientGameTest {
 				return;
 			}
 
+			if ("crosshair".equals(System.getenv("AIO_MENU"))) {
+				crosshairTour(context, singleplayer.getServer()::runCommand);
+				return;
+			}
+
+			if ("grid".equals(System.getenv("AIO_MENU"))) {
+				gridTour(context);
+				heartsTour(context, singleplayer.getServer()::runCommand);
+				return;
+			}
+
 			if ("classic".equals(System.getenv("AIO_MENU"))) {
 				classicTour(context);
 				return;
@@ -1622,6 +1633,9 @@ public class AioPvpClientTest implements FabricClientGameTest {
 
 			menuClicks(context);
 			menuTools(context);
+			gridTour(context);
+			context.setScreen(() -> pl.kerf.project.gui.PanelScreen.open(null));
+			context.waitTicks(3);
 			for (String tool : new String[] {"tool_party", "tool_friends", "tool_waypoints", "tool_profiles", "tool_packs", "tool_gallery"}) {
 				context.runOnClient(client -> kerfMenu(client).openTool(tool));
 				context.waitTicks(15);
@@ -1681,7 +1695,7 @@ public class AioPvpClientTest implements FabricClientGameTest {
 			context.setScreen(() -> null);
 			// Hearts over a mob, an invisible mob and an invisible player; the options are off by default.
 			for (String command : new String[] {"summon cow -2.5 -60 7 {NoAI:1b,Rotation:[180f,0f]}", "summon zombie 0.5 -60 7 {NoAI:1b,Silent:1b,Rotation:[180f,0f],Health:7f}", "summon mannequin 3.5 -60 7",
-				"effect give @e[type=zombie] invisibility infinite", "effect give @e[type=mannequin] invisibility infinite", "gamemode creative @p"}) {
+				"effect give @e[type=zombie] invisibility infinite", "effect give @e[type=mannequin] invisibility infinite", "item replace entity @e[type=zombie] armor.chest with diamond_chestplate", "item replace entity @e[type=mannequin] armor.head with diamond_helmet", "gamemode creative @p"}) {
 				singleplayer.getServer().runCommand(command);
 			}
 
@@ -1708,6 +1722,7 @@ public class AioPvpClientTest implements FabricClientGameTest {
 			context.takeScreenshot("02_hearts_extra");
 			context.runOnClient(client -> Modules.HEALTH.reset());
 			singleplayer.getServer().runCommand("kill @e[type=!player]");
+			heartsTour(context, singleplayer.getServer()::runCommand);
 			singleplayer.getServer().runCommand("setblock 0 -59 3 furnace[facing=north]");
 			singleplayer.getServer().runCommand("item replace block 0 -59 3 container.0 with porkchop 5");
 			singleplayer.getServer().runCommand("item replace block 0 -59 3 container.1 with coal 3");
@@ -2065,6 +2080,181 @@ public class AioPvpClientTest implements FabricClientGameTest {
 		//?} else {
 		/*return (SettingsScreen) client.gui.screen();
 		*///?}
+	}
+
+	/** The grid view of the new menu: tiles in the whole window, a click opens the page in their place, the arrow and Esc go back. */
+	private static void gridTour(ClientGameTestContext context) {
+		context.runOnClient(client -> {
+			Modules.GUI_THEME.moduleList.set(1);
+			SettingsScreen.select(null);
+		});
+		int number = 0;
+		for (int[] size : new int[][] {{1920, 1080}, {854, 480}}) {
+			window(context, size[0], size[1], 2);
+			String name = "02_grid_" + number++;
+			context.setScreen(() -> pl.kerf.project.gui.PanelScreen.open(null));
+			context.waitTicks(12);
+			context.runOnClient(client -> expect(kerfMenu(client).tilesForTest() && kerfMenu(client).rowsForTest() > 90, "grid: the menu opens on all the tiles"));
+			context.takeScreenshot(name + "_all");
+			menuClick(context, "nav:cat_combat", 0);
+			context.waitTicks(8);
+			context.takeScreenshot(name + "_combat");
+			boolean on = context.computeOnClient(client -> Modules.HIT_COLOR.on());
+			menuClick(context, "toggle:hit_color", 0);
+			context.runOnClient(client -> expect(Modules.HIT_COLOR.on() != on && kerfMenu(client).tilesForTest(), "grid: the switch of a tile"));
+			menuClick(context, "toggle:hit_color", 0);
+			menuClick(context, "row:hit_color", 0);
+			context.waitTicks(10);
+			context.runOnClient(client -> expect(!kerfMenu(client).tilesForTest() && kerfMenu(client).shownForTest() == Modules.HIT_COLOR, "grid: a tile opens its page"));
+			context.takeScreenshot(name + "_page");
+			menuClick(context, "tiles", 0);
+			context.runOnClient(client -> {
+				expect(kerfMenu(client).tilesForTest(), "grid: the arrow goes back to the tiles");
+				kerfMenu(client).openPageForTest(parent -> new ColorScreen(parent, Modules.HIT_COLOR.color, Modules.HIT_COLOR));
+			});
+			context.waitTicks(5);
+			context.takeScreenshot(name + "_color");
+			context.getInput().pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE);
+			context.waitTicks(3);
+			context.runOnClient(client -> expect(!kerfMenu(client).tilesForTest(), "grid: Esc in the picker goes to the page"));
+			context.getInput().pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE);
+			context.waitTicks(3);
+			context.runOnClient(client -> {
+				expect(kerfMenu(client) != null && kerfMenu(client).tilesForTest(), "grid: Esc on a page goes to the tiles");
+				kerfMenu(client).openTool("tool_friends");
+			});
+			context.waitTicks(5);
+			context.takeScreenshot(name + "_friends");
+			context.getInput().pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE);
+			context.waitTicks(3);
+			context.runOnClient(client -> {
+				expect(kerfMenu(client).tilesForTest(), "grid: Friends closes to the tiles");
+				kerfMenu(client).searchForTest("wa");
+			});
+			context.waitTicks(3);
+			context.takeScreenshot(name + "_search");
+			context.runOnClient(client -> {
+				kerfMenu(client).searchForTest("");
+				kerfMenu(client).sectionForTest(0);
+			});
+			context.waitTicks(5);
+			context.takeScreenshot(name + "_settings");
+			menuClick(context, "nav:cat_all", 0);
+			context.runOnClient(client -> expect(kerfMenu(client).tilesForTest() && kerfMenu(client).rowsForTest() > 90, "grid: back from the menu settings"));
+			context.setScreen(() -> null);
+			context.runOnClient(client -> SettingsScreen.select(Modules.ARMOR_HUD));
+			context.setScreen(() -> pl.kerf.project.gui.PanelScreen.open(null));
+			context.waitTicks(10);
+			context.runOnClient(client -> expect(!kerfMenu(client).tilesForTest() && kerfMenu(client).shownForTest() == Modules.ARMOR_HUD, "grid: opened on a chosen module"));
+			context.takeScreenshot(name + "_armor");
+			context.setScreen(() -> null);
+			context.runOnClient(client -> SettingsScreen.select(null));
+		}
+
+		context.runOnClient(client -> Modules.GUI_THEME.moduleList.reset());
+		window(context, 1920, 1080, 2);
+	}
+
+	/** Hearts over a real other player who is invisible: with armor only, through the whole renderer. */
+	private static void heartsTour(ClientGameTestContext context, java.util.function.Consumer<String> command) {
+		command.accept("kill @e[type=!player]");
+		command.accept("fill -5 -60 8 5 -54 8 stone");
+		command.accept("tp @p 0.5 -60 0.5 0 0");
+		context.setScreen(() -> null);
+		var bot = context.computeOnClient(client -> {
+			var player = new net.minecraft.client.player.RemotePlayer(client.level, new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "Rywal_"));
+			player.setId(987654);
+			player.snapTo(0.5, -60.0, 4.5, 180.0F, 0.0F);
+			client.level.addEntity(player);
+			player.setInvisible(true);
+			Modules.HEALTH.setEnabled(true);
+			Modules.HEALTH.style.set(0);
+			return player;
+		});
+		int[] red = new int[3];
+		for (int step = 0; step < 3; step++) {
+			int now = step;
+			context.runOnClient(client -> {
+				Modules.HEALTH.invisible.set(now > 0);
+				if (now == 2) {
+					bot.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND_CHESTPLATE));
+				}
+			});
+			context.waitTicks(5);
+			try {
+				var image = javax.imageio.ImageIO.read(context.takeScreenshot("02_hearts_invisible_" + step).toFile());
+				for (int y = 0; y < image.getHeight() / 2; y++) {
+					for (int x = image.getWidth() / 3; x < image.getWidth() * 2 / 3; x++) {
+						int c = image.getRGB(x, y);
+						red[step] += (c >> 16 & 255) > 130 && (c >> 8 & 255) < 60 && (c & 255) < 60 ? 1 : 0;
+					}
+				}
+			} catch (java.io.IOException e) {
+				throw new AssertionError(e);
+			}
+		}
+
+		System.out.println("HEARTS " + java.util.Arrays.toString(red));
+		context.runOnClient(client -> {
+			client.level.removeEntity(bot.getId(), net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);
+			Modules.HEALTH.reset();
+		});
+		command.accept("fill -5 -60 8 5 -54 8 air");
+		expect(red[0] == 0 && red[1] == 0 && red[2] > 100, "hearts of an invisible player: " + java.util.Arrays.toString(red));
+	}
+
+	/** HUD Caching must not change the crosshair: same pixels with it and without, also when the window does not divide by the GUI scale. */
+	private static void crosshairTour(ClientGameTestContext context, java.util.function.Consumer<String> command) {
+		boolean caching = context.computeOnClient(client -> Modules.OPTIMIZATION.hudCaching.on());
+		boolean custom = context.computeOnClient(client -> Modules.CROSSHAIR.on());
+		context.setScreen(() -> null);
+		command.accept("fill -8 -60 6 8 -48 6 snow_block");
+		command.accept("fill -8 -60 6 -1 -48 6 red_concrete");
+		command.accept("tp @p 0.5 -60 2.5 0 0");
+		context.waitTicks(20);
+		for (int[] size : new int[][] {{1280, 721}, {1279, 722}, {1280, 720}}) {
+			window(context, size[0], size[1], 3);
+			for (boolean own : new boolean[] {false, true}) {
+				java.awt.image.BufferedImage[] images = new java.awt.image.BufferedImage[2];
+				for (int cached = 0; cached < 2; cached++) {
+					boolean on = cached == 1;
+					context.runOnClient(client -> {
+						Modules.CROSSHAIR.setEnabled(own);
+						Modules.CROSSHAIR.custom.set(true);
+						Modules.OPTIMIZATION.setEnabled(true);
+						Modules.OPTIMIZATION.hudCaching.set(on);
+					});
+					context.waitTicks(8);
+					try {
+						images[cached] = javax.imageio.ImageIO.read(context.takeScreenshot("cross_" + size[0] + "x" + size[1] + (own ? "_custom" : "_vanilla") + (on ? "_cached" : "_live")).toFile());
+					} catch (java.io.IOException e) {
+						throw new AssertionError(e);
+					}
+				}
+
+				int different = 0;
+				int cx = images[0].getWidth() / 2;
+				int cy = images[0].getHeight() / 2;
+				for (int y = cy - 30; y < cy + 30; y++) {
+					for (int x = cx - 30; x < cx + 30; x++) {
+						int one = images[0].getRGB(x, y);
+						int two = images[1].getRGB(x, y);
+						int gap = Math.max(Math.abs((one >> 16 & 255) - (two >> 16 & 255)), Math.max(Math.abs((one >> 8 & 255) - (two >> 8 & 255)), Math.abs((one & 255) - (two & 255))));
+						different += gap > 16 ? 1 : 0;
+					}
+				}
+
+				System.out.println("CROSSHAIR " + images[0].getWidth() + "x" + images[0].getHeight() + (own ? " custom" : " vanilla") + " different pixels: " + different);
+				expect(System.getenv("AIO_REPORT") != null || different == 0, "crosshair changed by HUD Caching: " + different + " pixels");
+			}
+		}
+
+		context.runOnClient(client -> {
+			Modules.CROSSHAIR.setEnabled(custom);
+			Modules.CROSSHAIR.custom.reset();
+			Modules.OPTIMIZATION.hudCaching.set(caching);
+		});
+		window(context, 1920, 1080, 2);
 	}
 
 	/** The top bar of the classic menu: icons, a title that fits, pages in the search and the number of waiting messages. */

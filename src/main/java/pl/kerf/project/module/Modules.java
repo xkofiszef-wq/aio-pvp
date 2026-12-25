@@ -352,6 +352,7 @@ public final class Modules {
 		public final Setting.Mode targets = this.add(new Setting.Mode("targets", "Reaguj na", 0, "Graczy", "Wszystkie żywe"));
 		public final Setting.Bool custom = this.add(new Setting.Bool("custom", "Własny celownik", false));
 		public final Setting.Num scale = this.add(new Setting.Num("scale", "Skala celownika", 1.0, 0.5, 3.0, 0.5, "x"));
+		public final Setting.Bool blending = this.add(new Setting.Bool("vanilla_blending", "Vanillowe mieszanie kolorów", true));
 		public final Setting.Bool recolor = this.add(new Setting.Bool("recolor", "Zmień kolor na celu", true));
 		public final Setting.Color color = this.add(new Setting.Color("color", "Kolor na celu", 0xFFFF3030, false));
 		public final Setting.Str pixels = this.add(new Setting.Str("pixels", "Piksele: bez celu", PixelGrid.plus(0xFFFFFFFF))).hide();
@@ -423,10 +424,10 @@ public final class Modules {
 
 		public final Setting.Bool mobs = this.add(new Setting.Bool("mobs", "Też nad mobami", false));
 		/** Off by default and named as a risk: many servers treat health of invisible players as a cheat. */
-		public final Setting.Bool invisible = this.add(new Setting.Bool("invisible", "Też niewidzialni (ryzyko bana)", false));
+		public final Setting.Bool invisible = this.add(new Setting.Bool("invisible", "Też niewidzialni w zbroi (ryzyko bana)", false));
 
 		Health() {
-			super("health", "Player Health Indicators", "Zdrowie graczy przy nicku: serca albo liczba serc. Można je dodać też mobom i niewidzialnym (tylko bez ściany po drodze; na części serwerów to zakazane).", Category.COMBAT, false);
+			super("health", "Player Health Indicators", "Zdrowie graczy przy nicku: serca albo liczba serc. Można je dodać też mobom i niewidzialnym w zbroi (tylko bez ściany po drodze; na części serwerów to zakazane).", Category.COMBAT, false);
 		}
 	}
 
@@ -731,6 +732,7 @@ public final class Modules {
 		public final Setting.Mode menu = this.add(new Setting.Mode("menu", "Menu", 0, "Nowe", "Klasyczne"));
 		public final Setting.Mode palette = this.add(new Setting.Mode("palette", "Motyw", 0, pl.kerf.libs.theme.Theme.SLAB_NAMES));
 		public final Setting.Mode icons = this.add(new Setting.Mode("icons", "Ikony", 0, "3D", "2D kolor", "2D bez koloru"));
+		public final Setting.Mode moduleList = this.add(new Setting.Mode("module_list", "Lista modułów", 0, "Pasek obok", "Siatka na całe okno"));
 		public final Setting.Mode theme = this.add(new Setting.Mode("theme", "Motyw", 9, pl.kerf.libs.theme.Theme.THEME_NAMES));
 		public final Setting.Bool customAccent = this.add(new Setting.Bool("custom_accent", "Własny kolor akcentu", false));
 		public final Setting.Color accent = this.add(new Setting.Color("accent", "Kolor akcentu", 0xFF8C8CF0, false));
@@ -826,7 +828,7 @@ public final class Modules {
 
 		/** Settings that only one of the two menus uses; the other one does not show them. */
 		public boolean unused(Setting<?> setting) {
-			return this.classic() ? setting == this.palette || setting == this.icons || setting == this.depth
+			return this.classic() ? setting == this.palette || setting == this.icons || setting == this.moduleList || setting == this.depth
 				: setting == this.theme || setting == this.cardStyle || setting == this.panelAcrylic;
 		}
 

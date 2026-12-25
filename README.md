@@ -38,7 +38,7 @@ Works with Sodium, Iris, ImmediatelyFast and many other popular mods. See [Compa
 
 Press Right Shift to open the menu. You can change this key in Options > Controls or in the menu under Personalization > Settings.
 
-There are two menus: the new one (default) and the classic one. Switch between them in Settings with the "Menu" option. The new menu has a list of modules on the left and the settings with a live preview on the right, four themes (Lagoon, Cocoa, Cream, Graphite) and three icon styles (3D, 2D color, 2D without color).
+There are two menus: the new one (default) and the classic one. Switch between them in Settings with the "Menu" option. The new menu has a list of modules on the left and the settings with a live preview on the right, four themes (Lagoon, Cocoa, Cream, Graphite) and three icon styles (3D, 2D color, 2D without color). "Module list" in Settings changes that list into a grid of tiles that fills the whole window.
 
 The rest of this section describes the classic menu. It is one window. The sidebar on the left has three sections: Features (All, HUD, Combat, Visuals, Items, Misc), Tools (Party, Waypoints, HUD Editor) and Personalization (Profiles, Settings). The top bar shows the page title and the search field, which finds features by name, description or setting.
 
@@ -95,7 +95,7 @@ Armor HUD, Item Preview and Potion Status have three styles: plain, Vanilla GUI 
 | Crosshair Indicator | Crosshair that changes color on a target, or your own pixel crosshair drawn in a built-in editor. |
 | Combat Hitboxes | Custom F3+B hitboxes with separate colors for your target, players and mobs. |
 | Hit Color | Color, opacity and fade of the red hit flash. |
-| Player Health Indicators | Hearts or a heart count by player names, only for players within a set distance (32 blocks by default). Optionally over mobs and invisible players too, never through walls. Hearts over invisible players are off by default: many servers ban for it. |
+| Player Health Indicators | Hearts or a heart count by player names, only for players within a set distance (32 blocks by default). Optionally over mobs and invisible players in armor too, never through walls. Hearts over invisible players are off by default: many servers ban for it. |
 | Fight Report | After a fight with a player, a chat message and a card with hits landed, damage dealt in hearts, longest combo, average distance, opponent totems and your armor wear. Keeps a history of recent fights. |
 | Damage Calculator | Damage of one hit and hits to kill: weapon, sharpness up to 500, strength, crits, opponent armor, protection per piece, resistance, absorption and saturation healing. |
 | Cooldown Fix | Keeps the attack indicator in sync with the server (MC-218570). |

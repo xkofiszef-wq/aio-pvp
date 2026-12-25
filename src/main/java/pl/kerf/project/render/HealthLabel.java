@@ -84,6 +84,11 @@ public final class HealthLabel {
 			return null;
 		}
 
+		// Like Player Health Indicators Invisible Support: only someone whose armor is visible anyway.
+		if (invisible && !armored(entity)) {
+			return null;
+		}
+
 		// A ray through the world is the expensive part, so once per tick for each entity and not every frame.
 		int[] seen = SEEN.computeIfAbsent(entity, key -> new int[] {-1, 0});
 		if (seen[0] != client.player.tickCount) {
@@ -92,6 +97,16 @@ public final class HealthLabel {
 		}
 
 		return seen[1] == 1 ? build(entity.getHealth(), entity.getMaxHealth(), entity.getAbsorptionAmount()) : null;
+	}
+
+	private static boolean armored(net.minecraft.world.entity.LivingEntity entity) {
+		for (var slot : net.minecraft.world.entity.EquipmentSlot.values()) {
+			if (slot.getType() == net.minecraft.world.entity.EquipmentSlot.Type.HUMANOID_ARMOR && !entity.getItemBySlot(slot).isEmpty()) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	private static Component compose(int points, float maxHealth, int absorptionPoints) {
