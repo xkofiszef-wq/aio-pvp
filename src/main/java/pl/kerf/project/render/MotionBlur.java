@@ -52,6 +52,8 @@ import net.minecraft.client.renderer.RenderPipelines;
 /*import net.minecraft.client.renderer.pipeline.RenderPipelines;
 *///?}
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.joml.Matrix4fc;
@@ -112,6 +114,13 @@ public final class MotionBlur {
 	/** Większy skok kamery to teleport albo zmiana świata: wtedy bez rozmycia w tej klatce. */
 	private static final double TELEPORT = 8.0;
 
+	/** Since 26.2 the depth buffer is reversed: 1 is near, 0 is far. */
+	//? if <26.2 {
+	private static final float REVERSED_DEPTH = 0.0F;
+	//?} else {
+	/*private static final float REVERSED_DEPTH = 1.0F;
+	*///?}
+
 	private static GpuTexture copy;
 	private static GpuTextureView copyView;
 	private static GpuBuffer info;
@@ -135,7 +144,9 @@ public final class MotionBlur {
 	/** Wołane zaraz po narysowaniu świata; modelView to sam obrót kamery, a świat jest rysowany względem jej pozycji. */
 	public static void apply(Matrix4fc modelView, Matrix4fc projection, Vec3 camera) {
 		pl.kerf.project.gui.WorldShot.frame();
-		boolean blur = Modules.MOTION_BLUR.on();
+		// A camera held by the server on something else than a player means a full-screen server UI: turning it only moves the pointer.
+		Entity eye = Minecraft.getInstance().getCameraEntity();
+		boolean blur = Modules.MOTION_BLUR.on() && (eye == null || eye instanceof Player);
 		boolean grade = Modules.WORLD_COLOR.on();
 		if (!blur && !grade || UNSUPPORTED) {
 			prevCamera = null;
@@ -157,7 +168,8 @@ public final class MotionBlur {
 		}
 
 		PREV_VIEW_PROJ.set(VIEW_PROJ);
-		prevCamera = camera;
+		// Without blur the next blurred frame starts fresh, so leaving a server UI gives no streak.
+		prevCamera = blur ? camera : null;
 		prevWidth = width;
 		prevHeight = height;
 	}
@@ -208,7 +220,7 @@ public final class MotionBlur {
 				.putMat4f(PREV_VIEW_PROJ)
 				.putVec4((float) delta.x, (float) delta.y, (float) delta.z, zeroToOne)
 				.putVec4(strength, MAX_LENGTH, 1.0F / width, 1.0F / height)
-				.putVec4(Modules.WORLD_COLOR.on() ? (float) (Modules.WORLD_COLOR.saturation.get() / 100.0) : 1.0F, 0.0F, 0.0F, 0.0F)
+				.putVec4(Modules.WORLD_COLOR.on() ? (float) (Modules.WORLD_COLOR.saturation.get() / 100.0) : 1.0F, REVERSED_DEPTH, 0.0F, 0.0F)
 				.get();
 			CommandEncoder encoder = device.createCommandEncoder();
 			encoder.writeToBuffer(info.slice(), filled);

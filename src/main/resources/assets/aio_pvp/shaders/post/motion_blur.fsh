@@ -21,14 +21,24 @@ out vec4 fragColor;
 
 const int MAX_SAMPLES = 24;
 
+// Server UI drawn in the world by resource pack shaders sits right at the near plane (closer than 0.06 block),
+// where no block or entity can be: it stays sharp and does not bleed into the world around it.
+const float UI_NEARNESS = 0.89;
+
+// 1 = at the near plane, 0 = far away. Grade.y = 1: reversed depth (26.2 and newer).
+float nearness(vec2 uv) {
+    float d = texture(DepthSampler, uv).r;
+    return Grade.y > 0.5 ? d : 1.0 - d;
+}
+
 // Najbliższa głębia z piksela i 4 sąsiadów: krawędź bliskiego obiektu nie łapie ruchu tła za nim (brak obwódek).
 float nearestDepth(vec2 uv, vec2 texel) {
-    float d = texture(DepthSampler, uv).r;
-    d = min(d, texture(DepthSampler, uv + vec2(texel.x, 0.0)).r);
-    d = min(d, texture(DepthSampler, uv - vec2(texel.x, 0.0)).r);
-    d = min(d, texture(DepthSampler, uv + vec2(0.0, texel.y)).r);
-    d = min(d, texture(DepthSampler, uv - vec2(0.0, texel.y)).r);
-    return d;
+    float d = nearness(uv);
+    d = max(d, nearness(uv + vec2(texel.x, 0.0)));
+    d = max(d, nearness(uv - vec2(texel.x, 0.0)));
+    d = max(d, nearness(uv + vec2(0.0, texel.y)));
+    d = max(d, nearness(uv - vec2(0.0, texel.y)));
+    return Grade.y > 0.5 ? d : 1.0 - d;
 }
 
 // World Color: nasycenie (0 = czarno-biały, 1 = bez zmian, 2 = podwójne).
@@ -54,7 +64,7 @@ void main() {
     vec4 before = PrevViewProj * vec4(here.xyz + CameraDelta.xyz, 1.0);
 
     vec3 color = texture(InSampler, texCoord).rgb;
-    if (before.w <= 0.0) {
+    if (before.w <= 0.0 || nearness(texCoord) > UI_NEARNESS) {
         fragColor = vec4(grade(color), 1.0);
         return;
     }
@@ -75,16 +85,23 @@ void main() {
     int samples = clamp(int(pixels * 0.5) + 2, 2, MAX_SAMPLES);
     float offset = noise(gl_FragCoord.xy) - 0.5;
     vec3 sum = vec3(0.0);
+    float count = 0.0;
     for (int i = 0; i < MAX_SAMPLES; i++) {
         if (i >= samples) {
             break;
         }
 
         float t = (float(i) + 0.5 + offset) / float(samples) - 0.5;
-        vec3 c = texture(InSampler, texCoord + velocity * t).rgb;
+        vec2 at = texCoord + velocity * t;
+        if (nearness(at) > UI_NEARNESS) {
+            continue;
+        }
+
+        vec3 c = texture(InSampler, at).rgb;
         // Średnia z kwadratów (bliżej światła liniowego): jasne punkty nie szarzeją w smudze.
         sum += c * c;
+        count += 1.0;
     }
 
-    fragColor = vec4(grade(sqrt(sum / float(samples))), 1.0);
+    fragColor = vec4(grade(count > 0.0 ? sqrt(sum / count) : color), 1.0);
 }

@@ -1590,6 +1590,11 @@ public class AioPvpClientTest implements FabricClientGameTest {
 				return;
 			}
 
+			if ("blur".equals(System.getenv("AIO_MENU"))) {
+				blurTour(context, singleplayer.getServer()::runCommand);
+				return;
+			}
+
 			if ("grid".equals(System.getenv("AIO_MENU"))) {
 				gridTour(context);
 				heartsTour(context, singleplayer.getServer()::runCommand);
@@ -2257,6 +2262,114 @@ public class AioPvpClientTest implements FabricClientGameTest {
 			Modules.OPTIMIZATION.hudCaching.set(caching);
 		});
 		window(context, 1920, 1080, 2);
+	}
+
+	/** Motion Blur leaves server UI alone: text glued to the near plane stays sharp, and a camera held by the server gets no blur at all. */
+	private static void blurTour(ClientGameTestContext context, java.util.function.Consumer<String> command) {
+		context.setScreen(() -> null);
+		command.accept("time set noon");
+		command.accept("tp @p 0.5 -60 0.5 0 0");
+		for (int i = -6; i <= 6; i++) {
+			command.accept("fill " + i * 2 + " -60 9 " + i * 2 + " -52 9 " + (i % 2 == 0 ? "black_concrete" : "yellow_concrete"));
+		}
+
+		// The same place and depth as the UI of a resource pack shader: just behind the near plane, in front of everything.
+		command.accept("summon text_display 0.5 -58.38 0.5 {Tags:[\"aio_ui\"],billboard:\"center\",brightness:{sky:15,block:15},background:-65536,text:\"KERF UI\","
+			+ "transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[0f,0f,-0.052f],scale:[0.02f,0.02f,0.02f]}}");
+		context.waitTicks(20);
+		var stand = context.computeOnClient(client -> {
+			client.options.cloudStatus().set(net.minecraft.client.CloudStatus.OFF);
+			//? if <26.2 {
+			client.options.hideGui = true;
+			//?} else {
+			/*client.gui.hud.toggle();
+			*///?}
+			Modules.MOTION_BLUR.strength.set(100.0);
+			var entity = new net.minecraft.world.entity.decoration.ArmorStand(client.level, 0.5, -60.0, 0.5);
+			entity.setId(987655);
+			client.level.addEntity(entity);
+			return entity;
+		});
+		int[][] shots = new int[4][];
+		int width = 0;
+		for (int shot = 0; shot < 5; shot++) {
+			boolean held = shot >= 2;
+			boolean blur = shot % 2 == 1;
+			boolean gray = shot == 4;
+			context.runOnClient(client -> {
+				client.setCameraEntity(held ? stand : client.player);
+				stand.setInvisible(true);
+				Modules.MOTION_BLUR.setEnabled(blur || gray);
+				Modules.WORLD_COLOR.setEnabled(gray);
+				Modules.WORLD_COLOR.saturation.set(0.0);
+			});
+			// The eye height glides to the one of the new camera.
+			context.waitTicks(20);
+			for (int i = 0; i < 6; i++) {
+				float yaw = -20.0F + i * 5.0F;
+				context.runOnClient(client -> {
+					var eye = held ? stand : client.player;
+					eye.setYRot(yaw);
+					eye.setYHeadRot(yaw);
+					// The screenshot of this version draws the camera of the frame before.
+					//? if =26.1.2 {
+					/*client.gameRenderer.update(client.getDeltaTracker(), true);
+					*///?}
+				});
+				if (i < 5) {
+					context.waitTick();
+				}
+			}
+
+			try {
+				var image = javax.imageio.ImageIO.read(context.takeScreenshot("06y_ui_" + (held ? "held_" : "player_") + (gray ? "gray" : blur ? "blur" : "sharp")).toFile());
+				width = image.getWidth();
+				int[] pixels = image.getRGB(0, 0, width, image.getHeight(), null, 0, width);
+				if (gray) {
+					int colored = 0;
+					for (int c : pixels) {
+						colored += Math.abs((c >> 16 & 255) - (c & 255)) > 16 ? 1 : 0;
+					}
+
+					System.out.println("BLUR colored pixels with World Color: " + colored);
+					expect(colored < 50, "World Color stopped with a held camera: " + colored);
+				} else {
+					shots[shot] = pixels;
+				}
+			} catch (java.io.IOException e) {
+				throw new AssertionError(e);
+			}
+		}
+
+		// {pixels of the UI, changed pixels of the UI, changed pixels of the world, changed pixels with a held camera}
+		int[] result = new int[4];
+		for (int i = 0; i < shots[0].length; i++) {
+			int c = shots[0][i];
+			boolean ui = (c >> 16 & 255) > 180 && (c >> 8 & 255) < 40 && (c & 255) < 40;
+			result[0] += ui ? 1 : 0;
+			result[ui ? 1 : 2] += differs(c, shots[1][i]) ? 1 : 0;
+			result[3] += differs(shots[2][i], shots[3][i]) ? 1 : 0;
+		}
+
+		System.out.println("BLUR " + java.util.Arrays.toString(result) + " of " + shots[0].length);
+		context.runOnClient(client -> {
+			client.setCameraEntity(client.player);
+			client.level.removeEntity(stand.getId(), net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);
+			//? if <26.2 {
+			client.options.hideGui = false;
+			//?} else {
+			/*client.gui.hud.toggle();
+			*///?}
+			Modules.MOTION_BLUR.reset();
+			Modules.WORLD_COLOR.reset();
+		});
+		expect(result[0] > 5000 && result[1] < result[0] / 100, "UI in the world is blurred: " + java.util.Arrays.toString(result));
+		expect(result[2] > 20000, "the world is not blurred: " + java.util.Arrays.toString(result));
+		expect(result[3] < 50, "blur with a held camera: " + java.util.Arrays.toString(result));
+	}
+
+	private static boolean differs(int one, int two) {
+		return Math.max(Math.abs((one >> 16 & 255) - (two >> 16 & 255)), Math.max(Math.abs((one >> 8 & 255) - (two >> 8 & 255)), Math.abs((one & 255) - (two & 255)))) > 16;
 	}
 
 	/** The top bar of the classic menu: icons, a title that fits, pages in the search and the number of waiting messages. */
