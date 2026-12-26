@@ -2274,10 +2274,11 @@ public class AioPvpClientTest implements FabricClientGameTest {
 		context.runOnClient(client -> {
 			var party = Modules.PARTY;
 			party.setEnabled(true);
-			party.invite("Zed");
-			party.receive(client, "[aio]acc", "Zed");
-			expect(party.roles().containsKey("Zed"), "presence: Zed joined");
-			var all = java.util.Set.of("me", "zed");
+			party.invite("Yan");
+			party.receive(client, "[aio]ack 1 1.0.31 on", "Yan");
+			party.receive(client, "[aio]acc", "Yan");
+			expect(party.roles().containsKey("Yan"), "presence: Yan joined");
+			var all = java.util.Set.of("me", "yan");
 			var hidden = java.util.Set.of("me");
 			party.checkPresence(client, all);
 			for (int round = 0; round < 3; round++) {
@@ -2285,7 +2286,7 @@ public class AioPvpClientTest implements FabricClientGameTest {
 					party.checkPresence(client, hidden);
 				}
 
-				expect(party.isOnline("Zed"), "presence: hidden for a moment counts as gone");
+				expect(party.isOnline("Yan"), "presence: hidden for a moment counts as gone");
 				party.checkPresence(client, all);
 			}
 
@@ -2293,9 +2294,9 @@ public class AioPvpClientTest implements FabricClientGameTest {
 				party.checkPresence(client, hidden);
 			}
 
-			expect(!party.isOnline("Zed"), "presence: a long absence is not noticed");
+			expect(!party.isOnline("Yan"), "presence: a long absence is not noticed");
 			party.checkPresence(client, all);
-			expect(party.isOnline("Zed"), "presence: the return is not noticed");
+			expect(party.isOnline("Yan"), "presence: the return is not noticed");
 			party.leave();
 			System.out.println("PRESENCE ok");
 		});
