@@ -1590,6 +1590,11 @@ public class AioPvpClientTest implements FabricClientGameTest {
 				return;
 			}
 
+			if ("party".equals(System.getenv("AIO_MENU"))) {
+				presenceTour(context);
+				return;
+			}
+
 			if ("blur".equals(System.getenv("AIO_MENU"))) {
 				blurTour(context, singleplayer.getServer()::runCommand);
 				return;
@@ -2262,6 +2267,39 @@ public class AioPvpClientTest implements FabricClientGameTest {
 			Modules.OPTIMIZATION.hudCaching.set(caching);
 		});
 		window(context, 1920, 1080, 2);
+	}
+
+	/** A member hidden by the server for a moment stays online; one missing for 30 checks in a row has left. */
+	private static void presenceTour(ClientGameTestContext context) {
+		context.runOnClient(client -> {
+			var party = Modules.PARTY;
+			party.setEnabled(true);
+			party.invite("Zed");
+			party.receive(client, "[aio]acc", "Zed");
+			expect(party.roles().containsKey("Zed"), "presence: Zed joined");
+			var all = java.util.Set.of("me", "zed");
+			var hidden = java.util.Set.of("me");
+			party.checkPresence(client, all);
+			for (int round = 0; round < 3; round++) {
+				for (int i = 0; i < 29; i++) {
+					party.checkPresence(client, hidden);
+				}
+
+				expect(party.isOnline("Zed"), "presence: hidden for a moment counts as gone");
+				party.checkPresence(client, all);
+			}
+
+			for (int i = 0; i < 30; i++) {
+				party.checkPresence(client, hidden);
+			}
+
+			expect(!party.isOnline("Zed"), "presence: a long absence is not noticed");
+			party.checkPresence(client, all);
+			expect(party.isOnline("Zed"), "presence: the return is not noticed");
+			party.leave();
+			System.out.println("PRESENCE ok");
+		});
+		context.waitTicks(3);
 	}
 
 	/** Motion Blur leaves server UI alone: text glued to the near plane stays sharp, and a camera held by the server gets no blur at all. */
@@ -4464,6 +4502,7 @@ public class AioPvpClientTest implements FabricClientGameTest {
 				party.leave();
 			});
 			context.waitTicks(3);
+			presenceTour(context);
 			// Wykrywanie moda u zaproszonego i zgodnosc roznych wersji.
 			context.runOnClient(client -> {
 				var party = Modules.PARTY;

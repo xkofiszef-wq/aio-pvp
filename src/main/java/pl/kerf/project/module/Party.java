@@ -209,6 +209,10 @@ public final class Party extends Module {
 	/** Członkowie, o których serwer odpisał "gracz jest offline" na naszą wiadomość: nie piszemy do nich, aż pojawią się na liście graczy albo coś przyślą. */
 	private final Set<String> unreachable = new HashSet<>();
 	private int presenceTimer;
+	/** How many checks in a row a member was missing from the player list. */
+	private final Map<String, Integer> missing = new HashMap<>();
+	/** Servers hide other players for a while, for example during a mini-game: only a longer absence means that someone left. */
+	private static final int MISSING_CHECKS = 30;
 	/** Po rozłączeniu pamiętamy członków party: ich "state" przyjmiemy bez zaproszenia, gdy wrócimy na serwer. */
 	private final Set<String> rejoinNames = new LinkedHashSet<>();
 	private long rejoinAt;
@@ -698,6 +702,7 @@ public final class Party extends Module {
 		this.invitedByMe.clear();
 		this.pendingJoin.clear();
 		this.seenOnline.clear();
+		this.missing.clear();
 		this.offline.clear();
 		this.unreachable.clear();
 		this.rejoinNames.clear();
@@ -715,6 +720,7 @@ public final class Party extends Module {
 			}
 
 			this.seenOnline.clear();
+			this.missing.clear();
 			this.servers.clear();
 			this.heard.clear();
 			this.vote = null;
@@ -1721,7 +1727,16 @@ public final class Party extends Module {
 		}
 
 		this.presenceTimer = 0;
-		Set<String> online = onlineNames(client);
+		// A full-screen server UI holds the camera and may hide everyone: the list says nothing then.
+		if (client.getCameraEntity() != null && !(client.getCameraEntity() instanceof net.minecraft.world.entity.player.Player)) {
+			return;
+		}
+
+		this.checkPresence(client, onlineNames(client));
+	}
+
+	/** One check, once a second; public for the test. */
+	public void checkPresence(Minecraft client, Set<String> online) {
 		if (online.isEmpty()) {
 			return;
 		}
@@ -1735,6 +1750,7 @@ public final class Party extends Module {
 
 			if (online.contains(key)) {
 				this.seenOnline.add(key);
+				this.missing.remove(key);
 				this.unreachable.remove(key);
 				if (this.offline.remove(key)) {
 					this.say(name + Lang.t(" wrócił na serwer."));
@@ -1754,7 +1770,8 @@ public final class Party extends Module {
 			} else if (System.currentTimeMillis() - this.heard.getOrDefault(key, 0L) < ELSEWHERE_MS || this.relay.hasMember(name)) {
 				// Nie ma go na liście, ale niedawno coś przysłał: jest w innym miejscu sieci (inne lobby), nie offline.
 				this.offline.remove(key);
-			} else if (this.seenOnline.contains(key) && this.offline.add(key)) {
+				this.missing.remove(key);
+			} else if (this.seenOnline.contains(key) && this.missing.merge(key, 1, Integer::sum) >= MISSING_CHECKS && this.offline.add(key)) {
 				this.offlineSince.put(key, System.currentTimeMillis());
 				this.say(name + Lang.t(" wyszedł z serwera."));
 				this.version++;
