@@ -4,7 +4,10 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import java.util.ArrayList;
 import java.util.List;
+import pl.kerf.libs.theme.Theme;
+import pl.kerf.project.Lang;
 import pl.kerf.project.config.Setting;
+import pl.kerf.project.gui.Notifications;
 
 /** Funkcja moda z własnym przełącznikiem i listą ustawień. */
 public class Module {
@@ -35,15 +38,46 @@ public class Module {
 	}
 
 	public boolean on() {
+		return this.enabled && this.blockedOn() == null;
+	}
+
+	/** Your own choice, also while a server keeps the module off; this is what gets saved. */
+	public boolean wanted() {
 		return this.enabled;
 	}
 
+	/** Name of the server that keeps this module off now (see {@link ServerRules}) or null. */
+	public String blockedOn() {
+		return ServerRules.blocking(this.id);
+	}
+
+	/** Translated description, or the reason why the module is off on this server. */
+	public String info() {
+		String server = this.blockedOn();
+		return server == null ? Lang.t(this.description) : Lang.t("Wyłączone na %s, grozi za to ban").formatted(server);
+	}
+
+	/** True (with a notification) when the server you are on keeps this module off. */
+	protected boolean refused() {
+		if (this.blockedOn() == null) {
+			return false;
+		}
+
+		Notifications.push(this.name, this.info(), Theme.DANGER);
+		return true;
+	}
+
+	/** Does nothing while a server keeps the module off, so your choice comes back unchanged. */
 	public void setEnabled(boolean enabled) {
-		this.enabled = enabled;
+		if (this.blockedOn() == null) {
+			this.enabled = enabled;
+		}
 	}
 
 	public void toggle() {
-		this.enabled = !this.enabled;
+		if (!this.refused()) {
+			this.enabled = !this.enabled;
+		}
 	}
 
 	public void reset() {

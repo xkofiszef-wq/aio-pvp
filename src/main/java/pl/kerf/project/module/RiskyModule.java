@@ -36,6 +36,10 @@ public class RiskyModule extends Module {
 	/** Przełącznik w menu i skrót klawiszowy: włączenie tylko po potwierdzeniu ostrzeżenia, wyłączenie zablokowane. */
 	@Override
 	public void toggle() {
+		if (this.refused()) {
+			return;
+		}
+
 		// Gracz wziął ryzyko w ustawieniach ("Zapamiętuj ryzykowne moduły"): zwykły przełącznik, stan zostaje na kolejne sesje.
 		if (Modules.GUI_THEME.rememberRisky.on()) {
 			super.toggle();
@@ -94,7 +98,7 @@ public class RiskyModule extends Module {
 	@Override
 	public JsonObject write() {
 		JsonObject json = super.write();
-		json.addProperty("enabled", Modules.GUI_THEME.rememberRisky.on() && this.on());
+		json.addProperty("enabled", Modules.GUI_THEME.rememberRisky.on() && this.wanted());
 		return json;
 	}
 

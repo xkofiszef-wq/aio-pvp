@@ -385,8 +385,7 @@ public class AioPvpClientTest implements FabricClientGameTest {
 		context.runOnClient(client -> {
 			var party = Modules.PARTY;
 			party.setEnabled(true);
-			party.invite("Bob");
-			party.receive(client, "[aio]ack 1 1.0.55 on ~Bob", "Bob");
+			invited("Bob");
 			party.receive(client, "Bob whispers to you: [aio]acc ~Bob", "Bob");
 			expect(party.inParty(), "new menu: Bob joined");
 			party.receive(client, "[aio]nt abc123 1000 0 1 " + pl.kerf.project.module.Party.encode("Bob\n**Base plan** 120 64 -300\n- [x] Collect iron\n- [ ] {#E5675F}Enchant{/} the sword\n- [ ] Build a farm") + " ~Bob", "Bob");
@@ -655,26 +654,6 @@ public class AioPvpClientTest implements FabricClientGameTest {
 		});
 		window(context, 1920, 1080, 2);
 
-		java.util.Map<pl.kerf.project.module.Module, Boolean> state = new java.util.HashMap<>();
-		context.setScreen(() -> new pl.kerf.project.gui.PresetScreen(null));
-		context.runOnClient(client -> {
-			var screen = client.screen;
-			Modules.ALL.forEach(module -> state.put(module, module.on()));
-			int language = Modules.GUI_THEME.language.get();
-			int[][] names = (int[][]) call(screen, "languages");
-			menuPress(screen, names[1][0] + 4, names[1][1] + 4, 0);
-			expect(Modules.GUI_THEME.language.is(1), "preset: the language did not change");
-			Modules.GUI_THEME.language.set(language);
-			menuPress(screen, num(screen, "px") + 30, num(screen, "py") + 34 + 36 + 16, 0);
-			menuPress(screen, (int) call(screen, "btnX") + 20, (int) call(screen, "btnY") + 10, 0);
-			expect(Modules.WAYPOINTS.on() && !Modules.HITBOXES.on(), "preset: Confirm did not use Survival");
-			state.forEach((module, on) -> {
-				if (module.on() != on) {
-					module.setEnabled(on);
-				}
-			});
-		});
-
 		String[] icon = {""};
 		context.setScreen(() -> new pl.kerf.project.gui.WaypointIconScreen(null, "", value -> icon[0] = value));
 		context.runOnClient(client -> {
@@ -733,6 +712,100 @@ public class AioPvpClientTest implements FabricClientGameTest {
 	//?}
 
 	/** Editors and small windows in the look of the new menu: as pages of the menu and as windows of their own. */
+	/** Pictures in frames: a pack with its own icon, projects from Modrinth and the gallery. */
+	/** A server from the list keeps its modules off whatever you try, and your own choice comes back when you leave. */
+	private static void serverTour(ClientGameTestContext context) {
+		context.runOnClient(client -> {
+			for (String ip : java.util.List.of("mc.hypixel.net", "HYPIXEL.net:25565", "play.cubeclash.net", "revex.pl", "gra.revex.pl.", "eu.hoplite.gg", "play.pvp.land")) {
+				expect(pl.kerf.project.module.ServerRules.find(ip) != null, "rules: not recognized " + ip);
+			}
+
+			for (String ip : java.util.List.of("localhost", "nothypixel.net", "revex.pl.example.com", "127.0.0.1:25565", "")) {
+				expect(pl.kerf.project.module.ServerRules.find(ip) == null, "rules: wrongly recognized " + ip);
+			}
+
+			var ids = new java.util.HashSet<String>();
+			Modules.ALL.forEach(module -> ids.add(module.id));
+			for (var server : pl.kerf.project.module.ServerRules.SERVERS) {
+				for (String id : server.off()) {
+					expect(ids.contains(id) || id.equals(pl.kerf.project.module.ServerRules.INVISIBLE_HEARTS), "rules: no module " + id + " for " + server.name());
+				}
+			}
+
+			boolean remember = Modules.GUI_THEME.rememberRisky.on();
+			Modules.GUI_THEME.rememberRisky.set(true);
+			Modules.FREELOOK.setEnabled(true);
+			Modules.HEALTH.setEnabled(true);
+			Modules.INSTANT_HIT.setEnabled(false);
+			pl.kerf.project.module.ServerRules.enter("mc.hypixel.net");
+			expect(!Modules.FREELOOK.on() && !Modules.HEALTH.on(), "rules: still on after joining");
+			Modules.FREELOOK.toggle();
+			Modules.FREELOOK.setEnabled(true);
+			Modules.INSTANT_HIT.toggle();
+			Modules.INSTANT_HIT.setEnabled(true);
+			expect(Modules.FREELOOK.write().get("enabled").getAsBoolean(), "rules: the saved choice is lost");
+			Modules.HEALTH.read(Modules.HEALTH.write());
+			expect(!Modules.FREELOOK.on() && !Modules.HEALTH.on() && !Modules.INSTANT_HIT.on(), "rules: went around the lock");
+			expect(Modules.ZOOM.blockedOn() == null, "rules: Zoom is allowed");
+			pl.kerf.project.module.ServerRules.enter(null);
+			expect(Modules.FREELOOK.on() && Modules.HEALTH.on() && !Modules.INSTANT_HIT.on(), "rules: the choice did not come back");
+			pl.kerf.project.module.ServerRules.enter("mc.hypixel.net");
+			Modules.GUI_THEME.rememberRisky.set(remember);
+		});
+		window(context, 1920, 1080, 2);
+		context.setScreen(() -> pl.kerf.project.gui.PanelScreen.open(null));
+		context.waitTicks(10);
+		context.runOnClient(client -> kerfMenu(client).openForTest(Modules.FREELOOK));
+		context.waitTicks(10);
+		context.takeScreenshot("r1_rules_menu");
+		context.setScreen(() -> new SettingsScreen(null));
+		context.waitTicks(10);
+		context.runOnClient(client -> classic(client).searchForTest("freelook"));
+		context.waitTicks(10);
+		context.takeScreenshot("r2_rules_classic");
+		context.setScreen(() -> null);
+		context.runOnClient(client -> {
+			pl.kerf.project.module.ServerRules.enter(null);
+			Modules.FREELOOK.setEnabled(false);
+			Modules.HEALTH.setEnabled(false);
+		});
+	}
+
+	private static void packTour(ClientGameTestContext context) {
+		java.nio.file.Path pack = net.fabricmc.loader.api.FabricLoader.getInstance().getGameDir().resolve("resourcepacks/kerf-test");
+		try (var image = new com.mojang.blaze3d.platform.NativeImage(32, 32, false)) {
+			java.nio.file.Files.createDirectories(pack);
+			java.nio.file.Files.writeString(pack.resolve("pack.mcmeta"), "{\"pack\":{\"pack_format\":75,\"min_format\":1,\"max_format\":999,\"description\":\"Test\"}}");
+			for (int i = 0; i < 1024; i++) {
+				boolean edge = i % 32 == 0 || i % 32 == 31 || i < 32 || i >= 992;
+				image.setPixel(i % 32, i / 32, edge ? 0xFFFFD060 : 0xFF2080C0);
+			}
+
+			image.writeToFile(pack.resolve("pack.png"));
+		} catch (java.io.IOException e) {
+			throw new java.io.UncheckedIOException(e);
+		}
+
+		window(context, 1920, 1080, 2);
+		context.setScreen(() -> pl.kerf.project.gui.PanelScreen.open(null));
+		context.waitTicks(10);
+		context.runOnClient(client -> {
+			client.getResourcePackRepository().reload();
+			kerfMenu(client).openTool("tool_packs");
+		});
+		context.waitTicks(5);
+		context.runOnClient(client -> expect(((pl.kerf.project.gui.PackManagerScreen) kerfMenu(client).childForTest()).chooseForTest("file/kerf-test"), "packs: no test pack with an icon"));
+		context.waitTicks(8);
+		context.takeScreenshot("p1_pack");
+		context.runOnClient(client -> ((pl.kerf.project.gui.PackManagerScreen) kerfMenu(client).childForTest()).tabForTest(2));
+		context.waitTicks(60);
+		context.takeScreenshot("p2_modrinth");
+		context.runOnClient(client -> kerfMenu(client).openTool("tool_gallery"));
+		context.waitTicks(30);
+		context.takeScreenshot("p3_gallery");
+		context.setScreen(() -> null);
+	}
+
 	private static void screenTour(ClientGameTestContext context) {
 		String friend = "00000000000000000000000000000000";
 		context.runOnClient(client -> {
@@ -776,7 +849,7 @@ public class AioPvpClientTest implements FabricClientGameTest {
 		pages.forEach((name, page) -> windows.put(name, () -> page.apply(null)));
 		windows.put("color_alone", () -> new ColorScreen(null, Modules.HITBOXES.playerColor));
 		windows.put("f3", () -> new CustomF3EditorScreen(null));
-		windows.put("preset", () -> new pl.kerf.project.gui.PresetScreen(null));
+		windows.put("setup", () -> new pl.kerf.project.gui.SetupScreen(null));
 		windows.put("choice", () -> new pl.kerf.project.gui.ChoiceScreen(null, "Delete the profile?", "The profile and its module settings will be deleted. This cannot be undone.", java.util.List.of(
 			new pl.kerf.project.gui.ChoiceScreen.Choice("Delete", () -> { }, true), new pl.kerf.project.gui.ChoiceScreen.Choice("Keep", () -> { }, false))));
 		windows.put("wpicon", () -> new pl.kerf.project.gui.WaypointIconScreen(null, Modules.CROSSHAIR.pixels.get(), value -> { }));
@@ -838,7 +911,7 @@ public class AioPvpClientTest implements FabricClientGameTest {
 		// The other themes, own colors and a see-through menu.
 		context.runOnClient(client -> Modules.GUI_THEME.palette.set(2));
 		context.waitTicks(3);
-		for (String name : new String[] {"color", "crosshair", "sounds", "armor", "items", "preset", "chat", "shotpick"}) {
+		for (String name : new String[] {"color", "crosshair", "sounds", "armor", "items", "setup", "chat", "shotpick"}) {
 			context.setScreen(windows.get(name)::get);
 			context.waitTicks(4);
 			context.takeScreenshot("03_cream_" + name);
@@ -851,7 +924,7 @@ public class AioPvpClientTest implements FabricClientGameTest {
 			Modules.GUI_THEME.slabOpacity.set(60.0);
 		});
 		context.waitTicks(3);
-		for (String name : new String[] {"crosshair", "preset", "wpicon", "items"}) {
+		for (String name : new String[] {"crosshair", "setup", "wpicon", "items"}) {
 			context.setScreen(windows.get(name)::get);
 			context.waitTicks(4);
 			context.takeScreenshot("03_glass_" + name);
@@ -1620,9 +1693,20 @@ public class AioPvpClientTest implements FabricClientGameTest {
 				return;
 			}
 
+			if ("setup".equals(System.getenv("AIO_MENU"))) {
+				mediaTour(context);
+				zoomWheel(context);
+				setupTour(context);
+				return;
+			}
+
 			if ("party".equals(System.getenv("AIO_MENU"))) {
 				presenceTour(context);
 				context.runOnClient(AioPvpClientTest::partyPerServer);
+				context.runOnClient(client -> Modules.PARTY.setEnabled(true));
+				context.runOnClient(client -> configSurvives());
+				typingTour(context, "tool_friends", "friendField", "friendName");
+				typingTour(context, "tool_party", "inviteField", "inviteName");
 				inviteTour(context);
 				heartsTour(context, singleplayer.getServer()::runCommand);
 				return;
@@ -1654,6 +1738,16 @@ public class AioPvpClientTest implements FabricClientGameTest {
 				return;
 			}
 
+			if ("rules".equals(System.getenv("AIO_MENU"))) {
+				serverTour(context);
+				return;
+			}
+
+			if ("packs".equals(System.getenv("AIO_MENU"))) {
+				packTour(context);
+				return;
+			}
+
 			if ("screens".equals(System.getenv("AIO_MENU"))) {
 				screenTour(context);
 				context.setScreen(() -> null);
@@ -1671,14 +1765,14 @@ public class AioPvpClientTest implements FabricClientGameTest {
 			}
 
 			context.runOnClient(client -> Modules.GUI_THEME.palette.set(0));
-			for (int icons = 1; icons < 3; icons++) {
+			for (int icons = 0; icons < 3; icons++) {
 				int chosen = icons;
 				context.runOnClient(client -> Modules.GUI_THEME.icons.set(chosen));
 				context.waitTicks(3);
 				context.takeScreenshot("02_icons_" + icons);
 			}
 
-			context.runOnClient(client -> Modules.GUI_THEME.icons.set(0));
+			context.runOnClient(client -> Modules.GUI_THEME.icons.set(1));
 			for (int section = 0; section < 3; section++) {
 				int chosen = section;
 				context.runOnClient(client -> kerfMenu(client).sectionForTest(chosen));
@@ -2364,8 +2458,7 @@ public class AioPvpClientTest implements FabricClientGameTest {
 		context.runOnClient(client -> {
 			var party = Modules.PARTY;
 			party.setEnabled(true);
-			party.invite("Yan");
-			party.receive(client, "[aio]ack 1 1.0.31 on", "Yan");
+			invited("Yan");
 			party.receive(client, "[aio]acc", "Yan");
 			expect(party.roles().containsKey("Yan"), "presence: Yan joined");
 			var all = java.util.Set.of("me", "yan");
@@ -2413,18 +2506,25 @@ public class AioPvpClientTest implements FabricClientGameTest {
 		throw new AssertionError("no button " + text + " in " + screen.getClass().getSimpleName());
 	}
 
+	/** Reads a field of the object or of a class it extends; a value other than null is written first. */
 	private static Object field(Object object, String name, Object value) {
-		try {
-			var field = object.getClass().getDeclaredField(name);
-			field.setAccessible(true);
-			if (value != null) {
-				field.set(object, value);
-			}
+		for (Class<?> type = object.getClass(); type != null; type = type.getSuperclass()) {
+			try {
+				var field = type.getDeclaredField(name);
+				field.setAccessible(true);
+				if (value != null) {
+					field.set(object, value);
+				}
 
-			return field.get(object);
-		} catch (ReflectiveOperationException e) {
-			throw new AssertionError(e);
+				return field.get(object);
+			} catch (NoSuchFieldException e) {
+				// Declared higher up.
+			} catch (IllegalAccessException e) {
+				throw new AssertionError(e);
+			}
 		}
+
+		throw new AssertionError("no field " + name);
 	}
 
 	private static void call(Object object, String name, Class<?> type, Object value) {
@@ -2949,21 +3049,347 @@ public class AioPvpClientTest implements FabricClientGameTest {
 		});
 	}
 
-	/** An int field of a screen or of a class it extends. */
-	private static int number(Object object, String name) {
-		for (Class<?> type = object.getClass(); type != null; type = type.getSuperclass()) {
-			try {
-				var field = type.getDeclaredField(name);
-				field.setAccessible(true);
-				return field.getInt(object);
-			} catch (NoSuchFieldException e) {
-				// Declared higher up.
-			} catch (IllegalAccessException e) {
-				throw new AssertionError(e);
+	/** Settings survive an older version, one broken module and a broken file. */
+	private static void configSurvives() {
+		var path = net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir().resolve("aio_pvp.json");
+		double before = Modules.ENEMY_INFO.distance.get();
+		try {
+			Modules.ENEMY_INFO.distance.set(48.0);
+			pl.kerf.project.config.ConfigManager.save();
+			var root = com.google.gson.JsonParser.parseString(java.nio.file.Files.readString(path)).getAsJsonObject();
+			root.getAsJsonObject("enemy_info").addProperty("from_newer", 7);
+			root.add("newer_module", new com.google.gson.JsonObject());
+			// The first module is unreadable, the ones after it have to load anyway.
+			root.getAsJsonObject(Modules.ALL.getFirst().id).add("enabled", new com.google.gson.JsonObject());
+			java.nio.file.Files.writeString(path, root.toString());
+			Modules.ENEMY_INFO.distance.set(20.0);
+			pl.kerf.project.config.ConfigManager.load();
+			expect(Modules.ENEMY_INFO.distance.get() == 48.0, "config: a broken module took the others with it");
+			pl.kerf.project.config.ConfigManager.save();
+			root = com.google.gson.JsonParser.parseString(java.nio.file.Files.readString(path)).getAsJsonObject();
+			expect(root.has("newer_module") && root.getAsJsonObject("enemy_info").has("from_newer"), "config: settings of a newer version were dropped");
+			java.nio.file.Files.writeString(path, "{\"enemy_info\": {");
+			Modules.ENEMY_INFO.distance.set(20.0);
+			pl.kerf.project.config.ConfigManager.load();
+			expect(Modules.ENEMY_INFO.distance.get() == 48.0, "config: a broken file was not replaced by the last copy");
+			System.out.println("CONFIG ok");
+		} catch (java.io.IOException e) {
+			throw new AssertionError(e);
+		} finally {
+			Modules.ENEMY_INFO.distance.set(before);
+			pl.kerf.project.config.ConfigManager.save();
+		}
+	}
+
+	/** News from the party or friends in the middle of a word: the field keeps the focus and the cursor. */
+	private static Object staticField(Class<?> type, String name, Object value) {
+		try {
+			var field = type.getDeclaredField(name);
+			field.setAccessible(true);
+			if (value != null) {
+				field.set(null, value);
+			}
+
+			return field.get(null);
+		} catch (ReflectiveOperationException e) {
+			throw new AssertionError(e);
+		}
+	}
+
+	private static void setupClick(ClientGameTestContext context, String id) {
+		context.runOnClient(client -> {
+			var screen = (pl.kerf.project.gui.SetupScreen) currentScreen(client);
+			double[] at = screen.hitForTest(id);
+			menuPress(screen, at[0], at[1], 0);
+		});
+		context.waitTicks(8);
+	}
+
+	private static net.minecraft.client.gui.screens.Screen currentScreen(net.minecraft.client.Minecraft client) {
+		//? if <26.2 {
+		return client.screen;
+		//?} else {
+		/*return client.gui.screen();
+		*///?}
+	}
+
+	/** First start: all four pages, every choice works at once, and the last button leads to the menu. */
+	private static void setupTour(ClientGameTestContext context) {
+		window(context, 1920, 1080, 2);
+		java.util.Map<pl.kerf.project.module.Module, Boolean> state = new java.util.HashMap<>();
+		context.runOnClient(client -> {
+			Modules.ALL.forEach(module -> state.put(module, module.on()));
+			Modules.MEDIA.setEnabled(false);
+			pl.kerf.project.config.ConfigManager.firstRun = true;
+		});
+		context.runOnClient(client -> zoomCurve());
+		context.setScreen(() -> new pl.kerf.project.gui.SetupScreen(null));
+		context.waitTicks(10);
+		context.takeScreenshot("s1_language");
+		for (int language = 11; language >= 0; language--) {
+			int index = language;
+			setupClick(context, "language" + language);
+			context.runOnClient(client -> expect(Modules.GUI_THEME.language.is(index), "setup: language " + index));
+			context.takeScreenshot("s1_language_" + language);
+		}
+
+		setupClick(context, "next");
+		context.takeScreenshot("s2_look");
+		setupClick(context, "palette2");
+		setupClick(context, "icons1");
+		setupClick(context, "list2");
+		context.takeScreenshot("s2_look_cream");
+		context.runOnClient(client -> expect(Modules.GUI_THEME.palette.is(2) && Modules.GUI_THEME.icons.is(1) && !Modules.GUI_THEME.classic(), "setup: look"));
+		setupClick(context, "palette0");
+		setupClick(context, "icons0");
+		setupClick(context, "list1");
+		setupClick(context, "next");
+		context.takeScreenshot("s3_features");
+		context.runOnClient(client -> expect(Modules.FPS.on() && Modules.ZOOM.on() && !Modules.MEDIA.on(), "setup: suggested features"));
+		setupClick(context, "media");
+		setupClick(context, "compass");
+		context.takeScreenshot("s3_features_more");
+		context.runOnClient(client -> expect(Modules.MEDIA.on() && Modules.COMPASS.on(), "setup: switches"));
+		setupClick(context, "next");
+		context.takeScreenshot("s4_keys");
+		setupClick(context, "key1");
+		context.runOnClient(client -> currentScreen(client).keyPressed(keyEvent(client.options.keyInventory.getDefaultKey().getValue())));
+		context.waitTicks(3);
+		context.takeScreenshot("s4_keys_taken");
+		context.runOnClient(client -> {
+			expect(pl.kerf.project.module.Zoom.key.same(client.options.keyInventory), "setup: the key was not assigned");
+			pl.kerf.project.module.Zoom.key.setKey(pl.kerf.project.module.Zoom.key.getDefaultKey());
+			net.minecraft.client.KeyMapping.resetMapping();
+			client.options.save();
+		});
+		int[][] sizes = {{1280, 720, 2}, {854, 480, 2}, {1920, 1080, 4}};
+		for (int[] size : sizes) {
+			window(context, size[0], size[1], size[2]);
+			for (int step = 0; step < 4; step++) {
+				int at = step;
+				context.runOnClient(client -> ((pl.kerf.project.gui.SetupScreen) currentScreen(client)).stepForTest(at));
+				context.waitTicks(3);
+				context.takeScreenshot("s5_" + size[0] + "_" + size[2] + "_step" + step);
 			}
 		}
 
-		throw new AssertionError("no field " + name);
+		window(context, 1920, 1080, 2);
+		setupClick(context, "next");
+		context.runOnClient(client -> {
+			expect(currentScreen(client) instanceof pl.kerf.project.gui.KerfMenu, "setup: the menu did not open");
+			expect(!pl.kerf.project.config.ConfigManager.firstRun, "setup: it would show again");
+			state.forEach((module, on) -> {
+				if (module.on() != on) {
+					module.setEnabled(on);
+				}
+			});
+		});
+		// Every language in the real menu, to see texts that do not fit.
+		for (int language = 2; language < 12; language++) {
+			int index = language;
+			context.runOnClient(client -> Modules.GUI_THEME.language.set(index));
+			context.waitTicks(4);
+			context.runOnClient(client -> kerfMenu(client).openForTest(Modules.MEDIA));
+			context.waitTicks(6);
+			context.takeScreenshot("s6_menu_" + language);
+		}
+
+		context.runOnClient(client -> Modules.GUI_THEME.language.set(0));
+		context.setScreen(() -> null);
+	}
+
+	/** Media Player with a made up track, so the test does not depend on what plays on this computer. */
+	/** The zoom starts softly, does not overshoot, takes the same time at 30 and 240 FPS and ends exactly at the target. */
+	private static void zoomCurve() {
+		float[] middle = new float[2];
+		for (int run = 0; run < 2; run++) {
+			int fps = run == 0 ? 30 : 240;
+			float before = 1.0F;
+			for (int frame = 1; frame <= fps * 2; frame++) {
+				float now = Modules.ZOOM.step(4.0F, 1.0F / fps);
+				expect(now >= before && now <= 4.0F, "zoom: moves back or overshoots at " + fps + " FPS: " + before + " -> " + now);
+				if (fps == 240 && frame == 1) {
+					expect(now < 1.01F, "zoom: jumps in the first frame: " + now);
+				}
+
+				middle[run] = frame == fps / 10 ? now : middle[run];
+				before = now;
+			}
+
+			expect(before == 4.0F, "zoom: does not reach the target: " + before);
+			for (int frame = 0; frame < fps * 2; frame++) {
+				before = Modules.ZOOM.step(1.0F, 1.0F / fps);
+			}
+
+			expect(before == 1.0F, "zoom: does not end: " + before);
+		}
+
+		expect(Math.abs(middle[0] - middle[1]) < 0.01F, "zoom: depends on FPS: " + middle[0] + ", " + middle[1]);
+		Modules.ZOOM.soft.set(false);
+		expect(Modules.ZOOM.step(4.0F, 1.0F / 60.0F) > 1.3F, "zoom: without the soft start it has to move at once");
+		for (int frame = 0; frame < 240; frame++) {
+			Modules.ZOOM.step(1.0F, 1.0F / 60.0F);
+		}
+
+		Modules.ZOOM.soft.set(true);
+		expect(Modules.ZOOM.step(1.0F, 1.0F / 60.0F) == 1.0F, "zoom: does not end without the soft start");
+	}
+
+	/** The wheel zooms in and all the way out while the key is held, and the selected slot stays. */
+	private static void zoomWheel(ClientGameTestContext context) {
+		context.setScreen(() -> null);
+		boolean was = context.computeOnClient(client -> Modules.ZOOM.on());
+		context.runOnClient(client -> {
+			Modules.ZOOM.setEnabled(true);
+			client.player.getInventory().setSelectedSlot(4);
+			client.player.getInventory().setItem(4, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND_SWORD));
+			client.player.getInventory().setItem(40, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.SHIELD));
+			expect(!Modules.ZOOM.hidesHand(), "zoom: hides the hand without the key");
+		});
+		context.waitTicks(20);
+		context.takeScreenshot("z0_hands");
+		context.getInput().holdKey(pl.kerf.project.module.Zoom.key);
+		context.waitTicks(30);
+		context.runOnClient(client -> {
+			expect(Modules.ZOOM.hidesHand(), "zoom: does not hide the hand");
+			// At 4x a quarter of the bobbing is left.
+			var matrices = new com.mojang.blaze3d.vertex.PoseStack();
+			Modules.ZOOM.applyBobbing(new org.joml.Matrix4f().translation(0.1F, -0.2F, 0.0F).rotateX(0.08F), matrices);
+			var left = matrices.last().pose();
+			float angle = left.getNormalizedRotation(new org.joml.Quaternionf()).angle();
+			expect(Math.abs(left.m30() - 0.025F) < 0.001F && Math.abs(left.m31() + 0.05F) < 0.001F && Math.abs(angle - 0.02F) < 0.001F, "zoom: bobbing " + left + ", angle " + angle);
+		});
+		// Walking with the zoom runs the hook of the camera itself.
+		context.getInput().holdKeyFor(options -> options.keyUp, 20);
+		context.waitTicks(3);
+		float start = context.computeOnClient(client -> Modules.ZOOM.factor());
+		context.takeScreenshot("z1_zoom");
+		context.getInput().scroll(1.0);
+		context.getInput().scroll(1.0);
+		context.waitTicks(30);
+		float in = context.computeOnClient(client -> Modules.ZOOM.factor());
+		context.takeScreenshot("z2_zoom_in");
+		for (int i = 0; i < 12; i++) {
+			context.getInput().scroll(-1.0);
+		}
+
+		context.waitTicks(40);
+		float out = context.computeOnClient(client -> Modules.ZOOM.factor());
+		context.takeScreenshot("z3_zoom_out");
+		int slot = context.computeOnClient(client -> client.player.getInventory().getSelectedSlot());
+		context.getInput().releaseKey(pl.kerf.project.module.Zoom.key);
+		context.waitTicks(30);
+		System.out.println("ZOOM wheel " + start + " " + in + " " + out + " slot " + slot);
+		expect(Math.abs(start - 4.0F) < 0.05F && Math.abs(in - 4.0F * 1.69F) < 0.1F && out < 1.01F && slot == 4, "zoom: the wheel, " + start + " " + in + " " + out + " slot " + slot);
+		context.runOnClient(client -> Modules.ZOOM.setEnabled(was));
+	}
+
+	private static void mediaTour(ClientGameTestContext context) {
+		window(context, 1280, 720, 3);
+		Class<?> media = pl.kerf.project.media.MediaSession.class;
+		int[][] covers = {{0xFF20375E, 0xFFE98A5B, 0xFFF6D58A}, {0xFF4D2436, 0xFFD9607A, 0xFFF4C7A1}, {0xFF777777, 0xFF333333, 0xFFBBBBBB}};
+		boolean was = context.computeOnClient(client -> Modules.MEDIA.on());
+		context.runOnClient(client -> {
+			staticField(media, "failed", true);
+			pl.kerf.project.media.MediaSession.stop();
+			Modules.MEDIA.setEnabled(true);
+		});
+		for (int i = 0; i < covers.length; i++) {
+			int[] cover = covers[i];
+			int art = 9000 + i;
+			context.runOnClient(client -> {
+				try (var image = new com.mojang.blaze3d.platform.NativeImage(64, 64, false)) {
+					for (int p = 0; p < 4096; p++) {
+						int x = p % 64;
+						int y = p / 64;
+						image.setPixel(x, y, y > 36 && y < 48 ? cover[1] : x > 22 && x < 44 && y > 14 && y < 36 ? cover[2] : cover[0]);
+					}
+
+					java.nio.file.Files.createDirectories((java.nio.file.Path) staticField(media, "DIR", null));
+					image.writeToFile(((java.nio.file.Path) staticField(media, "DIR", null)).resolve("art.png"));
+				} catch (java.io.IOException e) {
+					throw new AssertionError(e);
+				}
+
+				staticField(media, "state", new pl.kerf.project.media.MediaSession.State(true, art == 9001 ? "Paper Moon and a title that is too long" : "Night Ferry", "Low Harbor", "", 92.0, 220.0, true, art));
+				staticField(media, "stateTime", System.currentTimeMillis());
+			});
+			context.waitTicks(3);
+			context.takeScreenshot("m" + i + "_card");
+			System.out.println("MEDIA color " + Integer.toHexString(pl.kerf.project.media.MediaSession.artColor()));
+			context.getInput().pressKey(options -> options.keyChat);
+			context.waitTicks(4);
+			context.takeScreenshot("m" + i + "_card_chat");
+			context.runOnClient(client -> {
+				float[] b = Modules.MEDIA.buttonRect(2);
+				pl.kerf.project.media.MediaSession.lastCommand = null;
+				expect(Modules.MEDIA.click(b[0] + b[2] / 2, b[1] + b[3] / 2) && "next".equals(pl.kerf.project.media.MediaSession.lastCommand), "media: the next button");
+				float[] bar = Modules.MEDIA.buttonRect(3);
+				expect(Modules.MEDIA.click(bar[0] + bar[2] / 2, bar[1] + bar[3] / 2) && "seek 110.0".equals(pl.kerf.project.media.MediaSession.lastCommand), "media: seek " + pl.kerf.project.media.MediaSession.lastCommand);
+				expect(Math.abs(pl.kerf.project.media.MediaSession.position() - 110.0) < 1.0, "media: the bar did not move");
+				Modules.MEDIA.compact.set(true);
+			});
+			context.waitTicks(2);
+			context.takeScreenshot("m" + i + "_line_chat");
+			context.setScreen(() -> null);
+			context.waitTicks(2);
+			context.takeScreenshot("m" + i + "_line");
+			context.runOnClient(client -> {
+				expect(!Modules.MEDIA.click(Modules.MEDIA.boundsX + Modules.MEDIA.boundsW - 10, Modules.MEDIA.boundsY + 8), "media: a hidden button took a click");
+				Modules.MEDIA.compact.set(false);
+				Modules.MEDIA.rounding.set(6.0);
+				Modules.MEDIA.border.set(true);
+			});
+			context.waitTicks(2);
+			context.takeScreenshot("m" + i + "_round");
+			context.runOnClient(client -> {
+				Modules.MEDIA.reset();
+				Modules.MEDIA.setEnabled(true);
+			});
+		}
+
+		context.runOnClient(client -> {
+			expect(pl.kerf.project.media.MediaSession.artColor() == 0xFFD8DCE2, "media: a gray cover has no color of its own");
+			pl.kerf.project.media.MediaSession.stop();
+			staticField(media, "failed", false);
+			Modules.MEDIA.setEnabled(was);
+		});
+	}
+
+	private static void typingTour(ClientGameTestContext context, String tool, String fieldName, String textName) {
+		context.setScreen(() -> pl.kerf.project.gui.PanelScreen.open(null));
+		context.waitTicks(3);
+		context.runOnClient(client -> kerfMenu(client).openTool(tool));
+		context.waitTicks(5);
+		context.runOnClient(client -> {
+			var box = (net.minecraft.client.gui.components.EditBox) field(kerfMenu(client).childForTest(), fieldName, null);
+			double[] at = kerfMenu(client).embedForTest(box.getX() + 4, box.getY() + 4);
+			menuPress(kerfMenu(client), at[0], at[1], 0);
+		});
+		for (String letter : new String[] {"a", "b", "c"}) {
+			context.getInput().typeChars(letter);
+			context.runOnClient(client -> {
+				field(Modules.PARTY, "version", Modules.PARTY.version() + 1);
+				field(Modules.PARTY.friends(), "version", Modules.PARTY.friends().version() + 1);
+			});
+			context.waitTicks(3);
+		}
+
+		context.runOnClient(client -> {
+			var box = (net.minecraft.client.gui.components.EditBox) field(kerfMenu(client).childForTest(), fieldName, null);
+			box.setCursorPosition(1);
+			box.setHighlightPos(2);
+			field(Modules.PARTY, "version", Modules.PARTY.version() + 1);
+		});
+		context.waitTicks(3);
+		context.getInput().typeChars("X");
+		context.waitTicks(2);
+		context.runOnClient(client -> {
+			Object text = field(kerfMenu(client).childForTest(), textName, null);
+			System.out.println("TYPING " + tool + " " + text);
+			expect("aXc".equals(text), "typing in " + tool + " was interrupted: " + text);
+		});
+		context.setScreen(() -> null);
 	}
 
 	/** Friends: a plain member sees the Invite button gray with the reason, and a click on it invites nobody. */
@@ -2982,7 +3408,7 @@ public class AioPvpClientTest implements FabricClientGameTest {
 		context.waitTicks(5);
 		double[] at = context.computeOnClient(client -> {
 			var page = (pl.kerf.project.gui.PartyScreen) kerfMenu(client).childForTest();
-			return kerfMenu(client).embedForTest(number(page, "leftX") + number(page, "leftW") - 6 - 18 - 4 - 24, number(page, "listTop") + 13);
+			return kerfMenu(client).embedForTest((int) field(page, "leftX", null) + (int) field(page, "leftW", null) - 6 - 18 - 4 - 24, (int) field(page, "listTop", null) + 13);
 		});
 		// The menu has a scale of its own, so its units are turned into pixels here.
 		double pixels = context.computeOnClient(client -> client.getWindow().getScreenWidth() / (double) kerfMenu(client).width);
@@ -3006,6 +3432,29 @@ public class AioPvpClientTest implements FabricClientGameTest {
 			fakeFriends();
 		});
 		context.setScreen(() -> null);
+	}
+
+	/** Every command with a party message that went to the Minecraft server; must stay empty. */
+	private static final java.util.List<String> PARTY_COMMANDS = new java.util.concurrent.CopyOnWriteArrayList<>();
+
+	static {
+		net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents.COMMAND.register(command -> {
+			if (command.contains("[aio]")) {
+				PARTY_COMMANDS.add(command);
+			}
+		});
+	}
+
+	/** As if the invite went out through the friends server, which the test does not have. */
+	@SuppressWarnings("unchecked")
+	private static void invited(String name) {
+		try {
+			var field = pl.kerf.project.module.Party.class.getDeclaredField("invitedByMe");
+			field.setAccessible(true);
+			((java.util.Set<String>) field.get(Modules.PARTY)).add(name);
+		} catch (ReflectiveOperationException e) {
+			throw new AssertionError(e);
+		}
 	}
 
 	private static void fakeFriends(String... names) {
@@ -3425,8 +3874,6 @@ public class AioPvpClientTest implements FabricClientGameTest {
 				check(client.getResourceManager().getResource(pl.kerf.project.gui.ModuleIcons.texture(module.id)).isPresent(), "brak ikony modułu " + module.id);
 			}
 		});
-		check(pl.kerf.project.module.Party.offlineReply("Błąd! Ten gracz jest obecnie offline!") && pl.kerf.project.module.Party.offlineReply("No player was found") && pl.kerf.project.module.Party.offlineReply("Michu_4 aktualnie jest nieaktywny.")
-			&& !pl.kerf.project.module.Party.offlineReply("You whisper to Alice: hi"), "Party: odpowiedź serwera o graczu offline");
 		//? if <26.1.2 {
 		if (System.getenv("AIO_MAKE_SAVE") != null) {
 			makeSave(context);
@@ -3520,9 +3967,9 @@ public class AioPvpClientTest implements FabricClientGameTest {
 
 		context.setScreen(() -> new SettingsScreen(null));
 		context.takeScreenshot("01_menu_hud");
-		context.setScreen(() -> new pl.kerf.project.gui.PresetScreen(null));
+		context.setScreen(() -> new pl.kerf.project.gui.SetupScreen(null));
 		context.waitTicks(3);
-		context.takeScreenshot("01n_preset_choice");
+		context.takeScreenshot("01n_setup");
 		// Duże okno (1920x1080) ze skalą GUI 2: skala menu Auto powiększa menu do 3, lista i strona modułu.
 		int guiScaleBefore = context.computeOnClient(client -> client.options.guiScale().get());
 		context.getInput().resizeWindow(1920, 1080);
@@ -3621,7 +4068,7 @@ public class AioPvpClientTest implements FabricClientGameTest {
 				"Kerfuss_", pl.kerf.project.module.FightTracker.Outcome.LOSS, 20 * 47, 15, 12, 9, 31.0F, 5, 2.74, 2, 37, null)));
 			java.util.Map<String, java.util.function.Supplier<net.minecraft.client.gui.screens.Screen>> mid = new java.util.LinkedHashMap<>();
 			mid.put("packs", () -> new pl.kerf.project.gui.PackManagerScreen(null));
-			mid.put("preset", () -> new pl.kerf.project.gui.PresetScreen(null));
+			mid.put("setup", () -> new pl.kerf.project.gui.SetupScreen(null));
 			mid.put("profiles", () -> new pl.kerf.project.gui.ProfilesScreen(null));
 			mid.put("sounds", () -> new pl.kerf.project.gui.SoundsScreen(null));
 			mid.put("blockexclude", () -> new pl.kerf.project.gui.BlockExcludeScreen(null));
@@ -4421,8 +4868,7 @@ public class AioPvpClientTest implements FabricClientGameTest {
 			context.runOnClient(client -> {
 				var party = Modules.PARTY;
 				party.setEnabled(true);
-				party.invite("Bob");
-				party.receive(client, "[aio]ack 1 1.0.55 on ~Bob", "Bob");
+				invited("Bob");
 				party.receive(client, "Bob whispers to you: [aio]acc ~Bob", "Bob");
 				if (!party.inParty() || !party.isLeader(client)) {
 					throw new AssertionError("Party: Bob nie dolaczyl");
@@ -4686,6 +5132,8 @@ public class AioPvpClientTest implements FabricClientGameTest {
 				if (Modules.ZOOM.apply(70.0F) != 70.0F) {
 					throw new AssertionError("Zoom: FOV zmienia sie bez zoomu");
 				}
+
+				zoomCurve();
 
 				// Hooki świata: ukrywanie roślin i szkła oraz ochrona narzędzia przy małej wytrzymałości.
 				Modules.HIDE_FOLIAGE.setEnabled(true);
@@ -4977,7 +5425,7 @@ public class AioPvpClientTest implements FabricClientGameTest {
 				}
 
 				// Teraz ja prowadze: zapraszam Zed, on akceptuje, nadaje mu range, glosowanie, kick.
-				party.invite("Zed");
+				invited("Zed");
 				party.receive(client, "[aio]acc", "Zed");
 				if (!party.isLeader(client) || !party.roles().containsKey("Zed")) {
 					throw new AssertionError("Party: po acc powinienem byc leaderem z Zed w party");
@@ -5007,31 +5455,27 @@ public class AioPvpClientTest implements FabricClientGameTest {
 			});
 			context.waitTicks(3);
 			presenceTour(context);
-			// Wykrywanie moda u zaproszonego i zgodnosc roznych wersji.
+			serverTour(context);
+			// The party never writes to the chat of the server: a player who is not a friend online cannot be invited, positions and messages wait for the relay.
 			context.runOnClient(client -> {
 				var party = Modules.PARTY;
-				party.receive(client, "[aio]ack 1 1.0.31 on", "Zed");
-				party.invite("Qux");
-				if (party.pendingAcks() != 1) {
-					throw new AssertionError("Party: zaproszenie powinno czekac na ack");
-				}
-
-				// Nowsza wersja moda: inny protokol i dodatkowe pola na koncu oraz nieznane polecenie nie moga niczego psuc.
-				party.receive(client, "[aio]zzz 1 2 3", "Qux");
-				party.receive(client, "[aio]ack 2 9.9.9 on nowe_pole", "Qux");
-				if (party.pendingAcks() != 0) {
-					throw new AssertionError("Party: ack z nowszej wersji powinien zostac przyjety");
-				}
-
-				party.invite("Quux");
+				expect(!party.invite("Qux"), "party: only a friend who is online can be invited");
+				// Not Zed: the same message twice within 0.7 s counts once.
+				invited("Wes");
+				party.receive(client, "[aio]acc", "Wes");
+				party.receive(client, "[aio]zzz 1 2 3", "Wes");
+				expect(party.roles().containsKey("Wes"), "party: Wes joined");
+				party.setCoords(true);
+				party.receive(client, "[aio]ans " + party.vote().id + " y", "Wes");
+				expect(party.coordsEnabled(), "party: coordinates on");
 			});
 			context.waitTicks(260);
 			context.runOnClient(client -> {
-				if (Modules.PARTY.pendingAcks() != 0) {
-					throw new AssertionError("Party: brak odpowiedzi powinien zostac zgloszony po kilku sekundach");
-				}
-
 				Modules.PARTY.leave();
+				expect(PARTY_COMMANDS.isEmpty(), "party: sent through the chat of the server " + PARTY_COMMANDS);
+				client.player.connection.sendCommand("msg Qux [aio]check");
+				expect(PARTY_COMMANDS.size() == 1, "party: the check above does not see commands");
+				PARTY_COMMANDS.clear();
 			});
 			// Jak wyglada czat: widok osoby BEZ moda (surowa wiadomosc) oraz komunikaty moda u zapraszajacego i zaproszonego.
 			context.runOnClient(client -> {
@@ -5041,13 +5485,6 @@ public class AioPvpClientTest implements FabricClientGameTest {
 				/*var chat = client.gui.hud.getChat();
 				*///?}
 				chat.clearMessages(false);
-				//? if <26.1.2 {
-				chat.addMessage(net.minecraft.network.chat.Component.literal("[Gracz bez moda widzi:] Player0 whispers to you: [aio]inv 1 1.0.31 Kerf Client mod: party invite (install the Kerf Client mod to accept)"));
-				//?} else {
-				/*chat.addClientSystemMessage(net.minecraft.network.chat.Component.literal("[Gracz bez moda widzi:] Player0 whispers to you: [aio]inv 1 1.0.31 Kerf Client mod: party invite (install the Kerf Client mod to accept)"));
-				*///?}
-				Modules.PARTY.invite("Qux");
-				Modules.PARTY.receive(client, "[aio]ack 1 1.0.31 on", "Qux");
 				fakeFriends("Alice", "kozlie");
 				Modules.PARTY.receive(client, "Alice whispers to you: [aio]inv 1 1.0.31 Kerf Client mod: party invite (install the Kerf Client mod to accept)", "Alice");
 				fakeFriends();
@@ -6508,7 +6945,7 @@ public class AioPvpClientTest implements FabricClientGameTest {
 			context.runOnClient(client -> Modules.GUI_THEME.layout.set(0));
 
 			// Język: każdy opis, etykieta i opcja ustawień ma tłumaczenie (oprócz nazw, które już są po angielsku).
-			java.util.Set<String> sameInEnglish = java.util.Set.of("English", "Polski", "Ocean");
+			java.util.Set<String> sameInEnglish = java.util.Set.of("Ocean");
 			java.util.List<String> missing = new java.util.ArrayList<>();
 			for (pl.kerf.project.module.Module module : Modules.ALL) {
 				java.util.List<String> texts = new java.util.ArrayList<>(java.util.List.of(module.description));
@@ -6522,7 +6959,8 @@ public class AioPvpClientTest implements FabricClientGameTest {
 						texts.add(setting.label);
 					}
 
-					if (setting instanceof pl.kerf.project.config.Setting.Mode mode) {
+					// Languages are listed under their own names.
+					if (setting instanceof pl.kerf.project.config.Setting.Mode mode && mode != Modules.GUI_THEME.language) {
 						texts.addAll(java.util.List.of(mode.options));
 					}
 				}

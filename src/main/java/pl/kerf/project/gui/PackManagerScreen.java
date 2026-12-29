@@ -468,7 +468,7 @@ public class PackManagerScreen extends Screen implements MenuScale.Scaled, KerfM
 		if (this.packIcon(id) == null) {
 			ModuleIcons.styledAt(context, "tool_packs", 12, 12, 24, 24, 1.0F);
 		} else {
-			this.drawPackIcon(context, id, 0, 0, Theme.TEXT);
+			this.drawPackIcon(context, id, 0, 0, 24, Theme.TEXT);
 		}
 	}
 
@@ -505,7 +505,7 @@ public class PackManagerScreen extends Screen implements MenuScale.Scaled, KerfM
 		if (this.packIcon(row.id()) != null) {
 			int side = Math.min(128, this.height - y - 44);
 			if (side >= 48) {
-				this.scaled(context, x, y + 10, side / 24.0F, () -> this.drawPackIcon(context, row.id(), 0, 0, Theme.TEXT));
+				this.drawPackIcon(context, row.id(), x + 1, y + 11, side - 2, Theme.TEXT);
 			}
 		}
 
@@ -589,6 +589,12 @@ public class PackManagerScreen extends Screen implements MenuScale.Scaled, KerfM
 		return true;
 	}
 
+	/** For tests: opens the page of a pack; false when it is not on the list. */
+	public boolean chooseForTest(String id) {
+		this.chosen[this.tab] = id;
+		return this.chosenIndex() >= 0 && this.packIcon(id) != null;
+	}
+
 	public void tabForTest(int index) {
 		this.openTab(index);
 	}
@@ -631,7 +637,7 @@ public class PackManagerScreen extends Screen implements MenuScale.Scaled, KerfM
 		boolean hover = inside(this.mouseX, this.mouseY, x, y, w, ROW_H - 4) && this.mouseY >= this.listTop() && this.mouseY < this.listBottom();
 		float t = this.toggles.computeIfAbsent(row.id(), id -> new Anim(enabled ? 1.0F : 0.0F, 32.0F)).to(enabled);
 		Ui.card(context, x, y, w, ROW_H - 4, hover);
-		this.drawPackIcon(context, row.id(), x + 6, y + (ROW_H - 4 - 24) / 2, Theme.mix(Theme.TEXT_3, Theme.ACCENT, t));
+		this.drawPackIcon(context, row.id(), x + 6, y + (ROW_H - 4 - 24) / 2, 24, Theme.mix(Theme.TEXT_3, Theme.ACCENT, t));
 		int right = x + w - 8 - 20;
 		int textW = right - (x + 32) - (enabled && !row.locked() ? 44 : 8);
 		Draw.text(context, this.font, Draw.fit(this.font, row.title(), textW), x + 32, y + 6, Theme.mix(Theme.TEXT_2, Theme.TEXT, t));
@@ -736,16 +742,16 @@ public class PackManagerScreen extends Screen implements MenuScale.Scaled, KerfM
 		return value >= 1_000 ? String.format(Locale.ROOT, "%.1fK", value / 1_000.0) : String.valueOf(value);
 	}
 
-	/** Ikona paczki z jej pack.png (wczytana raz), a bez niej ogólna ikona paczek. */
-	private void drawPackIcon(GuiGraphics context, String id, int x, int y, int fallbackColor) {
+	/** The pack.png of a pack (read once), without one the icon of packs. The frame is square and around the picture: cut corners would let it stick out. */
+	private void drawPackIcon(GuiGraphics context, String id, int x, int y, int side, int fallbackColor) {
 		PackIcon icon = this.packIcon(id);
 		if (icon == null) {
 			ModuleIcons.draw(context, "tool_packs", x + 2, y + 4, fallbackColor);
 			return;
 		}
 
-		context.blit(pl.kerf.project.render.Pipelines.GUI_TEXTURED, icon.texture(), x, y, 0.0F, 0.0F, 24, 24, icon.w(), icon.h(), icon.w(), icon.h());
-		Draw.outlineExact(context, x, y, 24, 24, 4, Theme.BORDER);
+		context.blit(pl.kerf.project.render.Pipelines.GUI_TEXTURED, icon.texture(), x, y, 0.0F, 0.0F, side, side, icon.w(), icon.h(), icon.w(), icon.h());
+		Draw.outlineExact(context, x - 1, y - 1, side + 2, side + 2, 0, Theme.BORDER);
 	}
 
 	private PackIcon packIcon(String id) {
@@ -796,7 +802,7 @@ public class PackManagerScreen extends Screen implements MenuScale.Scaled, KerfM
 
 		int pixels = 32 * this.iconScale();
 		context.blit(pl.kerf.project.render.Pipelines.GUI_TEXTURED, texture, x, y, 0.0F, 0.0F, 32, 32, pixels, pixels, pixels, pixels);
-		Draw.outlineExact(context, x, y, 32, 32, 6, Theme.BORDER);
+		Draw.outlineExact(context, x - 1, y - 1, 34, 34, 0, Theme.BORDER);
 	}
 
 	private int iconScale() {

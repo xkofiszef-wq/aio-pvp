@@ -1698,7 +1698,7 @@ public class PartyScreen extends Screen implements MenuScale.Scaled, KerfMenu.Sl
 	public void tick() {
 		// Przy edycji notatki okno się nie przebudowuje (zgubiłby się kursor); zmiany z party pokażą się po zapisaniu.
 		if ((this.party().version() != this.seenVersion || this.party().friends().version() != this.seenFriends) && this.editingId == null) {
-			this.rebuildWidgets();
+			Ui.keepTyping(this, this::rebuildWidgets);
 		}
 	}
 

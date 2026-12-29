@@ -143,7 +143,7 @@ public class FriendChatScreen extends Screen implements MenuScale.Scaled {
 		super.tick();
 		if (this.friends().version() != this.seenVersion) {
 			this.friends().markRead(this.uuid);
-			this.rebuildWidgets();
+			Ui.keepTyping(this, this::rebuildWidgets);
 		}
 	}
 

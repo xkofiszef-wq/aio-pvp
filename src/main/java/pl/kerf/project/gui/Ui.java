@@ -118,4 +118,26 @@ public final class Ui {
 	public static String ellipsis(Font font, String text, int width) {
 		return Draw.fit(font, text, width);
 	}
+
+	/** Rebuilds a screen that changed by itself without interrupting the player: the field they type in keeps the focus, the cursor and the selection. */
+	public static void keepTyping(net.minecraft.client.gui.screens.Screen screen, Runnable rebuild) {
+		if (!(screen.getFocused() instanceof net.minecraft.client.gui.components.EditBox old)) {
+			rebuild.run();
+			return;
+		}
+
+		int cursor = old.getCursorPosition();
+		String selected = old.getHighlighted();
+		int anchor = old.getValue().startsWith(selected, cursor) ? cursor + selected.length() : cursor - selected.length();
+		rebuild.run();
+		for (var child : screen.children()) {
+			// The new field is another object with the same narrated name.
+			if (child instanceof net.minecraft.client.gui.components.EditBox box && box.active && box.getMessage().equals(old.getMessage())) {
+				screen.setFocused(box);
+				box.setCursorPosition(cursor);
+				box.setHighlightPos(anchor);
+				return;
+			}
+		}
+	}
 }

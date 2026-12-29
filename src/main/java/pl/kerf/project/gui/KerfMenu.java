@@ -118,7 +118,7 @@ public final class KerfMenu extends SettingsScreen {
 		this.small = this.ww < 600 || this.wh < 330;
 		this.contentX = this.listX();
 		this.contentW = this.wx + this.ww - this.contentX;
-		this.english = Lang.english();
+		this.languageSetting = Modules.GUI_THEME.language.get();
 		this.scaleSetting = Modules.GUI_THEME.menuScale.get();
 		this.panel.set(1.0F);
 		this.cardScroll.set((float) this.cardScrollTarget);
@@ -665,8 +665,8 @@ public final class KerfMenu extends SettingsScreen {
 		}
 
 		this.panelContentH = y;
-		String text = module == Modules.GUI_THEME ? SECTIONS[section][1] : module.description;
-		this.description = Draw.wrap(this.font, Lang.t(text), Math.min(400, this.grid() ? this.pageRight() - this.listX() - 14 : this.pageRight() - this.panelX()), this.small ? 2 : 3);
+		String text = module == Modules.GUI_THEME ? Lang.t(SECTIONS[section][1]) : module.info();
+		this.description = Draw.wrap(this.font, text, Math.min(400, this.grid() ? this.pageRight() - this.listX() - 14 : this.pageRight() - this.panelX()), this.small ? 2 : 3);
 		if (same) {
 			this.pageAnim.set(1.0F);
 		}
@@ -681,7 +681,7 @@ public final class KerfMenu extends SettingsScreen {
 	private static int sectionOf(Control control) {
 		Modules.GuiTheme theme = Modules.GUI_THEME;
 		if (control.setting == theme.language || control.setting == theme.menuScale || control.setting == theme.updateNotice
-			|| control instanceof MenuKeyControl || control instanceof ActionControl action && action.label.equals("Wybierz preset")) {
+			|| control instanceof MenuKeyControl || control instanceof ActionControl action && action.label.equals("Uruchom konfigurację od nowa")) {
 			return 1;
 		}
 
@@ -1553,7 +1553,7 @@ public final class KerfMenu extends SettingsScreen {
 		} else {
 			this.drawModule(context, row, tx, ty + 4 - this.rowH() / 2, this.rowH(), hovered);
 			if (!this.small) {
-				context.drawString(font, MenuFont.small(this.fitSmall(Lang.t(module.description), row.w - 38)), tx, y + 20, Theme.TEXT_3, false);
+				context.drawString(font, MenuFont.small(this.fitSmall(module.info(), row.w - 38)), tx, y + 20, module.blockedOn() == null ? Theme.TEXT_3 : Theme.DANGER, false);
 			}
 		}
 
@@ -1687,7 +1687,7 @@ public final class KerfMenu extends SettingsScreen {
 
 		int dy = y + 27;
 		for (String line : this.description) {
-			Draw.text(context, font, line, x, dy, Theme.TEXT_3);
+			Draw.text(context, font, line, x, dy, module.blockedOn() == null ? Theme.TEXT_3 : Theme.DANGER);
 			dy += 10;
 		}
 

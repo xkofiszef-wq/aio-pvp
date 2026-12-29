@@ -59,18 +59,10 @@ public final class Party extends Module {
 	private static final String TOKEN = "[aio]";
 	private static final long INVITE_VALID_MS = 60_000L;
 	public static final long VOTE_MS = 60_000L;
-	/** Odstęp między wysyłanymi wiadomościami (ticki): serwery tną zbyt szybkie wiadomości prywatne. */
-	private static final int SEND_GAP_TICKS = 6;
-	private static final double POSITION_MIN_MOVE_SQ = 5.0 * 5.0;
-	/** Stojąca osoba i tak odnawia pozycję co tyle: nowy członek party i zgubiona wiadomość nie zostawiają jej bez głowy. */
-	private static final long POSITION_KEEPALIVE_MS = 60_000L;
-	/** Po zmianie składu party każdy przez tyle ms wysyła pozycję co odstęp, nawet stojąc: nowy członek zdąży ją odebrać. */
-	private static final long POSITION_BURST_MS = 25_000L;
+	/** How long a message waits for its receiver to be on the relay; then it is dropped, never sent through the chat of the server. */
+	private static final long OUTBOX_MS = 30_000L;
 
 	public final Setting.Bool perServer = this.add(new Setting.Bool("per_server", "Osobne party na każdym serwerze", false));
-	public final Setting.Str whisper = this.add(new Setting.Str("whisper_command", "Komenda wiadomości prywatnej", "msg"));
-	public final Setting.Num sendGap = this.add(new Setting.Num("send_gap", "Odstęp między wiadomościami party", 1.0, 0.3, 3.0, 0.1, " s"));
-	public final Setting.Num positionInterval = this.add(new Setting.Num("position_interval", "Odświeżaj moją pozycję w party co", 10.0, 5.0, 60.0, 5.0, " s"));
 	/** Zapisuje w logu gry surowe wiadomości party (do szukania błędów na konkretnym serwerze). */
 	public final Setting.Bool memberHeads = this.add(new Setting.Bool("member_heads", "Głowy członków na ekranie", true));
 	public final Setting.Num headFade = this.add(new Setting.Num("head_fade", "Głowa znika bliżej niż", 10.0, 0.0, 50.0, 1.0, " bl"));
@@ -88,7 +80,7 @@ public final class Party extends Module {
 	public final Setting.Bool swapLabels = this.add(new Setting.Bool("swap_labels", "Zamień miejscami nick i dystans", false)).hide();
 	public final pl.kerf.project.render.MarkerLook.Store looks = new pl.kerf.project.render.MarkerLook.Store(pl.kerf.project.render.MarkerLook.Kind.HEAD,
 		this.add(new Setting.Str("looks", "Wygląd", "")).hide(), () -> List.of(this.defaultLook()));
-	public final Setting.Str relayUrl = this.add(new Setting.Str("relay_url", "Serwer relay pozycji (puste = tylko czat)", "https://aio-relay.kerfus.workers.dev"));
+	public final Setting.Str relayUrl = this.add(new Setting.Str("relay_url", "Serwer party (relay)", "https://aio-relay.kerfus.workers.dev"));
 	public final Setting.Bool friendsServer = this.add(new Setting.Bool("friends_server", "Znajomi: pokazuj, na jakim serwerze grasz", false));
 	public final Setting.Bool debug = this.add(new Setting.Bool("debug_log", "Log wiadomości party (diagnostyka)", false));
 
@@ -154,8 +146,6 @@ public final class Party extends Module {
 	/** Pokoje zaproszeń przysłanych przez serwer (zapraszający -> token pokoju) i kiedy ostatnio ktoś coś przysłał przez serwer. */
 	private final Map<String, String> inviteRooms = new HashMap<>();
 	private final Map<String, Long> relayHeard = new HashMap<>();
-	/** Do kiedy czekamy z wiadomością na wejście adresata do pokoju (potem czat). */
-	private final Map<String, Long> relayWait = new HashMap<>();
 
 	private static final long RELAY_HEARD_MS = 120_000L;
 
@@ -183,33 +173,27 @@ public final class Party extends Module {
 	private final Set<String> invitedByMe = new LinkedHashSet<>();
 	/** Ostatnio odebrane wiadomości (nadawca + treść -> czas), do wykrywania dubli. */
 	private final Map<String, Long> recentMessages = new HashMap<>();
-	/** Zaproszenia wysłane, na które jeszcze nikt nie odpowiedział potwierdzeniem "ack" (nick -> kiedy wysłano). */
-	private final Map<String, Long> pendingAck = new HashMap<>();
 	/** Wersja protokołu wiadomości. Nowsze wersje moda tylko DOPISUJĄ pola na końcu wiadomości, a nieznane polecenia i pola są ignorowane, więc różne wersje dogadują się dalej. */
 	private static final int PROTOCOL = 1;
 	private static final String MOD_VERSION = net.fabricmc.loader.api.FabricLoader.getInstance().getModContainer("aio_pvp")
 		.map(container -> container.getMetadata().getVersion().getFriendlyString()).orElse("?");
-	private static final long ACK_WAIT_MS = 10_000L;
 	/** Jak długo po rozłączeniu przyjmujemy powrót do party bez nowego zaproszenia. */
 	private static final long REJOIN_MS = 30L * 60L * 1000L;
 	/** Zaproszenia, które przyjęliśmy: od tych osób przyjmiemy pierwszy opis party. */
 	private final Set<String> pendingJoin = new LinkedHashSet<>();
-	private final Deque<String> outbox = new ArrayDeque<>();
-	private long lastSendAt;
+	private final Deque<Outgoing> outbox = new ArrayDeque<>();
+
+	private record Outgoing(String to, String text, long at) {
+	}
+
 	/** Przyjęte zaproszenie, na które nie przyszedł jeszcze opis party: kiedy wysłaliśmy "acc" i ile razy. */
 	private long acceptSentAt;
 	private int acceptTries;
-	private int sendCooldown;
-	private long lastPositionSent;
-	private long forcePositionUntil;
-	private Position lastPositionSentAt;
 	/** Zmienia się przy każdej zmianie stanu, żeby ekran party wiedział, kiedy się odświeżyć. */
 	private int version;
 	/** Członkowie (małymi literami), których widzieliśmy na liście graczy serwera, i ci z nich, którzy z niej zniknęli (wyszli z serwera). */
 	private final Set<String> seenOnline = new HashSet<>();
 	private final Set<String> offline = new HashSet<>();
-	/** Członkowie, o których serwer odpisał "gracz jest offline" na naszą wiadomość: nie piszemy do nich, aż pojawią się na liście graczy albo coś przyślą. */
-	private final Set<String> unreachable = new HashSet<>();
 	private int presenceTimer;
 	/** How many checks in a row a member was missing from the player list. */
 	private final Map<String, Integer> missing = new HashMap<>();
@@ -451,24 +435,20 @@ public final class Party extends Module {
 			return false;
 		}
 
-		this.invitedByMe.add(target);
 		FriendsClient.Entry friend = this.friends.onlineFriend(target);
 		if (friend != null) {
 			// Znajomy online: zaproszenie idzie przez serwer (działa na innym serwerze i bez wiadomości prywatnych), z tokenem mojego pokoju.
 			this.ensureRoom();
 			if (this.friends.partyInvite(friend.uuid(), this.room, "inv " + PROTOCOL + " " + MOD_VERSION + " ~" + this.me(client))) {
+				this.invitedByMe.add(target);
 				pl.kerf.project.ModLog.log("party", "invite via server " + target);
 				this.say(Lang.t("Wysłano zaproszenie do party: ") + target);
 				return true;
 			}
 		}
 
-		this.pendingAck.put(target, System.currentTimeMillis());
-		pl.kerf.project.ModLog.log("party", "invite " + target);
-		// Tekst po numerze wersji czytają tylko ludzie bez moda (mod go ignoruje): zaproszenie to jedyna wiadomość, która może trafić do kogoś bez moda.
-		this.to(target, "inv " + PROTOCOL + " " + MOD_VERSION + " Kerf Client mod: party invite (install the Kerf Client mod to accept)");
-		this.say(Lang.t("Wysłano zaproszenie do party: ") + target);
-		return true;
+		this.say(target + Lang.t(": do party zaprosisz tylko znajomego, który jest teraz online. Dodaj go w zakładce Znajomi."));
+		return false;
 	}
 
 	public boolean accept(String from) {
@@ -494,7 +474,6 @@ public final class Party extends Module {
 		if (inviterRoom != null) {
 			// Zaproszenie przyszło przez serwer: wchodzimy do pokoju zapraszającego i odpowiadamy tam (czat mógłby nie dojść).
 			this.room = inviterRoom;
-			this.relayWait.put(inviter.toLowerCase(java.util.Locale.ROOT), System.currentTimeMillis() + 15_000L);
 		}
 
 		this.to(inviter, "acc");
@@ -706,7 +685,6 @@ public final class Party extends Module {
 		this.seenOnline.clear();
 		this.missing.clear();
 		this.offline.clear();
-		this.unreachable.clear();
 		this.rejoinNames.clear();
 		this.version++;
 	}
@@ -728,9 +706,6 @@ public final class Party extends Module {
 			this.vote = null;
 			this.invites.clear();
 			this.outbox.clear();
-			this.whisperFallback = -1;
-			this.whisperTries = 0;
-			this.lastSentLine = null;
 			this.helloDelay = 0;
 			this.sentServer = null;
 			this.lastLevel = null;
@@ -749,20 +724,17 @@ public final class Party extends Module {
 		this.invites.clear();
 		this.outbox.clear();
 		this.rejoinDelay = 0;
-		this.whisperFallback = -1;
-		this.whisperTries = 0;
-		this.lastSentLine = null;
 		this.rejoinNames.addAll(keep);
 	}
 
 	// ---------- wysyłanie ----------
 
 	private void to(String name, String payload) {
-		if (name != null && !this.unreachable.contains(name.toLowerCase(java.util.Locale.ROOT))) {
+		if (name != null) {
 			// Na końcu stoi nick nadawcy ("~Nick"): odbiorca po nim rozpozna echo własnej wiadomości, które serwer odsyła klikającemu,
 			// i nie przypisze go odbiorcy. Starsze wersje moda ignorują to dodatkowe pole.
 			Minecraft client = Minecraft.getInstance();
-			this.outbox.add(name + " " + TOKEN + payload + (client.player == null ? "" : " ~" + this.me(client)));
+			this.outbox.add(new Outgoing(name, TOKEN + payload + (client.player == null ? "" : " ~" + this.me(client)), System.currentTimeMillis()));
 		}
 	}
 
@@ -875,15 +847,6 @@ public final class Party extends Module {
 
 		int at = text.indexOf(TOKEN);
 		if (at < 0) {
-			// Komunikat serwera zaraz po naszej wiadomości (np. antyspam, "gracz nie jest online"): tylko systemowe, bez czatu graczy.
-			if (sender == null && System.currentTimeMillis() - this.lastSendAt < 2500L) {
-				pl.kerf.project.ModLog.log("server", text);
-				if (offlineReply(text) && this.lastSentLine != null) {
-					this.unreachableNow(this.lastSentLine.substring(0, Math.max(0, this.lastSentLine.indexOf(' '))));
-					return true;
-				}
-			}
-
 			return false;
 		}
 
@@ -893,7 +856,6 @@ public final class Party extends Module {
 
 		// Błąd komendy z serwera ("Unknown or incomplete command ... <--[HERE]"): zawiera naszą wiadomość, ale to nie zaproszenie od nikogo.
 		if (text.contains("<--[HERE]")) {
-			this.commandFailed();
 			return true;
 		}
 
@@ -957,13 +919,6 @@ public final class Party extends Module {
 		}
 
 		if (!this.on()) {
-			// Mod jest, ale moduł Party wyłączony: wiadomość znika z czatu, a zapraszającemu odpowiadamy od razu, żeby wiedział dlaczego.
-			if (p[0].equals("inv")) {
-				final String replyTo = from;
-				String command = this.whisper.get().isBlank() ? "msg" : this.whisper.get().strip();
-				client.execute(() -> client.player.connection.sendCommand(command + " " + replyTo + " " + TOKEN + "ack " + PROTOCOL + " " + MOD_VERSION + " off ~" + me));
-			}
-
 			return true;
 		}
 
@@ -981,7 +936,6 @@ public final class Party extends Module {
 			// Każda wiadomość od członka to znak, że jest w sieci (np. w innym lobby), nawet jeśli nie ma go na liście graczy.
 			String key = from.toLowerCase(java.util.Locale.ROOT);
 			this.heard.put(key, System.currentTimeMillis());
-			this.unreachable.remove(key);
 			if (this.offline.remove(key)) {
 				this.offlineSince.remove(key);
 				this.notes.syncTo(from);
@@ -990,34 +944,12 @@ public final class Party extends Module {
 		}
 
 		switch (p[0]) {
-			case "ack" -> {
-				// Potwierdzenie, że zaproszony ma moda: "ack <protokół> <wersja> [on|off]". Pola dopisane w przyszłości są ignorowane.
-				if (this.pendingAck.remove(from) != null) {
-					String version = p.length > 2 ? p[2] : "?";
-					if (p.length > 3 && p[3].equals("off")) {
-						this.say(from + Lang.t(" ma moda, ale wyłączony moduł Party."));
-					} else if (p.length > 3 && p[3].equals("nf")) {
-						this.say(from + Lang.t(" przyjmuje zaproszenia do party tylko od znajomych. Dodaj go najpierw do znajomych."));
-					} else {
-						this.say(from + Lang.t(" ma moda (wersja ") + version + Lang.t("). Czeka na jego akceptację."));
-						if (this.protocolOf(p, 1) != PROTOCOL) {
-							this.say(from + Lang.t(" ma inną wersję moda: część funkcji party może nie działać."));
-						}
-					}
-				}
-			}
 			case "inv" -> {
-				// Zaproszenia do party tylko od znajomych: od obcych znikają, a zapraszający dostaje "nf" (nie jesteście znajomymi).
+				// Zaproszenia do party tylko od znajomych: od obcych znikają.
 				// Zaproszenie przez serwer (inviteRooms) przychodzi zawsze od znajomego, bo serwer przepuszcza je tylko między znajomymi.
 				if (!this.inviteRooms.containsKey(from) && !this.friends.isFriend(from)) {
 					pl.kerf.project.ModLog.log("party", "ignored invite from non-friend " + from);
-					this.to(from, "ack " + PROTOCOL + " " + MOD_VERSION + " nf");
 					break;
-				}
-
-				// Odpowiedź "mam moda" od razu, żeby zapraszający nie zgadywał; wersje starsze nie wysyłają pól za "inv".
-				if (!this.inviteRooms.containsKey(from)) {
-					this.to(from, "ack " + PROTOCOL + " " + MOD_VERSION + " on");
 				}
 
 				this.invites.put(from, System.currentTimeMillis());
@@ -1178,12 +1110,6 @@ public final class Party extends Module {
 	}
 
 	/** Komendy wiadomości prywatnych, które próbujemy po kolei, gdy serwer nie zna ustawionej (np. "Unknown or incomplete command"). */
-	private static final String[] WHISPER_FALLBACKS = {"msg", "tell", "w", "m", "whisper", "t"};
-	private int whisperFallback = -1;
-	private int whisperTries;
-	private String lastSentLine;
-	private String lastSentCommand;
-
 	/** Nick z pola "~Nick" w tekście wiadomości moda albo null. */
 	private static String originOf(String tail) {
 		String[] words = tail.strip().split("\\s+");
@@ -1194,75 +1120,6 @@ public final class Party extends Module {
 		}
 
 		return null;
-	}
-
-	/** Komenda do wysyłania wiadomości: zapasowa po błędzie serwera, inaczej z ustawień. */
-	private String whisperCommand() {
-		if (this.whisperFallback >= 0) {
-			return WHISPER_FALLBACKS[this.whisperFallback];
-		}
-
-		return this.whisper.get().isBlank() ? "msg" : this.whisper.get().strip();
-	}
-
-	/** Odpowiedź serwera na /msg do gracza, którego nie ma w sieci (np. "Błąd! Ten gracz jest obecnie offline!", "No player was found", "X aktualnie jest nieaktywny"). */
-	public static boolean offlineReply(String text) {
-		String t = text.toLowerCase(java.util.Locale.ROOT);
-		return t.contains("offline") || t.contains("not online") || t.contains("nie jest online") || t.contains("player not found")
-			|| t.contains("no player was found") || t.contains("nie znaleziono gracza") || t.contains("nieaktywn") || t.contains("is inactive");
-	}
-
-	/** Serwer odpisał, że {@code name} jest offline: wstrzymujemy wiadomości do niego (także już czekające), bez ponawiania co minutę. */
-	private void unreachableNow(String name) {
-		if (name.isEmpty()) {
-			return;
-		}
-
-		String key = name.toLowerCase(java.util.Locale.ROOT);
-		this.unreachable.add(key);
-		this.outbox.removeIf(line -> line.toLowerCase(java.util.Locale.ROOT).startsWith(key + " "));
-		this.lastSentLine = null;
-		pl.kerf.project.ModLog.log("party", name + " is offline, messages paused until they show up again");
-	}
-
-	/** Serwer odrzucił komendę wiadomości prywatnej: próbujemy następnej z listy i wysyłamy ostatnią wiadomość jeszcze raz. */
-	private void commandFailed() {
-		pl.kerf.project.ModLog.log("party", "server rejected /" + this.lastSentCommand + ", trying the next private message command");
-		if (this.lastSentLine == null) {
-			return;
-		}
-
-		if (this.whisperTries >= WHISPER_FALLBACKS.length) {
-			this.say(Lang.t("Ten serwer nie przyjął żadnej komendy wiadomości prywatnych. Ustaw ją ręcznie w ustawieniach Party."));
-			this.lastSentLine = null;
-			return;
-		}
-
-		String failed = this.lastSentCommand;
-		int next = this.whisperFallback;
-		do {
-			next = (next + 1) % WHISPER_FALLBACKS.length;
-			this.whisperTries++;
-		} while (WHISPER_FALLBACKS[next].equals(failed) && this.whisperTries <= WHISPER_FALLBACKS.length);
-
-		this.whisperFallback = next;
-		this.say(Lang.t("Serwer nie zna komendy /") + failed + Lang.t(". Próbuję /") + WHISPER_FALLBACKS[next] + ".");
-		this.outbox.addFirst(this.lastSentLine);
-		this.lastSentLine = null;
-	}
-
-	/** Numer protokołu z pola wiadomości (puste albo zepsute = 1). */
-	private int protocolOf(String[] p, int index) {
-		try {
-			return p.length > index ? Integer.parseInt(p[index]) : 1;
-		} catch (NumberFormatException e) {
-			return 1;
-		}
-	}
-
-	/** Ile zaproszeń czeka jeszcze na potwierdzenie, że zaproszony ma moda. */
-	public int pendingAcks() {
-		return this.pendingAck.size();
 	}
 
 	private void addMember(String name) {
@@ -1328,8 +1185,6 @@ public final class Party extends Module {
 
 	/** Skład party się zmienił: za chwilę wyślij swoją pozycję i powtórz to kilka razy, żeby nowy członek ją dostał nawet, gdy stoisz w miejscu. */
 	private void requestPositions() {
-		this.lastPositionSent = 0L;
-		this.forcePositionUntil = System.currentTimeMillis() + POSITION_BURST_MS;
 	}
 
 	/** Leader liczy głosy: jedno "nie" kończy głosowanie porażką, komplet "tak" sukcesem. */
@@ -1657,48 +1512,9 @@ public final class Party extends Module {
 			}
 		}
 
-		// Zaproszony nie odpowiedział w kilka sekund: najpewniej nie ma moda (albo serwer blokuje wiadomości prywatne).
-		this.pendingAck.entrySet().removeIf(entry -> {
-			if (now - entry.getValue() > ACK_WAIT_MS) {
-				this.say(entry.getKey() + Lang.t(" nie odpowiada: prawdopodobnie nie ma tego moda (albo serwer blokuje wiadomości prywatne)."));
-				return true;
-			}
-
-			return false;
-		});
 		this.relayTick(client, now);
-		this.sharePosition(client, now);
 		this.relayInbox(client);
 		this.drainViaRelay();
-		if (this.sendCooldown > 0) {
-			this.sendCooldown--;
-		} else if (!this.outbox.isEmpty()) {
-			String command = this.whisperCommand();
-			// Wiadomości do kogoś, kto właśnie wchodzi do pokoju albo jest osiągalny przez serwer, czekają na serwer (jedna na tick), nie idą czatem.
-			String line = null;
-			for (java.util.Iterator<String> it = this.outbox.iterator(); it.hasNext();) {
-				String candidate = it.next();
-				int space = candidate.indexOf(' ');
-				if (space > 0 && (this.relayWait.containsKey(candidate.substring(0, space).toLowerCase(java.util.Locale.ROOT)) || this.viaRelay(candidate.substring(0, space)))) {
-					continue;
-				}
-
-				line = candidate;
-				it.remove();
-				break;
-			}
-
-			if (line == null) {
-				return;
-			}
-
-			this.lastSentLine = line;
-			this.lastSentCommand = command;
-			client.player.connection.sendCommand(command + " " + line);
-			this.lastSendAt = System.currentTimeMillis();
-			pl.kerf.project.ModLog.log("send", "/" + command + " " + line);
-			this.sendCooldown = Math.max(SEND_GAP_TICKS, (int) Math.round(this.sendGap.get() * 20.0));
-		}
 	}
 
 	private static Set<String> onlineNames(Minecraft client) {
@@ -1743,7 +1559,6 @@ public final class Party extends Module {
 			if (online.contains(key)) {
 				this.seenOnline.add(key);
 				this.missing.remove(key);
-				this.unreachable.remove(key);
 				if (this.offline.remove(key)) {
 					this.say(name + Lang.t(" wrócił na serwer."));
 					this.offlineSince.remove(key);
@@ -1810,7 +1625,7 @@ public final class Party extends Module {
 
 		String inviter = this.pendingJoin.iterator().next();
 		if (this.acceptTries >= 3) {
-			this.say(inviter + Lang.t(" nie potwierdził dołączenia. Serwer mógł zablokować wiadomość (antyspam). Szczegóły: logs/kerf-client.log"));
+			this.say(inviter + Lang.t(" nie potwierdził dołączenia. Obie osoby potrzebują najnowszego Kerf Client. Szczegóły: logs/kerf-client.log"));
 			pl.kerf.project.ModLog.log("party", "no state from " + inviter + " after 3 acc, giving up");
 			this.pendingJoin.clear();
 			this.acceptTries = 0;
@@ -1886,7 +1701,6 @@ public final class Party extends Module {
 
 			this.clear();
 			this.outbox.clear();
-			this.pendingAck.clear();
 			this.sentServer = null;
 			this.lastLevel = null;
 			this.myServer = "";
@@ -2221,24 +2035,15 @@ public final class Party extends Module {
 		}
 	}
 
-	/** Wiadomości z kolejki do osób osiągalnych przez serwer idą nim od razu (bez limitów czatu); reszta zostaje dla czatu. */
+	/** Party messages go only through the relay, one per tick (it refuses faster ones). What nobody can receive is dropped, see OUTBOX_MS. */
 	private void drainViaRelay() {
 		long now = System.currentTimeMillis();
-		this.relayWait.values().removeIf(until -> until < now);
-		java.util.Iterator<String> it = this.outbox.iterator();
-		while (it.hasNext()) {
-			String line = it.next();
-			int space = line.indexOf(' ');
-			if (space <= 0) {
-				continue;
-			}
-
-			String name = line.substring(0, space);
-			String text = line.substring(space + 1);
-			if (this.viaRelay(name) && (this.relay.hasMember(name) || !this.relay.hasOldMember(name) ? this.relay.sendPm(name, text) : this.relay.sendPmOld(name, text))) {
+		this.outbox.removeIf(line -> now - line.at > OUTBOX_MS);
+		for (java.util.Iterator<Outgoing> it = this.outbox.iterator(); it.hasNext();) {
+			Outgoing line = it.next();
+			if (this.viaRelay(line.to) && (this.relay.hasMember(line.to) || !this.relay.hasOldMember(line.to) ? this.relay.sendPm(line.to, line.text) : this.relay.sendPmOld(line.to, line.text))) {
 				it.remove();
-				pl.kerf.project.ModLog.log("send", "relay " + line);
-				// Relay odrzuca wiadomości party bliższe niż 30 ms: jedna na tick (50 ms), reszta w następnych.
+				pl.kerf.project.ModLog.log("send", "relay " + line.to + " " + line.text);
 				break;
 			}
 		}
@@ -2285,26 +2090,6 @@ public final class Party extends Module {
 				this.version++;
 			}
 		}
-	}
-
-	/** Gdy koordynaty są włączone: co kilka sekund (i tylko po zmianie miejsca o kilka bloków) wysyła twoją pozycję reszcie party. */
-	private void sharePosition(Minecraft client, long now) {
-		if (!this.coords || !this.inParty() || this.others(client).isEmpty() || this.relay.connected() && this.relay.covers(this.others(client)) || now - this.lastPositionSent < this.positionInterval.i() * 1000L) {
-			return;
-		}
-
-		Position here = new Position(client.player.getX(), client.player.getY(), client.player.getZ(), now, client.level.dimension().identifier().getPath());
-		Position last = this.lastPositionSentAt;
-		boolean forced = now < this.forcePositionUntil || now - this.lastPositionSent >= POSITION_KEEPALIVE_MS;
-		boolean moved = forced || last == null || !last.dim().equals(here.dim())
-			|| (here.x() - last.x()) * (here.x() - last.x()) + (here.y() - last.y()) * (here.y() - last.y()) + (here.z() - last.z()) * (here.z() - last.z()) >= POSITION_MIN_MOVE_SQ;
-		if (!moved) {
-			return;
-		}
-
-		this.lastPositionSent = now;
-		this.lastPositionSentAt = here;
-		this.broadcast(String.format(Locale.ROOT, "pos %.1f %.1f %.1f %s", here.x(), here.y(), here.z(), here.dim()));
 	}
 
 	// ---------- okienko głosowania ----------

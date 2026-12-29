@@ -76,7 +76,7 @@ public final class HealthLabel {
 		boolean player = entity instanceof net.minecraft.world.entity.Avatar;
 		// A visible mannequin without a name is a decoration, so only real players count there.
 		boolean nameless = player && !named && (invisible || entity instanceof net.minecraft.world.entity.player.Player);
-		if (invisible && !module.invisible.on() || mob && !invisible && !module.mobs.on() || !mob && !nameless) {
+		if (invisible && (!module.invisible.on() || pl.kerf.project.module.ServerRules.blocking(pl.kerf.project.module.ServerRules.INVISIBLE_HEARTS) != null) || mob && !invisible && !module.mobs.on() || !mob && !nameless) {
 			return null;
 		}
 

@@ -45,7 +45,7 @@ public final class SettingsHistory {
 		this.baseline.clear();
 		this.owners.clear();
 		for (Module module : Modules.ALL) {
-			this.baseline.put(module, module.on());
+			this.baseline.put(module, module.wanted());
 			this.owners.put(module, module);
 			for (Setting<?> setting : module.settings) {
 				// Ukryte ustawienia (dane list, edytory z własnym stanem) mają własne ekrany: ich nie cofamy.
@@ -58,7 +58,7 @@ public final class SettingsHistory {
 	}
 
 	private static Object current(Object key) {
-		return key instanceof Setting<?> setting ? setting.get() : ((Module) key).on();
+		return key instanceof Setting<?> setting ? setting.get() : ((Module) key).wanted();
 	}
 
 	/** Porównuje z ostatnim stanem i zapisuje różnice jako krok; true, gdy coś się zmieniło. */

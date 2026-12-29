@@ -72,11 +72,18 @@ while ($true) {
             $command = (Get-Content $CommandFile -Raw).Trim()
             Remove-Item $CommandFile -Force
             if ($null -ne $session) {
-                switch ($command) {
-                    'toggle' { [void](Await ($session.TryTogglePlayPauseAsync()) ([bool])) }
-                    'next' { [void](Await ($session.TrySkipNextAsync()) ([bool])) }
-                    'prev' { [void](Await ($session.TrySkipPreviousAsync()) ([bool])) }
+                switch -Regex ($command) {
+                    '^toggle$' { [void](Await ($session.TryTogglePlayPauseAsync()) ([bool])) }
+                    '^next$' { [void](Await ($session.TrySkipNextAsync()) ([bool])) }
+                    '^prev$' { [void](Await ($session.TrySkipPreviousAsync()) ([bool])) }
+                    '^seek [0-9.]+$' {
+                        $seconds = [double]::Parse($command.Substring(5), [Globalization.CultureInfo]::InvariantCulture)
+                        $ticks = $session.GetTimelineProperties().StartTime.Ticks + [long]($seconds * 10000000)
+                        [void](Await ($session.TryChangePlaybackPositionAsync($ticks)) ([bool]))
+                    }
                 }
+                # The player needs a moment before it reports the new state.
+                Start-Sleep -Milliseconds 150
             }
         }
 
@@ -108,5 +115,6 @@ while ($true) {
     }
 
     [Console]::Out.Flush()
-    Start-Sleep -Milliseconds 500
+    # A click must not wait for the whole half second.
+    for ($i = 0; $i -lt 10 -and -not (Test-Path $CommandFile); $i++) { Start-Sleep -Milliseconds 50 }
 }

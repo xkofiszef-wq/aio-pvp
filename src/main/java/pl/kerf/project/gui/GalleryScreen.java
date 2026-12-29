@@ -292,13 +292,13 @@ public class GalleryScreen extends Screen implements MenuScale.Scaled, KerfMenu.
 			boolean hover = inside(this.mouseX, this.mouseY, x, y, thumbW, thumbH + 14) && this.mouseY >= this.gridTop() && this.mouseY < this.gridBottom();
 			float t = this.hoverAnim.computeIfAbsent(path, p -> new Anim(0.0F, 16.0F)).to(hover);
 			boolean current = slab && i == this.viewing;
-			Draw.roundExact(context, x, y, thumbW, thumbH, slab ? 2 : 5, Theme.INSET);
+			context.fill(x, y, x + thumbW, y + thumbH, Theme.INSET);
 			Identifier thumb = this.thumbs.get(path);
 			if (thumb != null) {
 				context.blit(pl.kerf.project.render.Pipelines.GUI_TEXTURED, thumb, x + 1, y + 1, 0.0F, 0.0F, thumbW - 2, thumbH - 2, 1, 1, 1, 1);
 			}
 
-			Draw.outlineExact(context, x, y, thumbW, thumbH, slab ? 2 : 5, Theme.mix(Theme.BORDER, Theme.ACCENT, current ? 1.0F : t));
+			Draw.outlineExact(context, x, y, thumbW, thumbH, 0, Theme.mix(Theme.BORDER, Theme.ACCENT, current ? 1.0F : t));
 			Draw.text(context, this.font, Draw.fit(this.font, path.getFileName().toString().replace(".png", ""), thumbW), x, y + thumbH + 3, Theme.mix(Theme.TEXT_3, Theme.TEXT, current ? 1.0F : t));
 		}
 

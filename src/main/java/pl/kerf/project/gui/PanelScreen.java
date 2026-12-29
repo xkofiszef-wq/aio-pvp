@@ -84,6 +84,10 @@ public class PanelScreen extends Screen implements MenuScale.Scaled {
 
 	/** Menu w wybranym motywie: "Panel" ma własny ekran, pozostałe motywy klasyczne okno. */
 	public static Screen open(Screen parent) {
+		if (SetupScreen.due()) {
+			return new SetupScreen(parent);
+		}
+
 		if (!Modules.GUI_THEME.classic()) {
 			return new KerfMenu(parent);
 		}
@@ -546,10 +550,10 @@ public class PanelScreen extends Screen implements MenuScale.Scaled {
 		int textX = x + 50;
 		int textW = w - 50 - 36;
 		context.drawString(this.font, Draw.fit(this.font, module.name, textW), textX, y + 6, Theme.mix(Theme.TEXT_2, Theme.TEXT, Math.max(on, lift)), false);
-		String description = Draw.fit(this.font, Lang.t(module.description), textW);
-		context.drawString(this.font, description, textX, y + 17, Theme.TEXT_3, false);
-		if (hover && !description.equals(Lang.t(module.description))) {
-			Tip.offer(Lang.t(module.description));
+		String description = Draw.fit(this.font, module.info(), textW);
+		context.drawString(this.font, description, textX, y + 17, module.blockedOn() == null ? Theme.TEXT_3 : Theme.DANGER, false);
+		if (hover && !description.equals(module.info())) {
+			Tip.offer(module.info());
 		}
 
 		switchAt(context, x + w - 28, y + (LIST_H - 10) / 2, on);
@@ -576,7 +580,7 @@ public class PanelScreen extends Screen implements MenuScale.Scaled {
 		}
 
 		if (hover) {
-			Tip.offer(Lang.t(module.description));
+			Tip.offer(module.info());
 		}
 	}
 
@@ -593,7 +597,7 @@ public class PanelScreen extends Screen implements MenuScale.Scaled {
 		Component title = MenuFont.title(this.settingsTab ? Lang.t("Ustawienia") : module.name);
 		context.drawString(this.font, title, tx, y + 2, Theme.TEXT, false);
 		int dx = tx + this.font.width(title) + 6;
-		String desc = Draw.fit(this.font, "| " + Lang.t(module.description), x0 + this.mainW() - dx);
+		String desc = Draw.fit(this.font, "| " + module.info(), x0 + this.mainW() - dx);
 		context.drawString(this.font, desc, dx, y + 4, Theme.TEXT_3, false);
 		context.fill(x0, y + 17, x0 + this.mainW(), y + 18, Theme.DIVIDER);
 

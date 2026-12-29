@@ -313,7 +313,9 @@ public final class ScreenExtras {
 	// ---------- Auto Reconnect ----------
 
 	private static void initReconnect(Minecraft client, DisconnectedScreen screen) {
-		if (!Modules.AUTO_RECONNECT.on() || lastServer == null || attempts >= Modules.AUTO_RECONNECT.attempts.i()) {
+		// After the disconnect no server is current any more, so the rules of the last one count.
+		var rules = lastServer == null ? null : pl.kerf.project.module.ServerRules.find(lastServer.ip);
+		if (!Modules.AUTO_RECONNECT.on() || lastServer == null || rules != null && rules.off().contains(Modules.AUTO_RECONNECT.id) || attempts >= Modules.AUTO_RECONNECT.attempts.i()) {
 			return;
 		}
 

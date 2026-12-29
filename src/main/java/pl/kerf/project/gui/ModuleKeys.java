@@ -211,6 +211,10 @@ public final class ModuleKeys {
 
 	private static void toggle(Module module) {
 		module.toggle();
+		if (module.blockedOn() != null) {
+			return;
+		}
+
 		ConfigManager.save();
 		if (module instanceof RiskyModule && !Modules.GUI_THEME.rememberRisky.on()) {
 			// Moduł z szarej strefy sam pokazuje okno ostrzeżenia albo "zablokowany do restartu"; zwykłe "Włączone/Wyłączone" by kłamało.
@@ -223,6 +227,10 @@ public final class ModuleKeys {
 	/** Nazwa klawisza menu, jak w Sterowaniu ("Brak", gdy nieprzypisany). */
 	public static String menuKeyName() {
 		return name(openMenu);
+	}
+
+	static KeyMapping menuKey() {
+		return openMenu;
 	}
 
 	/** Ustawia klawisz menu (-1 = brak, kod >= MOUSE = przycisk myszy) i zapisuje options.txt, jak zrobiłoby to Sterowanie. */

@@ -33,6 +33,7 @@ public final class MediaSession {
 	private static volatile long stateTime;
 	private static int loadedArt = -1;
 	private static boolean hasArt;
+	private static int artColor = 0xFFD8DCE2;
 	private static boolean failed;
 	private static long lastStart;
 	private static int quickExits;
@@ -61,6 +62,44 @@ public final class MediaSession {
 		}
 
 		return current.duration > 0.0 ? Math.min(position, current.duration) : position;
+	}
+
+	/** The strongest color of the cover, light enough to be seen on the dark card. */
+	public static int artColor() {
+		return artColor;
+	}
+
+	/** Pixels vote for one of 12 hues, vivid ones count more; a gray cover gives a light gray. */
+	public static int accentOf(int[] pixels) {
+		double[][] hues = new double[12][4];
+		for (int pixel : pixels) {
+			int r = pixel >> 16 & 0xFF;
+			int g = pixel >> 8 & 0xFF;
+			int b = pixel & 0xFF;
+			float[] hsb = java.awt.Color.RGBtoHSB(r, g, b, null);
+			double weight = hsb[1] * hsb[1] * hsb[2] * hsb[2];
+			double[] hue = hues[Math.min(11, (int) (hsb[0] * 12.0F))];
+			hue[0] += r * weight;
+			hue[1] += g * weight;
+			hue[2] += b * weight;
+			hue[3] += weight;
+		}
+
+		double[] best = hues[0];
+		for (double[] hue : hues) {
+			best = hue[3] > best[3] ? hue : best;
+		}
+
+		if (best[3] < pixels.length * 0.003) {
+			return 0xFFD8DCE2;
+		}
+
+		double lift = 225.0 / Math.max(best[0], Math.max(best[1], best[2]));
+		// A little white keeps dark blue readable.
+		int r = (int) (best[0] * lift * 0.88 + 27.0);
+		int g = (int) (best[1] * lift * 0.88 + 27.0);
+		int b = (int) (best[2] * lift * 0.88 + 27.0);
+		return 0xFF000000 | r << 16 | g << 8 | b;
 	}
 
 	public static boolean hasArt() {
@@ -182,7 +221,21 @@ public final class MediaSession {
 		state = State.EMPTY;
 	}
 
-	/** Polecenie dla odtwarzacza: "toggle", "next" albo "prev". */
+	/** Moves the song to this part of its length (0..1). */
+	public static void seek(double part) {
+		State current = state;
+		if (!current.active || current.duration <= 0.0) {
+			return;
+		}
+
+		double target = Math.clamp(part, 0.0, 1.0) * current.duration;
+		command(String.format(java.util.Locale.ROOT, "seek %.1f", target));
+		// The bar jumps at once, before the player answers.
+		state = new State(true, current.title, current.artist, current.app, target, current.duration, current.playing, current.art);
+		stateTime = System.currentTimeMillis();
+	}
+
+	/** Polecenie dla odtwarzacza: "toggle", "next", "prev" albo "seek <sekundy>". */
 	/** Ostatnie polecenie z przycisków (do testów klikania). */
 	public static volatile String lastCommand;
 
@@ -224,6 +277,7 @@ public final class MediaSession {
 
 		try (InputStream in = Files.newInputStream(file)) {
 			NativeImage image = NativeImage.read(in);
+			artColor = accentOf(image.getPixels());
 			pl.kerf.project.render.Textures.register(ART, () -> "Kerf Client album art", image);
 			hasArt = true;
 		} catch (IOException e) {

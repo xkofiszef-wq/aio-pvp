@@ -148,9 +148,9 @@ public class HeldItemRendererMixin {
 			&& player.getMainHandItem().is(ItemTags.SWORDS);
 	}
 
-	/** 1.7 Animations: przy bloku mieczem tarcza w drugiej ręce się nie rysuje (w 1.7 blokowało się samym mieczem). */
+	/** Zoom hides both hands. 1.7 Animations: the shield is not drawn while the sword blocks (1.7 blocked with the sword alone). */
 	@Inject(method = FIRST_PERSON, at = @At("HEAD"), cancellable = true)
-	private void aio$hideBlockingShield(
+	private void aio$hideHands(
 		//? if <26.3 {
 		AbstractClientPlayer player, float tickProgress, float pitch, InteractionHand hand, float swingProgress, ItemStack item, float equipProgress,
 		PoseStack matrices, SubmitNodeCollector queue, int light, CallbackInfo ci
@@ -160,9 +160,9 @@ public class HeldItemRendererMixin {
 		*///?}
 	) {
 		//? if <26.3 {
-		if (hand == InteractionHand.OFF_HAND && aio$swordBlocking(player)) {
+		if (Modules.ZOOM.hidesHand() || hand == InteractionHand.OFF_HAND && aio$swordBlocking(player)) {
 		//?} else {
-		/*if (hand == InteractionHand.OFF_HAND && aio$swordBlocking()) {
+		/*if (Modules.ZOOM.hidesHand() || hand == InteractionHand.OFF_HAND && aio$swordBlocking()) {
 		*///?}
 			ci.cancel();
 		}

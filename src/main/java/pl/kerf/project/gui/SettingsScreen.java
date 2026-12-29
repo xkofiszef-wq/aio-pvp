@@ -126,7 +126,7 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 	int contentX;
 	int contentW;
 	/** Język i skala, z którymi zbudowano ekran (zmiana w ustawieniach przebudowuje go od razu). */
-	boolean english;
+	int languageSetting;
 	int scaleSetting;
 	final List<SideEntry> side = new ArrayList<>();
 	/** Moduły z paska szybkiego wyboru (odświeżane przy budowie ekranu i zmianie ustawienia). */
@@ -273,7 +273,7 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 		this.wy = (this.height - this.wh) / 2;
 		this.contentX = this.wx;
 		this.contentW = this.ww;
-		this.english = Lang.english();
+		this.languageSetting = Modules.GUI_THEME.language.get();
 		this.scaleSetting = Modules.GUI_THEME.menuScale.get();
 		this.buildSide();
 
@@ -923,11 +923,11 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 		}
 
 		if (module == Modules.GUI_THEME) {
-			this.controls.add(new ActionControl("Wybierz preset", () -> {
+			this.controls.add(new ActionControl("Uruchom konfigurację od nowa", () -> {
 				//? if <26.2 {
-				this.minecraft.setScreen(new PresetScreen(this));
+				this.minecraft.setScreen(new SetupScreen(this.parent));
 				//?} else {
-				/*this.minecraft.gui.setScreen(new PresetScreen(this));
+				/*this.minecraft.gui.setScreen(new SetupScreen(this.parent));
 				*///?}
 			}));
 			this.controls.add(new ActionControl("Resetuj wszystkie ustawienia", this::resetAll));
@@ -1690,7 +1690,7 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 		this.panelScroll.to((float) this.panelScrollTarget);
 		this.panel.to(this.panelOpen());
 
-		if (Lang.english() != this.english || Modules.GUI_THEME.menuScale.get() != this.scaleSetting) {
+		if (Modules.GUI_THEME.language.get() != this.languageSetting || Modules.GUI_THEME.menuScale.get() != this.scaleSetting) {
 			// Nowa skala menu zmienia wirtualne wymiary ekranu (MenuScale): pełne przeliczenie jak przy zmianie okna.
 			com.mojang.blaze3d.platform.Window window = this.minecraft.getWindow();
 			this.resize(window.getGuiScaledWidth(), window.getGuiScaledHeight());
@@ -2124,10 +2124,10 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 		int textX = x + 28;
 		int nameW = w - 28 - (module instanceof GroupModule ? 70 : 38);
 		Draw.text(context, font, Draw.fit(font, module.name, nameW), textX, cy + 9, Theme.mix(Theme.TEXT, 0xFFFFFFFF, Math.max(on, hover)));
-		String description = Draw.fit(font, Lang.t(module.description), w - 16);
-		Draw.text(context, font, description, x + 8, cy + 25, Theme.TEXT_3);
-		if (hovered && !description.equals(Lang.t(module.description))) {
-			Tip.offer(module.description);
+		String description = Draw.fit(font, module.info(), w - 16);
+		Draw.text(context, font, description, x + 8, cy + 25, module.blockedOn() == null ? Theme.TEXT_3 : Theme.DANGER);
+		if (hovered && !description.equals(module.info())) {
+			Tip.offer(module.info());
 		}
 
 		Draw.toggle(context, x + w - 30, cy + 7, on);
@@ -2156,10 +2156,10 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 		int textX = x + 46;
 		int textW = w - 46 - 44;
 		Draw.text(context, font, Draw.fit(font, module.name, textW), textX, y + 6, Theme.mix(Theme.TEXT_2, Theme.TEXT, Math.max(on, hover)));
-		String description = Draw.fit(font, Lang.t(module.description), textW);
-		Draw.text(context, font, description, textX, y + 17, Theme.TEXT_3);
-		if (hovered && !description.equals(Lang.t(module.description))) {
-			Tip.offer(module.description);
+		String description = Draw.fit(font, module.info(), textW);
+		Draw.text(context, font, description, textX, y + 17, module.blockedOn() == null ? Theme.TEXT_3 : Theme.DANGER);
+		if (hovered && !description.equals(module.info())) {
+			Tip.offer(module.info());
 		}
 
 		Draw.toggle(context, x + w - 30, y + 10, on);
@@ -2183,7 +2183,7 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 		Draw.text(context, font, Draw.fit(font, module.name, sw - 12 - 18 - 30), sx + 22, sy + (sh - 8) / 2, Theme.mix(Theme.TEXT_2, 0xFFFFFFFF, Math.max(on, hover)));
 		Draw.toggle(context, sx + sw - 26, sy + (sh - 10) / 2, on);
 		if (hovered) {
-			Tip.offer(module.description);
+			Tip.offer(module.info());
 		}
 	}
 	/** Strzałka rozwinięcia grupy: w dół gdy zwinięta, w górę gdy rozwinięta (5 px wysokości). */

@@ -10,7 +10,7 @@ import pl.kerf.project.AioPvp;
 import pl.kerf.project.module.Modules;
 
 /**
- * Gładka czcionka menu (Poppins): gdy otwarte jest menu moda, domyślna czcionka gry podmienia się
+ * Gładka czcionka menu (Poppins, a cyrylica z Montserrat): gdy otwarte jest menu moda, domyślna czcionka gry podmienia się
  * na Poppins (FontMixin), więc każdy napis w menu, także w polach tekstowych, jest cienki i gładki. Na czas rysowania
  * HUD-u podmiana jest wstrzymana (HudFontMixin): HUD zostaje pikselowy. Tytuły i opisy mają osobne rozmiary.
  */
@@ -98,7 +98,7 @@ public final class MenuFont {
 	}
 
 	public static boolean active() {
-		return suspended == 0 && (panel || current() instanceof MenuScale.Scaled) && Modules.GUI_THEME.smoothFont.on();
+		return suspended == 0 && (panel || current() instanceof MenuScale.Scaled) && Modules.GUI_THEME.smoothFont.on() && pl.kerf.project.Lang.smoothFont();
 	}
 
 	private static Screen current() {

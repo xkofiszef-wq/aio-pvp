@@ -50,7 +50,6 @@ import pl.kerf.project.render.WorldOverlays;
 public class AioPvp implements ClientModInitializer {
 	public static final String MOD_ID = "aio_pvp";
 	public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
-	private static boolean presetShown;
 
 	@Override
 	public void onInitializeClient() {
@@ -70,6 +69,7 @@ public class AioPvp implements ClientModInitializer {
 		*///?}
 
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
+			pl.kerf.project.module.ServerRules.tick(client);
 			Modules.ARMOR_HUD.tick(client);
 			Modules.QUICK_MOVE.tick(client);
 			HitColorTexture.sync(client);
@@ -165,18 +165,6 @@ public class AioPvp implements ClientModInitializer {
 			/*if (Minecraft.getInstance().gui.screen() == null) {
 			*///?}
 				Notifications.render(context);
-			}
-		});
-		ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
-			// Pierwsze uruchomienie: na ekranie tytułowym wybór presetu (nie w teście automatycznym).
-			if (ConfigManager.firstRun && !presetShown && screen instanceof net.minecraft.client.gui.screens.TitleScreen
-				&& !net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("aio_pvp_test")) {
-				presetShown = true;
-				//? if <26.2 {
-				client.execute(() -> client.setScreen(new pl.kerf.project.gui.PresetScreen(screen)));
-				//?} else {
-				/*client.execute(() -> client.gui.setScreen(new pl.kerf.project.gui.PresetScreen(screen)));
-				*///?}
 			}
 		});
 		ScreenEvents.AFTER_INIT.register((client, screen, width, height) ->

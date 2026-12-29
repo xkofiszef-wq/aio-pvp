@@ -1,11 +1,10 @@
 package pl.kerf.project.mixin;
 
-import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.renderer.GameRenderer;
 //? if <26.1.2 {
-import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
-import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.mojang.blaze3d.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.resource.GraphicsResourceAllocator;
 import net.minecraft.client.Camera;
@@ -23,8 +22,8 @@ import pl.kerf.project.module.Modules;
 
 @Mixin(GameRenderer.class)
 public class GameRendererMixin {
-	/** No Camera Shake: pomija bujanie kamery świata; osobne wywołanie dla ręki (renderHand) zostaje, więc ręka się buja. */
-	@WrapWithCondition(
+	/** No Camera Shake skips the bobbing of the world and Zoom softens it. The hand has its own call, so it still bobs. */
+	@WrapOperation(
 		method = "renderLevel",
 		//? if <26.1.2 {
 		at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/GameRenderer;bobView(Lcom/mojang/blaze3d/vertex/PoseStack;F)V")
@@ -33,11 +32,23 @@ public class GameRendererMixin {
 		*///?}
 	)
 	//? if <26.1.2 {
-	private boolean aio$noCameraShake(GameRenderer renderer, PoseStack matrices, float tickProgress) {
+	private void aio$bobbing(GameRenderer renderer, PoseStack matrices, float tickProgress, Operation<Void> original) {
 	//?} else {
-	/*private boolean aio$noCameraShake(GameRenderer renderer, CameraRenderState camera, PoseStack matrices) {
+	/*private void aio$bobbing(GameRenderer renderer, CameraRenderState camera, PoseStack matrices, Operation<Void> original) {
 	*///?}
-		return !Modules.NO_CAMERA_SHAKE.on();
+		if (Modules.NO_CAMERA_SHAKE.on()) {
+			return;
+		}
+
+		PoseStack target = Modules.ZOOM.zoomed() ? new PoseStack() : matrices;
+		//? if <26.1.2 {
+		original.call(renderer, target, tickProgress);
+		//?} else {
+		/*original.call(renderer, camera, target);
+		*///?}
+		if (target != matrices) {
+			Modules.ZOOM.applyBobbing(target.last().pose(), matrices);
+		}
 	}
 
 	//? if <26.1.2 {

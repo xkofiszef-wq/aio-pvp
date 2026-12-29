@@ -175,7 +175,7 @@ public final class Profiles {
 
 			// Freelook i Instant Hit włącza się tylko świadomie (z ostrzeżeniem), nigdy z cudzego profilu.
 			if (module instanceof RiskyModule) {
-				next.addProperty("enabled", module.on());
+				next.addProperty("enabled", module.wanted());
 			}
 
 			module.reset();

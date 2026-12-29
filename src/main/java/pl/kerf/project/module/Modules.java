@@ -731,7 +731,7 @@ public final class Modules {
 		/** Which menu opens: the new one with slabs or the classic window with its own themes. */
 		public final Setting.Mode menu = this.add(new Setting.Mode("menu", "Menu", 0, "Nowe", "Klasyczne"));
 		public final Setting.Mode palette = this.add(new Setting.Mode("palette", "Motyw", 0, pl.kerf.libs.theme.Theme.SLAB_NAMES));
-		public final Setting.Mode icons = this.add(new Setting.Mode("icons", "Ikony", 0, "3D", "2D kolor", "2D bez koloru"));
+		public final Setting.Mode icons = this.add(new Setting.Mode("icons", "Ikony", 1, "3D", "2D kolor", "2D bez koloru"));
 		public final Setting.Mode moduleList = this.add(new Setting.Mode("module_list", "Lista modułów", 1, "Pasek obok", "Siatka na całe okno"));
 		public final Setting.Mode theme = this.add(new Setting.Mode("theme", "Motyw", 9, pl.kerf.libs.theme.Theme.THEME_NAMES));
 		public final Setting.Bool customAccent = this.add(new Setting.Bool("custom_accent", "Własny kolor akcentu", false));
@@ -747,7 +747,8 @@ public final class Modules {
 		/** Ulubione moduły (id po przecinku): na liście stoją na początku i mają zapełnioną gwiazdkę. Ukryte, zapisywane w configu. */
 		private final Setting.Str favorites = this.add(new Setting.Str("favorites", "Ulubione", "")).hide();
 		/** Język menu i HUD-u moda; domyślnie angielski (patrz {@link pl.kerf.project.Lang}). */
-		public final Setting.Mode language = this.add(new Setting.Mode("language", "Język", 0, "English", "Polski"));
+		public final Setting.Mode language = this.add(new Setting.Mode("language", "Język", 0,
+			"English", "Polski", "Deutsch", "Español", "Français", "Português (Brasil)", "Italiano", "Čeština", "Русский", "Українська", "Türkçe", "简体中文"));
 		/** Scale of the mod menu, independent of the GUI scale of the game: Auto picks a bigger menu on a big screen, 100% = one window pixel per menu pixel. */
 		public final Setting.Scale menuScale = this.add(new Setting.Scale("menu_scale", "Skala menu", "Auto", "100%", "150%", "200%", "250%", "300%", "350%", "400%", "450%", "500%", "550%", "600%"));
 		/** Gładka czcionka Poppins w menu moda; wyłączona = pikselowa czcionka Minecrafta. */

@@ -5,3 +5,6 @@ Third-party asset: the sound file assets/aio_pvp/sounds/tool_breaking.ogg is
 from the Durability Viewer mod by Guntram Blohm, also under the MIT license;
 see src/main/resources/LICENSE-DurabilityViewer.txt
 (also bundled inside the mod jar).
+
+Fonts: Poppins and Montserrat, both under the SIL Open Font License 1.1; see
+ofl-poppins.txt and ofl-montserrat.txt in assets/aio_pvp/font.

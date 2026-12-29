@@ -48,7 +48,11 @@ A feature's page shows a live preview and each setting in its own card, with "Re
 
 Click "HUD Editor" to move HUD elements. Drag an element to place it, drag a corner to resize it, use the mouse wheel to scale it and right-click to reset it. Arrow keys move it by one pixel, G shows a grid and S toggles snapping.
 
-Settings holds the menu theme (Acrylic by default, other presets or your own accent color), the menu scale (Auto or 100-600%, independent of the game's GUI scale), the smooth font (Poppins in menus; the HUD keeps the pixel font), the module view, the language (English or Polish), the menu key and a reset of all settings.
+Settings holds the menu theme (Acrylic by default, other presets or your own accent color), the menu scale (Auto or 100-600%, independent of the game's GUI scale), the smooth font (Poppins in menus, Montserrat for Cyrillic; the HUD keeps the pixel font), the module view, the language, the menu key, "Run the first setup again" and a reset of all settings.
+
+The menu and the HUD come in 12 languages: English, Polski, Deutsch, Español, Français, Português (Brasil), Italiano, Čeština, Русский, Українська, Türkçe and 简体中文. A text that has no translation yet is shown in English.
+
+The first time you open the menu, a short setup asks for the language, the look, the features you want and your keys. Every choice works right away, and you can skip it.
 
 ### Profiles
 
@@ -80,7 +84,7 @@ Modules that do something on a key (Freelook, Zoom, Stopwatch, Markers, Waypoint
 | Direction | Compass strip with the direction you face and the heading in degrees. |
 | Elytra Pitch, Bow Pitch | Your pitch angle while gliding or drawing a bow. |
 | Saturation | Gold outline on the hunger bar for saturation. Holding food blinks what it would add. Follows the shape of your resource pack's icons. |
-| Media Player | What is playing in Spotify or the browser, with play/pause and skip buttons. Windows only. |
+| Media Player | What is playing in Spotify or the browser, with the cover, play/pause and skip buttons and a progress bar with the time. Open the chat to click them; a click on the bar moves the song. There is also a one-line version. Windows only. |
 | HUD Tweaker | Position and scale of the title, actionbar, scoreboard, bossbar and the Tab player list, and an option to lift the hotbar off the bottom edge. |
 | WAILA | A panel about the block or creature you look at: its name and mod, how far you have broken it, crop growth, health, speed and jump of horses, villager level. In singleplayer also what a brewing stand or furnace is making and the time left; most servers don't send that to the client. |
 | Notes | Notes pinned to the screen: a "Notes" heading with the note text and its tasks below (ticked ones are crossed out). Pin a note in the party menu, Notes tab. You can write notes without a party too: those are personal (only you see them) and are saved for good; notes made while in a party are shared with it. |
@@ -100,6 +104,27 @@ Armor HUD, Item Preview and Potion Status have three styles: plain, Vanilla GUI 
 | Damage Calculator | Damage of one hit and hits to kill: weapon, sharpness up to 500, strength, crits, opponent armor, protection per piece, resistance, absorption and saturation healing. |
 | Cooldown Fix | Keeps the attack indicator in sync with the server (MC-218570). |
 | Instant Hit | Shows hits before the server confirms them. See the note below. |
+
+### Modules off on some servers
+
+Some servers ban for modules that are fine elsewhere. On the servers below the mod keeps those modules off for as long as you play there and says why in the menu; your settings come back when you leave. The list comes from the published rules of each server, read on 2026-12-29, and from our reading of them where they are general. Rules change, so check them yourself. A server joined by a bare IP address is not recognized.
+
+| Server | Off there |
+|---|---|
+| CubeClash | Freelook, Player Health Indicators, Waypoints, Markers, Block Auto Clicker, Combat Hitboxes, Chest Quick Move, Instant Hit |
+| DonutSMP | Player Health Indicators, Block Auto Clicker, Chest Quick Move, Instant Hit, No Jump Delay |
+| Hoplite | Freelook, Player Health Indicators, Block Auto Clicker, Enemy Info, Chest Quick Move, Instant Hit, No Jump Delay |
+| Hypixel | Freelook, Player Health Indicators, Enemy Info, Block Auto Clicker, Reach Display, Waypoints, Markers, Instant Hit, No Jump Delay |
+| MCC Island | Freelook, Enemy Info, Block Auto Clicker, Instant Hit, No Jump Delay |
+| PvP Land | Player Health Indicators, Enemy Info, Block Auto Clicker, Fast XP, Chest Quick Move, Instant Hit, No Jump Delay |
+| PikaNetwork | Block Auto Clicker, Clear Glass, Instant Hit, No Jump Delay |
+| ManaCube | Player Health Indicators, Enemy Info, Block Auto Clicker, Chest Quick Move, Instant Hit, No Jump Delay |
+| Revex.pl | Freelook, Enemy Info, Block Auto Clicker, Fast XP, Chest Quick Move, Highlight Shulker Projectiles, Instant Hit, No Jump Delay, hearts over invisible players |
+| McWariaty.pl | Enemy Info, Block Auto Clicker, Fast XP, Instant Hit, No Jump Delay |
+| Anarchia.gg | Enemy Info, Block Auto Clicker, Instant Hit, No Jump Delay |
+| PykMC.pl | Block Auto Clicker, Instant Hit, No Jump Delay |
+| RealCraft | Block Auto Clicker, Auto Reconnect, Block Outline, Clear View, Instant Hit, No Jump Delay |
+| Crafted.pl | Player Health Indicators, Enemy Info, Chest Quick Move, Instant Hit, No Jump Delay |
 
 ### Visuals
 
@@ -161,7 +186,7 @@ A "Survival" card in the menu with small modules inside.
 | No Sign GUI | Placed signs don't open the edit screen. |
 | Waypoints | Save places with a name, color and icon, with a key or /waypoint; a beam, name and distance show in the world, also far away and underground. The eye button in the list hides a single waypoint. In a party, the share button sends a waypoint to everyone; it stays on the server where it was shared and shows "(party)" next to its name. |
 | Markers | Middle mouse button places a marker where you look (block icon, distance, coordinates); people in your client-side party see it too (`/mparty invite`). |
-| Party (beta) | Client-side party (one for all servers, or a separate one on every server) with leader, inviter and member roles, a party menu (heads, ranks, kick), shared markers, shared waypoints and member coordinates enabled by vote. Members' heads show on screen where they are, with distance and name; heads of far members move smoothly between position updates. The menu has three tabs: Members, Notes (shared notes with bold, underline, colours and tasks to tick off; the author and the leader can edit or delete a note) and Screenshots (see below). A party is temporary by default; by vote it becomes permanent, which keeps it for every member even when everyone leaves the game, and it comes back by itself when you meet again. On networks with several servers (like Hypixel lobbies and games) the party stays when members are on different servers, and the menu shows which server each member is on instead of coordinates. |
+| Party (beta) | Client-side party (one for all servers, or a separate one on every server) with leader, inviter and member roles, a party menu (heads, ranks, kick), shared markers, shared waypoints and member coordinates enabled by vote. Everything goes through the party server of the mod; it never writes to the chat of the Minecraft server. You can invite friends who are online. Members' heads show on screen where they are, with distance and name; heads of far members move smoothly between position updates. The menu has three tabs: Members, Notes (shared notes with bold, underline, colours and tasks to tick off; the author and the leader can edit or delete a note) and Screenshots (see below). A party is temporary by default; by vote it becomes permanent, which keeps it for every member even when everyone leaves the game, and it comes back by itself when you meet again. On networks with several servers (like Hypixel lobbies and games) the party stays when members are on different servers, and the menu shows which server each member is on instead of coordinates. |
 | Party Vote | The vote window of the party (place it in the HUD Editor). It drops in from the top with one bounce, can play a sound and can use the vanilla look. Its settings are in the Party module. |
 | Sounds | Change the volume of any sound by name (0-200%), with search and a hint to turn on subtitles. |
 | Optimization | FPS options, see [Performance](#performance). An option another mod already handles is locked with the reason shown. |
@@ -293,7 +318,7 @@ Some servers forbid mods like these. Both open a warning before they turn on, an
 
 ## Party screenshots and catbox.moe
 
-A screenshot is too big to send through chat messages, so the Screenshots tab of the party menu uploads it to catbox.moe, a free image host without an account. The mod scales the image down to at most 1920 px, saves it as PNG and uploads it only when you click Send. The party only gets the short file code; the others download the image when they open it in the menu. Anyone who knows the link can see an uploaded screenshot, and the screen says so before you send. Nothing else is uploaded.
+A screenshot is too big for a party message, so the Screenshots tab of the party menu uploads it to catbox.moe, a free image host without an account. The mod scales the image down to at most 1920 px, saves it as PNG and uploads it only when you click Send. The party only gets the short file code; the others download the image when they open it in the menu. Anyone who knows the link can see an uploaded screenshot, and the screen says so before you send. Nothing else is uploaded.
 
 ## Media Player and PowerShell
 
