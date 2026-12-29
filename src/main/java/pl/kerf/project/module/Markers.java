@@ -47,6 +47,7 @@ import net.minecraft.gizmos.GizmoStyle;
 import net.minecraft.gizmos.Gizmos;
 *///?}
 import pl.kerf.project.config.Setting;
+import pl.kerf.project.render.MarkerLook;
 
 /**
  * Markery: środkowy przycisk myszy stawia znacznik w miejscu, na które patrzysz (z ikoną bloku, dystansem i
@@ -74,10 +75,11 @@ public final class Markers extends Module {
 	public final Setting.Num soundVolume = this.add(new Setting.Num("sound_volume", "Głośność dźwięku markera", 0.8, 0.0, 1.0, 0.1, ""));
 	public final Setting.Color color = this.add(new Setting.Color("color", "Kolor markera", 0xFF5EC8FF, false));
 	public final Setting.Bool showBlock = this.add(new Setting.Bool("show_block", "Pokaż blok obok markera", true));
-	public final Setting.Mode showOwner = this.add(new Setting.Mode("show_owner", "Pokaż autora", 0, "Zawsze", "Po najechaniu", "Nigdy"));
-	public final Setting.Mode showDescription = this.add(new Setting.Mode("show_description", "Pokaż nazwę bloku", 1, "Zawsze", "Po najechaniu", "Nigdy"));
-	public final Setting.Mode showDistance = this.add(new Setting.Mode("show_distance", "Pokaż dystans", 1, "Zawsze", "Po najechaniu", "Nigdy"));
-	public final Setting.Mode showCoordinates = this.add(new Setting.Mode("show_coordinates", "Pokaż współrzędne", 1, "Zawsze", "Po najechaniu", "Nigdy"));
+	public final Setting.Mode showOwner = this.add(new Setting.Mode("show_owner", "Pokaż autora", 0, "Zawsze", "Po najechaniu", "Nigdy")).hide();
+	public final Setting.Mode showDescription = this.add(new Setting.Mode("show_description", "Pokaż nazwę bloku", 1, "Zawsze", "Po najechaniu", "Nigdy")).hide();
+	public final Setting.Mode showDistance = this.add(new Setting.Mode("show_distance", "Pokaż dystans", 1, "Zawsze", "Po najechaniu", "Nigdy")).hide();
+	public final Setting.Mode showCoordinates = this.add(new Setting.Mode("show_coordinates", "Pokaż współrzędne", 1, "Zawsze", "Po najechaniu", "Nigdy")).hide();
+	public final MarkerLook.Store looks = new MarkerLook.Store(MarkerLook.Kind.MARKER, this.add(new Setting.Str("looks", "Wygląd", "")).hide(), () -> List.of(this.defaultLook()));
 	public final Setting.Str ownerSuffix = this.add(new Setting.Str("owner_suffix", "Dopisek autora", "'s Marker"));
 
 	/**
@@ -398,6 +400,8 @@ public final class Markers extends Module {
 	 * współrzędne) pokazują się płynnie według ustawień, gdy celujesz w marker.
 	 */
 	public void render(GuiGraphics context, Minecraft client) {
+		// Pings are drawn before waypoints and heads, so the frame starts here.
+		MarkerLook.frame();
 		if (!this.on() || client.player == null || client.level == null || this.markers.isEmpty()) {
 			this.labelFades.clear();
 			return;
@@ -468,16 +472,20 @@ public final class Markers extends Module {
 			}
 		}
 
+		for (Shown s : shown.stream().filter(s -> s.arrow() > 0.0F).sorted(java.util.Comparator.comparingDouble(Shown::distance)).toList()) {
+			double[] at = MarkerLook.pinPlace(s.x(), s.y(), s.arrow(), sw, sh);
+			shown.set(shown.indexOf(s), new Shown(s.marker(), s.distance(), at[0], at[1], s.dirX(), s.dirY(), s.arrow()));
+		}
+
 		shown.sort(java.util.Comparator.comparingDouble(Shown::distance).reversed());
 		float fadeStep = client.getDeltaTracker().getRealtimeDeltaTicks() / 3.0F;
 		java.util.Map<Marker, Float> fades = new java.util.IdentityHashMap<>();
 		for (Shown s : shown) {
-			double far = Math.max(0.0, Math.min(1.0, (s.distance() - 16.0) / 384.0));
-			int size = Math.max(9, Math.round((float) (16.0 * this.scale.f() * (1.0 - 0.35 * far))));
-			double half = size / 2.0;
+			MarkerLook look = this.looks.all().get(0);
+			float grow = this.scale.f() * MarkerLook.farScale(s.distance());
+			float half = look.layer("icon").height() * grow / 2.0F;
 			float alpha = s.distance() < 5.0 ? Math.max(0.25F, (float) s.distance() / 5.0F) : 1.0F;
-			// Napis dopiero po najechaniu celownikiem na plakietkę, nie od razu z bliska.
-			boolean aimed = s.arrow() <= 0.0F && Math.abs(s.x() - sw / 2.0) <= half + 14 && Math.abs(s.y() - sh / 2.0) <= half + 14;
+			boolean aimed = s.arrow() <= 0.0F && MarkerLook.aimed(s.marker(), s.x() - sw / 2.0, s.y() - sh / 2.0, half);
 			float labelFade = this.labelFades.getOrDefault(s.marker(), 0.0F);
 			labelFade = aimed ? Math.min(1.0F, labelFade + fadeStep) : Math.max(0.0F, labelFade - fadeStep);
 			if (labelFade > 0.0F) {
@@ -485,18 +493,10 @@ public final class Markers extends Module {
 			}
 
 			int bob = this.animate.on() && s.arrow() <= 0.0F ? (int) Math.round(Math.sin(System.currentTimeMillis() / 250.0) * 2.0) : 0;
-			int x0 = (int) Math.round(s.x() - half);
-			int y0 = (int) Math.round(s.y() - half) + bob;
-			this.drawBadge(context, client, s.marker(), x0, y0, size, alpha);
+			look.draw(context, client.font, this.color.argb(), layer -> this.text(s.marker(), layer, s.distance()), (graphics, a) -> this.drawPicture(graphics, client, s.marker(), a),
+				s.x(), s.y() + bob, grow, alpha, labelFade, s.arrow() > 0.0F);
 			if (s.arrow() > 0.0F) {
-				drawArrow(context, s, size, alpha * s.arrow(), this.color.argb());
-				String text = Math.round(s.distance()) + "m";
-				int a = Math.round(255 * alpha * s.arrow());
-				context.drawString(client.font, text, (int) Math.round(s.x() - client.font.width(text) / 2.0), (int) Math.round(s.y() + half + 3), a << 24 | 0xFFFFFF, true);
-			}
-
-			if (labelFade > 0.0F) {
-				this.drawLabel(context, client, s.marker(), s.distance(), s.x(), s.y() + half + 3 + bob, alpha * labelFade);
+				MarkerLook.pin(context, client.font, s.x(), s.y(), s.dirX(), s.dirY(), half, alpha * s.arrow(), this.color.argb(), MarkerLook.distance(s.distance()));
 			}
 		}
 
@@ -504,8 +504,27 @@ public final class Markers extends Module {
 		this.labelFades.putAll(fades);
 	}
 
-	private static boolean shown(Setting.Mode mode, boolean hover) {
-		return mode.is(0) || mode.is(1) && hover;
+	/** Only the player and the distance on aim; the block and the coordinates can be switched on in the editor. */
+	private MarkerLook defaultLook() {
+		MarkerLook look = MarkerLook.create(MarkerLook.Kind.MARKER, "", "Default");
+		if (this.showOwner.is(2)) {
+			look.layer("name").show = MarkerLook.NEVER;
+		}
+
+		// The old settings: 0 = always, 2 = never.
+		look.layer("distance").show = 2 - this.showDistance.get();
+		look.layer("block").show = this.showDescription.is(0) ? MarkerLook.ALWAYS : MarkerLook.NEVER;
+		look.layer("coords").show = this.showCoordinates.is(0) ? MarkerLook.ALWAYS : MarkerLook.NEVER;
+		return look;
+	}
+
+	private String text(Marker marker, String layer, double distance) {
+		return switch (layer) {
+			case "name" -> marker.owner + (this.ownerSuffix.get().equals("'s Marker") ? "" : this.ownerSuffix.get());
+			case "distance" -> MarkerLook.distance(distance);
+			case "block" -> descriptionOf(marker);
+			default -> String.format(Locale.ROOT, "%.0f %.0f %.0f", Math.floor(marker.pos.x), Math.floor(marker.pos.y), Math.floor(marker.pos.z));
+		};
 	}
 
 	/** Ikona bloku (albo jajko spawnu encji) i nazwa celu markera. */
@@ -528,82 +547,18 @@ public final class Markers extends Module {
 		return marker.uuid != null ? BuiltInRegistries.ENTITY_TYPE.getValue(id).getDescription().getString() : BuiltInRegistries.BLOCK.getValue(id).getName().getString();
 	}
 
-	private void drawBadge(GuiGraphics context, Minecraft client, Marker marker, int x, int y, int size, float alpha) {
-		int radius = Math.max(3, size / 4);
-		int argb = this.color.argb();
-		pl.kerf.libs.theme.Draw.roundExact(context, x - 1, y - 1, size + 2, size + 2, radius + 1, Math.round(alpha * 140) << 24);
-		pl.kerf.libs.theme.Draw.roundExact(context, x, y, size, size, radius, Math.round(alpha * 242) << 24 | argb & 0xFFFFFF);
+	private void drawPicture(GuiGraphics context, Minecraft client, Marker marker, float alpha) {
 		ItemStack stack = stackOf(marker);
 		//? if <26.1.2 {
 		boolean icon = this.showBlock.on() && !stack.isEmpty() && !stack.is(Items.AIR);
 		//?} else {
 		/*boolean icon = this.showBlock.on() && !stack.isEmpty();
 		*///?}
-		if (icon) {
-			float k = (size - 3.0F) / 16.0F;
-			context.pose().pushMatrix();
-			context.pose().translate(x + 1.5F, y + 1.5F);
-			context.pose().scale(k, k);
-			//? if <26.1.2 {
-			context.renderItem(stack, 0, 0);
-			//?} else {
-			/*context.item(stack, 0, 0);
-			*///?}
-			context.pose().popMatrix();
-			return;
-		}
-
-		String letter = descriptionOf(marker).isBlank() ? "!" : descriptionOf(marker).substring(0, 1).toUpperCase(Locale.ROOT);
-		boolean light = 0.299 * (argb >> 16 & 0xFF) + 0.587 * (argb >> 8 & 0xFF) + 0.114 * (argb & 0xFF) > 150.0;
-		context.drawString(client.font, letter, x + (size - client.font.width(letter)) / 2 + 1, y + (size - 8) / 2 + 1, (Math.round(alpha * 255) << 24) | (light ? 0x101010 : 0xFFFFFF), false);
-	}
-
-	private static void drawArrow(GuiGraphics context, Shown s, int size, float alpha, int color) {
-		double offset = size / 2.0 + 7.0;
-		context.pose().pushMatrix();
-		context.pose().translate((float) (s.x() + s.dirX() * offset), (float) (s.y() + s.dirY() * offset));
-		context.pose().rotate((float) Math.atan2(s.dirX(), -s.dirY()));
-		int argb = Math.round(alpha * 255) << 24 | color & 0xFFFFFF;
-		for (int row = 0; row < 5; row++) {
-			context.fill(-row, -4 + row, row + 1, -3 + row, argb);
-		}
-
-		context.pose().popMatrix();
-	}
-
-	/** Panel pod plakietką: autor, nazwa bloku z dystansem i współrzędne, każde według swojego ustawienia. */
-	private void drawLabel(GuiGraphics context, Minecraft client, Marker marker, double distance, double cx, double top, float alpha) {
-		Font font = client.font;
-		List<String> lines = new ArrayList<>();
-		if (shown(this.showOwner, true)) {
-			lines.add(marker.owner + this.ownerSuffix.get());
-		}
-
-		String info = (shown(this.showDescription, true) ? descriptionOf(marker) + " " : "") + (shown(this.showDistance, true) ? String.format(Locale.ROOT, "(%.1fm)", distance) : "");
-		if (!info.isBlank()) {
-			lines.add(info.strip());
-		}
-
-		if (shown(this.showCoordinates, true)) {
-			lines.add(String.format(Locale.ROOT, "(%.1f, %.1f, %.1f)", marker.pos.x, marker.pos.y, marker.pos.z));
-		}
-
-		if (lines.isEmpty()) {
-			return;
-		}
-
-		int w = 10;
-		for (String line : lines) {
-			w = Math.max(w, font.width(line) + 10);
-		}
-
-		int h = 6 + lines.size() * 10;
-		int x = (int) Math.round(cx - w / 2.0);
-		int y = (int) Math.round(top);
-		pl.kerf.libs.theme.Draw.roundExact(context, x, y, w, h, 4, Math.round(alpha * 150) << 24);
-		int a = Math.round(255 * alpha);
-		for (int i = 0; i < lines.size(); i++) {
-			context.drawString(font, lines.get(i), x + (w - font.width(lines.get(i))) / 2, y + 3 + i * 10, a << 24 | (i == 0 ? 0xFFFFFF : 0xBBBBBB), false);
+		if (!icon) {
+			String description = descriptionOf(marker);
+			MarkerLook.letter(context, client.font, description.isBlank() ? "!" : description.substring(0, 1).toUpperCase(Locale.ROOT), alpha);
+		} else if (alpha >= 0.3F) {
+			Waypoints.drawItem(context, stack, 0.0F, 0.0F, MarkerLook.ICON);
 		}
 	}
 }

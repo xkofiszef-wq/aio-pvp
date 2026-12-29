@@ -57,7 +57,10 @@ public class WaypointScreen extends Screen implements MenuScale.Scaled, KerfMenu
 	private String y = "";
 	private String z = "";
 	private boolean useIcon;
+	/** A drawing or the id of an item, see {@link Waypoints.Point}. */
 	private String icon = "";
+	/** Id of the look, empty = the default one. */
+	private String look = "";
 	private String message = "";
 	private int messageColor = Theme.TEXT;
 	private final RowScroll scroll = new RowScroll();
@@ -82,12 +85,74 @@ public class WaypointScreen extends Screen implements MenuScale.Scaled, KerfMenu
 	}
 
 
+	/** What stands on the marker: the first letter of the name, a block or item, or a drawing. */
+	private void openIconMenu(int x, int y) {
+		this.menu = ContextMenu.open(this.font, x, y, this.width, this.height, List.of(
+			ContextMenu.Entry.of("Litera", () -> {
+				this.setIcon("");
+				this.rebuildWidgets();
+			}),
+			ContextMenu.Entry.of("Blok albo item", this::openItemPicker),
+			ContextMenu.Entry.of("Rysunek", this::openIconEditor)));
+	}
+
+	/** Looks to choose from; one that is not the default also brings its icon and color. */
+	private void openLookMenu(int x, int y) {
+		List<ContextMenu.Entry> entries = new java.util.ArrayList<>();
+		for (pl.kerf.project.render.MarkerLook look : Modules.WAYPOINTS.looks.all()) {
+			entries.add(ContextMenu.Entry.of(look.id.isEmpty() ? "Domyślny" : look.name, () -> {
+				this.look = look.id;
+				if (!look.id.isEmpty()) {
+					this.setIcon(look.icon);
+					this.color = look.color.argb();
+				}
+
+				this.rebuildWidgets();
+			}));
+		}
+
+		entries.add(ContextMenu.Entry.of("Edytor wyglądu…", () -> {
+			MarkerLookScreen editor = new MarkerLookScreen(Ui.host(this, this.parent), pl.kerf.project.render.MarkerLook.Kind.WAYPOINT, this.look);
+			//? if <26.2 {
+			this.minecraft.setScreen(editor);
+			//?} else {
+			/*this.minecraft.gui.setScreen(editor);
+			*///?}
+		}));
+		this.menu = ContextMenu.open(this.font, x, y, this.width, this.height, entries);
+	}
+
+	private void setIcon(String icon) {
+		this.icon = icon;
+		this.useIcon = !icon.isEmpty();
+	}
+
+	private boolean itemIcon() {
+		return this.icon.indexOf(':') >= 0;
+	}
+
+	private void openItemPicker() {
+		WaypointItemScreen picker = new WaypointItemScreen(Ui.host(this, this.parent), this.icon, this::setIcon);
+		//? if <26.2 {
+		this.minecraft.setScreen(picker);
+		//?} else {
+		/*this.minecraft.gui.setScreen(picker);
+		*///?}
+	}
+
 	private void openIconEditor() {
 		//? if <26.2 {
-		this.minecraft.setScreen(new WaypointIconScreen(Ui.host(this, this.parent), this.icon, value -> this.icon = value));
+		this.minecraft.setScreen(new WaypointIconScreen(Ui.host(this, this.parent), this.itemIcon() ? "" : this.icon, this::drawn));
 		//?} else {
-		/*this.minecraft.gui.setScreen(new WaypointIconScreen(Ui.host(this, this.parent), this.icon, value -> this.icon = value));
+		/*this.minecraft.gui.setScreen(new WaypointIconScreen(Ui.host(this, this.parent), this.itemIcon() ? "" : this.icon, this::drawn));
 		*///?}
+	}
+
+	/** An empty drawing leaves the block or item that was there before. */
+	private void drawn(String grid) {
+		if (!grid.isEmpty() || !this.itemIcon()) {
+			this.setIcon(grid);
+		}
 	}
 
 	/** Wpisuje twoją aktualną pozycję do pól X, Y, Z. */
@@ -144,14 +209,11 @@ public class WaypointScreen extends Screen implements MenuScale.Scaled, KerfMenu
 		this.field(fx, y + 66, leftW, "Z", this.z, 8, "-?\\d*", value -> this.z = value);
 		this.iconY = y + 88;
 		int toggleW = this.useIcon ? leftW - 22 : leftW;
-		this.addRenderableWidget(FlatButton.builder(Component.literal(Lang.t("Narysuj ikonę: ") + Lang.t(this.useIcon ? "Tak" : "Nie")), button -> {
-			this.useIcon = !this.useIcon;
-			if (this.useIcon && this.icon.isEmpty()) {
-				this.openIconEditor();
-			} else {
-				this.rebuildWidgets();
-			}
-		}).dimensions(fx, this.iconY, toggleW, 18).build());
+		this.addRenderableWidget(FlatButton.builder(Component.literal(Lang.t("Ikona") + ": " + Lang.t(!this.useIcon ? "Litera" : this.itemIcon() ? "Item" : "Rysunek")),
+			button -> this.openIconMenu(fx, this.iconY + 19)).dimensions(fx, this.iconY, toggleW, 18).build());
+		pl.kerf.project.render.MarkerLook chosen = Modules.WAYPOINTS.looks.get(this.look);
+		this.addRenderableWidget(FlatButton.builder(Component.literal(Lang.t("Styl") + ": " + (chosen.id.isEmpty() ? Lang.t("Domyślny") : chosen.name)),
+			button -> this.openLookMenu(fx, this.iconY + 41)).dimensions(fx, this.iconY + 22, leftW, 18).build());
 
 		// Wybierak koloru: kwadrat + pasek odcienia, pod nim pole hex i ostatnie kolory.
 		this.picker.layout(rx, y, PICKER);
@@ -161,7 +223,7 @@ public class WaypointScreen extends Screen implements MenuScale.Scaled, KerfMenu
 		this.pickerRecentY = y + PICKER + 6 + 24;
 
 		// Przy edycji istniejącego punktu: "Zapisz" zmienia go, "Anuluj" wraca do dodawania nowego.
-		int saveY = y + 112;
+		int saveY = y + 134;
 		String saveLabel = Lang.t(this.editing != null ? "Zapisz" : "Dodaj");
 		int saveWidth = this.editing != null ? leftW - 52 : leftW;
 		this.addRenderableWidget(FlatButton.builder(Component.literal(saveLabel), button -> this.add()).dimensions(fx, saveY, saveWidth, 20).style(FlatButton.Style.PRIMARY).build());
@@ -263,14 +325,15 @@ public class WaypointScreen extends Screen implements MenuScale.Scaled, KerfMenu
 			int pz = Integer.parseInt(this.z);
 			boolean edit = this.editing != null;
 			String error = edit
-				? Modules.WAYPOINTS.update(client, this.editing, this.name, px, py, pz, this.color, icon)
-				: Modules.WAYPOINTS.create(client, this.name, px, py, pz, this.color, icon);
+				? Modules.WAYPOINTS.update(client, this.editing, this.name, px, py, pz, this.color, icon, this.look)
+				: Modules.WAYPOINTS.create(client, this.name, px, py, pz, this.color, icon, this.look, List.of());
 			this.message = error != null ? error : Lang.t(edit ? "Zapisano waypoint: " : "Dodano waypoint: ") + this.name;
 			this.messageColor = error != null ? Theme.DANGER : Theme.SUCCESS;
 			if (error == null) {
 				this.editing = null;
 				this.name = "";
 				this.icon = "";
+				this.look = "";
 				this.useIcon = false;
 				this.fillPosition();
 				this.rebuildWidgets();
@@ -291,6 +354,7 @@ public class WaypointScreen extends Screen implements MenuScale.Scaled, KerfMenu
 		this.color = point.color();
 		this.useIcon = !point.icon().isEmpty();
 		this.icon = point.icon();
+		this.look = Modules.WAYPOINTS.looks.get(point.look()).id;
 		this.message = this.split > 0 ? "" : Lang.t("Edytujesz: ") + point.name();
 		this.messageColor = Theme.WARNING;
 		this.rebuildWidgets();
@@ -300,6 +364,7 @@ public class WaypointScreen extends Screen implements MenuScale.Scaled, KerfMenu
 		this.editing = null;
 		this.name = "";
 		this.icon = "";
+		this.look = "";
 		this.useIcon = false;
 		this.message = "";
 		this.fillPosition();
@@ -447,7 +512,7 @@ public class WaypointScreen extends Screen implements MenuScale.Scaled, KerfMenu
 			int ry = top + i * ROW - off + this.entrance.offset(i, 8);
 			boolean rowHover = this.menu == null && mouseY >= top && mouseY < listBottom && Ui.inside(mouseX, mouseY, inner, ry, this.listW, ROW - 2);
 			Ui.card(context, inner, ry, this.listW, ROW - 2, point.equals(this.editing) ? 1.0F : this.hovers.get(point.name(), rowHover));
-			if (point.icon().isEmpty()) {
+			if (Waypoints.known(point.icon()).isEmpty()) {
 				// Plakietka jak na HUD: kolorowe kółko z pierwszą literą nazwy.
 				Draw.roundExact(context, inner + 5, ry + 3, 18, 18, 9, point.color());
 				String initial = point.name().isEmpty() ? "?" : point.name().substring(0, 1).toUpperCase(java.util.Locale.ROOT);
@@ -537,7 +602,7 @@ public class WaypointScreen extends Screen implements MenuScale.Scaled, KerfMenu
 
 	/** Icon of a point: the one drawn by the player or a round badge with the first letter, like on the HUD. */
 	private void badge(GuiGraphics context, Waypoints.Point point, int x, int y, int size) {
-		if (!point.icon().isEmpty()) {
+		if (!Waypoints.known(point.icon()).isEmpty()) {
 			this.drawIcon(context, point.icon(), x + (size - 15) / 2, y + (size - 15) / 2);
 			return;
 		}
@@ -622,6 +687,12 @@ public class WaypointScreen extends Screen implements MenuScale.Scaled, KerfMenu
 
 	/** Ikona 15x15 w skali 1:1 (bez ikony nic nie rysuje). */
 	private void drawIcon(GuiGraphics context, String icon, int ix, int iy) {
+		net.minecraft.world.item.ItemStack item = Waypoints.item(icon);
+		if (!item.isEmpty()) {
+			Waypoints.drawItem(context, item, ix, iy, 16.0F);
+			return;
+		}
+
 		int[] pixels = PixelGrid.decode(icon);
 		for (int i = 0; i < pixels.length; i++) {
 			if (pixels[i] >>> 24 != 0) {
@@ -646,7 +717,12 @@ public class WaypointScreen extends Screen implements MenuScale.Scaled, KerfMenu
 
 		int inner = this.left + 8;
 		if (this.useIcon && Ui.inside(click.x(), click.y(), this.iconBoxX, this.iconY, 20, 18)) {
-			this.openIconEditor();
+			if (this.itemIcon()) {
+				this.openItemPicker();
+			} else {
+				this.openIconEditor();
+			}
+
 			Ui.click();
 			return true;
 		}

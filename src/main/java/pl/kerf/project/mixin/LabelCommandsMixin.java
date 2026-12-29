@@ -42,7 +42,7 @@ public class LabelCommandsMixin {
 	/*@ModifyArg(method = "add", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/SubmitNodeStorage$NameTagSubmit;<init>(Lorg/joml/Matrix4fc;FFLnet/minecraft/network/chat/Component;IIID)V"), index = 5)
 	*///?}
 	private int aio$textColor(int color) {
-		return Modules.NAMETAGS.on() && Modules.NAMETAGS.whiteText.on() ? 0xFFFFFFFF : color;
+		return HealthLabel.solid || Modules.NAMETAGS.on() && Modules.NAMETAGS.whiteText.on() ? 0xFFFFFFFF : color;
 	}
 
 	/**

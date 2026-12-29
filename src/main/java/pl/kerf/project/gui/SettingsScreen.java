@@ -844,6 +844,11 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 			*///?}
 		}
 
+		if (module == Modules.WAYPOINTS || module == Modules.MARKERS || module == Modules.PARTY) {
+			var kind = module == Modules.WAYPOINTS ? pl.kerf.project.render.MarkerLook.Kind.WAYPOINT : module == Modules.MARKERS ? pl.kerf.project.render.MarkerLook.Kind.MARKER : pl.kerf.project.render.MarkerLook.Kind.HEAD;
+			this.controls.add(new ActionControl(module == Modules.PARTY ? "Edytor wyglądu głów…" : "Edytor wyglądu…", () -> this.embed(new MarkerLookScreen(this, kind, ""))));
+		}
+
 		for (ModuleKeys.Action action : ModuleKeys.actions(module)) {
 			this.controls.add(new KeybindControl(action));
 		}

@@ -22,6 +22,8 @@ import net.minecraft.client.multiplayer.ServerData;
 //? if >=26.1.2 {
 /*import net.minecraft.client.KeyMapping;
 *///?}
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gizmos.GizmoStyle;
 //? if >=26.1.2 {
 /*import net.minecraft.network.chat.Component;
@@ -32,10 +34,13 @@ import net.minecraft.gizmos.Gizmos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.phys.Vec3;
 //?}
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.ItemStack;
 import pl.kerf.project.Lang;
 import pl.kerf.project.config.ConfigManager;
 import pl.kerf.project.config.PixelGrid;
 import pl.kerf.project.config.Setting;
+import pl.kerf.project.render.MarkerLook;
 
 /**
  * Waypointy: punkt z nazwą, kolorem i (opcjonalnie) własną ikoną. Dodasz go w menu waypointów (klawisz albo przycisk
@@ -47,6 +52,7 @@ public final class Waypoints extends Module {
 	public static KeyMapping key;
 	public static KeyMapping menuKey;
 	private static final double BEAM_HEIGHT = 320.0;
+	private static final float BEAM_ALPHA = 0.55F;
 	/** Dalej niż tyle bloków (w poziomie) wiązka jest przysuwana do kamery; mniej niż najmniejsze dalekie cięcie (2 chunki x 16 x 4). */
 	private static final double BEAM_MAX_DISTANCE = 96.0;
 
@@ -57,26 +63,33 @@ public final class Waypoints extends Module {
 	public final Setting.Bool showBeam = this.add(new Setting.Bool("show_beam", "Wiązka (beacon)", true));
 	public final Setting.Num beamWidth = this.add(new Setting.Num("beam_width", "Grubość wiązki", 0.0, 0.0, 1.5, 0.05, " bl"));
 	public final Setting.Num opacity = this.add(new Setting.Num("opacity", "Przezroczystość waypointów", 100.0, 10.0, 100.0, 5.0, "%"));
-	public final Setting.Bool alwaysNames = this.add(new Setting.Bool("always_names", "Zawsze pokazuj nazwy", false));
+	public final Setting.Bool alwaysNames = this.add(new Setting.Bool("always_names", "Zawsze pokazuj nazwy", false)).hide();
 	public final Setting.Bool deathWaypoint = this.add(new Setting.Bool("death_waypoint", "Waypoint po śmierci", true));
 	public final Setting.Bool deathTimer = this.add(new Setting.Bool("death_timer", "Punkt śmierci: odliczanie 5:00 i znika po dojściu", true));
 	public final Setting.Bool deathShare = this.add(new Setting.Bool("death_share", "Punkt śmierci: udostępnij party", false));
-	public final Setting.Bool labelBackground = this.add(new Setting.Bool("label_background", "Tło napisu", true));
-	public final Setting.Color labelBackgroundColor = this.add(new Setting.Color("label_background_color", "Kolor tła napisu", 0x80000000, true));
+	public final Setting.Bool labelBackground = this.add(new Setting.Bool("label_background", "Tło napisu", true)).hide();
+	public final Setting.Color labelBackgroundColor = this.add(new Setting.Color("label_background_color", "Kolor tła napisu", 0x80000000, true)).hide();
 	private final Setting.Str data = this.add(new Setting.Str("data", "Punkty", "[]")).hide();
 	/** Twoje punkty udostępnione party ("świat|wymiar|x|y|z"): przycisk udostępniania cofa udostępnienie. */
 	private final Setting.Str sharedData = this.add(new Setting.Str("shared", "Udostępnione party", "")).hide();
+	/** Looks of the waypoints; the first one is used by all points without their own. Each can have a key that puts such a waypoint. */
+	public final MarkerLook.Store looks = new MarkerLook.Store(MarkerLook.Kind.WAYPOINT, this.add(new Setting.Str("looks", "Wygląd", "")).hide(), this::defaultLooks);
 	private java.util.Set<String> shared;
 	/** Sparsowane {@link #data}; null = trzeba wczytać (start, reset). */
 	private List<Point> points;
 
 	/**
-	 * icon = rysunek w formacie {@link PixelGrid} albo pusty tekst (bez ikony). hidden = wyłączony oczkiem na liście (nie rysuje się
+	 * icon = rysunek w formacie {@link PixelGrid}, id bloku albo itemu ("minecraft:chest") albo pusty tekst (bez ikony). hidden = wyłączony oczkiem na liście (nie rysuje się
 	 * w świecie). sharedBy = nick osoby z party, która udostępniła punkt (pusty = twój własny).
+	 * look = id of a look from {@link Waypoints#looks}, blocks = marked blocks counted from x, y, z (they move with the point).
 	 */
-	public record Point(String world, String dim, String name, int x, int y, int z, int color, String icon, boolean hidden, String sharedBy) {
+	public record Point(String world, String dim, String name, int x, int y, int z, int color, String icon, boolean hidden, String sharedBy, String look, List<BlockPos> blocks) {
 		public Point(String world, String dim, String name, int x, int y, int z, int color, String icon) {
 			this(world, dim, name, x, y, z, color, icon, false, "");
+		}
+
+		public Point(String world, String dim, String name, int x, int y, int z, int color, String icon, boolean hidden, String sharedBy) {
+			this(world, dim, name, x, y, z, color, icon, hidden, sharedBy, "", List.of());
 		}
 
 		public boolean fromParty() {
@@ -92,6 +105,8 @@ public final class Waypoints extends Module {
 	@Override
 	public void reset() {
 		super.reset();
+		this.held = null;
+		this.marked.clear();
 		this.points = null;
 	}
 
@@ -128,21 +143,248 @@ public final class Waypoints extends Module {
 			})));
 	}
 
+	/** The default look and a few examples, ready to get a key or to be removed. */
+	private List<MarkerLook> defaultLooks() {
+		MarkerLook def = MarkerLook.create(MarkerLook.Kind.WAYPOINT, "", "Default");
+		def.layer("name").fill = this.labelBackground.on();
+		def.layer("distance").fill = this.labelBackground.on();
+		if (this.alwaysNames.on()) {
+			def.layer("name").show = MarkerLook.ALWAYS;
+		}
+
+		return List.of(def, example("base", "Base", 0xFFFFC040, "minecraft:chest"), example("portal", "Portal", 0xFFC060FF, "minecraft:obsidian"),
+			example("trap", "Trap", 0xFFFF5050, "minecraft:tnt"));
+	}
+
+	private static MarkerLook example(String id, String name, int color, String icon) {
+		MarkerLook look = MarkerLook.create(MarkerLook.Kind.WAYPOINT, id, name);
+		look.color.set(color);
+		look.icon = icon;
+		look.layer("icon").ownFill = true;
+		look.layer("name").ownFill = true;
+		look.layer("icon").opacity = 60;
+		look.layer("name").opacity = 60;
+		look.layer("name").show = MarkerLook.ALWAYS;
+		return look;
+	}
+
+	/** The default look puts waypoints in the color from the settings of the module, the others in their own. */
+	private int colorOf(MarkerLook look) {
+		return look.id.isEmpty() ? this.color.argb() : look.color.argb();
+	}
+
+	// ---------- keys: a short press puts a waypoint where you stand, holding marks blocks ----------
+
+	private static final int MAX_BLOCKS = 128;
+	private static final double MARK_REACH = 24.0;
+	private static final int HOLD_TICKS = 6;
+	private static final double BLOCKS_DISTANCE = 128.0;
+	private MarkerLook held;
+	private int heldTicks;
+	private final java.util.LinkedHashSet<BlockPos> marked = new java.util.LinkedHashSet<>();
+	/** The block under the crosshair when the key went down. */
+	private BlockPos firstTarget;
+
+	private void placeKeys(Minecraft client, boolean playing, boolean tapped) {
+		if (!playing) {
+			this.held = null;
+			this.marked.clear();
+			return;
+		}
+
+		MarkerLook down = key != null && key.isDown() ? this.looks.all().get(0) : null;
+		for (MarkerLook look : this.looks.all()) {
+			if (down == null && look.key >= 0 && pl.kerf.project.gui.ModuleKeys.down(client, look.key)) {
+				down = look;
+			}
+		}
+
+		if (down != null) {
+			BlockPos target = client.player.pick(MARK_REACH, 1.0F, false) instanceof net.minecraft.world.phys.BlockHitResult hit
+				&& hit.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK ? hit.getBlockPos().immutable() : null;
+			if (this.held != down) {
+				this.held = down;
+				this.heldTicks = 0;
+				this.marked.clear();
+				this.markedCopy = List.of();
+				this.firstTarget = target;
+			}
+
+			if (++this.heldTicks > HOLD_TICKS) {
+				this.mark(this.firstTarget);
+				this.mark(target);
+			}
+		} else if (this.held != null) {
+			MarkerLook look = this.held;
+			this.held = null;
+			if (this.marked.isEmpty()) {
+				this.addHere(null, client, this.freeName(client, look), look);
+			} else {
+				this.addMarked(client, look);
+			}
+		} else if (tapped) {
+			this.addHere(null, null);
+		}
+	}
+
+	private List<BlockPos> markedCopy = List.of();
+
+	private List<BlockPos> markedList() {
+		if (this.markedCopy.size() != this.marked.size()) {
+			this.markedCopy = List.copyOf(this.marked);
+		}
+
+		return this.markedCopy;
+	}
+
+	private void mark(BlockPos pos) {
+		if (pos != null && this.marked.size() < MAX_BLOCKS) {
+			this.marked.add(pos);
+		}
+	}
+
+	/** One waypoint out of the marked blocks; it stands in their middle, on the highest one. */
+	private void addMarked(Minecraft client, MarkerLook look) {
+		int minX = Integer.MAX_VALUE;
+		int maxX = Integer.MIN_VALUE;
+		int minZ = Integer.MAX_VALUE;
+		int maxZ = Integer.MIN_VALUE;
+		int y = Integer.MIN_VALUE;
+		for (BlockPos pos : this.marked) {
+			minX = Math.min(minX, pos.getX());
+			maxX = Math.max(maxX, pos.getX());
+			minZ = Math.min(minZ, pos.getZ());
+			maxZ = Math.max(maxZ, pos.getZ());
+			y = Math.max(y, pos.getY());
+		}
+
+		BlockPos origin = new BlockPos(Math.floorDiv(minX + maxX, 2), y, Math.floorDiv(minZ + maxZ, 2));
+		List<BlockPos> blocks = this.marked.stream().map(pos -> pos.subtract(origin)).toList();
+		this.marked.clear();
+		String error = this.create(client, this.freeName(client, look), origin.getX(), origin.getY(), origin.getZ(), this.colorOf(look), look.icon, look.id, blocks);
+		this.say(null, error != null ? error : Lang.t("Dodano waypoint: ") + this.here(client).getLast().name() + " (" + Lang.t("bloki") + ": " + blocks.size() + ")");
+	}
+
+	/** Name for a waypoint put with a key: null (a number) for the default look, else the name of the look, with a number when it is taken. */
+	private String freeName(Minecraft client, MarkerLook look) {
+		if (look.id.isEmpty()) {
+			return null;
+		}
+
+		String name = look.name;
+		for (int i = 2; this.find(client, name) != null; i++) {
+			name = look.name + " " + i;
+		}
+
+		return name;
+	}
+
+	/** For the test: marks blocks as if the key of the look was held over them. */
+	public void markForTest(Minecraft client, String look, List<BlockPos> blocks) {
+		this.marked.addAll(blocks);
+		this.addMarked(client, this.looks.get(look));
+	}
+
+	private record Shape(List<Vec3[]> faces, List<Vec3[]> edges) {
+	}
+
+	private static final java.util.Map<List<BlockPos>, Shape> SHAPES = new java.util.IdentityHashMap<>();
+
+	/** A see-through color on the outer walls of the blocks and lines on the edges of the whole shape, without a grid inside. */
+	private static void outline(List<BlockPos> blocks, Vec3 at, int color, float opacity) {
+		if (SHAPES.size() > 64) {
+			SHAPES.clear();
+		}
+
+		Shape shape = SHAPES.computeIfAbsent(blocks, Waypoints::shape);
+		GizmoStyle fill = GizmoStyle.fill(withAlpha(color, opacity * 0.28F));
+		for (Vec3[] f : shape.faces()) {
+			Gizmos.rect(f[0].add(at), f[1].add(at), f[2].add(at), f[3].add(at), fill);
+		}
+
+		int line = withAlpha(color, opacity * 0.9F);
+		for (Vec3[] e : shape.edges()) {
+			Gizmos.line(e[0].add(at), e[1].add(at), line, 2.0F);
+		}
+	}
+
+	private static Shape shape(List<BlockPos> blocks) {
+		java.util.Set<BlockPos> set = new java.util.HashSet<>(blocks);
+		List<Vec3[]> faces = new ArrayList<>();
+		java.util.Set<List<Integer>> seen = new java.util.HashSet<>();
+		List<Vec3[]> edges = new ArrayList<>();
+		for (BlockPos b : set) {
+			for (int axis = 0; axis < 3; axis++) {
+				int u = (axis + 1) % 3;
+				int v = (axis + 2) % 3;
+				for (int side = 0; side < 2; side++) {
+					if (!set.contains(b.offset(unit(axis, side * 2 - 1)))) {
+						// A hair above the block, so the color does not flicker with its texture.
+						double level = side == 0 ? -0.004 : 1.004;
+						Vec3 a0 = corner(b, axis, level, u, 0, v, 0);
+						Vec3 a1 = corner(b, axis, level, u, 1, v, 0);
+						Vec3 a2 = corner(b, axis, level, u, 1, v, 1);
+						Vec3 a3 = corner(b, axis, level, u, 0, v, 1);
+						faces.add(side == 1 ? new Vec3[] {a0, a1, a2, a3} : new Vec3[] {a3, a2, a1, a0});
+					}
+				}
+
+				// The four edges along the axis: an edge is a part of the outline unless it lies inside a flat wall or inside the shape.
+				for (int du = 0; du < 2; du++) {
+					for (int dv = 0; dv < 2; dv++) {
+						BlockPos start = b.offset(unit(u, du)).offset(unit(v, dv));
+						if (!seen.add(List.of(axis, start.getX(), start.getY(), start.getZ()))) {
+							continue;
+						}
+
+						boolean a = set.contains(start);
+						boolean c = set.contains(start.offset(unit(u, -1)));
+						boolean d = set.contains(start.offset(unit(v, -1)));
+						boolean e = set.contains(start.offset(unit(u, -1)).offset(unit(v, -1)));
+						int count = (a ? 1 : 0) + (c ? 1 : 0) + (d ? 1 : 0) + (e ? 1 : 0);
+						if (count == 1 || count == 3 || count == 2 && a == e) {
+							Vec3 from = new Vec3(start.getX(), start.getY(), start.getZ());
+							BlockPos step = unit(axis, 1);
+							edges.add(new Vec3[] {from, from.add(step.getX(), step.getY(), step.getZ())});
+						}
+					}
+				}
+			}
+		}
+
+		return new Shape(faces, edges);
+	}
+
+	private static BlockPos unit(int axis, int length) {
+		return new BlockPos(axis == 0 ? length : 0, axis == 1 ? length : 0, axis == 2 ? length : 0);
+	}
+
+	private static Vec3 corner(BlockPos b, int axis, double level, int u, double du, int v, double dv) {
+		double[] at = new double[3];
+		at[axis] = level;
+		at[u] = du;
+		at[v] = dv;
+		return new Vec3(b.getX() + at[0], b.getY() + at[1], b.getZ() + at[2]);
+	}
+
 	/** Klawisze; wołane co tick. */
 	public void tick(Minecraft client) {
 		this.trackDeath(client);
 		if (this.on()) {
 			this.expireDeaths(client);
 		}
+
+		boolean tapped = false;
 		while (key != null && key.consumeClick()) {
-			//? if <26.2 {
-			if (this.on() && client.player != null && client.screen == null) {
-			//?} else {
-			/*if (this.on() && client.player != null && client.gui.screen() == null) {
-			*///?}
-				this.addHere(null, null);
-			}
+			tapped = true;
 		}
+
+		//? if <26.2 {
+		boolean playing = this.on() && client.player != null && client.level != null && client.screen == null;
+		//?} else {
+		/*boolean playing = this.on() && client.player != null && client.level != null && client.gui.screen() == null;
+		*///?}
+		this.placeKeys(client, playing, tapped);
 
 		while (menuKey != null && menuKey.consumeClick()) {
 			//? if <26.2 {
@@ -238,18 +480,26 @@ public final class Waypoints extends Module {
 
 	/** Dodaje punkt; zwraca tekst błędu albo null, gdy się udało. */
 	public String create(Minecraft client, String name, int x, int y, int z, int argb, String icon) {
+		return this.create(client, name, x, y, z, argb, icon, "", List.of());
+	}
+
+	public String create(Minecraft client, String name, int x, int y, int z, int argb, String icon, String look, List<BlockPos> blocks) {
 		String label = name == null || name.isBlank() ? "Waypoint " + (this.here(client).size() + 1) : name.strip();
 		if (this.find(client, label) != null) {
 			return Lang.t("Waypoint o takiej nazwie już istnieje: ") + label;
 		}
 
-		this.points().add(new Point(world(client), dim(client), label, x, y, z, argb | 0xFF000000, icon));
+		this.points().add(new Point(world(client), dim(client), label, x, y, z, argb | 0xFF000000, icon, false, "", look, blocks));
 		this.save();
 		return null;
 	}
 
 	/** Zmienia istniejący punkt (nazwa, pozycja, kolor, ikona); zwraca tekst błędu albo null, gdy się udało. */
 	public String update(Minecraft client, Point old, String name, int x, int y, int z, int argb, String icon) {
+		return this.update(client, old, name, x, y, z, argb, icon, old.look());
+	}
+
+	public String update(Minecraft client, Point old, String name, int x, int y, int z, int argb, String icon, String look) {
 		String label = name == null || name.isBlank() ? old.name() : name.strip();
 		Point clash = this.find(client, label);
 		if (clash != null && !clash.equals(old)) {
@@ -261,7 +511,7 @@ public final class Waypoints extends Module {
 			return Lang.t("Nie ma takiego waypointa: ") + old.name();
 		}
 
-		Point updated = new Point(old.world(), old.dim(), label, x, y, z, argb | 0xFF000000, icon, old.hidden(), old.sharedBy());
+		Point updated = new Point(old.world(), old.dim(), label, x, y, z, argb | 0xFF000000, icon, old.hidden(), old.sharedBy(), look, old.blocks());
 		this.points().set(index, updated);
 		this.save();
 		// Udostępniony punkt po zmianie: party dostaje nową wersję zamiast starej.
@@ -276,7 +526,7 @@ public final class Waypoints extends Module {
 	public void toggleHidden(Point point) {
 		int index = this.points().indexOf(point);
 		if (index >= 0) {
-			this.points().set(index, new Point(point.world(), point.dim(), point.name(), point.x(), point.y(), point.z(), point.color(), point.icon(), !point.hidden(), point.sharedBy()));
+			this.points().set(index, new Point(point.world(), point.dim(), point.name(), point.x(), point.y(), point.z(), point.color(), point.icon(), !point.hidden(), point.sharedBy(), point.look(), point.blocks()));
 			this.save();
 		}
 	}
@@ -420,7 +670,11 @@ public final class Waypoints extends Module {
 			return 0;
 		}
 
-		String error = this.create(client, name, client.player.getBlockX(), client.player.getBlockY(), client.player.getBlockZ(), this.color.argb(), "");
+		return this.addHere(source, client, name, this.looks.all().get(0));
+	}
+
+	private int addHere(FabricClientCommandSource source, Minecraft client, String name, MarkerLook look) {
+		String error = this.create(client, name, client.player.getBlockX(), client.player.getBlockY(), client.player.getBlockZ(), this.colorOf(look), look.icon, look.id, List.of());
 		this.say(source, error != null ? error : Lang.t("Dodano waypoint: ") + this.here(client).getLast().name());
 		return error == null ? 1 : 0;
 	}
@@ -491,16 +745,16 @@ public final class Waypoints extends Module {
 	 * {@link pl.kerf.project.render.WorldOverlays}. Znacznik, ikona i napis rysują się na HUD-zie ({@link #render}).
 	 */
 	public void submit(Minecraft client) {
-		if (!this.showBeam.on()) {
-			return;
-		}
-
 		//? if <26.2 {
 		net.minecraft.client.Camera camera = client.gameRenderer.getMainCamera();
 		//?} else {
 		/*net.minecraft.client.Camera camera = client.gameRenderer.mainCamera();
 		*///?}
 		Vec3 eye = camera.position();
+		if (this.held != null && !this.marked.isEmpty()) {
+			outline(this.markedList(), Vec3.ZERO, this.colorOf(this.held), 1.0F);
+		}
+
 		float opacity = this.opacity.f() / 100.0F;
 		for (Point point : this.here(client)) {
 			if (point.hidden() || this.tooFar(eye, point)) {
@@ -508,7 +762,15 @@ public final class Waypoints extends Module {
 			}
 
 			Vec3 base = new Vec3(point.x() + 0.5, point.y(), point.z() + 0.5);
-			this.beam(eye, base, base.add(0.0, BEAM_HEIGHT, 0.0), fade(point.color(), opacity));
+			if (!point.blocks().isEmpty() && eye.distanceTo(base) < BLOCKS_DISTANCE) {
+				outline(point.blocks(), new Vec3(point.x(), point.y(), point.z()), point.color(), opacity);
+			}
+
+			if (!this.showBeam.on()) {
+				continue;
+			}
+
+			this.beam(eye, base, base.add(0.0, BEAM_HEIGHT, 0.0), fade(point.color(), opacity * BEAM_ALPHA));
 		}
 	}
 
@@ -520,11 +782,9 @@ public final class Waypoints extends Module {
 	// ---------- znaczniki na HUD-zie ----------
 
 	private static final int MARKER = 16;
-	private static final int PIN_MARGIN = 28;
-	private static final int PIN_MARGIN_BOTTOM = 66;
+	private static final int PIN_MARGIN = MarkerLook.PIN_MARGIN;
+	private static final int PIN_MARGIN_BOTTOM = MarkerLook.PIN_MARGIN_BOTTOM;
 	private static final int ARROW_FADE_PIXELS = 12;
-	private static final int LABEL_NEAR_BLOCKS = 8;
-	private static final int AIM_RADIUS = 14;
 	/** Płynność pojawiania się nazwy, osobno dla każdego punktu. */
 	private final java.util.Map<String, Float> labelFades = new java.util.HashMap<>();
 
@@ -567,7 +827,7 @@ public final class Waypoints extends Module {
 				continue;
 			}
 
-			Vec3 d = new Vec3(point.x() + 0.5, point.y() + 1.6, point.z() + 0.5).subtract(eye);
+			Vec3 d = new Vec3(point.x() + 0.5, point.y() + (point.blocks().isEmpty() ? 1.6 : 2.2), point.z() + 0.5).subtract(eye);
 			double z = d.dot(forward);
 			double dx = d.dot(right);
 			double dy = d.dot(up);
@@ -603,6 +863,8 @@ public final class Waypoints extends Module {
 			}
 		}
 
+		spread(shown, sw, sh);
+
 		// Dalekie najpierw, żeby bliski znacznik rysował się nad dalekim.
 		shown.sort(java.util.Comparator.comparingDouble(Shown::distance).reversed());
 		float opacity = this.opacity.f() / 100.0F;
@@ -611,15 +873,13 @@ public final class Waypoints extends Module {
 		for (Shown s : shown) {
 			Point point = s.point();
 			float alpha = opacity * distanceFade(s.distance());
-			double far = Math.max(0.0, Math.min(1.0, (s.distance() - 16.0) / 384.0));
-			int size = Math.max(9, Math.round((float) (MARKER * this.markerSize.f() * (1.0 - 0.35 * far))));
+			MarkerLook look = this.looks.get(point.look());
+			float grow = this.markerSize.f() * MarkerLook.farScale(s.distance());
+			float half = look.layer("icon").height() * grow / 2.0F;
 			String id = point.world() + "|" + point.dim() + "|" + point.name();
-			double half = size / 2.0;
-			boolean aimed = s.arrow() <= 0.0F && (s.distance() <= LABEL_NEAR_BLOCKS
-				|| Math.abs(s.x() - sw / 2.0) <= half + AIM_RADIUS && Math.abs(s.y() - sh / 2.0) <= half + AIM_RADIUS);
+			boolean aimed = s.arrow() <= 0.0F && MarkerLook.aimed(id, s.x() - sw / 2.0, s.y() - sh / 2.0, half);
 			float labelFade = this.labelFades.getOrDefault(id, 0.0F);
-			boolean wanted = aimed || this.alwaysNames.on() && s.arrow() <= 0.0F;
-			labelFade = wanted ? Math.min(1.0F, labelFade + fadeStep) : Math.max(0.0F, labelFade - fadeStep);
+			labelFade = aimed ? Math.min(1.0F, labelFade + fadeStep) : Math.max(0.0F, labelFade - fadeStep);
 			if (labelFade > 0.0F) {
 				fades.put(id, labelFade);
 			}
@@ -628,19 +888,10 @@ public final class Waypoints extends Module {
 				continue;
 			}
 
-			int x0 = (int) Math.round(s.x() - half);
-			int y0 = (int) Math.round(s.y() - half);
-			this.drawBadge(context, client.font, point, x0, y0, size, alpha);
-			int meters = (int) Math.round(s.distance());
+			look.draw(context, client.font, point.color(), layer -> this.text(point, layer, s.distance()), (graphics, a) -> this.drawPicture(graphics, client.font, point, a),
+				s.x(), s.y(), grow, alpha, labelFade, s.arrow() > 0.0F);
 			if (s.arrow() > 0.0F) {
-				drawArrow(context, s, size, alpha * s.arrow(), point.color());
-				String text = meters + "m";
-				int a = Math.round(255 * alpha * s.arrow());
-				context.drawString(client.font, text, (int) Math.round(s.x() - client.font.width(text) / 2.0), (int) Math.round(s.y() + half + 3), a << 24 | 0xFFFFFF, true);
-			}
-
-			if (labelFade > 0.0F) {
-				this.drawLabel(context, client.font, point, meters, s.x(), s.y() + half + 3, alpha * labelFade);
+				MarkerLook.pin(context, client.font, s.x(), s.y(), s.dirX(), s.dirY(), half, alpha * s.arrow(), point.color(), MarkerLook.distance(s.distance()));
 			}
 		}
 
@@ -662,78 +913,107 @@ public final class Waypoints extends Module {
 		return fade;
 	}
 
-	private void drawBadge(net.minecraft.client.gui.GuiGraphics context, net.minecraft.client.gui.Font font, Point point, int x, int y, int size, float alpha) {
-		int radius = Math.max(3, size / 4);
-		pl.kerf.libs.theme.Draw.roundExact(context, x - 1, y - 1, size + 2, size + 2, radius + 1, withAlpha(0x000000, alpha * 0.55F));
-		pl.kerf.libs.theme.Draw.roundExact(context, x, y, size, size, radius, withAlpha(point.color(), alpha * 0.95F));
-		boolean light = luminance(point.color()) > 150.0;
-		int glyph = withAlpha(light ? 0x101010 : 0xFFFFFF, alpha);
-		if (!point.icon().isEmpty()) {
-			int[] grid = PixelGrid.decode(point.icon());
-			int n = PixelGrid.SIZE;
-			float k = (size - 4.0F) / n;
-			context.pose().pushMatrix();
-			context.pose().translate(x + 2, y + 2);
-			context.pose().scale(k, k);
-			for (int i = 0; i < grid.length; i++) {
-				if (grid[i] >>> 24 != 0) {
-					context.fill(i % n, i / n, i % n + 1, i / n + 1, fade(grid[i], alpha));
-				}
-			}
-
-			context.pose().popMatrix();
-			return;
+	/** Markers pinned to the edge in the same place move apart along it; the closest waypoint keeps its place. */
+	private static void spread(List<Shown> shown, int sw, int sh) {
+		for (Shown s : shown.stream().filter(s -> s.arrow() > 0.0F).sorted(java.util.Comparator.comparingDouble(Shown::distance)).toList()) {
+			double[] at = MarkerLook.pinPlace(s.x(), s.y(), s.arrow(), sw, sh);
+			shown.set(shown.indexOf(s), new Shown(s.point(), s.distance(), at[0], at[1], s.dirX(), s.dirY(), s.arrow()));
 		}
-
-		if (point.name().regionMatches(true, 0, "Death", 0, 5) || point.name().startsWith("Śmierć") || this.deathLeft(point) >= 0) {
-			int pad = Math.max(3, size / 4);
-			for (int i = 0; i < size - 2 * pad; i++) {
-				context.fill(x + pad + i, y + pad + i, x + pad + i + 1, y + pad + i + 1, glyph);
-				context.fill(x + size - pad - 1 - i, y + pad + i, x + size - pad - i, y + pad + i + 1, glyph);
-			}
-
-			return;
-		}
-
-		String initial = point.name().isBlank() ? "•" : point.name().substring(0, point.name().offsetByCodePoints(0, 1)).toUpperCase(java.util.Locale.ROOT);
-		context.drawString(font, initial, x + (size - font.width(initial)) / 2 + 1, y + (size - 8) / 2 + 1, glyph, false);
 	}
 
-	private static void drawArrow(net.minecraft.client.gui.GuiGraphics context, Shown s, int size, float alpha, int color) {
-		double offset = size / 2.0 + 7.0;
-		context.pose().pushMatrix();
-		context.pose().translate((float) (s.x() + s.dirX() * offset), (float) (s.y() + s.dirY() * offset));
-		context.pose().rotate((float) Math.atan2(s.dirX(), -s.dirY()));
-		int argb = withAlpha(color, alpha);
-		for (int row = 0; row < 5; row++) {
-			context.fill(-row, -4 + row, row + 1, -3 + row, argb);
-		}
-
-		context.pose().popMatrix();
+	/** The icon if this version of the game can draw it, else empty: then the first letter stands in for it. */
+	public static String known(String icon) {
+		return icon.indexOf(':') >= 0 && item(icon).isEmpty() ? "" : icon;
 	}
 
-	private void drawLabel(net.minecraft.client.gui.GuiGraphics context, net.minecraft.client.gui.Font font, Point point, int meters, double cx, double top, float alpha) {
-		String title = point.fromParty() ? point.name() + " (" + point.sharedBy() + ")" : point.name();
+	/** Text of a layer of the look. */
+	private String text(Point point, String layer, double distance) {
+		if (layer.equals("name")) {
+			return point.fromParty() ? point.name() + " (" + point.sharedBy() + ")" : point.name();
+		}
+
 		long left = this.deathLeft(point);
-		String lore = left < 0 ? meters + "m" : meters + "m  " + left / 60000 + ":" + String.format(java.util.Locale.ROOT, "%02d", left / 1000 % 60);
-		int w = Math.max(font.width(title), font.width(lore)) + 10;
-		int x = (int) Math.round(cx - w / 2.0);
-		int y = (int) Math.round(top);
-		if (this.labelBackground.on()) {
-			pl.kerf.libs.theme.Draw.roundExact(context, x, y, w, 24, 4, fade(this.labelBackgroundColor.argb(), alpha));
+		return MarkerLook.distance(distance) + (left < 0 ? "" : "  " + left / 60000 + ":" + String.format(java.util.Locale.ROOT, "%02d", left / 1000 % 60));
+	}
+
+	/** What stands in the icon: a block or item, a drawing, a cross on a place of death or the first letter of the name. */
+	private void drawPicture(net.minecraft.client.gui.GuiGraphics context, net.minecraft.client.gui.Font font, Point point, float alpha) {
+		boolean death = point.name().regionMatches(true, 0, "Death", 0, 5) || point.name().startsWith("Śmierć") || this.deathLeft(point) >= 0;
+		if (point.icon().isEmpty() && death) {
+			for (int i = 3; i < MarkerLook.ICON - 3; i++) {
+				context.fill(i, i, i + 2, i + 1, withAlpha(0xFFFFFF, alpha));
+				context.fill(MarkerLook.ICON - 2 - i, i, MarkerLook.ICON - i, i + 1, withAlpha(0xFFFFFF, alpha));
+			}
+
+			return;
 		}
 
-		int a = Math.round(255 * alpha);
-		context.drawString(font, title, x + (w - font.width(title)) / 2, y + 3, a << 24 | 0xFFFFFF, false);
-		context.drawString(font, lore, x + (w - font.width(lore)) / 2, y + 13, a << 24 | 0xBBBBBB, false);
+		drawIcon(context, font, point.icon(), point.name(), alpha);
+	}
+
+	/** An icon of a point without the box, in a square of {@link MarkerLook#ICON} pixels; without an icon the first letter of the name. */
+	public static void drawIcon(net.minecraft.client.gui.GuiGraphics context, net.minecraft.client.gui.Font font, String icon, String name, float alpha) {
+		ItemStack item = item(icon);
+		if (!item.isEmpty()) {
+			// shortcut: the game draws items without transparency, so up close the item goes off at once instead of fading.
+			if (alpha >= 0.3F) {
+				drawItem(context, item, 0.0F, 0.0F, MarkerLook.ICON);
+			}
+
+			return;
+		}
+
+		int[] grid = icon.isEmpty() ? new int[0] : PixelGrid.decode(icon);
+		boolean drawn = false;
+		for (int i = 0; i < grid.length; i++) {
+			if (grid[i] >>> 24 != 0) {
+				drawn = true;
+				int x = i % PixelGrid.SIZE;
+				int y = i / PixelGrid.SIZE;
+				context.fill(x, y, x + 1, y + 1, fade(grid[i], alpha));
+			}
+		}
+
+		if (!drawn) {
+			// Also the icon of an item that this version of the game does not have.
+			MarkerLook.letter(context, font, name.isBlank() ? "•" : name.substring(0, name.offsetByCodePoints(0, 1)).toUpperCase(java.util.Locale.ROOT), alpha);
+		}
 	}
 
 	private static int withAlpha(int rgb, float alpha) {
 		return Math.max(0, Math.min(255, Math.round(alpha * 255))) << 24 | rgb & 0xFFFFFF;
 	}
 
-	private static double luminance(int rgb) {
-		return 0.299 * (rgb >> 16 & 0xFF) + 0.587 * (rgb >> 8 & 0xFF) + 0.114 * (rgb & 0xFF);
+	/** Stacks of the icons in use; the marker asks for them every frame. */
+	private static final java.util.Map<String, ItemStack> ITEMS = new java.util.HashMap<>();
+
+	/** The block or item chosen as an icon (its id, like "minecraft:chest"); empty for a drawing, no icon or an id this game does not know. */
+	public static ItemStack item(String icon) {
+		if (icon.indexOf(':') < 0) {
+			return ItemStack.EMPTY;
+		}
+
+		ItemStack stack = ITEMS.get(icon);
+		if (stack == null) {
+			Identifier id = Identifier.tryParse(icon);
+			stack = id == null || !BuiltInRegistries.ITEM.containsKey(id) ? ItemStack.EMPTY : new ItemStack(BuiltInRegistries.ITEM.getValue(id));
+			ITEMS.put(icon, stack);
+		}
+
+		return stack;
+	}
+
+	/** Draws an item in a square of the given size. */
+	public static void drawItem(net.minecraft.client.gui.GuiGraphics context, ItemStack stack, float x, float y, float size) {
+		context.pose().pushMatrix();
+		context.pose().translate(x, y);
+		context.pose().scale(size / 16.0F, size / 16.0F);
+		//? if <26.1.2 {
+		context.renderItem(stack, 0, 0);
+		//?} else {
+		/*context.item(stack, 0, 0);
+		*///?}
+		context.pose().popMatrix();
 	}
 
 	/** Mnoży kanał alfa koloru przez przezroczystość 0..1. */
@@ -793,7 +1073,8 @@ public final class Waypoints extends Module {
 					this.points.add(new Point(o.get("w").getAsString(), o.get("d").getAsString(), o.get("n").getAsString(),
 						o.get("x").getAsInt(), o.get("y").getAsInt(), o.get("z").getAsInt(),
 						o.has("c") ? o.get("c").getAsInt() : 0xFF55FFFF, o.has("i") ? o.get("i").getAsString() : "",
-						o.has("h") && o.get("h").getAsBoolean(), o.has("s") ? o.get("s").getAsString() : ""));
+						o.has("h") && o.get("h").getAsBoolean(), o.has("s") ? o.get("s").getAsString() : "",
+						o.has("t") ? o.get("t").getAsString() : "", o.has("b") ? readBlocks(o.getAsJsonArray("b")) : List.of()));
 				}
 			} catch (RuntimeException e) {
 				// Uszkodzone dane to pusta lista, nie crash; następny zapis je nadpisze.
@@ -802,6 +1083,17 @@ public final class Waypoints extends Module {
 		}
 
 		return this.points;
+	}
+
+	private static List<BlockPos> readBlocks(JsonArray array) {
+		List<BlockPos> blocks = new ArrayList<>();
+		for (JsonElement element : array) {
+			if (blocks.size() < MAX_BLOCKS) {
+				blocks.add(BlockPos.of(element.getAsLong()));
+			}
+		}
+
+		return List.copyOf(blocks);
 	}
 
 	private void save() {
@@ -822,6 +1114,16 @@ public final class Waypoints extends Module {
 
 			if (point.fromParty()) {
 				o.addProperty("s", point.sharedBy());
+			}
+
+			if (!point.look().isEmpty()) {
+				o.addProperty("t", point.look());
+			}
+
+			if (!point.blocks().isEmpty()) {
+				JsonArray blocks = new JsonArray();
+				point.blocks().forEach(block -> blocks.add(block.asLong()));
+				o.add("b", blocks);
 			}
 
 			array.add(o);

@@ -32,6 +32,8 @@ final class PartyRelay {
 	private final SerialSender sender = new SerialSender();
 	private final SecureRandom random = new SecureRandom();
 	private volatile WebSocket socket;
+	/** The connection that already got the message from {@link #stayOnExit}. */
+	private WebSocket staying;
 	private volatile boolean open;
 	private volatile boolean connecting;
 	/** Numer próby: close() go zwiększa, więc spóźnione połączenie ze starego pokoju się zamyka zamiast przejąć nowy. */
@@ -136,6 +138,18 @@ final class PartyRelay {
 		WebSocket ws = this.socket;
 		if (this.open && ws != null) {
 			this.sender.send(ws, "{\"t\":\"away\"}");
+		}
+	}
+
+	/**
+	 * A permanent party survives a closed game, a crash and a lost connection. None of these leaves time for a message,
+	 * so the relay hears once per connection, in advance, that its end does not mean leaving the party.
+	 */
+	void stayOnExit() {
+		WebSocket ws = this.socket;
+		if (this.open && ws != null && ws != this.staying) {
+			this.staying = ws;
+			this.sendAway();
 		}
 	}
 

@@ -182,6 +182,9 @@ public final class Profiles {
 			module.read(next);
 		}
 
+		Modules.WAYPOINTS.looks.forget();
+		Modules.MARKERS.looks.forget();
+		Modules.PARTY.looks.forget();
 		Modules.GUI_THEME.sync();
 	}
 

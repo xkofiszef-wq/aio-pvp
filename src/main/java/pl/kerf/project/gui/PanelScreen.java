@@ -247,6 +247,11 @@ public class PanelScreen extends Screen implements MenuScale.Scaled {
 			this.rows.add(Row.action("Otwórz listę itemów", () -> this.go(new ItemTrackerScreen(this))));
 		} else if (module == Modules.WAYPOINTS) {
 			this.rows.add(Row.action("Otwórz menu waypointów", () -> this.go(new WaypointScreen(this))));
+			this.rows.add(Row.action("Edytor wyglądu…", () -> this.go(new MarkerLookScreen(this, pl.kerf.project.render.MarkerLook.Kind.WAYPOINT, ""))));
+		} else if (module == Modules.MARKERS) {
+			this.rows.add(Row.action("Edytor wyglądu…", () -> this.go(new MarkerLookScreen(this, pl.kerf.project.render.MarkerLook.Kind.MARKER, ""))));
+		} else if (module == Modules.PARTY) {
+			this.rows.add(Row.action("Edytor wyglądu głów…", () -> this.go(new MarkerLookScreen(this, pl.kerf.project.render.MarkerLook.Kind.HEAD, ""))));
 		} else if (module == Modules.FIGHT_REPORT) {
 			this.rows.add(Row.action("Pokaż ostatni raport", () -> {
 				if (FightTracker.last() == null) {

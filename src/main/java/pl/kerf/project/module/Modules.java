@@ -742,6 +742,8 @@ public final class Modules {
 		public final Setting.Mode cardStyle = this.add(new Setting.Mode("card_style", "Widok modułów", 0, "Siatka", "Lista"));
 		/** Przezroczystość menu: 100% = jak w motywie, mniej = bardziej widać świat za panelami. */
 		public final Setting.Num menuOpacity = this.add(new Setting.Num("menu_opacity", "Przezroczystość menu", 100.0, 30.0, 100.0, 5.0, "%"));
+		/** The same for the new menu. Its panels have no transparency of their own, so it starts lower. */
+		public final Setting.Num slabOpacity = this.add(new Setting.Num("slab_opacity", "Przezroczystość menu", 65.0, 30.0, 100.0, 5.0, "%"));
 		/** Ulubione moduły (id po przecinku): na liście stoją na początku i mają zapełnioną gwiazdkę. Ukryte, zapisywane w configu. */
 		private final Setting.Str favorites = this.add(new Setting.Str("favorites", "Ulubione", "")).hide();
 		/** Język menu i HUD-u moda; domyślnie angielski (patrz {@link pl.kerf.project.Lang}). */
@@ -828,8 +830,8 @@ public final class Modules {
 
 		/** Settings that only one of the two menus uses; the other one does not show them. */
 		public boolean unused(Setting<?> setting) {
-			return this.classic() ? setting == this.palette || setting == this.icons || setting == this.moduleList || setting == this.depth
-				: setting == this.theme || setting == this.cardStyle || setting == this.panelAcrylic;
+			return this.classic() ? setting == this.palette || setting == this.icons || setting == this.moduleList || setting == this.slabOpacity || setting == this.depth
+				: setting == this.theme || setting == this.menuOpacity || setting == this.cardStyle || setting == this.panelAcrylic;
 		}
 
 		/** Wołane co tick: zmiana w ustawieniach od razu widać w otwartym menu. */
@@ -837,7 +839,9 @@ public final class Modules {
 			pl.kerf.libs.theme.Anim.enabled = this.animations.on();
 			pl.kerf.libs.theme.Theme.depth = this.depth.on();
 			if (!this.classic()) {
-				pl.kerf.libs.theme.Theme.applySlab(this.palette.get(), this.customAccent.on() ? this.accent.argb() : null, this.menuOpacity.f() / 100.0F);
+				// Dark text of the light theme gets lost on a dark world, so its panels let only half as much through.
+				float opacity = this.slabOpacity.f() / 100.0F;
+				pl.kerf.libs.theme.Theme.applySlab(this.palette.get(), this.customAccent.on() ? this.accent.argb() : null, this.palette.is(2) ? (1.0F + opacity) / 2.0F : opacity);
 				return;
 			}
 

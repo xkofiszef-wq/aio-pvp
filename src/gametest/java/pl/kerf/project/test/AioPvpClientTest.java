@@ -1,5 +1,6 @@
 package pl.kerf.project.test;
 
+import java.util.List;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
@@ -847,7 +848,7 @@ public class AioPvpClientTest implements FabricClientGameTest {
 			Modules.GUI_THEME.palette.set(0);
 			Modules.GUI_THEME.customAccent.set(true);
 			Modules.GUI_THEME.accent.set(0xFFE05A3C);
-			Modules.GUI_THEME.menuOpacity.set(60.0);
+			Modules.GUI_THEME.slabOpacity.set(60.0);
 		});
 		context.waitTicks(3);
 		for (String name : new String[] {"crosshair", "preset", "wpicon", "items"}) {
@@ -857,7 +858,7 @@ public class AioPvpClientTest implements FabricClientGameTest {
 		}
 
 		context.runOnClient(client -> {
-			Modules.GUI_THEME.menuOpacity.reset();
+			Modules.GUI_THEME.slabOpacity.reset();
 			Modules.GUI_THEME.customAccent.reset();
 			Modules.GUI_THEME.accent.reset();
 			Modules.CROSSHAIR.scale.reset();
@@ -1540,6 +1541,35 @@ public class AioPvpClientTest implements FabricClientGameTest {
 			server.accept("two.example");
 			server.accept("");
 			expect(party.roles().containsKey("Carl"), "party: switching the option off keeps the current party");
+			// Closing the game must not take you out of a permanent party: the relay hears it once per connection, for a temporary one never.
+			var relayField = party.getClass().getDeclaredField("relay");
+			relayField.setAccessible(true);
+			Object relay = relayField.get(party);
+			var tick = party.getClass().getDeclaredMethod("relayTick", net.minecraft.client.Minecraft.class, long.class);
+			tick.setAccessible(true);
+			var permanent = party.getClass().getDeclaredField("permanent");
+			permanent.setAccessible(true);
+			List<String> sent = new java.util.ArrayList<>();
+			var socket = (java.net.http.WebSocket) java.lang.reflect.Proxy.newProxyInstance(AioPvpClientTest.class.getClassLoader(), new Class<?>[] {java.net.http.WebSocket.class}, (proxy, method, args) -> {
+				if (method.getName().equals("sendText")) {
+					sent.add(args[0].toString());
+				}
+
+				return method.getName().equals("equals") ? (Object) (proxy == args[0]) : method.getReturnType() == java.util.concurrent.CompletableFuture.class ? java.util.concurrent.CompletableFuture.completedFuture(proxy) : null;
+			});
+			field(relay, "socket", socket);
+			field(relay, "open", true);
+			permanent.set(party, false);
+			tick.invoke(party, client, 0L);
+			expect(sent.isEmpty(), "party: a temporary one is left when the game closes " + sent);
+			permanent.set(party, true);
+			tick.invoke(party, client, 0L);
+			tick.invoke(party, client, 0L);
+			expect(sent.equals(List.of("{\"t\":\"away\"}")), "party: a permanent one stays when the game closes " + sent);
+			var socketField = relay.getClass().getDeclaredField("socket");
+			socketField.setAccessible(true);
+			socketField.set(relay, null);
+			field(relay, "open", false);
 			party.leave();
 		} catch (ReflectiveOperationException e) {
 			throw new AssertionError(e);
@@ -1592,6 +1622,19 @@ public class AioPvpClientTest implements FabricClientGameTest {
 
 			if ("party".equals(System.getenv("AIO_MENU"))) {
 				presenceTour(context);
+				context.runOnClient(AioPvpClientTest::partyPerServer);
+				inviteTour(context);
+				heartsTour(context, singleplayer.getServer()::runCommand);
+				return;
+			}
+
+			if ("look".equals(System.getenv("AIO_MENU"))) {
+				lookTour(context, singleplayer.getServer()::runCommand);
+				return;
+			}
+
+			if ("hearts".equals(System.getenv("AIO_MENU"))) {
+				heartsTour(context, singleplayer.getServer()::runCommand);
 				return;
 			}
 
@@ -1769,13 +1812,13 @@ public class AioPvpClientTest implements FabricClientGameTest {
 			});
 			context.waitTicks(30);
 			context.takeScreenshot("02_waila_own_color");
-			context.runOnClient(client -> Modules.GUI_THEME.menuOpacity.set(60.0));
+			context.runOnClient(client -> Modules.GUI_THEME.slabOpacity.set(60.0));
 			context.setScreen(() -> pl.kerf.project.gui.FightPage.open(null));
 			context.waitTicks(30);
 			context.takeScreenshot("02_fight_opacity");
 			context.setScreen(() -> null);
 			context.runOnClient(client -> {
-				Modules.GUI_THEME.menuOpacity.reset();
+				Modules.GUI_THEME.slabOpacity.reset();
 				Modules.GUI_THEME.customAccent.reset();
 				Modules.GUI_THEME.accent.reset();
 				Modules.JADE.reset();
@@ -2183,16 +2226,29 @@ public class AioPvpClientTest implements FabricClientGameTest {
 			Modules.HEALTH.style.set(0);
 			return player;
 		});
-		int[] red = new int[3];
-		for (int step = 0; step < 3; step++) {
+		int[] red = new int[6];
+		for (int step = 0; step < 6; step++) {
 			int now = step;
+			// Step 3: behind glass. Step 4: a visible player whose name the server hides. Step 5: the same one behind a wall.
+			if (now == 3) {
+				command.accept("fill -5 -60 2 5 -54 2 glass");
+			} else if (now == 4) {
+				command.accept("fill -5 -60 2 5 -54 2 air");
+				command.accept("team add hidden");
+				command.accept("team modify hidden nametagVisibility never");
+				command.accept("team join hidden Rywal_");
+			} else if (now == 5) {
+				command.accept("fill -5 -60 2 5 -54 2 stone");
+			}
+
 			context.runOnClient(client -> {
 				Modules.HEALTH.invisible.set(now > 0);
+				bot.setInvisible(now < 4);
 				if (now == 2) {
 					bot.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND_CHESTPLATE));
 				}
 			});
-			context.waitTicks(5);
+			context.waitTicks(15);
 			try {
 				var image = javax.imageio.ImageIO.read(context.takeScreenshot("02_hearts_invisible_" + step).toFile());
 				for (int y = 0; y < image.getHeight() / 2; y++) {
@@ -2207,12 +2263,46 @@ public class AioPvpClientTest implements FabricClientGameTest {
 		}
 
 		System.out.println("HEARTS " + java.util.Arrays.toString(red));
+		// Enemy Info of the player without a name: with hearts, without them, never for an invisible one or through a wall.
+		int[] info = new int[4];
+		for (int step = 0; step < 4; step++) {
+			int now = step;
+			command.accept("fill -5 -60 2 5 -54 2 " + (now == 3 ? "stone" : "air"));
+			context.runOnClient(client -> {
+				Modules.HEALTH.setEnabled(now != 1);
+				Modules.ENEMY_INFO.setEnabled(true);
+				Modules.ENEMY_INFO.shield.set(true);
+				Modules.ENEMY_INFO.shieldDisabled(bot);
+				bot.setInvisible(now == 2);
+			});
+			context.waitTicks(15);
+			try {
+				var image = javax.imageio.ImageIO.read(context.takeScreenshot("02_info_nameless_" + step).toFile());
+				for (int y = 0; y < image.getHeight() / 2; y++) {
+					for (int x = image.getWidth() / 3; x < image.getWidth() * 2 / 3; x++) {
+						int c = image.getRGB(x, y);
+						int r = c >> 16 & 255;
+						// The red of the shield timer in any light: a third of green and of blue, the hearts have far less.
+						info[step] += r > 120 && Math.abs((c >> 8 & 255) - r / 3) < 12 && Math.abs((c & 255) - r * 0.42) < 12 ? 1 : 0;
+					}
+				}
+			} catch (java.io.IOException e) {
+				throw new AssertionError(e);
+			}
+		}
+
+		System.out.println("INFO " + java.util.Arrays.toString(info));
 		context.runOnClient(client -> {
 			client.level.removeEntity(bot.getId(), net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);
 			Modules.HEALTH.reset();
+			Modules.ENEMY_INFO.forget(bot);
+			Modules.ENEMY_INFO.reset();
 		});
 		command.accept("fill -5 -60 8 5 -54 8 air");
-		expect(red[0] == 0 && red[1] == 0 && red[2] > 100, "hearts of an invisible player: " + java.util.Arrays.toString(red));
+		command.accept("fill -5 -60 2 5 -54 2 air");
+		command.accept("team remove hidden");
+		expect(red[0] == 0 && red[1] == 0 && red[2] > 100 && red[3] > 100 && red[4] > 100 && red[5] == 0, "hearts of a player without a name: " + java.util.Arrays.toString(red));
+		expect(info[0] > 50 && info[1] > 50 && info[2] == 0 && info[3] == 0, "Enemy Info of a player without a name: " + java.util.Arrays.toString(info));
 	}
 
 	/** HUD Caching must not change the crosshair: same pixels with it and without, also when the window does not divide by the GUI scale. */
@@ -2299,6 +2389,360 @@ public class AioPvpClientTest implements FabricClientGameTest {
 			expect(party.isOnline("Yan"), "presence: the return is not noticed");
 			party.leave();
 			System.out.println("PRESENCE ok");
+		});
+		context.waitTicks(3);
+	}
+
+	private static net.minecraft.client.gui.screens.Screen screen(net.minecraft.client.Minecraft client) {
+		//? if <26.2 {
+		return client.screen;
+		//?} else {
+		/*return client.gui.screen();
+		*///?}
+	}
+
+	/** Clicks a button of a screen by its text. */
+	private static void pressLabel(net.minecraft.client.gui.screens.Screen screen, String text) {
+		for (var child : List.copyOf(screen.children())) {
+			if (child instanceof net.minecraft.client.gui.components.AbstractWidget widget && widget.getMessage().getString().startsWith(text)) {
+				menuPress(screen, widget.getX() + widget.getWidth() / 2.0, widget.getY() + widget.getHeight() / 2.0, 0);
+				return;
+			}
+		}
+
+		throw new AssertionError("no button " + text + " in " + screen.getClass().getSimpleName());
+	}
+
+	private static Object field(Object object, String name, Object value) {
+		try {
+			var field = object.getClass().getDeclaredField(name);
+			field.setAccessible(true);
+			if (value != null) {
+				field.set(object, value);
+			}
+
+			return field.get(object);
+		} catch (ReflectiveOperationException e) {
+			throw new AssertionError(e);
+		}
+	}
+
+	private static void call(Object object, String name, Class<?> type, Object value) {
+		try {
+			var method = type == null ? object.getClass().getDeclaredMethod(name) : object.getClass().getDeclaredMethod(name, type);
+			method.setAccessible(true);
+			if (type == null) {
+				method.invoke(object);
+			} else {
+				method.invoke(object, value);
+			}
+		} catch (ReflectiveOperationException e) {
+			throw new AssertionError(e);
+		}
+	}
+
+	private static net.minecraft.client.input.KeyEvent keyEvent(int key) {
+		//? if <26.4 {
+		return new net.minecraft.client.input.KeyEvent(key, 0, 0);
+		//?} else {
+		/*return new net.minecraft.client.input.KeyEvent(key, 0, 0, false);
+		*///?}
+	}
+
+	/** The look editor as a page of the menu, the way players open it: pickers come back to it, everything is saved, the waypoint form keeps the look. */
+	private static void lookMenuTour(ClientGameTestContext context, java.util.function.Consumer<String> command) {
+		int shot = 0;
+		for (int[] size : new int[][] {{1920, 1080}, {854, 480}}) {
+			window(context, size[0], size[1], 2);
+			for (var kind : pl.kerf.project.render.MarkerLook.Kind.values()) {
+				context.setScreen(() -> pl.kerf.project.gui.PanelScreen.open(null));
+				context.waitTicks(6);
+				context.runOnClient(client -> kerfMenu(client).openPageForTest(parent -> new pl.kerf.project.gui.MarkerLookScreen(parent, kind, kind.ordinal() == 0 ? "base" : "")));
+				context.waitTicks(8);
+				context.takeScreenshot("06zz_page_" + shot + "_" + kind.name().toLowerCase(java.util.Locale.ROOT));
+			}
+
+			shot++;
+		}
+
+		window(context, 1920, 1080, 2);
+		context.setScreen(() -> pl.kerf.project.gui.PanelScreen.open(null));
+		context.waitTicks(4);
+		context.runOnClient(client -> kerfMenu(client).openPageForTest(parent -> new pl.kerf.project.gui.MarkerLookScreen(parent, pl.kerf.project.render.MarkerLook.Kind.WAYPOINT, "base")));
+		context.waitTicks(3);
+		for (String button : new String[] {"Color", "Icon"}) {
+			context.runOnClient(client -> pressLabel(kerfMenu(client).childForTest(), button));
+			context.waitTicks(3);
+			context.runOnClient(client -> {
+				var picker = screen(client);
+				expect(picker instanceof ColorScreen || picker instanceof pl.kerf.project.gui.WaypointItemScreen, "look page: " + button + " opened " + picker);
+				if (picker instanceof pl.kerf.project.gui.WaypointItemScreen) {
+					@SuppressWarnings("unchecked")
+					var pick = (java.util.function.Consumer<String>) field(picker, "onPick", null);
+					pick.accept("minecraft:diamond");
+				}
+
+				picker.onClose();
+			});
+			context.waitTicks(3);
+			context.runOnClient(client -> expect(screen(client) instanceof pl.kerf.project.gui.KerfMenu menu && menu.childForTest() instanceof pl.kerf.project.gui.MarkerLookScreen,
+				"look page: " + button + " does not come back to the page, " + screen(client)));
+		}
+
+		context.runOnClient(client -> expect(Modules.WAYPOINTS.looks.get("base").icon.equals("minecraft:diamond"), "look page: the picked icon is lost"));
+		context.takeScreenshot("06zz_page_back");
+		context.runOnClient(client -> {
+			var menu = kerfMenu(client);
+			var page = menu.childForTest();
+			pressLabel(page, "Key");
+			menu.keyPressed(keyEvent(com.mojang.blaze3d.platform.InputConstants.KEY_K));
+			expect(Modules.WAYPOINTS.looks.get("base").key == com.mojang.blaze3d.platform.InputConstants.KEY_K, "look page: the key was not set");
+			pressLabel(page, "Key");
+			menu.keyPressed(keyEvent(com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE));
+			expect(Modules.WAYPOINTS.looks.get("base").key == -1 && menu.childForTest() == page, "look page: Esc does not clear the key");
+			((net.minecraft.client.gui.components.EditBox) field(page, "name", null)).setValue("Castle");
+			menu.openPageForTest(pl.kerf.project.gui.SoundsScreen::new);
+			Modules.WAYPOINTS.looks.forget();
+			expect(Modules.WAYPOINTS.looks.get("base").name.equals("Castle"), "look page: the name is lost when another page opens");
+			// The form: a new point with a look, then an edit of a point with marked blocks.
+			menu.openPageForTest(pl.kerf.project.gui.WaypointScreen::new);
+			var form = menu.childForTest();
+			field(form, "name", "Form");
+			field(form, "look", "trap");
+			call(form, "add", null, null);
+			var made = Modules.WAYPOINTS.here(client).getLast();
+			expect(made.name().equals("Form") && made.look().equals("trap"), "look form: the look is lost, " + made);
+			var trap = Modules.WAYPOINTS.here(client).stream().filter(p -> p.name().equals("Trap")).findFirst().orElseThrow();
+			call(form, "startEdit", pl.kerf.project.module.Waypoints.Point.class, trap);
+			field(form, "name", "Trap B");
+			call(form, "add", null, null);
+			var edited = Modules.WAYPOINTS.here(client).stream().filter(p -> p.name().equals("Trap B")).findFirst().orElseThrow();
+			expect(edited.look().equals("trap") && edited.icon().equals(trap.icon()) && edited.color() == trap.color() && edited.blocks().equals(trap.blocks()), "look form: an edit loses something, " + edited);
+		});
+		// Every palette at the default opacity over a bright and a dark world.
+		for (String time : new String[] {"noon", "midnight"}) {
+			context.setScreen(() -> null);
+			command.accept("time set " + time);
+			context.waitTicks(15);
+			for (int palette = 0; palette < 4; palette++) {
+				int chosen = palette;
+				context.runOnClient(client -> {
+					Modules.GUI_THEME.palette.set(chosen);
+					Modules.GUI_THEME.sync();
+				});
+				context.setScreen(() -> pl.kerf.project.gui.PanelScreen.open(null));
+				context.waitTicks(8);
+				context.takeScreenshot("06zy_" + time + "_" + palette);
+			}
+		}
+
+		context.runOnClient(client -> {
+			Modules.GUI_THEME.palette.reset();
+			Modules.GUI_THEME.sync();
+		});
+	}
+
+	/** Waypoints, pings and heads with the shared look, marking blocks, keys of the looks and the editor. */
+	private static void lookTour(ClientGameTestContext context, java.util.function.Consumer<String> command) {
+		context.setScreen(() -> null);
+		command.accept("time set noon");
+		command.accept("gamerule advance_time false");
+		command.accept("tp @p 0.5 -60 0.5 0 0");
+		command.accept("fill 7 -60 9 10 -58 9 stone_bricks");
+		command.accept("setblock -4 -60 8 chest");
+		context.waitTicks(20);
+		var Waypoint = pl.kerf.project.module.Waypoints.class;
+		context.runOnClient(client -> {
+			var wp = Modules.WAYPOINTS;
+			wp.setEnabled(true);
+			wp.beamWidth.reset();
+			List.copyOf(wp.here(client)).forEach(wp::delete);
+			var looks = wp.looks;
+			expect(looks.all().size() == 4 && looks.get("nope").id.isEmpty(), "look: the default looks");
+			expect(wp.create(client, "Home", 0, -60, 14, 0xFF55FFFF, "") == null, "look: a point with a letter");
+			expect(wp.create(client, "Stash", -4, -60, 8, 0xFFFFC040, "minecraft:chest", "base", List.of()) == null, "look: a point with an item");
+			expect(wp.create(client, "Nether", 4, -60, 14, 0xFFC060FF, "minecraft:flint_and_steel") == null, "look: a point with an item");
+			expect(wp.create(client, "Broken", -9, -60, 16, 0xFF55FF55, "minecraft:not_an_item") == null, "look: an unknown item");
+			List<net.minecraft.core.BlockPos> blocks = new java.util.ArrayList<>();
+			for (int x = 7; x <= 10; x++) {
+				for (int y = -60; y <= -58; y++) {
+					if (x != 10 || y != -58) {
+						blocks.add(new net.minecraft.core.BlockPos(x, y, 9));
+					}
+				}
+			}
+
+			wp.markForTest(client, "trap", blocks);
+			var trap = wp.here(client).getLast();
+			expect(trap.name().equals("Trap") && trap.blocks().size() == 11 && trap.x() == 8 && trap.y() == -58, "look: marked blocks " + trap);
+			// Everything has to come back from the config the same.
+			var before = List.copyOf(wp.here(client));
+			try {
+				var points = Waypoint.getDeclaredField("points");
+				points.setAccessible(true);
+				points.set(wp, null);
+			} catch (ReflectiveOperationException e) {
+				throw new AssertionError(e);
+			}
+
+			expect(before.equals(wp.here(client)), "look: points change after reading");
+			Modules.MARKERS.setEnabled(true);
+			Modules.MARKERS.receive("Steve", new String[] {"m", "-1.5", "-59.0", "20.5", "overworld", "minecraft:diamond_ore", "-"});
+			Modules.PARTY.setEnabled(true);
+			try {
+				var names = pl.kerf.project.module.Party.class.getDeclaredField("rejoinNames");
+				var at = pl.kerf.project.module.Party.class.getDeclaredField("rejoinAt");
+				names.setAccessible(true);
+				at.setAccessible(true);
+				((java.util.Set<String>) names.get(Modules.PARTY)).add("Alice");
+				at.setLong(Modules.PARTY, System.currentTimeMillis());
+			} catch (ReflectiveOperationException e) {
+				throw new AssertionError(e);
+			}
+
+			Modules.PARTY.receive(client, "[aio]state 1 Alice:L " + client.getUser().getName() + ":M Bob:M", "Alice");
+			try {
+				var coords = pl.kerf.project.module.Party.class.getDeclaredField("coords");
+				coords.setAccessible(true);
+				coords.setBoolean(Modules.PARTY, true);
+			} catch (ReflectiveOperationException e) {
+				throw new AssertionError(e);
+			}
+
+			Modules.PARTY.receive(client, "[aio]pos -6.0 -59.0 24.0 overworld", "Bob");
+			Modules.PARTY.receive(client, "[aio]pos 9.0 -59.0 40.0 overworld", "Alice");
+			try {
+				// They are not on the player list, which means another server and no heads; without a word from them it is not known.
+				var heard = pl.kerf.project.module.Party.class.getDeclaredField("heard");
+				heard.setAccessible(true);
+				((java.util.Map<?, ?>) heard.get(Modules.PARTY)).clear();
+			} catch (ReflectiveOperationException e) {
+				throw new AssertionError(e);
+			}
+		});
+		context.waitTicks(12);
+		context.takeScreenshot("06y_look_world");
+		context.runOnClient(client -> {
+			client.player.setYRot(15.5F);
+			client.player.setXRot(-4.0F);
+		});
+		context.waitTicks(12);
+		context.takeScreenshot("06y1_look_head");
+		context.runOnClient(client -> {
+			client.player.setYRot(0.0F);
+			client.player.setXRot(0.0F);
+		});
+		// The key of a look: a short press puts the point, the name gets a number the second time.
+		context.runOnClient(client -> Modules.WAYPOINTS.looks.get("portal").key = com.mojang.blaze3d.platform.InputConstants.KEY_G);
+		int count = context.computeOnClient(client -> Modules.WAYPOINTS.here(client).size());
+		for (int i = 0; i < 2; i++) {
+			context.getInput().holdKey(com.mojang.blaze3d.platform.InputConstants.KEY_G);
+			context.waitTicks(2);
+			context.getInput().releaseKey(com.mojang.blaze3d.platform.InputConstants.KEY_G);
+			context.waitTicks(3);
+		}
+
+		context.runOnClient(client -> {
+			var here = Modules.WAYPOINTS.here(client);
+			expect(here.size() == count + 2 && here.getLast().name().equals("Portal 2") && here.getLast().look().equals("portal"), "look: the key puts a waypoint, " + here.getLast());
+			Modules.WAYPOINTS.delete(here.getLast());
+			Modules.WAYPOINTS.delete(Modules.WAYPOINTS.here(client).getLast());
+			client.player.setYRot(-40.0F);
+			client.player.setXRot(4.0F);
+		});
+		context.waitTicks(5);
+		// Holding it over blocks marks them.
+		context.getInput().holdKey(com.mojang.blaze3d.platform.InputConstants.KEY_G);
+		for (int i = 0; i < 12; i++) {
+			int step = i;
+			context.runOnClient(client -> client.player.setYRot(-40.0F - step));
+			context.waitTicks(2);
+		}
+
+		context.takeScreenshot("06y2_look_marking");
+		context.getInput().releaseKey(com.mojang.blaze3d.platform.InputConstants.KEY_G);
+		context.waitTicks(3);
+		context.runOnClient(client -> {
+			var last = Modules.WAYPOINTS.here(client).getLast();
+			expect(last.name().equals("Portal") && last.blocks().size() >= 2, "look: holding the key marks blocks, " + last);
+			Modules.WAYPOINTS.delete(last);
+			client.player.setYRot(0.0F);
+			client.player.setXRot(-3.0F);
+		});
+		context.waitTicks(12);
+		context.takeScreenshot("06y3_look_aimed");
+		context.runOnClient(client -> client.player.setYRot(-41.0F));
+		context.waitTicks(12);
+		context.takeScreenshot("06y4_look_blocks");
+		int shot = 0;
+		for (int[] size : new int[][] {{1920, 1080}, {854, 480}}) {
+			window(context, size[0], size[1], 2);
+			// The menu takes the picture of the world for the preview.
+			context.setScreen(() -> pl.kerf.project.gui.PanelScreen.open(null));
+			context.waitTicks(15);
+			String name = "06z_editor_" + shot++;
+			for (var kind : pl.kerf.project.render.MarkerLook.Kind.values()) {
+				context.setScreen(() -> new pl.kerf.project.gui.MarkerLookScreen(null, kind, kind.ordinal() == 0 ? "base" : ""));
+				context.waitTicks(15);
+				context.takeScreenshot(name + "_" + kind.name().toLowerCase(java.util.Locale.ROOT));
+			}
+
+			context.setScreen(() -> new pl.kerf.project.gui.MarkerLookScreen(null, pl.kerf.project.render.MarkerLook.Kind.WAYPOINT, ""));
+			context.runOnClient(client -> {
+				var editor = (pl.kerf.project.gui.MarkerLookScreen) screen(client);
+				var layer = Modules.WAYPOINTS.looks.all().get(0).layer("name");
+				float x = layer.x;
+				double[] at = editor.layerForTest("name");
+				//? if <26.3 {
+				var press = new net.minecraft.client.input.MouseButtonInfo(0, 0);
+				//?} else {
+				/*var press = new net.minecraft.client.input.MouseButtonInfo(1, 0);
+				*///?}
+				editor.mouseClicked(new net.minecraft.client.input.MouseButtonEvent(at[0], at[1], press), false);
+				double to = at[0] + 10 * editor.zoomForTest();
+				editor.mouseDragged(new net.minecraft.client.input.MouseButtonEvent(to, at[1], press), 10, 0);
+				editor.mouseReleased(new net.minecraft.client.input.MouseButtonEvent(to, at[1], press));
+				expect(Math.abs(layer.x - x - 10) < 1.1F, "look: dragging moves a layer, " + x + " -> " + layer.x);
+				layer.x = 0;
+			});
+			context.setScreen(() -> new pl.kerf.project.gui.WaypointItemScreen(null, "minecraft:chest", id -> { }));
+			context.waitTicks(6);
+			context.takeScreenshot(name + "_items");
+			context.setScreen(() -> pl.kerf.project.gui.KerfMenu.tool("tool_waypoints"));
+			context.waitTicks(10);
+			context.takeScreenshot(name + "_page");
+		}
+
+		context.runOnClient(client -> {
+			Modules.GUI_THEME.menu.set(1);
+			Modules.GUI_THEME.menuOpacity.set(100.0);
+			Modules.GUI_THEME.sync();
+			int full = pl.kerf.libs.theme.Theme.BASE >>> 24;
+			Modules.GUI_THEME.menuOpacity.set(50.0);
+			Modules.GUI_THEME.sync();
+			expect((pl.kerf.libs.theme.Theme.BASE >>> 24) == Math.round(full * 0.5F), "classic menu: the opacity does nothing");
+			Modules.GUI_THEME.menuOpacity.reset();
+			Modules.GUI_THEME.sync();
+		});
+		window(context, 1920, 1080, 2);
+		context.setScreen(() -> new pl.kerf.project.gui.MarkerLookScreen(null, pl.kerf.project.render.MarkerLook.Kind.WAYPOINT, "base"));
+		context.waitTicks(6);
+		context.takeScreenshot("06z_editor_classic");
+		context.setScreen(() -> new pl.kerf.project.gui.WaypointScreen(null));
+		context.waitTicks(6);
+		context.takeScreenshot("06z_editor_classic_page");
+		context.setScreen(() -> null);
+		context.runOnClient(client -> {
+			Modules.GUI_THEME.menu.reset();
+			Modules.GUI_THEME.sync();
+		});
+		lookMenuTour(context, command);
+		context.setScreen(() -> null);
+		context.runOnClient(client -> {
+			Modules.WAYPOINTS.reset();
+			Modules.MARKERS.reset();
+			Modules.PARTY.leave();
+			System.out.println("LOOK ok");
 		});
 		context.waitTicks(3);
 	}
@@ -2503,6 +2947,65 @@ public class AioPvpClientTest implements FabricClientGameTest {
 			pl.kerf.project.module.Party.friendsKey.setKey(com.mojang.blaze3d.platform.InputConstants.UNKNOWN);
 			net.minecraft.client.KeyMapping.resetMapping();
 		});
+	}
+
+	/** An int field of a screen or of a class it extends. */
+	private static int number(Object object, String name) {
+		for (Class<?> type = object.getClass(); type != null; type = type.getSuperclass()) {
+			try {
+				var field = type.getDeclaredField(name);
+				field.setAccessible(true);
+				return field.getInt(object);
+			} catch (NoSuchFieldException e) {
+				// Declared higher up.
+			} catch (IllegalAccessException e) {
+				throw new AssertionError(e);
+			}
+		}
+
+		throw new AssertionError("no field " + name);
+	}
+
+	/** Friends: a plain member sees the Invite button gray with the reason, and a click on it invites nobody. */
+	private static void inviteTour(ClientGameTestContext context) {
+		context.runOnClient(client -> {
+			var party = Modules.PARTY;
+			party.setEnabled(true);
+			((java.util.Set<String>) field(party, "pendingJoin", null)).add("Alice");
+			party.receive(client, "[aio]state 0 Alice:L " + client.player.getName().getString() + ":M", "Alice");
+			expect(party.roles().size() == 2 && !party.canInvite(client), "invite: a plain member");
+			field(party.friends(), "friends", List.of(new pl.kerf.project.module.FriendsClient.Entry(java.util.UUID.nameUUIDFromBytes(new byte[] {7}).toString(), "Zoe", true, "")));
+		});
+		context.setScreen(() -> pl.kerf.project.gui.PanelScreen.open(null));
+		context.waitTicks(3);
+		context.runOnClient(client -> kerfMenu(client).openTool("tool_friends"));
+		context.waitTicks(5);
+		double[] at = context.computeOnClient(client -> {
+			var page = (pl.kerf.project.gui.PartyScreen) kerfMenu(client).childForTest();
+			return kerfMenu(client).embedForTest(number(page, "leftX") + number(page, "leftW") - 6 - 18 - 4 - 24, number(page, "listTop") + 13);
+		});
+		// The menu has a scale of its own, so its units are turned into pixels here.
+		double pixels = context.computeOnClient(client -> client.getWindow().getScreenWidth() / (double) kerfMenu(client).width);
+		context.getInput().setCursorPos(at[0] * pixels, at[1] * pixels);
+		context.waitTicks(3);
+		context.takeScreenshot("03_invite_member");
+		context.runOnClient(client -> menuPress(kerfMenu(client), at[0], at[1], 0));
+		context.waitTicks(2);
+		context.runOnClient(client -> {
+			expect(((java.util.Set<?>) field(Modules.PARTY, "invitedByMe", null)).isEmpty(), "invite: a member invited somebody");
+			Modules.PARTY.leave();
+		});
+		context.waitTicks(3);
+		context.takeScreenshot("03_invite_free");
+		context.runOnClient(client -> menuPress(kerfMenu(client), at[0], at[1], 0));
+		context.waitTicks(2);
+		context.runOnClient(client -> {
+			expect(((java.util.Set<?>) field(Modules.PARTY, "invitedByMe", null)).contains("Zoe"), "invite: the button of someone without a party");
+			Modules.PARTY.leave();
+			Modules.PARTY.setEnabled(false);
+			fakeFriends();
+		});
+		context.setScreen(() -> null);
 	}
 
 	private static void fakeFriends(String... names) {
@@ -3393,7 +3896,7 @@ public class AioPvpClientTest implements FabricClientGameTest {
 		int[] baseAlpha = new int[2];
 		context.runOnClient(client -> {
 			Modules.GUI_THEME.theme.set(8);
-			Modules.GUI_THEME.menuOpacity.set(100.0);
+			Modules.GUI_THEME.slabOpacity.set(100.0);
 			Modules.GUI_THEME.sync();
 			baseAlpha[0] = pl.kerf.libs.theme.Theme.BASE >>> 24;
 		});
@@ -3401,7 +3904,7 @@ public class AioPvpClientTest implements FabricClientGameTest {
 		context.waitTicks(10);
 		context.takeScreenshot("01d_menu_frost_100");
 		context.runOnClient(client -> {
-			Modules.GUI_THEME.menuOpacity.set(50.0);
+			Modules.GUI_THEME.slabOpacity.set(50.0);
 			Modules.GUI_THEME.sync();
 			baseAlpha[1] = pl.kerf.libs.theme.Theme.BASE >>> 24;
 		});
@@ -3413,7 +3916,7 @@ public class AioPvpClientTest implements FabricClientGameTest {
 
 		context.runOnClient(client -> {
 			Modules.GUI_THEME.theme.set(0);
-			Modules.GUI_THEME.menuOpacity.set(100.0);
+			Modules.GUI_THEME.slabOpacity.reset();
 			Modules.GUI_THEME.sync();
 		});
 		context.setScreen(() -> new SettingsScreen(null));
@@ -4590,9 +5093,6 @@ public class AioPvpClientTest implements FabricClientGameTest {
 			context.runOnClient(client -> {
 				client.player.setXRot(5.0F);
 				Modules.MARKERS.receive("Tester", new String[] {"m", String.valueOf(gold[0] + 0.5), String.valueOf(gold[1] + 0.5), String.valueOf(gold[2] + 0.5), "overworld", "minecraft:gold_block", "-"});
-				Modules.MARKERS.showCoordinates.set(2);
-				Modules.MARKERS.showDescription.set(2);
-				Modules.MARKERS.showDistance.set(2);
 			});
 			context.waitTicks(5);
 			context.takeScreenshot("06s_marker_fov70");
@@ -6309,6 +6809,10 @@ public class AioPvpClientTest implements FabricClientGameTest {
 				Modules.HOTBAR_GUARD.setEnabled(false);
 			});
 
+			// The respawn place is random, and a chest put between the blocks of the arena would not open.
+			server.runCommand("tp @p 60.5 -60 60.5 0 10");
+			context.waitTicks(20);
+
 			// Punkt śmierci: odliczanie 5:00, znika po dojściu.
 			context.runOnClient(client -> {
 				Modules.WAYPOINTS.setEnabled(true);
@@ -6316,7 +6820,7 @@ public class AioPvpClientTest implements FabricClientGameTest {
 				Modules.WAYPOINTS.create(client, "Śmierć 12:00", pos.getX(), pos.getY(), pos.getZ() + 8, 0xFFFF3030, "");
 				var point = Modules.WAYPOINTS.here(client).stream().filter(p -> p.name().equals("Śmierć 12:00")).findFirst().orElseThrow();
 				Modules.WAYPOINTS.markDeath(point);
-				Modules.WAYPOINTS.alwaysNames.set(true);
+				Modules.WAYPOINTS.looks.all().get(0).layer("name").show = pl.kerf.project.render.MarkerLook.ALWAYS;
 				long left = Modules.WAYPOINTS.deathLeft(point);
 				expect(left > 290_000 && left <= 300_000, "Punkt śmierci: odliczanie " + left);
 				client.player.setYRot(0.0F);
@@ -6329,7 +6833,7 @@ public class AioPvpClientTest implements FabricClientGameTest {
 			context.runOnClient(client -> {
 				expect(Modules.WAYPOINTS.here(client).stream().noneMatch(p -> p.name().equals("Śmierć 12:00")), "Punkt śmierci: nie zniknął po dojściu");
 				Modules.WAYPOINTS.setEnabled(false);
-				Modules.WAYPOINTS.alwaysNames.reset();
+				Modules.WAYPOINTS.looks.all().get(0).layer("name").show = pl.kerf.project.render.MarkerLook.AIM;
 			});
 
 			// Chest Quick Move: klik w ikonkę "zabierz wszystko", potem "włóż wszystko".

@@ -23,13 +23,13 @@ public final class HealthLabel {
 	private static final int MAX_HEARTS = 10;
 	/** Ustawiane na czas wysłania etykiety z sercami, żeby renderer etykiet pominął jej tło. */
 	public static boolean submitting;
+	/** Set while hearts without a name are submitted: drawn once, in full color, and hidden by blocks in front of them. */
+	public static boolean solid;
 	/**
 	 * Gotowe etykiety: ten sam stan zdrowia daje zawsze ten sam tekst, więc nie składamy go co klatkę dla każdego gracza.
 	 * Klucz zawiera styl i wszystkie liczby, od których zależy wygląd.
 	 */
 	private static final java.util.Map<Long, Component> CACHE = new java.util.HashMap<>();
-	/** Tick of the last check and its result (1 = visible) for {@link #extra}. */
-	private static final java.util.Map<net.minecraft.world.entity.Entity, int[]> SEEN = new java.util.WeakHashMap<>();
 
 	private HealthLabel() {
 	}
@@ -61,26 +61,22 @@ public final class HealthLabel {
 	}
 
 	/**
-	 * Hearts of an entity without a visible name: a mob or someone invisible, when the player turned these options on.
+	 * Hearts of an entity without a visible name: a player whose name the server hides, and a mob or someone invisible when these options are on.
 	 * Players with a visible name have their hearts next to it (PlayerEntityRendererMixin), so here they get null.
 	 */
 	public static Component extra(net.minecraft.world.entity.LivingEntity entity, boolean named) {
 		Modules.Health module = Modules.HEALTH;
 		var client = net.minecraft.client.Minecraft.getInstance();
-		if (!module.on() || !module.mobs.on() && !module.invisible.on() || client.player == null || entity == client.player || entity.isDeadOrDying() || entity.isSpectator()
-			//? if <26.2 {
-			|| client.options.hideGui
-			//?} else {
-			/*|| client.gui.hud.isHidden()
-			*///?}
-			|| entity.distanceToSqr(client.player) > module.distance.get() * module.distance.get()) {
+		if (!module.on() || skipped(entity) || entity.distanceToSqr(client.player) > module.distance.get() * module.distance.get()) {
 			return null;
 		}
 
 		boolean invisible = entity.isInvisible();
 		boolean mob = entity instanceof net.minecraft.world.entity.Mob;
 		boolean player = entity instanceof net.minecraft.world.entity.Avatar;
-		if (invisible && !module.invisible.on() || mob && !invisible && !module.mobs.on() || player && (!invisible || named) || !mob && !player) {
+		// A visible mannequin without a name is a decoration, so only real players count there.
+		boolean nameless = player && !named && (invisible || entity instanceof net.minecraft.world.entity.player.Player);
+		if (invisible && !module.invisible.on() || mob && !invisible && !module.mobs.on() || !mob && !nameless) {
 			return null;
 		}
 
@@ -89,14 +85,18 @@ public final class HealthLabel {
 			return null;
 		}
 
-		// A ray through the world is the expensive part, so once per tick for each entity and not every frame.
-		int[] seen = SEEN.computeIfAbsent(entity, key -> new int[] {-1, 0});
-		if (seen[0] != client.player.tickCount) {
-			seen[0] = client.player.tickCount;
-			seen[1] = client.player.hasLineOfSight(entity) ? 1 : 0;
-		}
+		return build(entity.getHealth(), entity.getMaxHealth(), entity.getAbsorptionAmount());
+	}
 
-		return seen[1] == 1 ? build(entity.getHealth(), entity.getMaxHealth(), entity.getAbsorptionAmount()) : null;
+	/** Never a label of ours over these: yourself, the dead, spectators, and everyone while the HUD is hidden (F1). */
+	public static boolean skipped(net.minecraft.world.entity.LivingEntity entity) {
+		var client = net.minecraft.client.Minecraft.getInstance();
+		return client.player == null || entity == client.player || entity.isDeadOrDying() || entity.isSpectator()
+			//? if <26.2 {
+			|| client.options.hideGui;
+			//?} else {
+			/*|| client.gui.hud.isHidden();
+			*///?}
 	}
 
 	private static boolean armored(net.minecraft.world.entity.LivingEntity entity) {

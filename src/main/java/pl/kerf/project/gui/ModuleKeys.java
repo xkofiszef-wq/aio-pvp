@@ -177,7 +177,7 @@ public final class ModuleKeys {
 	}
 
 	/** Czy klawisz albo przycisk myszy (kod >= MOUSE) jest wciśnięty. */
-	private static boolean down(Minecraft client, int code) {
+	public static boolean down(Minecraft client, int code) {
 		if (code >= MOUSE) {
 			return MOUSE_DOWN.contains(code - MOUSE) || MOUSE_CLICKED.contains(code - MOUSE);
 		}

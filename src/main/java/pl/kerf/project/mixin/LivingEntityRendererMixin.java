@@ -39,7 +39,9 @@ public class LivingEntityRendererMixin {
 		if (Modules.ENEMY_INFO.on() && entity instanceof net.minecraft.world.entity.Avatar) {
 			Minecraft client = Minecraft.getInstance();
 			double max = Modules.ENEMY_INFO.distance.get();
-			if (client.player != null && entity.distanceToSqr(client.player) <= max * max) {
+			// Without a name (some servers hide it) only a visible player gets the line: it would give away someone invisible.
+			boolean shown = state.nameTag != null || entity instanceof net.minecraft.world.entity.player.Player && !entity.isInvisible() && !pl.kerf.project.render.HealthLabel.skipped(entity);
+			if (shown && client.player != null && entity.distanceToSqr(client.player) <= max * max) {
 				info = Modules.ENEMY_INFO.label(entity);
 			}
 		}
@@ -47,7 +49,7 @@ public class LivingEntityRendererMixin {
 		((LivingStateExt) state).aio$setEnemyInfo(info);
 		net.minecraft.network.chat.Component hearts = pl.kerf.project.render.HealthLabel.extra(entity, state.nameTag != null);
 		((LivingStateExt) state).aio$setHearts(hearts);
-		if (hearts != null && state.nameTag == null) {
+		if ((hearts != null || info != null) && state.nameTag == null) {
 			// Vanilla looks for the place of the name only when there is a name.
 			state.nameTagAttachment = entity.getAttachments().getNullable(net.minecraft.world.entity.EntityAttachment.NAME_TAG, 0, entity.getYRot(tickProgress));
 		}
@@ -57,7 +59,7 @@ public class LivingEntityRendererMixin {
 		((LivingStateExt) state).aio$setPartGlow(state.outlineColor == 0 ? Modules.ITEM_TRACKER.partGlow(entity) : null);
 	}
 
-	/** Hearts over mobs and invisible players; HealthLabel.extra leaves out those behind a wall. */
+	/** Hearts over mobs and players without a visible name, and Enemy Info of such players; not see-through, so a wall covers them. */
 	@Inject(
 		//? if <26.1.2 {
 		method = "submit(Lnet/minecraft/client/renderer/entity/state/LivingEntityRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/state/CameraRenderState;)V",
@@ -72,21 +74,41 @@ public class LivingEntityRendererMixin {
 	/*private void aio$hearts(LivingEntityRenderState state, com.mojang.blaze3d.vertex.PoseStack matrices, net.minecraft.client.renderer.SubmitNodeCollector queue, net.minecraft.client.renderer.state.level.CameraRenderState camera, CallbackInfo ci) {
 	*///?}
 		net.minecraft.network.chat.Component hearts = ((LivingStateExt) state).aio$hearts();
-		if (hearts == null || state.nameTagAttachment == null) {
+		net.minecraft.network.chat.Component info = state.nameTag == null ? ((LivingStateExt) state).aio$enemyInfo() : null;
+		if (hearts == null && info == null || state.nameTagAttachment == null) {
 			return;
 		}
 
 		boolean label = state.nameTag != null || state instanceof net.minecraft.client.renderer.entity.state.AvatarRenderState avatar && avatar.scoreText != null;
-		int y = (label ? -10 : 0) + Modules.HEALTH.offset.i();
+		int y = label ? -10 : 0;
+		if (hearts != null) {
+			y += Modules.HEALTH.offset.i();
+			aio$submit(state, matrices, queue, camera, hearts, y);
+		}
+
+		if (info != null) {
+			// Next to the hearts when there are any, otherwise in their place.
+			int side = hearts == null ? 0 : Modules.ENEMY_INFO.position.is(0) ? -10 : 10;
+			aio$submit(state, matrices, queue, camera, info, y + side + Modules.ENEMY_INFO.offset.i());
+		}
+	}
+
+	//? if <26.1.2 {
+	private static void aio$submit(LivingEntityRenderState state, com.mojang.blaze3d.vertex.PoseStack matrices, net.minecraft.client.renderer.SubmitNodeCollector queue, net.minecraft.client.renderer.state.CameraRenderState camera, net.minecraft.network.chat.Component text, int y) {
+	//?} else {
+	/*private static void aio$submit(LivingEntityRenderState state, com.mojang.blaze3d.vertex.PoseStack matrices, net.minecraft.client.renderer.SubmitNodeCollector queue, net.minecraft.client.renderer.state.level.CameraRenderState camera, net.minecraft.network.chat.Component text, int y) {
+	*///?}
 		pl.kerf.project.render.HealthLabel.submitting = true;
+		pl.kerf.project.render.HealthLabel.solid = true;
 		try {
 			//? if <26.2 {
-			queue.submitNameTag(matrices, state.nameTagAttachment, y, hearts, true, state.lightCoords, state.distanceToCameraSq, camera);
+			queue.submitNameTag(matrices, state.nameTagAttachment, y, text, false, state.lightCoords, state.distanceToCameraSq, camera);
 			//?} else {
-			/*queue.submitNameTag(matrices, state.nameTagAttachment, y, hearts, true, state.lightCoords, camera);
+			/*queue.submitNameTag(matrices, state.nameTagAttachment, y, text, false, state.lightCoords, camera);
 			*///?}
 		} finally {
 			pl.kerf.project.render.HealthLabel.submitting = false;
+			pl.kerf.project.render.HealthLabel.solid = false;
 		}
 	}
 

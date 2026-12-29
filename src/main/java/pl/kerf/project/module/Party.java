@@ -74,7 +74,7 @@ public final class Party extends Module {
 	/** Zapisuje w logu gry surowe wiadomości party (do szukania błędów na konkretnym serwerze). */
 	public final Setting.Bool memberHeads = this.add(new Setting.Bool("member_heads", "Głowy członków na ekranie", true));
 	public final Setting.Num headFade = this.add(new Setting.Num("head_fade", "Głowa znika bliżej niż", 10.0, 0.0, 50.0, 1.0, " bl"));
-	public final Setting.Num headSize = this.add(new Setting.Num("head_size", "Rozmiar głowy", 11.0, 6.0, 20.0, 1.0, " px"));
+	public final Setting.Num headSize = this.add(new Setting.Num("head_size", "Rozmiar głowy", 11.0, 6.0, 20.0, 1.0, " px")).hide();
 	/* Okienko głosowania (Party Vote): jego wygląd i dźwięk ustawiasz tutaj, a położenie i skalę w edytorze HUD. */
 	public final Setting.Bool voteSound = this.add(new Setting.Bool("vote_sound", "Dźwięk początku głosowania", true));
 	public final Setting.Bool voteAnimation = this.add(new Setting.Bool("vote_animation", "Animacja okienka głosowania", true));
@@ -83,9 +83,11 @@ public final class Party extends Module {
 	public final Setting.Color voteYes = this.add(new Setting.Color("vote_yes_color", "Kolor przycisku Tak", 0xFF2E8B57, false));
 	public final Setting.Color voteNo = this.add(new Setting.Color("vote_no_color", "Kolor przycisku Nie", 0xFFB04040, false));
 	public final Setting.Num voteRounding = this.add(new Setting.Num("vote_rounding", "Zaokrąglenie rogów okienka", 4, 0, 8, 1, " px"));
-	public final Setting.Mode headName = this.add(new Setting.Mode("head_name", "Nick przy głowie", 1, "Nigdy", "Po najechaniu", "Zawsze"));
-	public final Setting.Mode headDistance = this.add(new Setting.Mode("head_distance", "Dystans przy głowie", 1, "Nigdy", "Po najechaniu", "Zawsze"));
-	public final Setting.Bool swapLabels = this.add(new Setting.Bool("swap_labels", "Zamień miejscami nick i dystans", false));
+	public final Setting.Mode headName = this.add(new Setting.Mode("head_name", "Nick przy głowie", 1, "Nigdy", "Po najechaniu", "Zawsze")).hide();
+	public final Setting.Mode headDistance = this.add(new Setting.Mode("head_distance", "Dystans przy głowie", 1, "Nigdy", "Po najechaniu", "Zawsze")).hide();
+	public final Setting.Bool swapLabels = this.add(new Setting.Bool("swap_labels", "Zamień miejscami nick i dystans", false)).hide();
+	public final pl.kerf.project.render.MarkerLook.Store looks = new pl.kerf.project.render.MarkerLook.Store(pl.kerf.project.render.MarkerLook.Kind.HEAD,
+		this.add(new Setting.Str("looks", "Wygląd", "")).hide(), () -> List.of(this.defaultLook()));
 	public final Setting.Str relayUrl = this.add(new Setting.Str("relay_url", "Serwer relay pozycji (puste = tylko czat)", "https://aio-relay.kerfus.workers.dev"));
 	public final Setting.Bool friendsServer = this.add(new Setting.Bool("friends_server", "Znajomi: pokazuj, na jakim serwerze grasz", false));
 	public final Setting.Bool debug = this.add(new Setting.Bool("debug_log", "Log wiadomości party (diagnostyka)", false));
@@ -1443,9 +1445,23 @@ public final class Party extends Module {
 		return new Vec3(shown[0], shown[1] + 2.3, shown[2]);
 	}
 
-	/** Przezroczystość napisu (0..1) dla trybu "Nigdy" / "Po najechaniu" / "Zawsze". */
-	private static float labelVisibility(Setting.Mode mode, float hover) {
-		return mode.is(2) ? 1.0F : mode.is(1) ? Math.max(0.0F, Math.min(1.0F, (hover - 0.3F) / 0.5F)) : 0.0F;
+	/** The look of the heads out of the settings from before the editor. */
+	private pl.kerf.project.render.MarkerLook defaultLook() {
+		var look = pl.kerf.project.render.MarkerLook.create(pl.kerf.project.render.MarkerLook.Kind.HEAD, "", "Default");
+		var name = look.layer("name");
+		var distance = look.layer("distance");
+		if (this.headSize.f() != 11.0F) {
+			look.layer("icon").scale = Math.max(0.5F, this.headSize.f() / pl.kerf.project.render.MarkerLook.ICON);
+		}
+
+		name.show = this.headName.get();
+		distance.show = this.headDistance.get();
+		if (this.swapLabels.on()) {
+			name.y = -name.y;
+			distance.y = -distance.y;
+		}
+
+		return look;
 	}
 
 	/**
@@ -1500,53 +1516,29 @@ public final class Party extends Module {
 
 			double aimX = at[0] - context.guiWidth() / 2.0;
 			double aimY = at[1] - context.guiHeight() / 2.0;
-			float target = aimX * aimX + aimY * aimY < 14.0 * 14.0 ? 1.0F : 0.0F;
+			var look = this.looks.all().get(0);
+			float half = look.layer("icon").height() / 2.0F;
+			float target = pl.kerf.project.render.MarkerLook.aimed("head:" + name, aimX, aimY, half) ? 1.0F : 0.0F;
 			float hover = this.headHover.getOrDefault(name, 0.0F);
 			hover += (target - hover) * 0.3F;
 			this.headHover.put(name, hover);
 			PlayerInfo entry = client.getConnection() == null ? null : client.getConnection().getPlayerInfo(name);
 			var skin = entry != null ? pl.kerf.project.gui.SkinFaces.skin(entry) : net.minecraft.client.resources.DefaultPlayerSkin.get(net.minecraft.core.UUIDUtil.createOfflinePlayerUUID(name));
-			int alphaBits = Math.round(alpha * 255.0F) << 24;
-			context.pose().pushMatrix();
-			context.pose().translate((float) at[0], (float) at[1]);
-			int size = this.headSize.i();
-			int half = size / 2;
-			float scale = 1.0F + 0.3F * hover;
-			context.pose().scale(scale, scale);
 			if (entry != null) {
 				pl.kerf.project.gui.SkinFaces.remember(name, entry);
 			}
 
-			if (entry != null || !pl.kerf.project.gui.SkinFaces.draw(context, name, null, -half, -half, size, alphaBits | 0xFFFFFF)) {
-				//? if <26.1.2 {
-				net.minecraft.client.gui.components.PlayerFaceRenderer.draw(context, skin, -half, -half, size, alphaBits | 0xFFFFFF);
-				//?} else {
-				/*net.minecraft.client.gui.components.PlayerFaceExtractor.extractRenderState(context, skin, -half, -half, size, alphaBits | 0xFFFFFF);
-				*///?}
-			}
-			String distance = at[2] >= 1000.0 ? String.format(Locale.ROOT, "%.1fkm", at[2] / 1000.0) : Math.round(at[2]) + "m";
-			// Nick i dystans: każdy może być wyłączony, widoczny tylko po najechaniu albo zawsze; można je też zamienić miejscami.
-			// Napisy są drobniejsze (skala 0,75) i stoją tuż przy głowie.
-			float textScale = 0.75F;
-			int above = Math.round((-half - 3 - 9 * textScale) / textScale);
-			int below = Math.round((half + 3) / textScale);
-			int nameY = this.swapLabels.on() ? below : above;
-			int distanceY = this.swapLabels.on() ? above : below;
-			float nameAlpha = alpha * labelVisibility(this.headName, hover);
-			float distanceAlpha = alpha * labelVisibility(this.headDistance, hover);
-			context.pose().pushMatrix();
-			context.pose().scale(textScale, textScale);
-			if (nameAlpha >= 0.04F) {
-				context.drawString(font, name, -font.width(name) / 2, nameY, Math.round(nameAlpha * 255.0F) << 24 | 0xFFFFFF, true);
-			}
-
-			if (distanceAlpha >= 0.04F) {
-				context.drawString(font, distance, -font.width(distance) / 2, distanceY, Math.round(distanceAlpha * 255.0F) << 24 | 0xFFFFFF, true);
-			}
-
-			context.pose().popMatrix();
-
-			context.pose().popMatrix();
+			look.draw(context, font, 0xFFFFFFFF, layer -> layer.equals("name") ? name : pl.kerf.project.render.MarkerLook.distance(at[2]), (graphics, a) -> {
+				int size = pl.kerf.project.render.MarkerLook.ICON;
+				int tint = Math.round(a * 255.0F) << 24 | 0xFFFFFF;
+				if (entry != null || !pl.kerf.project.gui.SkinFaces.draw(graphics, name, null, 0, 0, size, tint)) {
+					//? if <26.1.2 {
+					net.minecraft.client.gui.components.PlayerFaceRenderer.draw(graphics, skin, 0, 0, size, tint);
+					//?} else {
+					/*net.minecraft.client.gui.components.PlayerFaceExtractor.extractRenderState(graphics, skin, 0, 0, size, tint);
+					*///?}
+				}
+			}, at[0], at[1], 1.0F + 0.15F * hover, alpha, hover, false);
 		}
 	}
 
@@ -2260,6 +2252,10 @@ public final class Party extends Module {
 		}
 
 		this.relay.tick(client, this.room != null ? this.relayUrl.get() : "", this.room);
+		if (this.permanent && this.inParty()) {
+			this.relay.stayOnExit();
+		}
+
 		if (!this.coords || !this.inParty()) {
 			return;
 		}

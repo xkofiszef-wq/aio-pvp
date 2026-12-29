@@ -48,17 +48,21 @@ public class BlockExcludeScreen extends Screen implements MenuScale.Scaled {
 	private final SlabFrame frame = new SlabFrame();
 
 	/** Blok do wyboru: item (to on jest w ręce), ikona i nazwa w języku gry. */
-	private record Block(Item item, String id, ItemStack icon, String name) {
+	protected record Block(Item item, String id, ItemStack icon, String name) {
 	}
 
 	private record Placed(Block block, String header, int x, int y) {
 	}
 
 	public BlockExcludeScreen(Screen parent) {
-		super(Component.literal(Lang.t("Exclude lista")));
+		this(parent, "Exclude lista", true);
+	}
+
+	protected BlockExcludeScreen(Screen parent, String title, boolean blocksOnly) {
+		super(Component.literal(Lang.t(title)));
 		this.parent = parent;
 		for (Item item : BuiltInRegistries.ITEM) {
-			if (item instanceof BlockItem && ready(item)) {
+			if ((item instanceof BlockItem || !blocksOnly && item != net.minecraft.world.item.Items.AIR) && ready(item)) {
 				ItemStack stack = new ItemStack(item);
 				this.all.add(new Block(item, BuiltInRegistries.ITEM.getKey(item).toString(), stack, stack.getHoverName().getString()));
 			}
@@ -82,8 +86,28 @@ public class BlockExcludeScreen extends Screen implements MenuScale.Scaled {
 		this.scroll = 0;
 	}
 
+	/** Texts of the screen: what it is for, the header of the first grid, the text when it is empty, the header of the second one, the hint at the bottom. */
+	protected String[] texts() {
+		return new String[] {"Bloki, których auto clicker nie przyspiesza", "Wykluczone (klik usuwa)", "Pusto: auto clicker przyspiesza każdy blok.",
+			"Wszystkie bloki (klik dodaje)", "Najedź na kwadracik, żeby zobaczyć nazwę bloku. Te bloki stawiasz w zwykłym tempie gry."};
+	}
+
+	protected boolean chosen(Block block) {
+		return Modules.BLOCK_CLICKER.isExcluded(block.item());
+	}
+
+	protected void pick(Block block) {
+		Modules.BLOCK_CLICKER.toggleExcluded(block.item());
+		ConfigManager.save();
+	}
+
+	/** The entry of an item, null when it is not on the list. */
+	protected Block block(Item item) {
+		return this.all.stream().filter(b -> b.item() == item).findFirst().orElse(null);
+	}
+
 	/** Wykluczone bloki w kolejności dodania (pomija id, których ta wersja gry nie zna). */
-	private List<Block> excluded() {
+	protected List<Block> first() {
 		List<Block> blocks = new ArrayList<>();
 		for (String id : Modules.BLOCK_CLICKER.excluded()) {
 			Identifier key = Identifier.tryParse(id);
@@ -112,7 +136,7 @@ public class BlockExcludeScreen extends Screen implements MenuScale.Scaled {
 		this.left = (this.width - this.panelW) / 2;
 		int inner = this.left + 8;
 		int sw = Math.max(90, Math.min(170, (this.panelW - 16) / 2));
-		this.search = Fields.plain(this.font, "Szukaj bloku...", "Szukaj bloku...", 32);
+		this.search = Fields.plain(this.font, "Szukaj...", "Szukaj...", 32);
 		this.search.setValue(this.query);
 		this.search.setResponder(text -> {
 			this.query = text;
@@ -137,17 +161,18 @@ public class BlockExcludeScreen extends Screen implements MenuScale.Scaled {
 		List<Placed> placed = new ArrayList<>();
 		int cols = Math.max(1, innerW / CELL);
 		int[] y = {this.listTop - this.scroll};
-		List<Block> excluded = this.excluded();
-		placed.add(new Placed(null, Lang.t("Wykluczone (klik usuwa)") + "  " + Modules.BLOCK_CLICKER.excluded().size(), inner, y[0]));
+		List<Block> excluded = this.first();
+		String[] texts = this.texts();
+		placed.add(new Placed(null, Lang.t(texts[1]) + "  " + excluded.size(), inner, y[0]));
 		y[0] += HEADER;
 		this.grid(placed, excluded, inner, cols, y);
-		if (Modules.BLOCK_CLICKER.excluded().isEmpty()) {
-			placed.add(new Placed(null, Lang.t("Pusto: auto clicker przyspiesza każdy blok."), inner, y[0]));
+		if (excluded.isEmpty()) {
+			placed.add(new Placed(null, Lang.t(texts[2]), inner, y[0]));
 			y[0] += HEADER;
 		}
 
 		y[0] += 6;
-		placed.add(new Placed(null, Lang.t("Wszystkie bloki (klik dodaje)"), inner, y[0]));
+		placed.add(new Placed(null, Lang.t(texts[3]), inner, y[0]));
 		y[0] += HEADER;
 		this.grid(placed, this.shown, inner, cols, y);
 		return placed;
@@ -198,7 +223,7 @@ public class BlockExcludeScreen extends Screen implements MenuScale.Scaled {
 		this.frame.draw(context, this.font, this.title.getString(), mouseX, mouseY);
 		int inner = this.left + 8;
 		int innerW = this.panelW - 16;
-		String count = Lang.t("Bloki, których auto clicker nie przyspiesza");
+		String count = Lang.t(this.texts()[0]);
 		int sw = this.search.getWidth() + 20;
 		context.drawString(this.font, Ui.ellipsis(this.font, count, innerW - sw - 10), inner, this.top + 11, Theme.TEXT_3, false);
 		Ui.field(context, this.search.getX() - 16, this.top + 6, sw, 16, this.getFocused() == this.search, true);
@@ -217,7 +242,7 @@ public class BlockExcludeScreen extends Screen implements MenuScale.Scaled {
 			}
 
 			Block block = placed.block();
-			boolean on = Modules.BLOCK_CLICKER.isExcluded(block.item());
+			boolean on = this.chosen(block);
 			boolean hover = Ui.inside(mouseX, mouseY, placed.x(), placed.y(), CELL - 2, CELL - 2) && mouseY >= this.listTop && mouseY < bottom;
 			Draw.roundExact(context, placed.x(), placed.y(), CELL - 2, CELL - 2, 3,
 				hover ? Theme.SURFACE_HOVER : on ? Theme.alpha(Theme.ACCENT, 0x40) : Theme.SURFACE);
@@ -243,7 +268,7 @@ public class BlockExcludeScreen extends Screen implements MenuScale.Scaled {
 		}
 
 		int tipY = bottom + 4;
-		for (String line : Ui.wrap(this.font, Lang.t("Najedź na kwadracik, żeby zobaczyć nazwę bloku. Te bloki stawiasz w zwykłym tempie gry."), innerW, 2)) {
+		for (String line : Ui.wrap(this.font, Lang.t(this.texts()[4]), innerW, 2)) {
 			context.drawString(this.font, line, inner, tipY, Theme.TEXT_3, false);
 			tipY += 10;
 		}
@@ -270,8 +295,7 @@ public class BlockExcludeScreen extends Screen implements MenuScale.Scaled {
 			for (Placed placed : this.layout(inner, this.panelW - 16)) {
 				if (placed.block() != null && Ui.inside(click.x(), click.y(), placed.x(), placed.y(), CELL - 2, CELL - 2)) {
 					Ui.click();
-					Modules.BLOCK_CLICKER.toggleExcluded(placed.block().item());
-					ConfigManager.save();
+					this.pick(placed.block());
 					return true;
 				}
 			}
