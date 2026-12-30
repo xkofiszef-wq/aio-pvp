@@ -146,6 +146,36 @@ assert.ok(ned2, "po bye Ned wchodzi do nowego pokoju mimo otwartego starego sock
 ned.close();
 ned2.close();
 
+// A small party gets every position at once, a big one (over 8 players) in batches at most every 500 ms.
+for (const [count, direct] of [[4, true], [10, false]]) {
+	const party = [];
+	for (let i = 0; i < count; i++) party.push(await open(`P${count}_${i}`, String(count).padStart(2, "0").repeat(16)));
+	await wait(700);
+	const viewer = party[0];
+	let worst = 0;
+	const from = viewer.messages.length;
+	const started = Date.now();
+	for (let round = 0; round < 12; round++) {
+		const i = 1 + (round % (count - 1));
+		const x = 1000 + round;
+		const sent = performance.now();
+		party[i].send(JSON.stringify({ t: "pos", x, y: 64, z: 0, d: "overworld" }));
+		while (lastSnap(viewer)?.p[`P${count}_${i}`]?.[0] !== x) {
+			assert.ok(performance.now() - sent < 2000, "the position never came");
+			await wait(5);
+		}
+
+		worst = Math.max(worst, performance.now() - sent);
+		await wait(90);
+	}
+
+	const snaps = viewer.messages.slice(from).filter((m) => m.t === "snap").length;
+	console.log(`${count} players: worst delay ${Math.round(worst)} ms, ${snaps} packets for 12 positions in ${Date.now() - started} ms`);
+	if (direct) assert.ok(worst < 200, "a small party waits for its positions");
+	else assert.ok(snaps <= (Date.now() - started) / 500 + 2, "a big party gets too many packets");
+	for (const ws of party) ws.close();
+}
+
 for (const ws of [bob, other]) ws.close();
 console.log("RELAY TESTS OK");
 process.exit(0);

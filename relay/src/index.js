@@ -21,6 +21,11 @@ const PM_BURST = 20;
 const MIN_GAP_MS = 200;
 /** Paczka z pozycjami wychodzi najwyżej co tyle ms, niezależnie od liczby wiadomości. */
 const FLUSH_MS = 500;
+/**
+ * A party this small gets every position at once. Waiting for a batch keeps the object awake, and the free plan counts
+ * that time; sent messages are not counted. Bigger parties still get batches, there the messages would grow too fast.
+ */
+const DIRECT_MEMBERS = 8;
 /** Pozycji starszej niż tyle ms nie wysyłamy: gracz przestał pisać (wyszedł, wiszą stare dane). */
 const STALE_MS = 120_000;
 // Po zerwaniu połączenia bez "away"/"leave" (wyłączona gra, crash) gracz ma tyle czasu na powrót, zanim reszta dostanie "left".
@@ -271,7 +276,7 @@ export class Room extends DurableObject {
 
 	schedule() {
 		const now = Date.now();
-		if (now - this.lastFlush >= FLUSH_MS) {
+		if (now - this.lastFlush >= FLUSH_MS || this.open().length <= DIRECT_MEMBERS) {
 			this.flush();
 		} else if (!this.alarmPending) {
 			// Licznik w pamięci zamiast alarmu: alarm to zapis do magazynu, a darmowy plan liczy wiersze zapisu.
