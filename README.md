@@ -31,34 +31,43 @@ Works with Sodium, Iris, ImmediatelyFast and many other popular mods. See [Compa
 ## Installation
 
 1. Install Fabric Loader for your Minecraft version.
-2. Put Fabric API and `kerf-client-<version>+<minecraft version>.jar` (for example `kerf-client-1.0.92+1.21.11.jar`) into your `mods` folder.
+2. Put Fabric API and `kerf-client-<version>+<minecraft version>.jar` (for example `kerf-client-1.1.1+1.21.11.jar`) into your `mods` folder.
 3. Start the game.
 
 ## How to use
 
-Press Right Shift to open the menu. You can change this key in Options > Controls or in the menu under Personalization > Settings.
+Press **Right Shift** to open the menu. The first time, a short setup asks for your language, the look, the features you want and your keys. You can skip it.
 
-There are two menus: the new one (default) and the classic one. Switch between them in Settings with the "Menu" option. The new menu shows the modules as tiles; a click opens the settings of a module with a live preview. It has four themes (Lagoon, Cocoa, Cream, Graphite) and three icon styles (3D, 2D color, 2D without color). With "Module list" in Settings set to "Side list", the modules stay in a list beside the settings.
+| You want to | Do this |
+|---|---|
+| Change a module | Click it. Its settings open with a live preview |
+| Turn a module on or off | Right-click it or click its switch |
+| Add a module to Favorites | Click its star |
+| Find something | Type in the search field. It also finds settings |
+| Move the HUD | Open **HUD Editor** and drag the elements |
+| Change the key of a module | Open the settings of the module (Zoom, Freelook, Waypoints and others) |
+| Change the look, size or language | Open **Settings**. There are four themes, three icon styles and 12 languages |
+| Go back to the old menu | Settings, "Menu", Classic |
 
-The rest of this section describes the classic menu. It is one window. The sidebar on the left has three sections: Features (All, HUD, Combat, Visuals, Items, Misc), Tools (Party, Waypoints, HUD Editor) and Personalization (Profiles, Settings). The top bar shows the page title and the search field, which finds features by name, description or setting.
-
-Features show as tiles or as a list (switch at the right of the filter chips). Click a tile to open its settings; click its name bar or right-click it to turn it on or off. The chips filter by favorites or enabled features and change the sort order. Click the star on a tile to add it to your favorites; favorites always come first.
-
-A feature's page shows a live preview and each setting in its own card, with "Restore defaults" at the bottom. Party, Waypoints, Sounds, the crosshair editor and the color picker open as pages in the same window; the arrow in the top bar (or Esc) goes back.
-
-Click "HUD Editor" to move HUD elements. Drag an element to place it, drag a corner to resize it, use the mouse wheel to scale it and right-click to reset it. Arrow keys move it by one pixel, G shows a grid and S toggles snapping.
-
-Settings holds the menu theme (Acrylic by default, other presets or your own accent color), the menu scale (Auto or 100-600%, independent of the game's GUI scale), the smooth font (Poppins in menus, Montserrat for Cyrillic; the HUD keeps the pixel font), the module view, the language, the menu key, "Run the first setup again" and a reset of all settings.
-
-The menu and the HUD come in 12 languages: English, Polski, Deutsch, Español, Français, Português (Brasil), Italiano, Čeština, Русский, Українська, Türkçe and 简体中文. A text that has no translation yet is shown in English.
-
-The first time you open the menu, a short setup asks for the language, the look, the features you want and your keys. Every choice works right away, and you can skip it.
+**In the HUD Editor:** drag a corner to resize, use the mouse wheel to scale, right-click to reset. Arrow keys move by one pixel, G shows a grid and S turns snapping on or off.
 
 ### Profiles
 
-Personalization > Profiles keeps sets of all mod settings: enabled features, their settings, Command Keys binds and HUD positions. The active profile saves your changes by itself; loading another profile first saves the current one. "Copy code" puts a short `AIO1-...` code in your clipboard that only holds what differs from the defaults; a friend pastes it with "Import code". No server is involved. Waypoints, party data, notes and your language are not part of a profile, and Freelook and Instant Hit are never turned on from someone else's code.
+A profile keeps your modules, their settings, binds and HUD positions. Changes save by themselves.
 
-Modules that do something on a key (Freelook, Zoom, Stopwatch, Markers, Waypoints, Party, Lock Items) have that key in their settings; it is the same key as in Options > Controls. Modules are switched on and off only in the menu.
+**Share your setup:** click "Copy code" and send the `AIO1-...` code to a friend, who pastes it with "Import code". The code holds no waypoints, party data or notes. It never turns on [risky modules](#risky-modules).
+
+<details>
+<summary><b>More about the menu</b></summary>
+
+- **Module list:** set it to "Side list" in Settings to keep the modules beside the settings instead of tiles.
+- **Menu scale:** Auto or 100-600%, separate from the GUI scale of the game.
+- **Menu key:** change it in Settings or in Options > Controls. Module keys are in both places too.
+- **Languages:** English, Polski, Deutsch, Español, Français, Português (Brasil), Italiano, Čeština, Русский, Українська, Türkçe and 简体中文. A text without a translation is shown in English.
+- **Start over:** Settings has "Run the first setup again" and a reset of all settings.
+- **Classic menu:** one window with the categories, tools, profiles and settings on the left. Features show as tiles or as a list, and the chips above them filter and sort. It has its own themes (Acrylic by default) and your own accent color.
+
+</details>
 
 ### Commands
 
@@ -278,7 +287,20 @@ The Optimization module (Misc) has these options. All are off by default.
 
 ### Measured FPS
 
-How the numbers were made:
+All options on, compared with all off:
+
+| | Surface | Underwater |
+|---|---|---|
+| **Kerf Client alone** | 509 to 537 FPS (+5%) | 586 to 682 FPS (+16%) |
+| **With Sodium, Lithium, FerriteCore and ImmediatelyFast** | 434 to 499 FPS (+15%) | 426 to 486 FPS (+14%) |
+
+- **HUD Caching** helps the most next to Sodium: +9% to +14%. The more HUD you have on, the more it saves.
+- The other options alone change almost nothing in this scene. They help with crowds behind walls, in the Nether and with 128x or bigger resource packs.
+- Compare the numbers only within one row. They don't show what Sodium itself gives you.
+- The numbers move by 3-5% on their own. Measured on 1.21.11 with Kerf Client 1.0.52, a Ryzen 5 PRO 4650G and an RTX 3050.
+
+<details>
+<summary><b>All numbers and how they were made</b></summary>
 
 - **Hardware:** AMD Ryzen 5 PRO 4650G, NVIDIA GeForce RTX 3050 (driver 621.01), 16 GB RAM, Windows 11 Pro.
 - **Game:** Minecraft 1.21.11, Java 21, Fabric Loader 0.20.1, Fabric API 0.141.6, Kerf Client 1.0.52. Window 1920x1080, render distance 12, VSync off, no FPS limit.
@@ -330,13 +352,11 @@ Fog Occlusion and Animate Only Visible Textures are locked when Sodium is instal
 | HUD Caching | 485 | +14% | 234 | 144-529 |
 | All options on | 486 | +14% | 227 | 475-508 |
 
-What this shows:
-
-- **HUD Caching** gives the clearest gain, especially together with Sodium (+9% to +14%). The more HUD elements you have on, the more it saves.
-- **All options together** give +5% to +16% here.
 - **Entity Culling, Fog Occlusion and Animate Only Visible Textures** alone stay within the noise in this scene. They help in other situations: Entity Culling with many players or mobs behind walls (more than 120 zombies, for example a crowded server spawn), Fog Occlusion in lava, in the Nether or deep under water with a short view range, and Animate Only Visible Textures with 128x and larger resource packs, where every animated texture costs much more.
 
 The benchmark is part of the repository's test code. Run it with `./gradlew :1.21.11:runClientGameTest` and the JVM options `-Daio.bench=true -Dfabric.client.gametest.disableNetworkSynchronizer=true`; the table is written to `versions/1.21.11/build/run/clientGameTest/aio_bench.md`.
+
+</details>
 
 ## Compatibility
 
