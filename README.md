@@ -65,133 +65,204 @@ Modules that do something on a key (Freelook, Zoom, Stopwatch, Markers, Waypoint
 - `/fightreport` opens the card of your last fight.
 - `/calc <expression>` is a chat calculator, for example `/calc 2+2*3`. It supports `+ - * / % ^`, brackets, `sqrt()` and `pi`. Nothing is sent to the server.
 
-## Features
+## Modules
 
-### HUD
+Over 100 modules. Everything can be turned on or off by itself. Click a category to see its modules.
 
-| Module | What it does |
+<details>
+<summary><img src="docs/icons/cat_hud.png" width="20" alt=""> <b>HUD</b> (33): Armor, potions, coordinates, FPS, ping, compass, WAILA, music</summary>
+
+| | Module | What it does |
+|---|---|---|
+| <img src="docs/icons/armor_hud.png" width="24" alt=""> | **Armor HUD** | Your armor and its durability by the hotbar, with a sound when a piece gets low |
+| <img src="docs/icons/item_preview.png" width="24" alt=""> | **Item Preview** | Counts the items you pick: totems, gapples, pearls |
+| <img src="docs/icons/potion_status.png" width="24" alt=""> | **Potion Status** | Active effects with the time left |
+| <img src="docs/icons/key_overlay.png" width="24" alt=""> | **Key Overlay** | The key of each hotbar slot |
+| <img src="docs/icons/coordinates.png" width="24" alt=""> | **Coordinates** | X / Y / Z with colored axes |
+| <img src="docs/icons/compass.png" width="24" alt=""> | **Direction** | Compass strip with your heading in degrees |
+| <img src="docs/icons/locator_bar.png" width="24" alt=""> | **Locator Bar** | Player heads and names on the locator bar, also on the XP bar |
+| <img src="docs/icons/fps.png" width="24" alt=""> | **FPS** | Frames per second |
+| <img src="docs/icons/ping.png" width="24" alt=""> | **Ping** | Delay to the server |
+| <img src="docs/icons/cps.png" width="24" alt=""> | **CPS** | Clicks per second, left and right |
+| <img src="docs/icons/combo.png" width="24" alt=""> | **Combo Counter** | Hits you landed in a row without getting hit |
+| <img src="docs/icons/reach_display.png" width="24" alt=""> | **Reach Display** | Distance of your last hit, measured the way the server does it |
+| <img src="docs/icons/speedometer.png" width="24" alt=""> | **Speedometer** | Your speed in blocks per second |
+| <img src="docs/icons/sprint_status.png" width="24" alt=""> | **Sprint/Sneak Status** | Shows whether you sprint or sneak, useful with Toggle Sprint |
+| <img src="docs/icons/lag_detector.png" width="24" alt=""> | **Lag Detector** | Warns when the server stops answering |
+| <img src="docs/icons/server_address.png" width="24" alt=""> | **Server Address** | The server you play on |
+| <img src="docs/icons/day.png" width="24" alt=""> | **Day** | Day number of the world |
+| <img src="docs/icons/clock.png" width="24" alt=""> | **Clock** | Time on your computer |
+| <img src="docs/icons/stopwatch.png" width="24" alt=""> | **Stopwatch** | Start, stop and reset with keys |
+| <img src="docs/icons/sleep_timer.png" width="24" alt=""> | **Sleep Timer** | Minutes until you can sleep in a bed |
+| <img src="docs/icons/elytra_pitch.png" width="24" alt=""> | **Elytra Pitch** | Your angle while gliding |
+| <img src="docs/icons/bow_pitch.png" width="24" alt=""> | **Bow Pitch** | Your angle while you hold a bow or crossbow |
+| <img src="docs/icons/saturation.png" width="24" alt=""> | **Saturation** | Gold outline on the hunger bar, and what the food in your hand would add |
+| <img src="docs/icons/media.png" width="24" alt=""> | **Media Player** | The song that is playing, with cover, buttons and progress bar. Windows only |
+| <img src="docs/icons/jade.png" width="24" alt=""> | **WAILA** | What you look at: name, mod, health, growth, breaking progress |
+| <img src="docs/icons/custom_f3.png" width="24" alt=""> | **Custom F3** | Your own F3 screen, built from blocks in an editor. Not on 26.4 |
+| <img src="docs/icons/hud_tweaker.png" width="24" alt=""> | **HUD Tweaker** | Move and scale the title, scoreboard, bossbar and Tab list |
+| <img src="docs/icons/party_notes.png" width="24" alt=""> | **Notes** | Your notes and tasks pinned to the screen |
+| <img src="docs/icons/party_list.png" width="24" alt=""> | **Party List** | Heads and names of your party |
+| <img src="docs/icons/party_vote.png" width="24" alt=""> | **Party Vote** | The vote window of the party |
+| <img src="docs/icons/inventory_viewer.png" width="24" alt=""> | **Inventory Viewer** | Your inventory on screen |
+| <img src="docs/icons/death_counter.png" width="24" alt=""> | **Death Counter** | Your deaths in this world or on this server |
+| <img src="docs/icons/tools_stats.png" width="24" alt=""> | **Tools Stats** | Durability of the tool in hand and blocks mined with it |
+
+</details>
+
+<details>
+<summary><img src="docs/icons/cat_combat.png" width="20" alt=""> <b>Combat</b> (12): Hitboxes, crosshair, health, fight report, enemy info</summary>
+
+| | Module | What it does |
+|---|---|---|
+| <img src="docs/icons/crosshair.png" width="24" alt=""> | **Crosshair Indicator** | Changes color on a target, or draw your own crosshair |
+| <img src="docs/icons/hitboxes.png" width="24" alt=""> | **Combat Hitboxes** | F3+B hitboxes with your own colors for target, players and mobs |
+| <img src="docs/icons/hit_color.png" width="24" alt=""> | **Hit Color** | Color, opacity and fade of the red hit flash |
+| <img src="docs/icons/health.png" width="24" alt=""> | **Player Health Indicators** | Hearts or a heart count by player names, never through walls |
+| <img src="docs/icons/enemy_info.png" width="24" alt=""> | **Enemy Info** | Shield ready or disabled, armor wear, golden apple timer, effects and ping of an opponent |
+| <img src="docs/icons/nick_alarm.png" width="24" alt=""> | **Nick Alarm** | Red alarm and an arrow when an enemy comes into range |
+| <img src="docs/icons/fight_report.png" width="24" alt=""> | **Fight Report** | After a fight: hits, damage, combo, distance and totems, with a history |
+| <img src="docs/icons/damage_calc.png" width="24" alt=""> | **Damage Calculator** | Damage of one hit and hits to kill for a weapon and armor |
+| <img src="docs/icons/damage_tint.png" width="24" alt=""> | **Damage Tint** | Screen edges turn red at low health |
+| <img src="docs/icons/cooldown_fix.png" width="24" alt=""> | **Cooldown Fix** | Keeps the attack indicator in sync with the server (MC-218570) |
+| <img src="docs/icons/instant_hit.png" width="24" alt=""> | **Instant Hit** \* | Shows hits before the server confirms them |
+| <img src="docs/icons/auto_clicker.png" width="24" alt=""> | **Block Auto Clicker** \* | Places blocks at the CPS you choose while you hold right click |
+
+</details>
+
+<details>
+<summary><img src="docs/icons/cat_visuals.png" width="20" alt=""> <b>Visuals</b> (29): Zoom, fullbright, low fire, motion blur, fog, clear glass</summary>
+
+| | Module | What it does |
+|---|---|---|
+| <img src="docs/icons/zoom.png" width="24" alt=""> | **Zoom** | Zoom on a key, change it with the mouse wheel, smooth or instant |
+| <img src="docs/icons/freelook.png" width="24" alt=""> | **Freelook** \* | Look around your player while you hold a key |
+| <img src="docs/icons/fullbright.png" width="24" alt=""> | **Fullbright** | Brightness above the vanilla limit |
+| <img src="docs/icons/low_fire.png" width="24" alt=""> | **Low Fire** | Lower and fainter fire on the screen |
+| <img src="docs/icons/clear_view.png" width="24" alt=""> | **Clear View** | No pumpkin or spyglass overlay, no fog in water and lava, no own particles |
+| <img src="docs/icons/hide.png" width="24" alt=""> | **Hide** | Hides arrows, frost, fire on mobs, maps in item frames and other distractions |
+| <img src="docs/icons/motion_blur.png" width="24" alt=""> | **Motion Blur** | Blurs the picture when the camera moves; your hand stays sharp |
+| <img src="docs/icons/block_outline.png" width="24" alt=""> | **Block Outline** | Color and style of the block highlight |
+| <img src="docs/icons/nametags.png" width="24" alt=""> | **Nametags** | White names and your own background |
+| <img src="docs/icons/own_name.png" width="24" alt=""> | **Name in 3rd Person** | Your own name above your head |
+| <img src="docs/icons/no_camera_shake.png" width="24" alt=""> | **No Camera Shake** | No view bobbing, but the hand still swings |
+| <img src="docs/icons/no_jump_delay.png" width="24" alt=""> | **No Jump Delay** \* | Hold space to jump again the moment you land |
+| <img src="docs/icons/no_potion_particles.png" width="24" alt=""> | **No Potion Particles** | Hides them |
+| <img src="docs/icons/no_explosion_particles.png" width="24" alt=""> | **No Explosion Particles** | Hides them |
+| <img src="docs/icons/fog.png" width="24" alt=""> | **Fog Customizer** | Removes the fog at the edge of your view, less fog in the Nether, the End and rain |
+| <img src="docs/icons/time_weather.png" width="24" alt=""> | **Time & Weather** | Fixed time and weather, only on your screen |
+| <img src="docs/icons/world_color.png" width="24" alt=""> | **World Color** | From black and white to more vivid colors |
+| <img src="docs/icons/light_overlay.png" width="24" alt=""> | **Light Overlay** | Marks blocks where mobs can spawn |
+| <img src="docs/icons/tnt_timer.png" width="24" alt=""> | **TNT Timer** | Seconds left above lit TNT |
+| <img src="docs/icons/inventory_blur.png" width="24" alt=""> | **Inventory Blur** | Blurs the world behind your inventory and chests |
+| <img src="docs/icons/hide_foliage.png" width="24" alt=""> | **Hide Foliage** | Hides grass and flowers, leaves too if you want |
+| <img src="docs/icons/clear_glass.png" width="24" alt=""> | **Clear Glass** | Glass you can't see but still can't walk through |
+| <img src="docs/icons/fishing_line.png" width="24" alt=""> | **Custom Fishing Line** | Color and thickness of the line |
+| <img src="docs/icons/custom_health.png" width="24" alt=""> | **Custom Health Color** | Hearts in your color |
+| <img src="docs/icons/custom_hunger.png" width="24" alt=""> | **Custom Hunger Color** | Hunger icons in your color |
+| <img src="docs/icons/custom_xp.png" width="24" alt=""> | **Custom XP Color** | XP bar and level in your color |
+| <img src="docs/icons/shulker_glow.png" width="24" alt=""> | **Highlight Shulker Projectiles** | Shulker bullets glow, also through walls |
+| <img src="docs/icons/elder_guardian.png" width="24" alt=""> | **Remove Elder Guardian Effect** | Hides the ghost on the screen. Mining fatigue stays |
+| <img src="docs/icons/breeding_timer.png" width="24" alt=""> | **Breeding Timer** | Love time and cooldown above animals (an estimate, the server doesn't send it) |
+
+</details>
+
+<details>
+<summary><img src="docs/icons/cat_items.png" width="20" alt=""> <b>Items</b> (17): Lock items, shulker preview, inventory search, better tooltips</summary>
+
+| | Module | What it does |
+|---|---|---|
+| <img src="docs/icons/lock_items.png" width="24" alt=""> | **Lock Items** | Locked items can't be dropped or moved. Press L over a slot |
+| <img src="docs/icons/anti_break.png" width="24" alt=""> | **Anti Break Tools** | Stops you from using a tool that is about to break |
+| <img src="docs/icons/hotbar_guard.png" width="24" alt=""> | **Hotbar Layout** | Save your hotbar; wrong slots get a red frame |
+| <img src="docs/icons/inventory_search.png" width="24" alt=""> | **Inventory Search** | Search box above your inventory and chests |
+| <img src="docs/icons/shulker_preview.png" width="24" alt=""> | **Shulker Preview** | Hover a shulker box to see what is inside |
+| <img src="docs/icons/quick_move.png" width="24" alt=""> | **Chest Quick Move** | Take all, put all and top up stacks with one click |
+| <img src="docs/icons/enchant_preview.png" width="24" alt=""> | **Enchant Preview** | All enchantments of the three slots, not only the first one |
+| <img src="docs/icons/tooltips.png" width="24" alt=""> | **Better Tooltips** | Durability in numbers, food values, max enchantment level, repair penalty |
+| <img src="docs/icons/item_tracker.png" width="24" alt=""> | **Item Tracker** | Items you pick glow on the ground and get a beam |
+| <img src="docs/icons/item_physics.png" width="24" alt=""> | **Item Physics** | Dropped items lie on the ground |
+| <img src="docs/icons/view_model.png" width="24" alt=""> | **View Model** | Position and scale of the items in your hands |
+| <img src="docs/icons/shield.png" width="24" alt=""> | **Shield** | Shield animation fixes (MC-238293), position and scale |
+| <img src="docs/icons/old_animations.png" width="24" alt=""> | **1.7 Animations** | 1.7 style sword block and no item dip after a hit |
+| <img src="docs/icons/totem.png" width="24" alt=""> | **Totem Tweaks** | Size of the totem pop |
+| <img src="docs/icons/boat_view.png" width="24" alt=""> | **Boat Item View** | Items stay visible while you row |
+| <img src="docs/icons/invisible_hand.png" width="24" alt=""> | **Invisible Hand** | See-through hand while you are invisible |
+| <img src="docs/icons/fast_xp.png" width="24" alt=""> | **Fast XP** | Throws XP bottles faster while you hold use |
+
+</details>
+
+<details>
+<summary><img src="docs/icons/cat_misc.png" width="20" alt=""> <b>Misc</b> (14): Party, waypoints, markers, chat, sounds, FPS options</summary>
+
+| | Module | What it does |
+|---|---|---|
+| <img src="docs/icons/party.png" width="24" alt=""> | **Party (beta)** | Play with friends: heads on screen, shared markers, waypoints and notes. [More below](#party) |
+| <img src="docs/icons/waypoints.png" width="24" alt=""> | **Waypoints** | Places with a name, color and icon, seen from far away and underground |
+| <img src="docs/icons/markers.png" width="24" alt=""> | **Markers** | Middle click marks a block or mob, and your party sees it too |
+| <img src="docs/icons/command_keys.png" width="24" alt=""> | **Command Keys** | A key sends a command such as `/spawn` or a chat message |
+| <img src="docs/icons/chat_tweaks.png" width="24" alt=""> | **Chat Tweaks** | Time next to messages, repeated ones merged, your name highlighted |
+| <img src="docs/icons/chat_history.png" width="24" alt=""> | **More Chat History** | Keeps more than 100 messages |
+| <img src="docs/icons/sounds.png" width="24" alt=""> | **Sounds** | Volume of any sound by name, 0-200% |
+| <img src="docs/icons/auto_reconnect.png" width="24" alt=""> | **Auto Reconnect** | Counts down and joins again after a disconnect |
+| <img src="docs/icons/no_sign_gui.png" width="24" alt=""> | **No Sign GUI** | Placed signs don't open the edit screen |
+| <img src="docs/icons/anti_amethyst.png" width="24" alt=""> | **Anti Amethyst Mining** | You can't break budding amethyst |
+| <img src="docs/icons/anti_strip.png" width="24" alt=""> | **Anti Strip Log** | Your axe won't strip logs. Hold Shift to do it anyway |
+| <img src="docs/icons/optimization.png" width="24" alt=""> | **Optimization** | FPS options, see [Performance](#performance) |
+| <img src="docs/icons/entity_distance.png" width="24" alt=""> | **Entity Distance** | Separate render distance for players, mobs and items |
+| <img src="docs/icons/unfocused_fps.png" width="24" alt=""> | **Unfocused FPS Limit** | Fewer FPS while the game is in the background |
+
+</details>
+
+Modules marked with \* are banned on many servers. They are off by default and show a warning first. See [Risky modules](#risky-modules).
+
+**Good to know**
+
+- **Player Health Indicators** shows players up to 32 blocks away by default. Hearts over invisible players in armor are off, because many servers ban for it.
+- **WAILA** shows what a furnace or brewing stand is making only in singleplayer. Most servers don't send that.
+- **Armor HUD, Item Preview and Potion Status** have three styles: plain, Vanilla GUI and Resourcepack GUI.
+- **Motion Blur** is off with VulkanMod.
+- **Toggle sprint and sneak** stay on after you respawn (fixes MC-263293, no setting needed).
+
+### Party
+
+| Party | How it works |
 |---|---|
-| Armor HUD | Your armor and its durability next to the hotbar, with a sound when a piece gets low. |
-| Item Preview | Counters of chosen inventory items (totems, gapples, pearls...) next to the hotbar. |
-| Potion Status | Active effects with time left, in place of the vanilla corner icons. Vertical or horizontal. |
-| Key Overlay | Keys bound to each hotbar slot. |
-| Coordinates | X / Y / Z with colored axes, in one line or stacked. |
-| Locator Bar | Player heads on the locator bar with an outline in their color, names and the direction you face. The "On XP bar" option keeps the experience bar and draws the icons on it. |
-| FPS, Ping, CPS, Day, Clock | Small info labels. |
-| Reach Display | Distance to the target on your last hit, from your eyes to its hitbox (the way the server measures it). Misses don't count. It hides a few seconds after the hit. |
-| Sprint/Sneak Status | Shows `[Sprint (Toggled)]`, `[Sneak]` and similar, useful with Toggle Sprint. |
-| Lag Detector | Warns when the server stops sending packets, so you know a miss was lag. |
-| Direction | Compass strip with the direction you face and the heading in degrees. |
-| Elytra Pitch, Bow Pitch | Your pitch angle while gliding or drawing a bow. |
-| Saturation | Gold outline on the hunger bar for saturation. Holding food blinks what it would add. Follows the shape of your resource pack's icons. |
-| Media Player | What is playing in Spotify or the browser, with the cover, play/pause and skip buttons and a progress bar with the time. Open the chat to click them; a click on the bar moves the song. There is also a one-line version. Windows only. |
-| HUD Tweaker | Position and scale of the title, actionbar, scoreboard, bossbar and the Tab player list, and an option to lift the hotbar off the bottom edge. |
-| WAILA | A panel about the block or creature you look at: its name and mod, how far you have broken it, crop growth, health, speed and jump of horses, villager level. In singleplayer also what a brewing stand or furnace is making and the time left; most servers don't send that to the client. |
-| Notes | Notes pinned to the screen: a "Notes" heading with the note text and its tasks below (ticked ones are crossed out). Pin a note in the party menu, Notes tab. You can write notes without a party too: those are personal (only you see them) and are saved for good; notes made while in a party are shared with it. |
-| Party List | Heads and names of your party members on screen, the leader in gold and offline members dimmed. |
+| **Who can do what** | Anyone can invite, only the leader can remove members |
+| **On screen** | Heads of members with distance and name, their markers and shared waypoints |
+| **Coordinates** | Only after the party votes for them |
+| **Notes** | Shared notes with formatting and tasks to tick off. The author and the leader can edit or delete them |
+| **Screenshots** | Sent to the party through catbox.moe, see [below](#party-screenshots-and-catboxmoe) |
+| **How long it lasts** | Temporary by default. After a vote it is permanent and comes back when you meet again |
+| **Different servers** | One party for all servers, or a separate one on each. On networks such as Hypixel the menu shows which server each member is on |
+| **Privacy** | Goes through the party server of the mod. It never writes to the Minecraft chat |
 
-Armor HUD, Item Preview and Potion Status have three styles: plain, Vanilla GUI (always the original Minecraft textures) and Resourcepack GUI (textures from your resource pack).
+## Modules off on some servers
 
-### Combat
+Some servers ban for modules that are fine elsewhere. The mod turns those off while you play there, and your settings come back when you leave.
 
-| Module | What it does |
-|---|---|
-| Crosshair Indicator | Crosshair that changes color on a target, or your own pixel crosshair drawn in a built-in editor. |
-| Combat Hitboxes | Custom F3+B hitboxes with separate colors for your target, players and mobs. |
-| Hit Color | Color, opacity and fade of the red hit flash. |
-| Player Health Indicators | Hearts or a heart count by player names, only for players within a set distance (32 blocks by default). Optionally over mobs and invisible players in armor too, never through walls. Hearts over invisible players are off by default: many servers ban for it. |
-| Fight Report | After a fight with a player, a chat message and a card with hits landed, damage dealt in hearts, longest combo, average distance, opponent totems and your armor wear. Keeps a history of recent fights. |
-| Damage Calculator | Damage of one hit and hits to kill: weapon, sharpness up to 500, strength, crits, opponent armor, protection per piece, resistance, absorption and saturation healing. |
-| Cooldown Fix | Keeps the attack indicator in sync with the server (MC-218570). |
-| Instant Hit | Shows hits before the server confirms them. See the note below. |
+**Instant Hit is off on all 14 servers.** The rest:
 
-### Modules off on some servers
+| Server | Freelook | Health Indicators | Enemy Info | Block Auto Clicker | Chest Quick Move | No Jump Delay | Also off |
+|---|:-:|:-:|:-:|:-:|:-:|:-:|---|
+| **CubeClash** | off | off |   | off | off |   | Waypoints, Markers, Combat Hitboxes |
+| **DonutSMP** |   | off |   | off | off | off |   |
+| **Hoplite** | off | off | off | off | off | off |   |
+| **Hypixel** | off | off | off | off |   | off | Reach Display, Waypoints, Markers |
+| **MCC Island** | off |   | off | off |   | off |   |
+| **PvP Land** |   | off | off | off | off | off | Fast XP |
+| **PikaNetwork** |   |   |   | off |   | off | Clear Glass |
+| **ManaCube** |   | off | off | off | off | off |   |
+| **Revex.pl** | off |   | off | off | off | off | Fast XP, Highlight Shulker Projectiles, Hearts over invisible players |
+| **McWariaty.pl** |   |   | off | off |   | off | Fast XP |
+| **Anarchia.gg** |   |   | off | off |   | off |   |
+| **PykMC.pl** |   |   |   | off |   | off |   |
+| **RealCraft** |   |   |   | off |   | off | Auto Reconnect, Block Outline, Clear View |
+| **Crafted.pl** |   | off | off |   | off | off |   |
 
-Some servers ban for modules that are fine elsewhere. On the servers below the mod keeps those modules off for as long as you play there and says why in the menu; your settings come back when you leave. The list comes from the published rules of each server, read on 2026-12-29, and from our reading of them where they are general. Rules change, so check them yourself. A server joined by a bare IP address is not recognized.
-
-| Server | Off there |
-|---|---|
-| CubeClash | Freelook, Player Health Indicators, Waypoints, Markers, Block Auto Clicker, Combat Hitboxes, Chest Quick Move, Instant Hit |
-| DonutSMP | Player Health Indicators, Block Auto Clicker, Chest Quick Move, Instant Hit, No Jump Delay |
-| Hoplite | Freelook, Player Health Indicators, Block Auto Clicker, Enemy Info, Chest Quick Move, Instant Hit, No Jump Delay |
-| Hypixel | Freelook, Player Health Indicators, Enemy Info, Block Auto Clicker, Reach Display, Waypoints, Markers, Instant Hit, No Jump Delay |
-| MCC Island | Freelook, Enemy Info, Block Auto Clicker, Instant Hit, No Jump Delay |
-| PvP Land | Player Health Indicators, Enemy Info, Block Auto Clicker, Fast XP, Chest Quick Move, Instant Hit, No Jump Delay |
-| PikaNetwork | Block Auto Clicker, Clear Glass, Instant Hit, No Jump Delay |
-| ManaCube | Player Health Indicators, Enemy Info, Block Auto Clicker, Chest Quick Move, Instant Hit, No Jump Delay |
-| Revex.pl | Freelook, Enemy Info, Block Auto Clicker, Fast XP, Chest Quick Move, Highlight Shulker Projectiles, Instant Hit, No Jump Delay, hearts over invisible players |
-| McWariaty.pl | Enemy Info, Block Auto Clicker, Fast XP, Instant Hit, No Jump Delay |
-| Anarchia.gg | Enemy Info, Block Auto Clicker, Instant Hit, No Jump Delay |
-| PykMC.pl | Block Auto Clicker, Instant Hit, No Jump Delay |
-| RealCraft | Block Auto Clicker, Auto Reconnect, Block Outline, Clear View, Instant Hit, No Jump Delay |
-| Crafted.pl | Player Health Indicators, Enemy Info, Chest Quick Move, Instant Hit, No Jump Delay |
-
-### Visuals
-
-| Module | What it does |
-|---|---|
-| Clear View | Removes the pumpkin and spyglass overlays, the dark screen inside blocks, water and lava fog, bobbers hooked on you, and your own particles (food, potion effects, your thrown potions, totem). Particles of other players stay. |
-| Fullbright | Brightness above the vanilla limit. |
-| Block Outline | Color and style of the block highlight (lines, whole block or visible side). |
-| Nametags | White name text and a custom background. |
-| Low Fire | Lower, fainter fire overlay. |
-| No Potion Particles, No Explosion Particles | Hides those particles. |
-| Name in 3rd Person | Your own name above your head in third person. |
-| No Camera Shake | Turns off view bobbing for the camera but keeps the hand swing. |
-| No Jump Delay (risky) | Hold space to jump again the moment you land, with no pause between jumps. Banned on some servers, so it needs the warning window and stays on until the game restarts, like Instant Hit. |
-| Motion Blur | Blurs the picture along the camera's motion, per pixel (from the depth buffer and the previous frame), with a strength slider. Your hand and the held item stay sharp. Only camera motion counts: a player walking past a still camera is not blurred. Off with VulkanMod. |
-| Freelook | Look around your player while holding a key, like Perspective Mod. See the note below. |
-| Zoom | Zoom on a key (C by default, hold or toggle). Mouse wheel changes the zoom, with a starting zoom, smooth or instant transition, a cinematic camera option and lower mouse sensitivity while zoomed. |
-| Highlight Shulker Projectiles | Shulker bullets glow in a color you pick and show through walls. |
-| Remove Elder Guardian Effect | Hides the Elder Guardian screen animation. Mining fatigue stays, the server applies it. |
-| Breeding Timer | Above animals in love mode, counts down the love time and the cooldown before the next breeding. The server doesn't send these timers, so it is an estimate from the moment you saw the hearts. |
-
-### Texture
-
-A "Texture" card in Visuals: Hide Foliage (grass, flowers, optionally leaves), Clear Glass (glass is invisible but still solid), Custom Fishing Line (color and thickness) and Custom Health, Hunger and XP Color (hearts, hunger icons, the XP bar and the level number of your resource pack in your color; poisoned, withered and frozen hearts stay).
-
-### Survival
-
-A "Survival" card in the menu with small modules inside.
-
-| Module | What it does |
-|---|---|
-| Lock Items | Locked items can't be dropped or moved (moving is optional). Hover a slot and press L (changeable in the module) to lock it, with a colored frame around it; with another key than L it also locks the item in your hand. Locks follow the slot or the item type, your choice. |
-| Anti Break Tools | Blocks mining, hitting and using a tool when it has the chosen number of uses left (1 by default). |
-| Anti Amethyst Mining | You can't break budding amethyst. |
-| Anti Strip Log | An axe won't strip a log. Hold Shift to strip anyway. |
-| Death Counter | HUD: how many times you died in this world or on this server. Saved between sessions. |
-| Tools Stats | HUD: durability of the tool in hand and blocks mined with it (kills for swords, mace and trident), counted per game session. |
-| Inventory Viewer | HUD: your inventory on screen, in vanilla style or on a colored background. |
-
-### Items
-
-| Module | What it does |
-|---|---|
-| View Model | Position and scale of items in the main hand and offhand. |
-| Shield | Shield animation fixes (MC-238293, block delay) and the shield's position and scale. |
-| 1.7 Animations | 1.7 style sword block while blocking with a shield, and no item dip after a hit. |
-| Totem Tweaks | Size of the totem pop animation. |
-| Boat Item View | Items in hand, such as maps, stay visible while rowing. |
-| Fast XP | Throws XP bottles faster while holding use. |
-| Invisible Hand | See-through first person hand while you are invisible. |
-
-### Misc
-
-| Module | What it does |
-|---|---|
-| Command Keys | Bind a key or mouse button to a command (`/spawn`) or a chat message. |
-| More Chat History | Keeps more chat messages than vanilla's 100. |
-| Chat Tweaks | Time next to each chat message (14:05, with seconds or 12-hour), repeated messages merged into one line with a counter (x2, x3...), and messages with your name or your own words highlighted with a colored bar and a sound. Off by default. |
-| No Sign GUI | Placed signs don't open the edit screen. |
-| Waypoints | Save places with a name, color and icon, with a key or /waypoint; a beam, name and distance show in the world, also far away and underground. The eye button in the list hides a single waypoint. In a party, the share button sends a waypoint to everyone; it stays on the server where it was shared and shows "(party)" next to its name. |
-| Markers | Middle mouse button places a marker where you look (block icon, distance, coordinates); people in your client-side party see it too (`/mparty invite`). |
-| Party (beta) | Client-side party (one for all servers, or a separate one on every server) that anyone can invite to and only the leader can remove members from, a party menu (heads, kick), shared markers, shared waypoints and member coordinates enabled by vote. Everything goes through the party server of the mod; it never writes to the chat of the Minecraft server. You can invite friends who are online. Members' heads show on screen where they are, with distance and name; heads of far members move smoothly between position updates. The menu has three tabs: Members, Notes (shared notes with bold, underline, colours and tasks to tick off; the author and the leader can edit or delete a note) and Screenshots (see below). A party is temporary by default; by vote it becomes permanent, which keeps it for every member even when everyone leaves the game, and it comes back by itself when you meet again. On networks with several servers (like Hypixel lobbies and games) the party stays when members are on different servers, and the menu shows which server each member is on instead of coordinates. |
-| Party Vote | The vote window of the party (place it in the HUD Editor). It drops in from the top with one bounce, can play a sound and can use the vanilla look. Its settings are in the Party module. |
-| Sounds | Change the volume of any sound by name (0-200%), with search and a hint to turn on subtitles. |
-| Optimization | FPS options, see [Performance](#performance). An option another mod already handles is locked with the reason shown. |
-
-The mod also fixes MC-263293 without a setting: toggle sprint and toggle sneak stay on after you respawn.
+- An empty field means the mod does not block it there. It does not mean the server allows it.
+- The list comes from the published rules of each server, read on 2026-12-29, and from our reading of them where they are general. Rules change, so check them yourself.
+- A server joined by a bare IP address is not recognized.
 
 ## Performance
 
@@ -269,11 +340,45 @@ The benchmark is part of the repository's test code. Run it with `./gradlew :1.2
 
 ## Compatibility
 
-Tested with Fabric Loader 0.20.1: Minecraft 1.21.11 (Fabric API 0.141.6), 26.1.2 (0.155.3), 26.2 (0.161.0) and 26.3 (0.166.2). In each test the game started with the listed mods and with every Kerf Client module turned on. No crash or mixin error came from Kerf Client.
+Works with Sodium, Iris, Lithium, ImmediatelyFast, Entity Culling, Xaero's Minimap, AppleSkin, BetterF3 and many more.
 
-Minecraft 26.4 (Fabric API 0.169.2) has passed the full Kerf Client test with only Fabric API and Mod Menu, on the OpenGL renderer. The new Vulkan renderer of 26.4 has not been tested yet: in the test setup the game crashed on Vulkan (`VK_ERROR_DEVICE_LOST`). If 26.4 crashes for you on Vulkan, switch Graphics API to OpenGL in the video settings. If it crashes before the menu opens, set `preferredGraphicsBackend:"opengl"` in `options.txt` or start the game with the launch argument `--graphicsBackend opengl`.
+| Minecraft | Tested with other mods | Fabric API in the test |
+|---|---|---|
+| 1.21.11 | Yes | 0.141.6 |
+| 26.1.2 | Yes | 0.155.3 |
+| 26.2 | Yes | 0.161.0 |
+| 26.3 | Yes | 0.166.2 |
+| 26.4 | Only with Mod Menu, on OpenGL | 0.169.2 |
 
-Not every mod has a 26.x version yet. Hit Color Plus and Old Combat have none, Exordium and Health Indicators have none for 26.2 and 26.3, and Nametag Tweaks and Crosshair Indicator have none for 26.3.
+**Crash on 26.4 with Vulkan?** Switch Graphics API to OpenGL in the video settings. If the game crashes before the menu opens, set `preferredGraphicsBackend:"opengl"` in `options.txt` or add the launch argument `--graphicsBackend opengl`. Vulkan crashed in our test (`VK_ERROR_DEVICE_LOST`), so Kerf Client is not tested on it yet.
+
+### Known problems
+
+The first three come from the other mod, not from Kerf Client. The last two were seen only in automated tests, and no Kerf Client code appeared in the errors.
+
+| Mod | Minecraft | What happens | What to do |
+|---|---|---|---|
+| Ok Zoomer 16.0.0-beta.3 | 1.21.11 | Crash on start with Java 21 | Use Java 25 |
+| Perspektive 1.4.8 | 26.2 | Crash on start | Works on 26.3 |
+| Iris 1.11.7 with Sodium 0.9.3 | 26.3 | Sodium blocks Iris 1.12.0 and older | Use an older Sodium |
+| Xaero's World Map 1.47.2 | 26.1.2, 26.2 | Froze while leaving a world | Xaero's Minimap alone was fine |
+| Sodium 0.9.2 | 26.1.2 | Crash while the test took a screenshot | Same crash without the other mods in the test |
+
+### Using it with other mods
+
+| Mod | What to know |
+|---|---|
+| Mods with the same feature | Hit color, fullbright, freelook, zoom, nametags, crosshair, toggle sprint: turn the feature on in one mod only |
+| Sodium | Locks Fog Occlusion, No Error Context and Animate Only Visible Textures. Sodium has its own versions |
+| Exordium | Locks HUD Caching |
+| Entity Culling | Locks the Entity Culling option |
+| Replay Mod | Works on 1.21.11 to 26.3. Its "RECORDING" label covers the top-left corner |
+| VulkanMod 0.6.8 | Works on 1.21.11. Locks Animate Only Visible Textures, and Fog Occlusion likely has no effect |
+
+A locked option shows the reason in the menu.
+
+<details>
+<summary><b>All tested mods and how we test</b></summary>
 
 | Group | Mods |
 |---|---|
@@ -281,40 +386,25 @@ Not every mod has a 26.x version yet. Hit Color Plus and Old Combat have none, E
 | HUD and interface | Zoomify, AppleSkin, BetterF3, Mouse Tweaks, Xaero's Minimap, Xaero's World Map, Jade, Inventory Profiles Next, Shulker Box Tooltip, Controlling, Continuity, Mod Menu |
 | PvP and visuals | Freelook, Perspektive, Gamma Utils, Full Brightness Toggle, Hit Color, Hit Color Plus, Combat Hitbox, Nametag Tweaks, Health Indicators, Dynamic Crosshair, Crosshair Indicator, Toggle Toggle Sprint, Auto Sprint Fix, Old Combat, Not Enough Animations, Particle Rain, Subtle Effects, Debugify |
 
-### Known incompatibilities
+Each test started the game with Fabric Loader 0.20.1, the listed mods and every Kerf Client module turned on. No crash or mixin error came from Kerf Client. The test does not check every feature of every mod.
 
-These problems come from the other mod, not from Kerf Client:
+Some mods have no version for newer Minecraft yet, so they were not tested there: Hit Color Plus and Old Combat (26.x), Exordium and Health Indicators (26.2, 26.3), Nametag Tweaks and Crosshair Indicator (26.3).
 
-- **Ok Zoomer** (16.0.0-beta.3 for 1.21.11) crashes the game on start when Minecraft 1.21.11 runs on Java 21. Its mixin config asks for Java 25, so it only starts on Java 25. The 26.x versions of Ok Zoomer work.
-- **Perspektive** 1.4.8 crashes on start on Minecraft 26.2 (`NoSuchFieldError` in its own code). It works on 26.3.
-- **Iris** 1.11.7 does not load next to Sodium 0.9.3 on Minecraft 26.3: Sodium itself blocks Iris 1.12.0 and older. Until Iris releases a version that works with it, use Iris with an older Sodium.
+</details>
 
-No other mod in the list above is incompatible with Kerf Client.
-
-### Notes
-
-- **Same feature twice.** Mods that do what a Kerf Client module does (hit color, fullbright, freelook, zoom, nametags, crosshair, toggle sprint) load fine together with Kerf Client, but if both are turned on at the same time they may overwrite each other. Turn the feature on in one of them only.
-- **Options locked by other mods.** When another installed mod already does the job, the matching Kerf Client option turns itself off and shows why in the menu:
-  - Sodium: Fog Occlusion, No Error Context and Animate Only Visible Textures.
-  - Exordium: HUD Caching.
-  - Entity Culling (the mod): the Entity Culling option.
-- **Sodium and chunk options.** Sodium replaces the vanilla chunk renderer, so the Kerf Client chunk options (Fog Occlusion, Animate Only Visible Textures) have no effect with it. Sodium has its own versions of these.
-- **Replay Mod** works on Minecraft 1.21.11, 26.1.2, 26.2 and 26.3. While it records, its "RECORDING" label sits over the top-left corner of the screen, so move Kerf Client elements away from there if they overlap.
-- **VulkanMod** 0.6.8 works on Minecraft 1.21.11: the full test passes with it. It replaces the whole renderer, so Animate Only Visible Textures is locked with it and Fog Occlusion likely has no effect. HUD Caching works with it from 1.0.57 (before that the cached HUD was drawn upside down).
-- **Seen only in automated tests, not confirmed in normal play:**
-  - Xaero's World Map 1.47.2 on Minecraft 26.1.2 and 26.2: the game froze while leaving a world. Xaero's Minimap alone was fine.
-  - Sodium 0.9.2 on Minecraft 26.1.2: the game crashed while the test took a screenshot (`Global terrain uniforms have not been updated`). Sodium crashed the same way without the other mods in the test.
-
-  No Kerf Client code appeared in either error. If you see the same in normal play, please open an issue with the game log.
-- The test checks that the game starts and runs with the mods. It does not check every feature of every mod. If you find a problem with a specific mod, please open an issue with the game log.
+Found a problem with a mod? Open an issue with the game log.
 
 ## Beta features
 
 **Party** (with Party Vote) and **Animate Only Visible Textures** are marked "(beta)" in the menu. They work in our tests, but they are new and have had little use on real servers yet. If something goes wrong, please open an issue with the game log.
 
-## Instant Hit and Freelook
+## Risky modules
 
-Some servers forbid mods like these. Both open a warning before they turn on, and once enabled they stay on until you restart the game. They are always off when the game starts. Check a server's rules before joining with them.
+**Instant Hit, Freelook, No Jump Delay and Block Auto Clicker** are banned on many servers. Check the rules before you join with them.
+
+- They open a warning before they turn on.
+- Once on, they stay on until you restart the game.
+- They are off every time the game starts, unless you turn on "Remember risky modules" in Settings.
 
 ## Party screenshots and catbox.moe
 
