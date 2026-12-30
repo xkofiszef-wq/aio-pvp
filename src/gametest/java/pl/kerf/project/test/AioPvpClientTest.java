@@ -3562,8 +3562,13 @@ public class AioPvpClientTest implements FabricClientGameTest {
 		context.runOnClient(client -> {
 			var party = Modules.PARTY;
 			field(party.friends(), "open", true);
-			party.receive(client, "[aio]req Newbie early", "Alice");
-			expect(!party.roles().containsKey("Newbie"), "ask: a member let somebody in without the leader");
+			party.receive(client, "[aio]req Newbie early", "Stranger");
+			expect(!party.roles().containsKey("Newbie"), "ask: a stranger let somebody in");
+			party.receive(client, "[aio]req Guest", "Alice");
+			expect(party.roles().containsKey("Guest"), "invite: the leader did not let in the guest of a plain member");
+			expect(party.roles().get("Alice") == pl.kerf.project.module.Party.Role.INVITER && partySent("Alice", "state 0 " + client.player.getName().getString() + ":L Alice:I Guest:I"), "invite: the members do not know that they may invite " + field(party, "outbox", null));
+			party.receive(client, "[aio]kick", "Alice");
+			expect(party.isLeader(client), "invite: a member kicked the leader");
 			expect(party.answerPopup(true) && partySent("Alice", "askok Newbie"), "ask: the answer did not go back");
 			party.receive(client, "[aio]req Newbie", "Alice");
 			expect(party.roles().containsKey("Newbie"), "ask: the leader agreed, but the player is not in the party");
@@ -5580,9 +5585,8 @@ public class AioPvpClientTest implements FabricClientGameTest {
 					throw new AssertionError("Party: po acc powinienem byc leaderem z Zed w party");
 				}
 
-				party.toggleInviter("Zed");
 				if (party.roles().get("Zed") != pl.kerf.project.module.Party.Role.INVITER) {
-					throw new AssertionError("Party: Zed powinien miec range Inviter");
+					throw new AssertionError("Party: a new member may invite");
 				}
 
 				party.setCoords(true);

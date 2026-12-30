@@ -474,7 +474,7 @@ public class PartyScreen extends Screen implements MenuScale.Scaled, KerfMenu.Sl
 				String label = Lang.t(row.kind() == 1 ? "Przyjmij" : this.friendInvitedMe(e.name()) ? "Dołącz" : "Zaproś");
 				context.drawString(this.font, label, ax + (btnW - this.font.width(label)) / 2, ry + ROW_BUTTONS + 3, denied ? Theme.TEXT_4 : onAccent(), false);
 				if (over && denied) {
-					this.hint(context, "Zapraszać może tylko leader i inviter.", mouseX, mouseY);
+					this.hint(context, "Lider ma starszą wersję moda: zapraszać może tylko on.", mouseX, mouseY);
 				}
 			}
 
@@ -780,7 +780,7 @@ public class PartyScreen extends Screen implements MenuScale.Scaled, KerfMenu.Sl
 			this.addRenderableWidget(invite);
 			column.add(Stack.column(4, Fields.inFrame(field, 5).h(18), Leaf.widget(invite).h(18)).h(46));
 		} else {
-			column.add(Stack.column(0, Label.line(this.font, "Zapraszać może leader i inviter.", Theme.TEXT_3).margin(new Insets(0, 4, 0, 0))).h(46));
+			column.add(Stack.column(0, Label.line(this.font, "Lider ma starszą wersję moda: zapraszać może tylko on.", Theme.TEXT_3).margin(new Insets(0, 4, 0, 0))).h(46));
 		}
 
 		boolean leader = this.party().isLeader(client);
@@ -916,14 +916,6 @@ public class PartyScreen extends Screen implements MenuScale.Scaled, KerfMenu.Sl
 			int hy = ry + 4;
 			this.memberHead(context, client, name, hx, hy, HEAD);
 
-			if (leader && role != Party.Role.LEADER && Ui.inside(mouseX, mouseY, hx, hy, HEAD, HEAD)) {
-				//? if <26.1.2 {
-				context.renderOutline(hx - 1, hy - 1, HEAD + 2, HEAD + 2, Theme.TEXT);
-				//?} else {
-				/*context.outline(hx - 1, hy - 1, HEAD + 2, HEAD + 2, Theme.TEXT);
-				*///?}
-			}
-
 			int tx = hx + HEAD + 8;
 			boolean online = this.party().isOnline(name) || name.equals(me);
 			context.drawString(this.font, Ui.ellipsis(this.font, name, rw - HEAD - 40), tx, ry + 5, online ? Theme.TEXT : Theme.TEXT_3, false);
@@ -956,10 +948,6 @@ public class PartyScreen extends Screen implements MenuScale.Scaled, KerfMenu.Sl
 				context.fill(kx, ry + 4, kx + 14, ry + 18, hover ? Theme.DANGER : Theme.SURFACE_HOVER);
 				Draw.icon(context, Draw.Icon.CLOSE, kx + 3, ry + 7, Theme.TEXT);
 			}
-		}
-
-		if (leader) {
-			context.drawString(this.font, Lang.t("Klik w głowę: ranga Inviter"), this.leftX + 8, this.height - Ui.PAD - (this.split > 0 ? 34 : 12), Theme.TEXT_3, false);
 		}
 
 		this.renderMembersRight(context, client);
@@ -1042,7 +1030,7 @@ public class PartyScreen extends Screen implements MenuScale.Scaled, KerfMenu.Sl
 		return null;
 	}
 
-	/** Menu członka: kopiowanie nicku i koordynatów, a dla lidera ranga Inviter i wyrzucenie. */
+	/** Menu członka: kopiowanie nicku i koordynatów, a dla lidera wyrzucenie. */
 	private void openMemberMenu(String name, int mx, int my) {
 		this.menu = ContextMenu.open(this.font, mx, my, this.width, this.height, this.memberActions(name));
 	}
@@ -1058,7 +1046,6 @@ public class PartyScreen extends Screen implements MenuScale.Scaled, KerfMenu.Sl
 		boolean hasCoords = this.party().coordsEnabled() && (name.equals(me) || this.party().positionOf(name) != null);
 		entries.add(new ContextMenu.Entry("Kopiuj koordynaty", () -> client.keyboardHandler.setClipboard(coords.replace(",", "")), hasCoords));
 		if (leader && !name.equals(me) && role != Party.Role.LEADER) {
-			entries.add(ContextMenu.Entry.of(role == Party.Role.INVITER ? "Odbierz rangę Inviter" : "Nadaj rangę Inviter", () -> this.party().toggleInviter(name)));
 			entries.add(ContextMenu.Entry.of("Wyrzuć z party", () -> this.party().kick(name)));
 		}
 
@@ -1123,12 +1110,6 @@ public class PartyScreen extends Screen implements MenuScale.Scaled, KerfMenu.Sl
 
 			if (Ui.inside(click.x(), click.y(), rx + rw - 18, ry + 4, 14, 14)) {
 				this.party().kick(name);
-				Ui.click();
-				return true;
-			}
-
-			if (Ui.inside(click.x(), click.y(), rx + 4, ry + 4, HEAD, HEAD)) {
-				this.party().toggleInviter(name);
 				Ui.click();
 				return true;
 			}

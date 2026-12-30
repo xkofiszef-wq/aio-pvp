@@ -46,7 +46,7 @@ import pl.kerf.libs.theme.Theme;
  * Party po stronie klienta: serwer nie zna tego moda, więc komunikaty idą zwykłą prywatną wiadomością (domyślnie /msg)
  * tylko do członków party i są chowane w czacie odbiorcy.
  *
- * Role: Leader (jeden; zaprasza, wyrzuca, nadaje rangę Inviter, zarządza głosowaniami), Inviter (może zapraszać) i Member.
+ * Roles: Leader (one; removes members and runs the votes) and Member. Everybody may invite.
  * Stan party jest autorytatywny u leadera: po każdej zmianie wysyła pozostałym pełny opis ("state"), a członkowie
  * przyjmują go tylko od swojego leadera. Koordynaty członków włącza głosowanie: wszyscy muszą się zgodzić.
  */
@@ -86,7 +86,9 @@ public final class Party extends Module {
 
 	public enum Role {
 		LEADER("L", "Leader", 0xFFFFD25E),
-		INVITER("I", "Inviter", 0xFF5EC8FF),
+		/** Every member of a party led by 1.1.1 or newer; shown as a plain member. */
+		INVITER("I", "Member", 0xFFA0A4B0),
+		/** A member of a party led by an older version, which lets in nobody they invite. */
 		MEMBER("M", "Member", 0xFFA0A4B0);
 
 		public final String code;
@@ -145,8 +147,6 @@ public final class Party extends Module {
 	private final List<Request> requests = new ArrayList<>();
 	/** Last answer to a request, for the popup that is leaving. */
 	private boolean requestAnswer;
-	/** Players the leader let in through a member (lower case): their "req" counts although the member cannot invite. */
-	private final Set<String> approved = new HashSet<>();
 	/** Friends whose question I passed on to the leader (lower case). */
 	private final Set<String> forwarded = new HashSet<>();
 	/** Friends I asked to let me into their party (lower case) and when. */
@@ -258,7 +258,7 @@ public final class Party extends Module {
 	private int heartbeatTimer;
 
 	public Party() {
-		super("party", "Party (beta)", "Party po stronie klienta: leader, inviter i członkowie, markery wspólne dla party i opcjonalne koordynaty (za zgodą wszystkich). Menu party otwierasz klawiszem (Sterowanie) albo przyciskiem tutaj. Zaproszenia do party przyjmujesz tylko od znajomych. Okienko głosowania (Party Vote) ustawisz w Edytorze HUD, a jego wygląd i dźwięk poniżej.", Category.MISC, false);
+		super("party", "Party (beta)", "Party po stronie klienta: zapraszać może każdy, wyrzucać tylko leader, markery wspólne dla party i opcjonalne koordynaty (za zgodą wszystkich). Menu party otwierasz klawiszem (Sterowanie) albo przyciskiem tutaj. Zaproszenia do party przyjmujesz tylko od znajomych. Okienko głosowania (Party Vote) ustawisz w Edytorze HUD, a jego wygląd i dźwięk poniżej.", Category.MISC, false);
 		this.preview = false;
 	}
 
@@ -339,7 +339,7 @@ public final class Party extends Module {
 		return this.myRole(client) == Role.LEADER;
 	}
 
-	/** Zapraszać może leader i inviter; ktoś spoza party też (tworzy w ten sposób własne party jako leader). */
+	/** Everybody may invite, also without a party (that starts one). Only a leader with a version before 1.1.1 keeps it to themselves. */
 	public boolean canInvite(Minecraft client) {
 		Role role = this.myRole(client);
 		return role == null || role != Role.MEMBER;
@@ -444,7 +444,7 @@ public final class Party extends Module {
 		Minecraft client = Minecraft.getInstance();
 		if (!this.ready(client) || target.equalsIgnoreCase(this.me(client)) || !this.canInvite(client)) {
 			if (this.on() && client.player != null && !this.canInvite(client)) {
-				this.say(Lang.t("Zapraszać może tylko leader i inviter."));
+				this.say(Lang.t("Lider ma starszą wersję moda: zapraszać może tylko on."));
 			}
 
 			return false;
@@ -548,10 +548,6 @@ public final class Party extends Module {
 		this.requestAnswer = yes;
 		this.version++;
 		if (request.via() != null) {
-			if (yes) {
-				this.approved.add(name.toLowerCase(java.util.Locale.ROOT));
-			}
-
 			this.to(request.via(), (yes ? "askok " : "askno ") + request.name());
 		} else if (yes) {
 			this.invite(request.name());
@@ -688,18 +684,6 @@ public final class Party extends Module {
 		return true;
 	}
 
-	/** Leader nadaje albo zabiera rangę Inviter (klik w głowę gracza w menu party). */
-	public boolean toggleInviter(String who) {
-		Minecraft client = Minecraft.getInstance();
-		if (!this.ready(client) || !this.isLeader(client) || !this.roles.containsKey(who) || this.roles.get(who) == Role.LEADER) {
-			return false;
-		}
-
-		this.roles.put(who, this.roles.get(who) == Role.INVITER ? Role.MEMBER : Role.INVITER);
-		this.broadcastState(null);
-		return true;
-	}
-
 	/** Leader: włączenie koordynat wymaga głosowania wszystkich, wyłączenie działa od razu. */
 	public boolean setCoords(boolean enable) {
 		Minecraft client = Minecraft.getInstance();
@@ -824,7 +808,6 @@ public final class Party extends Module {
 		this.coords = false;
 		this.vote = null;
 		this.requests.clear();
-		this.approved.clear();
 		this.forwarded.clear();
 		this.asked.clear();
 		this.invitedByMe.clear();
@@ -934,6 +917,11 @@ public final class Party extends Module {
 	}
 
 	private String stateText() {
+		if (this.isLeader(Minecraft.getInstance())) {
+			// Everybody may invite. Versions before 1.1.1 let in only whom an inviter invites, so everybody gets that code.
+			this.roles.replaceAll((name, role) -> role == Role.MEMBER ? Role.INVITER : role);
+		}
+
 		StringBuilder state = new StringBuilder("state ").append(this.coords ? "1" : "0");
 		this.roles.forEach((name, role) -> state.append(' ').append(name).append(':').append(role.code));
 		// Starsze wersje pomijają ten wpis (to nie jest poprawny nick), nowsze czytają z niego stałe party.
@@ -1137,9 +1125,7 @@ public final class Party extends Module {
 				}
 			}
 			case "req" -> {
-				if (this.isLeader(client) && p.length > 1
-					&& (fromRole == Role.INVITER || fromRole == Role.LEADER || fromRole != null && this.approved.contains(p[1].toLowerCase(java.util.Locale.ROOT)))) {
-					this.approved.remove(p[1].toLowerCase(java.util.Locale.ROOT));
+				if (this.isLeader(client) && fromRole != null && p.length > 1) {
 					this.addMember(p[1]);
 				}
 			}
@@ -1289,7 +1275,7 @@ public final class Party extends Module {
 
 	private void addMember(String name) {
 		if (this.validName(name) && this.roles.keySet().stream().noneMatch(known -> known.equalsIgnoreCase(name))) {
-			this.roles.put(name, Role.MEMBER);
+			this.roles.put(name, Role.INVITER);
 			this.say(name + Lang.t(" dołączył do party."));
 			this.requestPositions();
 			this.broadcastState(null);
