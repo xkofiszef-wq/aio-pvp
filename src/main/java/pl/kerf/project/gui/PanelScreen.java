@@ -247,6 +247,8 @@ public class PanelScreen extends Screen implements MenuScale.Scaled {
 			this.rows.add(Row.action("Usuń zapisany układ", () -> Modules.HOTBAR_GUARD.clear(this.minecraft)));
 		} else if (module == Modules.ENEMY_INFO) {
 			this.rows.add(Row.action("Kolory zbroi wg wytrzymałości", () -> this.go(new ArmorColorsScreen(this))));
+		} else if (module == Modules.NICK_ALARM) {
+			this.rows.add(Row.action("Otwórz listę nicków", () -> this.go(new NickListScreen(this))));
 		} else if (module == Modules.ITEM_TRACKER) {
 			this.rows.add(Row.action("Otwórz listę itemów", () -> this.go(new ItemTrackerScreen(this))));
 		} else if (module == Modules.WAYPOINTS) {

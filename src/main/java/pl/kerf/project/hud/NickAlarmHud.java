@@ -1,8 +1,10 @@
 package pl.kerf.project.hud;
 
 import java.util.HashSet;
+import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.TreeSet;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
@@ -15,7 +17,7 @@ import pl.kerf.project.module.Modules;
 
 /**
  * Alarm, gdy wróg wejdzie w zasięg: czerwony wykrzyknik z nickiem i odległością (element HUD, który przesuwasz w edytorze),
- * dźwięk przy wejściu i strzałka w stronę najbliższego wroga. Wrogiem jest każdy poza wyjątkami albo tylko ktoś z listy wrogów
+ * dźwięk przy wejściu i strzałka w stronę najbliższego wroga. Wrogiem jest każdy poza wykluczonymi albo tylko ktoś uwzględniony
  * (przełącznik trybu). Działa na graczach, których widzi klient, więc daleko poza zasięgiem renderowania nikogo nie zobaczy.
  */
 public final class NickAlarmHud extends InfoHud {
@@ -24,9 +26,10 @@ public final class NickAlarmHud extends InfoHud {
 	private static final int ARROW_PIXELS = 64;
 	private static final net.minecraft.resources.Identifier ARROW = net.minecraft.resources.Identifier.fromNamespaceAndPath("aio_pvp", "textures/gui/alarm_arrow.png");
 
-	public final Setting.Mode mode = this.add(new Setting.Mode("mode", "Kto jest wrogiem", 0, "Wszyscy poza wyjątkami", "Tylko lista wrogów"));
-	public final Setting.Str enemies = this.add(new Setting.Str("enemies", "Lista wrogów (nicki po przecinku)", ""));
-	public final Setting.Str exceptions = this.add(new Setting.Str("exceptions", "Lista wyjątków (nicki po przecinku)", ""));
+	public final Setting.Mode mode = this.add(new Setting.Mode("mode", "Kto jest wrogiem", 0, "Wszyscy poza wykluczonymi", "Tylko uwzględnieni"));
+	/** Both lists are edited as one in NickListScreen: included names (red) and excluded names (green). */
+	public final Setting.Str enemies = this.add(new Setting.Str("enemies", "Lista wrogów (nicki po przecinku)", "")).hide();
+	public final Setting.Str exceptions = this.add(new Setting.Str("exceptions", "Lista wyjątków (nicki po przecinku)", "")).hide();
 	public final Setting.Bool skipFriends = this.add(new Setting.Bool("skip_friends", "Pomijaj znajomych i party", true));
 	public final Setting.Num range = this.add(new Setting.Num("range", "Zasięg alarmu", 48, 8, 128, 4, " m"));
 	public final Setting.Bool sound = this.add(new Setting.Bool("sound", "Dźwięk przy wejściu w zasięg", true));
@@ -36,31 +39,81 @@ public final class NickAlarmHud extends InfoHud {
 	private Player target;
 
 	public NickAlarmHud() {
-		super("nick_alarm", "Nick Alarm", "Czerwony alarm i strzałka, gdy wróg wejdzie w zasięg. Wrogiem są wszyscy poza wyjątkami albo tylko osoby z listy.",
+		super("nick_alarm", "Nick Alarm", "Czerwony alarm i strzałka, gdy wróg wejdzie w zasięg. Wrogiem są wszyscy poza wykluczonymi albo tylko uwzględnieni z listy nicków.",
 			0.5F, 0.22F, 0.5F, 0.0F, 0.0F, 0.0F, (client, editing) -> null);
 	}
 
-	/** Czy ten nick jest na liście (nicki po przecinku albo spacji, bez rozróżniania wielkości liter). */
-	private static boolean listed(String list, String name) {
-		for (String entry : list.split("[,;\\s]+")) {
-			if (!entry.isEmpty() && entry.equalsIgnoreCase(name)) {
-				return true;
-			}
+	/** A list of names (split by commas or spaces) sorted without the letter case; parsed again only after a change. */
+	private static final class Names {
+		private final Setting.Str setting;
+		private String parsed;
+		private TreeSet<String> names;
+
+		private Names(Setting.Str setting) {
+			this.setting = setting;
 		}
 
-		return false;
+		private TreeSet<String> get() {
+			if (!this.setting.get().equals(this.parsed)) {
+				this.parsed = this.setting.get();
+				this.names = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+				for (String entry : this.parsed.split("[,;\\s]+")) {
+					if (!entry.isEmpty()) {
+						this.names.add(entry);
+					}
+				}
+			}
+
+			return this.names;
+		}
 	}
 
-	private boolean enemy(String name) {
-		if (this.mode.is(1)) {
-			return listed(this.enemies.get(), name);
+	private final Names included = new Names(this.enemies);
+	private final Names excluded = new Names(this.exceptions);
+
+	/** Names of one color, sorted. A name on both old lists counts where the chosen mode used it. */
+	public List<String> names(boolean green) {
+		boolean greenWins = this.mode.is(0);
+		TreeSet<String> own = new TreeSet<>(green ? this.excluded.get() : this.included.get());
+		if (green != greenWins) {
+			own.removeAll(green ? this.included.get() : this.excluded.get());
 		}
 
-		if (listed(this.exceptions.get(), name)) {
+		return List.copyOf(own);
+	}
+
+	public boolean known(String name) {
+		return this.included.get().contains(name) || this.excluded.get().contains(name);
+	}
+
+	/** Adds the name to the green (excluded) or red (included) ones, or moves it there. */
+	public void put(String name, boolean green) {
+		this.remove(name);
+		Setting.Str list = green ? this.exceptions : this.enemies;
+		list.set(list.get().isBlank() ? name : list.get() + "," + name);
+	}
+
+	public void remove(String name) {
+		for (Names list : List.of(this.included, this.excluded)) {
+			if (list.get().contains(name)) {
+				TreeSet<String> rest = new TreeSet<>(list.get());
+				rest.remove(name);
+				list.setting.set(String.join(",", rest));
+			}
+		}
+	}
+
+	public boolean enemy(String name) {
+		boolean red = this.included.get().contains(name);
+		if (this.mode.is(1)) {
+			return red;
+		}
+
+		if (this.excluded.get().contains(name)) {
 			return false;
 		}
 
-		if (this.skipFriends.on()) {
+		if (!red && this.skipFriends.on()) {
 			if (Modules.PARTY.friends().isFriend(name)) {
 				return false;
 			}

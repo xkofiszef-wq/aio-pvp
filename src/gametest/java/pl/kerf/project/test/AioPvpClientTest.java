@@ -688,7 +688,7 @@ public class AioPvpClientTest implements FabricClientGameTest {
 			var menu = kerfMenu(client);
 			java.util.List<java.util.function.Function<net.minecraft.client.gui.screens.Screen, net.minecraft.client.gui.screens.Screen>> pages = java.util.List.of(
 				parent -> new ColorScreen(parent, Modules.CROSSHAIR.brush, Modules.CROSSHAIR), pl.kerf.project.gui.CrosshairEditorScreen::new,
-				pl.kerf.project.gui.SoundsScreen::new, pl.kerf.project.gui.BlockExcludeScreen::new, pl.kerf.project.gui.ArmorColorsScreen::new, pl.kerf.project.gui.ItemTrackerScreen::new);
+				pl.kerf.project.gui.SoundsScreen::new, pl.kerf.project.gui.BlockExcludeScreen::new, pl.kerf.project.gui.ArmorColorsScreen::new, pl.kerf.project.gui.NickListScreen::new, pl.kerf.project.gui.ItemTrackerScreen::new);
 			for (var page : pages) {
 				menu.openPageForTest(page);
 				var child = menu.childForTest();
@@ -1188,6 +1188,88 @@ public class AioPvpClientTest implements FabricClientGameTest {
 	}
 	//?}
 
+	/** The names of Nick Alarm as one list: adding, switching with one button, order, removing and what the alarm does with it. */
+	private static void nickListTour(ClientGameTestContext context) {
+		context.setScreen(() -> null);
+		String[] was = new String[2];
+		int[] mode = new int[1];
+		context.runOnClient(client -> {
+			var alarm = Modules.NICK_ALARM;
+			was[0] = alarm.enemies.get();
+			was[1] = alarm.exceptions.get();
+			mode[0] = alarm.mode.get();
+			alarm.mode.set(0);
+			// An old skin filled with black outside the face: the hat layer is not a hat.
+			var skin = new java.awt.image.BufferedImage(64, 32, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+			for (int i = 0; i < 64 * 32; i++) {
+				skin.setRGB(i % 64, i / 64, i % 64 < 16 ? 0xFFAA7755 : 0xFF000000);
+			}
+
+			expect(pl.kerf.project.gui.SkinFaces.face(skin)[0] == 0xFFAA7755, "faces: an old skin has a black face");
+			skin.setRGB(63, 0, 0);
+			expect(pl.kerf.project.gui.SkinFaces.face(skin)[0] == 0xFF000000, "faces: a real hat is missing");
+			// The two lists of older versions, with one name on both.
+			alarm.enemies.set("jeb_, Both");
+			alarm.exceptions.set("Notch both");
+			expect(alarm.names(true).equals(List.of("both", "Notch")) && alarm.names(false).equals(List.of("jeb_")), "nicks: old lists, everyone " + alarm.names(true) + alarm.names(false));
+			alarm.mode.set(1);
+			expect(alarm.names(true).equals(List.of("Notch")) && alarm.names(false).equals(List.of("Both", "jeb_")), "nicks: old lists, only the list");
+			expect(alarm.enemy("BOTH") && alarm.enemy("Jeb_") && !alarm.enemy("Notch") && !alarm.enemy("Stranger"), "nicks: only included are enemies");
+			alarm.mode.set(0);
+			expect(!alarm.enemy("both") && !alarm.enemy("NOTCH") && alarm.enemy("jeb_") && alarm.enemy("Stranger"), "nicks: everyone except excluded");
+			alarm.remove("BOTH");
+			expect(!alarm.known("both"), "nicks: removed from both lists");
+		});
+		context.setScreen(() -> pl.kerf.project.gui.PanelScreen.open(null));
+		context.runOnClient(client -> {
+			kerfMenu(client).openPageForTest(pl.kerf.project.gui.NickListScreen::new);
+			var list = (pl.kerf.project.gui.NickListScreen) kerfMenu(client).childForTest();
+			var enter = keyEvent(com.mojang.blaze3d.platform.InputConstants.KEY_RETURN);
+			// A pasted row of names, then one typed name.
+			list.typeForTest("Dinnerbone, Grumm");
+			expect(list.rowsForTest().subList(0, 2).equals(List.of("+Dinnerbone", "+Grumm")), "nicks: typed names " + list.rowsForTest());
+			list.keyPressed(enter);
+			list.typeForTest("Searge");
+			list.keyPressed(enter);
+			expect(list.rowsForTest().equals(List.of("g:Dinnerbone", "g:Grumm", "g:Notch", "g:Searge", "r:jeb_")), "nicks: added " + list.rowsForTest());
+			// One button switches the state and moves the row.
+			double[] at = list.spotForTest(1, false);
+			menuPress(list, at[0], at[1], 0);
+			expect(list.rowsForTest().equals(List.of("g:Dinnerbone", "g:Notch", "g:Searge", "r:Grumm", "r:jeb_")), "nicks: switched " + list.rowsForTest());
+			expect(Modules.NICK_ALARM.enemy("Grumm") && !Modules.NICK_ALARM.enemy("Notch"), "nicks: the alarm follows the button");
+			at = list.spotForTest(2, true);
+			menuPress(list, at[0], at[1], 0);
+			expect(!Modules.NICK_ALARM.known("Searge"), "nicks: the bin");
+			// The field also searches, and a known name cannot be added twice.
+			list.typeForTest("notch");
+			expect(list.rowsForTest().equals(List.of("g:Notch")), "nicks: search " + list.rowsForTest());
+			list.typeForTest("");
+		});
+		// The heads come from Mojang.
+		context.waitTicks(100);
+		context.takeScreenshot("04_nicks_menu");
+		context.runOnClient(client -> ((pl.kerf.project.gui.NickListScreen) kerfMenu(client).childForTest()).typeForTest("Not"));
+		context.waitTicks(4);
+		context.takeScreenshot("04_nicks_typing");
+		window(context, 854, 480, 2);
+		context.setScreen(() -> new pl.kerf.project.gui.NickListScreen(null));
+		context.waitTicks(4);
+		context.takeScreenshot("04_nicks_small");
+		window(context, 1920, 1080, 2);
+		context.runOnClient(client -> classicMenu());
+		context.setScreen(() -> new pl.kerf.project.gui.NickListScreen(null));
+		context.waitTicks(4);
+		context.takeScreenshot("04_nicks_classic");
+		context.setScreen(() -> null);
+		context.runOnClient(client -> {
+			Modules.GUI_THEME.menu.set(0);
+			Modules.GUI_THEME.sync();
+			Modules.NICK_ALARM.enemies.set(was[0]);
+			Modules.NICK_ALARM.exceptions.set(was[1]);
+			Modules.NICK_ALARM.mode.set(mode[0]);
+		});
+	}
+
 	/** Nick Alarm: the arrow points at a player around us, also when the camera looks another way than the head. */
 	private static void alarmTour(ClientGameTestContext context) {
 		expect(Math.abs(pl.kerf.project.hud.NickAlarmHud.angle(0, 5, 0)) < 0.01F, "alarm arrow: ahead");
@@ -1685,6 +1767,7 @@ public class AioPvpClientTest implements FabricClientGameTest {
 			}
 
 			if ("alarm".equals(mode)) {
+				nickListTour(context);
 				alarmTour(context);
 				scaleTour(context);
 				chipTour(context);
@@ -1933,6 +2016,7 @@ public class AioPvpClientTest implements FabricClientGameTest {
 			window(context, 1920, 1080, 2);
 			menuHudEditor(context);
 			screenTour(context);
+			nickListTour(context);
 			alarmTour(context);
 			scaleTour(context);
 			chipTour(context);

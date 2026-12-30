@@ -728,7 +728,8 @@ public class PartyScreen extends Screen implements MenuScale.Scaled, KerfMenu.Sl
 		Draw.text(context, this.font, Draw.fit(this.font, where, this.rightW - 60 - this.font.width(role.label)), x + 41 + this.font.width(role.label), y + 15, Theme.TEXT_3);
 	}
 
-	private void memberHead(GuiGraphics context, Minecraft client, String name, int x, int y, int size) {
+	/** The head of a player: from this server, else the remembered or downloaded skin, "?" until it is known. */
+	static void memberHead(GuiGraphics context, Minecraft client, String name, int x, int y, int size) {
 		PlayerInfo entry = client.getConnection() == null ? null : client.getConnection().getPlayerInfo(name);
 		if (entry != null) {
 			SkinFaces.remember(name, entry);
@@ -739,7 +740,7 @@ public class PartyScreen extends Screen implements MenuScale.Scaled, KerfMenu.Sl
 			*///?}
 		} else if (!SkinFaces.draw(context, name, null, x, y, size, 0xFFFFFFFF)) {
 			context.fill(x, y, x + size, y + size, Theme.SURFACE_3);
-			context.drawString(this.font, "?", x + size / 2 - 3, y + size / 2 - 4, Theme.TEXT, false);
+			context.drawString(client.font, "?", x + size / 2 - 3, y + size / 2 - 4, Theme.TEXT, false);
 		}
 	}
 

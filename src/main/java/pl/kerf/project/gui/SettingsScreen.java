@@ -821,6 +821,10 @@ public class SettingsScreen extends Screen implements MenuScale.Scaled, pl.kerf.
 			this.controls.add(new ActionControl("Kolory zbroi wg wytrzymałości", () -> this.embed(new ArmorColorsScreen(this))));
 		}
 
+		if (module == Modules.NICK_ALARM) {
+			this.controls.add(new ActionControl("Otwórz listę nicków", () -> this.embed(new NickListScreen(this))));
+		}
+
 		if (module == Modules.ITEM_TRACKER) {
 			this.controls.add(new ActionControl("Otwórz listę itemów", () -> {
 				if (Theme.slab) {

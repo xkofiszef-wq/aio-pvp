@@ -190,15 +190,7 @@ public final class SkinFaces {
 				return;
 			}
 
-			int[] face = new int[64];
-			for (int row = 0; row < 8; row++) {
-				for (int col = 0; col < 8; col++) {
-					int base = image.getRGB(8 + col, 8 + row);
-					int hat = image.getRGB(40 + col, 8 + row);
-					face[row * 8 + col] = hat >>> 24 > 0x80 ? hat | 0xFF000000 : base | 0xFF000000;
-				}
-			}
-
+			int[] face = face(image);
 			if (FACES.size() >= MAX_FACES && !FACES.containsKey(key)) {
 				FACES.keySet().stream().findFirst().ifPresent(FACES::remove);
 			}
@@ -209,6 +201,24 @@ public final class SkinFaces {
 		} catch (Throwable t) {
 			ModLog.log("faces", "store " + key + " failed: " + t);
 		}
+	}
+
+	/** The 8x8 face with its hat layer. Old 64x32 skins without transparency have no hat, the game drops that layer too. */
+	public static int[] face(BufferedImage image) {
+		boolean hats = image.getHeight() != 32;
+		for (int i = 0; !hats && i < 32 * 32; i++) {
+			hats = image.getRGB(32 + i % 32, i / 32) >>> 24 < 0x80;
+		}
+
+		int[] face = new int[64];
+		for (int row = 0; row < 8; row++) {
+			for (int col = 0; col < 8; col++) {
+				int hat = image.getRGB(40 + col, 8 + row);
+				face[row * 8 + col] = 0xFF000000 | (hats && hat >>> 24 > 0x80 ? hat : image.getRGB(8 + col, 8 + row));
+			}
+		}
+
+		return face;
 	}
 
 	private static String textureByUuid(String uuid) {
@@ -251,7 +261,8 @@ public final class SkinFaces {
 				Map<String, int[]> read = GSON.fromJson(Files.readString(PATH), new TypeToken<Map<String, int[]>>() { }.getType());
 				if (read != null) {
 					read.forEach((key, face) -> {
-						if (face != null && face.length == 64) {
+						// One flat color is a face saved by an older version from a skin without a hat: load it again.
+						if (face != null && face.length == 64 && java.util.Arrays.stream(face).distinct().count() > 1) {
 							FACES.put(key, face);
 						}
 					});
