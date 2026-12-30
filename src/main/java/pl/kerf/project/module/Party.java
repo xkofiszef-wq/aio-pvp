@@ -1305,10 +1305,7 @@ public final class Party extends Module {
 		var look = pl.kerf.project.render.MarkerLook.create(pl.kerf.project.render.MarkerLook.Kind.HEAD, "", "Default");
 		var name = look.layer("name");
 		var distance = look.layer("distance");
-		if (this.headSize.f() != 11.0F) {
-			look.layer("icon").scale = Math.max(0.5F, this.headSize.f() / pl.kerf.project.render.MarkerLook.ICON);
-		}
-
+		look.headSize(this.headSize.f());
 		name.show = this.headName.get();
 		distance.show = this.headDistance.get();
 		if (this.swapLabels.on()) {

@@ -2721,6 +2721,17 @@ public class AioPvpClientTest implements FabricClientGameTest {
 			}
 		});
 		context.waitTicks(12);
+		// A marker has to move by one pixel of the screen; rounded to the GUI it jumps by the whole GUI scale.
+		context.runOnClient(client -> {
+			double pixel = 1.0 / client.getWindow().getGuiScale();
+			for (int i = 0; i < 50; i++) {
+				float step = pl.kerf.project.render.MarkerLook.snap(100.0 + (i + 1) * pixel) - pl.kerf.project.render.MarkerLook.snap(100.0 + i * pixel);
+				expect(Math.abs(step - pixel) < 0.001, "look: a marker jumps by " + step);
+			}
+
+			float head = Modules.PARTY.looks.all().get(0).layer("icon").height();
+			expect(Math.abs(head - Modules.PARTY.headSize.f()) < 0.01F, "look: a head of " + head + " px instead of " + Modules.PARTY.headSize.f());
+		});
 		context.takeScreenshot("06y_look_world");
 		context.runOnClient(client -> {
 			client.player.setYRot(15.5F);
@@ -3423,7 +3434,13 @@ public class AioPvpClientTest implements FabricClientGameTest {
 		});
 		context.waitTicks(3);
 		context.takeScreenshot("03_invite_free");
-		context.runOnClient(client -> menuPress(kerfMenu(client), at[0], at[1], 0));
+		context.runOnClient(client -> {
+			// Invites go only through the friends server, which the test does not have.
+			Object open = field(Modules.PARTY.friends(), "open", null);
+			field(Modules.PARTY.friends(), "open", true);
+			menuPress(kerfMenu(client), at[0], at[1], 0);
+			field(Modules.PARTY.friends(), "open", open);
+		});
 		context.waitTicks(2);
 		context.runOnClient(client -> {
 			expect(((java.util.Set<?>) field(Modules.PARTY, "invitedByMe", null)).contains("Zoe"), "invite: the button of someone without a party");

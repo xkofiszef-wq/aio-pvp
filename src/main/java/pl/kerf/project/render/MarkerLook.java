@@ -129,11 +129,9 @@ public final class MarkerLook {
 		Layer name = this.layer("name").at(AIM, 0.0F, 18.0F);
 		Layer distance = this.layer("distance").at(AIM, 0.0F, 32.0F);
 		if (kind == Kind.HEAD) {
-			// Twice the size of the face on the skin, so its pixels stay even, with a thin dark edge; the nick above, the distance below.
 			icon.opacity = 100;
 			icon.padding = 1;
-			name.y = -18.0F;
-			distance.y = 18.0F;
+			this.headSize(11.0F);
 			return;
 		}
 
@@ -147,6 +145,14 @@ public final class MarkerLook {
 			this.layer("block").at(NEVER, 0.0F, 46.0F);
 			this.layer("coords").at(NEVER, 0.0F, 60.0F);
 		}
+	}
+
+	/** Size of the head in pixels, together with its thin dark edge; the nick goes right above it and the distance right below. */
+	public void headSize(float size) {
+		Layer icon = this.layer("icon");
+		icon.scale = Math.max(0.5F, size / (ICON + 2 * icon.padding));
+		this.layer("name").y = -size / 2.0F - 9.0F;
+		this.layer("distance").y = size / 2.0F + 9.0F;
 	}
 
 	public Layer layer(String id) {
@@ -198,6 +204,12 @@ public final class MarkerLook {
 		return new float[] {x - w / 2.0F, y - h / 2.0F, w, h};
 	}
 
+	/** Rounds to a pixel of the screen, not of the GUI: a marker moves smoothly and stays sharp. */
+	public static float snap(double value) {
+		double scale = net.minecraft.client.Minecraft.getInstance().getWindow().getGuiScale();
+		return (float) (Math.round(value * scale) / scale);
+	}
+
 	public void drawLayer(GuiGraphics context, Font font, Layer layer, int color, String text, Picture picture, double x, double y, float grow, float alpha) {
 		if (text == null || text.isEmpty() && !layer.icon() && !layer.pointer()) {
 			return;
@@ -209,7 +221,7 @@ public final class MarkerLook {
 		int w = layer.contentW(font, text) + 2 * padX;
 		int h = layer.contentH() + 2 * layer.padding;
 		context.pose().pushMatrix();
-		context.pose().translate(Math.round(x + box[0]), Math.round(y + box[1]));
+		context.pose().translate(snap(x) + snap(box[0]), snap(y) + snap(box[1]));
 		context.pose().scale(scale, scale);
 		int edge = layer.border ? 1 : 0;
 		if (layer.fill) {
@@ -264,7 +276,10 @@ public final class MarkerLook {
 
 		context.pose().popMatrix();
 		if (alpha >= 0.04F) {
-			context.drawString(font, text, (int) Math.round(x - font.width(text) / 2.0), (int) Math.round(y + half + 3.0), argb(0xFFFFFF, alpha), true);
+			context.pose().pushMatrix();
+			context.pose().translate(snap(x) - font.width(text) / 2, snap(y + half + 3.0));
+			context.drawString(font, text, 0, 0, argb(0xFFFFFF, alpha), true);
+			context.pose().popMatrix();
 		}
 	}
 
