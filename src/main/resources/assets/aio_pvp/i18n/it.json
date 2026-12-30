@@ -1269,5 +1269,21 @@
   "Kolor przycisku Wstecz": "Colore del pulsante precedente",
   "Tło przycisku Play/Pauza": "Sfondo di play/pausa",
   "Kolor ikony Play/Pauza": "Colore dell'icona play/pausa",
-  "Kolor przycisku Dalej": "Colore del pulsante successivo"
+  "Kolor przycisku Dalej": "Colore del pulsante successivo",
+  "Poproś": "Chiedi",
+  "Czeka": "Attesa",
+  "Prośba wysłana. Czekasz na odpowiedź lidera.": "Richiesta inviata. In attesa della risposta del capo.",
+  "Najpierw wyjdź ze swojego party.": "Prima esci dal tuo gruppo.",
+  "Poproś o dołączenie do party tego gracza. Zdecyduje lider.": "Chiedi di entrare nel gruppo di questo giocatore. Decide il capo.",
+  "chce dołączyć": "vuole entrare",
+  "chce dołączyć do party": "vuole entrare nel gruppo",
+  "chce dołączyć do party, pyta przez: ": "vuole entrare nel gruppo, ha chiesto a: ",
+  " chce dołączyć do party. Y = przyjmij, N = odrzuć (albo menu party).": " vuole entrare nel gruppo. Y = accetta, N = rifiuta (o il menu del gruppo).",
+  " chce dołączyć do party. Pytanie poszło do lidera: ": " vuole entrare nel gruppo. La richiesta è andata al capo: ",
+  ": zapytać możesz tylko znajomego, który jest teraz online.": ": puoi chiedere solo a un amico che è online adesso.",
+  "Wysłano prośbę o dołączenie do party: ": "Richiesta di entrare nel gruppo inviata a: ",
+  " nie jest teraz w party.": " non è in un gruppo adesso.",
+  ": lider party jest teraz niedostępny.": ": il capo del gruppo non è raggiungibile adesso.",
+  ": lider nie zgodził się na dołączenie.": ": il capo non ti ha fatto entrare.",
+  ": brak odpowiedzi na prośbę o dołączenie. Wszyscy potrzebują najnowszego Kerf Client.": ": nessuna risposta alla tua richiesta. Tutti hanno bisogno dell'ultimo Kerf Client."
 }

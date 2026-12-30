@@ -26,6 +26,9 @@ import pl.kerf.project.module.Modules;
  * Sam fakt dojścia do końca potwierdza, że mixiny się nałożyły i render nie wywala gry.
  */
 public class AioPvpClientTest implements FabricClientGameTest {
+	/** The part of the tests to run alone, null = all of them. */
+	private static String mode = System.getenv("AIO_MENU");
+
 	/** Otwiera ekran przy skali GUI 2, 4 i 6 i robi zrzut każdej; na końcu wraca do skali 2. */
 	private static void scaleShots(ClientGameTestContext context, String name, java.util.function.Supplier<net.minecraft.client.gui.screens.Screen> screen) {
 		for (int scale : new int[] {2, 4, 6}) {
@@ -1407,7 +1410,7 @@ public class AioPvpClientTest implements FabricClientGameTest {
 			}
 		}
 
-		if (System.getenv("AIO_MENU") != null) {
+		if (mode != null) {
 			realHeads(context);
 		}
 
@@ -1666,41 +1669,41 @@ public class AioPvpClientTest implements FabricClientGameTest {
 		});
 		try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
 			window(context, 1920, 1080, 2);
-			if ("dig".equals(System.getenv("AIO_MENU"))) {
+			if ("dig".equals(mode)) {
 				digTour(context, singleplayer.getServer()::runCommand);
 				return;
 			}
 
-			if ("lock".equals(System.getenv("AIO_MENU"))) {
+			if ("lock".equals(mode)) {
 				lockTour(context, singleplayer.getServer()::runCommand);
 				return;
 			}
 
-			if ("particles".equals(System.getenv("AIO_MENU"))) {
+			if ("particles".equals(mode)) {
 				particleTour(context, singleplayer.getServer()::runCommand);
 				return;
 			}
 
-			if ("alarm".equals(System.getenv("AIO_MENU"))) {
+			if ("alarm".equals(mode)) {
 				alarmTour(context);
 				scaleTour(context);
 				chipTour(context);
 				return;
 			}
 
-			if ("crosshair".equals(System.getenv("AIO_MENU"))) {
+			if ("crosshair".equals(mode)) {
 				crosshairTour(context, singleplayer.getServer()::runCommand);
 				return;
 			}
 
-			if ("setup".equals(System.getenv("AIO_MENU"))) {
+			if ("setup".equals(mode)) {
 				mediaTour(context);
 				zoomWheel(context);
 				setupTour(context);
 				return;
 			}
 
-			if ("party".equals(System.getenv("AIO_MENU"))) {
+			if ("party".equals(mode)) {
 				presenceTour(context);
 				context.runOnClient(AioPvpClientTest::partyPerServer);
 				context.runOnClient(client -> Modules.PARTY.setEnabled(true));
@@ -1708,47 +1711,48 @@ public class AioPvpClientTest implements FabricClientGameTest {
 				typingTour(context, "tool_friends", "friendField", "friendName");
 				typingTour(context, "tool_party", "inviteField", "inviteName");
 				inviteTour(context);
+				askTour(context);
 				heartsTour(context, singleplayer.getServer()::runCommand);
 				return;
 			}
 
-			if ("look".equals(System.getenv("AIO_MENU"))) {
+			if ("look".equals(mode)) {
 				lookTour(context, singleplayer.getServer()::runCommand);
 				return;
 			}
 
-			if ("hearts".equals(System.getenv("AIO_MENU"))) {
+			if ("hearts".equals(mode)) {
 				heartsTour(context, singleplayer.getServer()::runCommand);
 				return;
 			}
 
-			if ("blur".equals(System.getenv("AIO_MENU"))) {
+			if ("blur".equals(mode)) {
 				blurTour(context, singleplayer.getServer()::runCommand);
 				return;
 			}
 
-			if ("grid".equals(System.getenv("AIO_MENU"))) {
+			if ("grid".equals(mode)) {
 				gridTour(context);
 				heartsTour(context, singleplayer.getServer()::runCommand);
 				return;
 			}
 
-			if ("classic".equals(System.getenv("AIO_MENU"))) {
+			if ("classic".equals(mode)) {
 				classicTour(context);
 				return;
 			}
 
-			if ("rules".equals(System.getenv("AIO_MENU"))) {
+			if ("rules".equals(mode)) {
 				serverTour(context);
 				return;
 			}
 
-			if ("packs".equals(System.getenv("AIO_MENU"))) {
+			if ("packs".equals(mode)) {
 				packTour(context);
 				return;
 			}
 
-			if ("screens".equals(System.getenv("AIO_MENU"))) {
+			if ("screens".equals(mode)) {
 				screenTour(context);
 				context.setScreen(() -> null);
 				return;
@@ -3419,7 +3423,7 @@ public class AioPvpClientTest implements FabricClientGameTest {
 		context.waitTicks(5);
 		double[] at = context.computeOnClient(client -> {
 			var page = (pl.kerf.project.gui.PartyScreen) kerfMenu(client).childForTest();
-			return kerfMenu(client).embedForTest((int) field(page, "leftX", null) + (int) field(page, "leftW", null) - 6 - 18 - 4 - 24, (int) field(page, "listTop", null) + 13);
+			return kerfMenu(client).embedForTest((int) field(page, "leftX", null) + (int) field(page, "leftW", null) - 6 - 18 - 4 - 24, (int) field(page, "listTop", null) + 19);
 		});
 		// The menu has a scale of its own, so its units are turned into pixels here.
 		double pixels = context.computeOnClient(client -> client.getWindow().getScreenWidth() / (double) kerfMenu(client).width);
@@ -3449,6 +3453,127 @@ public class AioPvpClientTest implements FabricClientGameTest {
 			fakeFriends();
 		});
 		context.setScreen(() -> null);
+	}
+
+	/** What the friends server would bring from Zoe, handled at once. */
+	@SuppressWarnings("unchecked")
+	private static void fromZoe(net.minecraft.client.Minecraft client, String room, String text) {
+		((java.util.Queue<String[]>) field(Modules.PARTY.friends(), "partyInvites", null)).add(new String[] {"Zoe", room, text});
+		try {
+			var inbox = pl.kerf.project.module.Party.class.getDeclaredMethod("relayInbox", net.minecraft.client.Minecraft.class);
+			inbox.setAccessible(true);
+			inbox.invoke(Modules.PARTY, client);
+		} catch (ReflectiveOperationException e) {
+			throw new AssertionError(e);
+		}
+	}
+
+	private static boolean partySent(String to, String text) {
+		return ((java.util.Collection<?>) field(Modules.PARTY, "outbox", null)).stream().anyMatch(line -> line.toString().startsWith("Outgoing[to=" + to + ", text=[aio]" + text));
+	}
+
+	/** Asking a friend to join: as the one who asks, as the member who passes it on, and as the leader who answers. */
+	@SuppressWarnings("unchecked")
+	private static void askTour(ClientGameTestContext context) {
+		String room = "ab".repeat(16);
+		String none = "0".repeat(32);
+		context.setScreen(() -> null);
+		context.runOnClient(client -> {
+			var party = Modules.PARTY;
+			party.setEnabled(true);
+			party.leave();
+			((java.util.Map<?, ?>) field(party, "invites", null)).clear();
+			field(party.friends(), "friends", List.of(new pl.kerf.project.module.FriendsClient.Entry(java.util.UUID.nameUUIDFromBytes(new byte[] {7}).toString(), "Zoe", true, ""),
+				new pl.kerf.project.module.FriendsClient.Entry(java.util.UUID.nameUUIDFromBytes(new byte[] {8}).toString(), "ZoeWithLongName1", true, "play.example.net")));
+			((java.util.Map<String, Integer>) field(party.friends(), "unread", null)).put(java.util.UUID.nameUUIDFromBytes(new byte[] {8}).toString(), 3);
+		});
+		context.setScreen(() -> pl.kerf.project.gui.PanelScreen.open(null));
+		context.waitTicks(3);
+		context.runOnClient(client -> kerfMenu(client).openTool("tool_friends"));
+		context.waitTicks(5);
+		double[] at = context.computeOnClient(client -> {
+			var page = (pl.kerf.project.gui.PartyScreen) kerfMenu(client).childForTest();
+			return kerfMenu(client).embedForTest((int) field(page, "leftX", null) + (int) field(page, "leftW", null) - 6 - 18 - 4 - 48 - 4 - 24, (int) field(page, "listTop", null) + 19);
+		});
+		double pixels = context.computeOnClient(client -> client.getWindow().getScreenWidth() / (double) kerfMenu(client).width);
+		context.getInput().setCursorPos(at[0] * pixels, at[1] * pixels);
+		context.waitTicks(3);
+		context.takeScreenshot("03_ask_button");
+		context.runOnClient(client -> {
+			var party = Modules.PARTY;
+			field(party.friends(), "open", true);
+			menuPress(kerfMenu(client), at[0], at[1], 0);
+			expect(party.waitsFor("Zoe") && !party.askToJoin("Zoe"), "ask: the button did not ask once");
+		});
+		context.waitTicks(3);
+		context.takeScreenshot("03_ask_waiting");
+		context.setScreen(() -> null);
+		context.runOnClient(client -> {
+			var party = Modules.PARTY;
+			String me = client.player.getName().getString();
+			field(party.friends(), "open", true);
+			// The one who asks: a refusal, then an invite that needs no second yes, and the party from a leader who is a stranger.
+			fromZoe(client, none, "no ref");
+			expect(!party.waitsFor("Zoe"), "ask: a refusal does not end the waiting");
+			expect(party.askToJoin("Zoe"), "ask: again after a refusal");
+			fromZoe(client, room, "inv 1 test ~Zoe");
+			expect(party.pendingInvites().isEmpty() && ((java.util.Set<?>) field(party, "pendingJoin", null)).contains("Zoe") && room.equals(field(party, "room", null)), "ask: the invite was not accepted by itself");
+			party.receive(client, "[aio]state 0 Boss:L Zoe:M " + me + ":M +room:" + "cd".repeat(16), "Boss");
+			expect(!party.inParty(), "ask: a party from another room was accepted");
+			party.receive(client, "[aio]state 0 Zoe:L Boss:M " + me + ":M +room:" + room, "Boss");
+			expect(!party.inParty(), "ask: a party from somebody who is not its leader was accepted");
+			party.receive(client, "[aio]state 0 Boss:L Zoe:M " + me + ":M +room:" + room, "Boss");
+			expect(party.roles().size() == 3 && !party.askToJoin("Zoe"), "ask: did not join the party of the leader");
+			// The member in the middle.
+			party.leave();
+			field(party.friends(), "open", true);
+			((java.util.Set<String>) field(party, "pendingJoin", null)).add("Boss");
+			party.receive(client, "[aio]state 0 Boss:L " + me + ":M Alice:M +room:" + room, "Boss");
+			field(field(party, "relay", null), "open", true);
+			field(field(party, "relay", null), "members", java.util.Set.of("boss", "alice"));
+			fromZoe(client, none, "ask 1");
+			expect(partySent("Boss", "ask Zoe") && party.requests().isEmpty(), "ask: the question did not go to the leader");
+			party.receive(client, "[aio]askok Zoe", "Alice");
+			expect(((java.util.Set<?>) field(party, "invitedByMe", null)).isEmpty(), "ask: a member answered for the leader");
+			party.receive(client, "[aio]askok Zoe", "Boss");
+			expect(((java.util.Set<?>) field(party, "invitedByMe", null)).contains("Zoe"), "ask: the leader agreed and nobody was invited");
+			party.receive(client, "[aio]acc", "Zoe");
+			expect(partySent("Boss", "req Zoe"), "ask: the leader does not know about the new member");
+			field(field(party, "relay", null), "open", false);
+			field(field(party, "relay", null), "members", java.util.Set.of());
+			// The leader.
+			party.leave();
+			((java.util.Map<String, pl.kerf.project.module.Party.Role>) field(party, "roles", null)).put(me, pl.kerf.project.module.Party.Role.LEADER);
+			((java.util.Map<String, pl.kerf.project.module.Party.Role>) field(party, "roles", null)).put("Alice", pl.kerf.project.module.Party.Role.MEMBER);
+			party.receive(client, "[aio]ask Newbie", "Stranger");
+			expect(party.requests().isEmpty(), "ask: a stranger asked for somebody");
+			party.receive(client, "[aio]ask Newbie", "Alice");
+			fromZoe(client, none, "ask 1");
+			expect(party.requests().size() == 2, "ask: the leader got " + party.requests());
+		});
+		context.waitTicks(25);
+		context.takeScreenshot("03_ask_popup");
+		context.setScreen(() -> pl.kerf.project.gui.PanelScreen.open(null));
+		context.waitTicks(3);
+		context.runOnClient(client -> kerfMenu(client).openTool("tool_party"));
+		context.waitTicks(15);
+		context.takeScreenshot("03_ask_leader_page");
+		context.setScreen(() -> null);
+		context.runOnClient(client -> {
+			var party = Modules.PARTY;
+			field(party.friends(), "open", true);
+			party.receive(client, "[aio]req Newbie early", "Alice");
+			expect(!party.roles().containsKey("Newbie"), "ask: a member let somebody in without the leader");
+			expect(party.answerPopup(true) && partySent("Alice", "askok Newbie"), "ask: the answer did not go back");
+			party.receive(client, "[aio]req Newbie", "Alice");
+			expect(party.roles().containsKey("Newbie"), "ask: the leader agreed, but the player is not in the party");
+			expect(party.answerPopup(true) && ((java.util.Set<?>) field(party, "invitedByMe", null)).contains("Zoe") && party.requests().isEmpty(), "ask: a friend who asked the leader was not invited");
+			((java.util.Map<?, ?>) field(party.friends(), "unread", null)).clear();
+			field(party.friends(), "open", false);
+			party.leave();
+			party.setEnabled(false);
+			fakeFriends();
+		});
 	}
 
 	/** Every command with a party message that went to the Minecraft server; must stay empty. */
@@ -3904,7 +4029,7 @@ public class AioPvpClientTest implements FabricClientGameTest {
 
 		//?}
 		//? if <26.1.2 {
-		if ("modules".equals(System.getenv("AIO_MENU"))) {
+		if ("modules".equals(mode)) {
 			ModuleTour.reconnect(context);
 			try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
 				window(context, 854, 480, 2);
@@ -3915,8 +4040,15 @@ public class AioPvpClientTest implements FabricClientGameTest {
 		}
 
 		//?}
-		if (System.getenv("AIO_MENU") != null) {
-			menuTour(context);
+		if (mode != null) {
+			// Several parts in one start of the game: AIO_MENU=rules,look,party
+			for (String part : mode.split(",")) {
+				mode = part;
+				long start = System.currentTimeMillis();
+				menuTour(context);
+				System.out.println("PART " + part + " ok, " + (System.currentTimeMillis() - start) / 1000 + " s");
+			}
+
 			return;
 		}
 

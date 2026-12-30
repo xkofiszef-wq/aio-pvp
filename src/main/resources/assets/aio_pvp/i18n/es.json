@@ -1269,5 +1269,21 @@
   "Kolor przycisku Wstecz": "Color del botón anterior",
   "Tło przycisku Play/Pauza": "Fondo de reproducir/pausa",
   "Kolor ikony Play/Pauza": "Color del icono reproducir/pausa",
-  "Kolor przycisku Dalej": "Color del botón siguiente"
+  "Kolor przycisku Dalej": "Color del botón siguiente",
+  "Poproś": "Pedir",
+  "Czeka": "Espera",
+  "Prośba wysłana. Czekasz na odpowiedź lidera.": "Petición enviada. Falta la respuesta del líder.",
+  "Najpierw wyjdź ze swojego party.": "Primero sal de tu grupo.",
+  "Poproś o dołączenie do party tego gracza. Zdecyduje lider.": "Pide unirte al grupo de este jugador. Decide el líder.",
+  "chce dołączyć": "quiere unirse",
+  "chce dołączyć do party": "quiere unirse al grupo",
+  "chce dołączyć do party, pyta przez: ": "quiere unirse al grupo, preguntó a: ",
+  " chce dołączyć do party. Y = przyjmij, N = odrzuć (albo menu party).": " quiere unirse al grupo. Y = aceptar, N = rechazar (o el menú del grupo).",
+  " chce dołączyć do party. Pytanie poszło do lidera: ": " quiere unirse al grupo. La petición se envió al líder: ",
+  ": zapytać możesz tylko znajomego, który jest teraz online.": ": solo puedes pedírselo a un amigo que esté en línea ahora.",
+  "Wysłano prośbę o dołączenie do party: ": "Petición para unirse al grupo enviada a: ",
+  " nie jest teraz w party.": " no está en un grupo ahora.",
+  ": lider party jest teraz niedostępny.": ": el líder del grupo no está disponible ahora.",
+  ": lider nie zgodził się na dołączenie.": ": el líder no te ha dejado unirte.",
+  ": brak odpowiedzi na prośbę o dołączenie. Wszyscy potrzebują najnowszego Kerf Client.": ": sin respuesta a tu petición de unirte. Todos necesitan la última versión de Kerf Client."
 }

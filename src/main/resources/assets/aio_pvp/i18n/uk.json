@@ -1269,5 +1269,21 @@
   "Kolor przycisku Wstecz": "Колір кнопки \"Назад\"",
   "Tło przycisku Play/Pauza": "Тло кнопки \"Пуск/пауза\"",
   "Kolor ikony Play/Pauza": "Колір значка \"Пуск/пауза\"",
-  "Kolor przycisku Dalej": "Колір кнопки \"Вперед\""
+  "Kolor przycisku Dalej": "Колір кнопки \"Вперед\"",
+  "Poproś": "Запит",
+  "Czeka": "Чекаємо",
+  "Prośba wysłana. Czekasz na odpowiedź lidera.": "Запит надіслано. Чекаємо на відповідь лідера.",
+  "Najpierw wyjdź ze swojego party.": "Спочатку вийди зі своєї групи.",
+  "Poproś o dołączenie do party tego gracza. Zdecyduje lider.": "Попроситися до групи цього гравця. Вирішує лідер.",
+  "chce dołączyć": "хоче вступити",
+  "chce dołączyć do party": "хоче вступити до групи",
+  "chce dołączyć do party, pyta przez: ": "хоче вступити до групи, запит через: ",
+  " chce dołączyć do party. Y = przyjmij, N = odrzuć (albo menu party).": " хоче вступити до групи. Y = прийняти, N = відхилити (або меню групи).",
+  " chce dołączyć do party. Pytanie poszło do lidera: ": " хоче вступити до групи. Запит передано лідеру: ",
+  ": zapytać możesz tylko znajomego, który jest teraz online.": ": попроситися можна лише до друга, який зараз онлайн.",
+  "Wysłano prośbę o dołączenie do party: ": "Запит на вступ до групи надіслано: ",
+  " nie jest teraz w party.": " зараз не в групі.",
+  ": lider party jest teraz niedostępny.": ": лідер групи зараз недоступний.",
+  ": lider nie zgodził się na dołączenie.": ": лідер відхилив запит.",
+  ": brak odpowiedzi na prośbę o dołączenie. Wszyscy potrzebują najnowszego Kerf Client.": ": немає відповіді на запит. Усім потрібна остання версія Kerf Client."
 }

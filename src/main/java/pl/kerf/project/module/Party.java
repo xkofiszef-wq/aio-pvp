@@ -138,6 +138,21 @@ public final class Party extends Module {
 
 	/** Wszyscy członkowie razem z tobą; pusta mapa = nie jesteś w party. */
 	private final Map<String, Role> roles = new LinkedHashMap<>();
+	/** Somebody who asked to join: the leader answers. via = the member who passed the question on, null when the leader was asked directly. */
+	public record Request(String name, String via, long expires) {
+	}
+
+	private final List<Request> requests = new ArrayList<>();
+	/** Last answer to a request, for the popup that is leaving. */
+	private boolean requestAnswer;
+	/** Players the leader let in through a member (lower case): their "req" counts although the member cannot invite. */
+	private final Set<String> approved = new HashSet<>();
+	/** Friends whose question I passed on to the leader (lower case). */
+	private final Set<String> forwarded = new HashSet<>();
+	/** Friends I asked to let me into their party (lower case) and when. */
+	private final Map<String, Long> asked = new HashMap<>();
+	/** The friends server wants a room with every party message; questions and refusals have none. */
+	private static final String NO_ROOM = "0".repeat(32);
 	private boolean coords;
 	/** Token pokoju na serwerze relay: tworzy go leader i rozsyła w opisie party; null = brak. */
 	private String room;
@@ -451,6 +466,134 @@ public final class Party extends Module {
 		return false;
 	}
 
+	// ---------- asking to join ----------
+
+	/** Asks a friend to let me into their party. A member passes the question on to the leader, who answers it. */
+	public boolean askToJoin(String target) {
+		Minecraft client = Minecraft.getInstance();
+		if (!this.ready(client) || this.inParty() || this.waitsFor(target)) {
+			return false;
+		}
+
+		if (!this.sendToFriend(target, NO_ROOM, "ask " + PROTOCOL)) {
+			this.say(target + Lang.t(": zapytać możesz tylko znajomego, który jest teraz online."));
+			return false;
+		}
+
+		this.asked.put(target.toLowerCase(java.util.Locale.ROOT), System.currentTimeMillis());
+		this.say(Lang.t("Wysłano prośbę o dołączenie do party: ") + target);
+		this.version++;
+		return true;
+	}
+
+	/** Whether I asked this friend and still wait for the answer. */
+	public boolean waitsFor(String name) {
+		return this.asked.containsKey(name.toLowerCase(java.util.Locale.ROOT));
+	}
+
+	private boolean sendToFriend(String name, String room, String text) {
+		FriendsClient.Entry friend = this.friends.onlineFriend(name);
+		return friend != null && this.friends.partyInvite(friend.uuid(), room, text);
+	}
+
+	/** A friend asks to join my party. */
+	private void askedBy(Minecraft client, String name) {
+		if (this.roles.keySet().stream().anyMatch(known -> known.equalsIgnoreCase(name))) {
+			return;
+		}
+
+		String leader = this.leader();
+		if (leader == null) {
+			this.sendToFriend(name, NO_ROOM, "no none");
+		} else if (this.isLeader(client)) {
+			this.addRequest(client, name, null);
+		} else if (!this.viaRelay(leader)) {
+			this.sendToFriend(name, NO_ROOM, "no away");
+		} else {
+			this.forwarded.add(name.toLowerCase(java.util.Locale.ROOT));
+			this.to(leader, "ask " + name);
+			this.say(name + Lang.t(" chce dołączyć do party. Pytanie poszło do lidera: ") + leader);
+		}
+	}
+
+	private void addRequest(Minecraft client, String name, String via) {
+		if (this.requests.size() >= 5 || this.requests.stream().anyMatch(r -> r.name().equalsIgnoreCase(name))
+			|| this.roles.keySet().stream().anyMatch(known -> known.equalsIgnoreCase(name))) {
+			return;
+		}
+
+		this.requests.add(new Request(name, via, System.currentTimeMillis() + VOTE_MS));
+		this.startVoteSound(client);
+		this.say(name + Lang.t(" chce dołączyć do party. Y = przyjmij, N = odrzuć (albo menu party)."));
+		this.version++;
+	}
+
+	/** Questions that wait for my answer, the oldest first; only the leader has them. */
+	public List<Request> requests() {
+		long now = System.currentTimeMillis();
+		if (this.requests.removeIf(r -> now > r.expires())) {
+			this.version++;
+		}
+
+		return this.isLeader(Minecraft.getInstance()) ? List.copyOf(this.requests) : List.of();
+	}
+
+	public boolean answerRequest(String name, boolean yes) {
+		Request request = this.requests().stream().filter(r -> r.name().equalsIgnoreCase(name)).findFirst().orElse(null);
+		if (request == null) {
+			return false;
+		}
+
+		this.requests.remove(request);
+		this.requestAnswer = yes;
+		this.version++;
+		if (request.via() != null) {
+			if (yes) {
+				this.approved.add(name.toLowerCase(java.util.Locale.ROOT));
+			}
+
+			this.to(request.via(), (yes ? "askok " : "askno ") + request.name());
+		} else if (yes) {
+			this.invite(request.name());
+		} else {
+			this.sendToFriend(request.name(), NO_ROOM, "no ref");
+		}
+
+		return true;
+	}
+
+	/** The leader answered a question I passed on: my friend gets the invite or the refusal. */
+	private void passAnswer(String name, boolean yes) {
+		if (!this.forwarded.remove(name.toLowerCase(java.util.Locale.ROOT))) {
+			return;
+		}
+
+		if (!yes || this.room == null) {
+			this.sendToFriend(name, NO_ROOM, "no ref");
+		} else if (this.sendToFriend(name, this.room, "inv " + PROTOCOL + " " + MOD_VERSION + " ~" + this.meName())) {
+			this.invitedByMe.add(name);
+		}
+	}
+
+	private void refused(String name, String why) {
+		if (this.asked.remove(name.toLowerCase(java.util.Locale.ROOT)) != null) {
+			this.say(name + Lang.t(why.equals("none") ? " nie jest teraz w party." : why.equals("away") ? ": lider party jest teraz niedostępny." : ": lider nie zgodził się na dołączenie."));
+			this.version++;
+		}
+	}
+
+	/** Nobody answered: an older version of the mod does not know the question. */
+	private void forgetAsked() {
+		long now = System.currentTimeMillis();
+		for (String name : List.copyOf(this.asked.keySet())) {
+			if (now - this.asked.get(name) > VOTE_MS + 5000L) {
+				this.asked.remove(name);
+				this.say(name + Lang.t(": brak odpowiedzi na prośbę o dołączenie. Wszyscy potrzebują najnowszego Kerf Client."));
+				this.version++;
+			}
+		}
+	}
+
 	public boolean accept(String from) {
 		Minecraft client = Minecraft.getInstance();
 		if (!this.ready(client)) {
@@ -680,6 +823,10 @@ public final class Party extends Module {
 		this.shownPositions.clear();
 		this.coords = false;
 		this.vote = null;
+		this.requests.clear();
+		this.approved.clear();
+		this.forwarded.clear();
+		this.asked.clear();
 		this.invitedByMe.clear();
 		this.pendingJoin.clear();
 		this.seenOnline.clear();
@@ -953,6 +1100,12 @@ public final class Party extends Module {
 				}
 
 				this.invites.put(from, System.currentTimeMillis());
+				if (this.asked.remove(from.toLowerCase(java.util.Locale.ROOT)) != null && !this.inParty()) {
+					// I asked for it, so there is nothing to confirm.
+					this.accept(from);
+					break;
+				}
+
 				this.say(from + Lang.t(" zaprasza cię do party. Y = dołącz, N = odrzuć (albo menu party)."));
 				pl.kerf.project.gui.Notifications.push(from, "Zaprasza cię do party (Y = dołącz, N = odrzuć)", pl.kerf.libs.theme.Theme.SUCCESS);
 				this.version++;
@@ -984,8 +1137,20 @@ public final class Party extends Module {
 				}
 			}
 			case "req" -> {
-				if (this.isLeader(client) && (fromRole == Role.INVITER || fromRole == Role.LEADER) && p.length > 1) {
+				if (this.isLeader(client) && p.length > 1
+					&& (fromRole == Role.INVITER || fromRole == Role.LEADER || fromRole != null && this.approved.contains(p[1].toLowerCase(java.util.Locale.ROOT)))) {
+					this.approved.remove(p[1].toLowerCase(java.util.Locale.ROOT));
 					this.addMember(p[1]);
+				}
+			}
+			case "ask" -> {
+				if (this.isLeader(client) && fromRole != null && p.length > 1 && this.validName(p[1])) {
+					this.addRequest(client, p[1], from);
+				}
+			}
+			case "askok", "askno" -> {
+				if (fromRole == Role.LEADER && p.length > 1) {
+					this.passAnswer(p[1], p[0].equals("askok"));
 				}
 			}
 			case "state" -> this.applyState(client, from, p);
@@ -1141,6 +1306,8 @@ public final class Party extends Module {
 	private void applyState(Minecraft client, String from, String[] p) {
 		boolean fromLeader = from.equals(this.leader());
 		boolean firstState = this.roles.isEmpty() && (this.pendingJoin.stream().anyMatch(name -> name.equalsIgnoreCase(from))
+			// Invited by a member: the leader answers. The room came with the invite and only the party knows it.
+			|| !this.pendingJoin.isEmpty() && this.room != null && java.util.Arrays.asList(p).containsAll(List.of("+room:" + this.room, from + ":L"))
 			|| this.rejoinNames.stream().anyMatch(name -> name.equalsIgnoreCase(from)) && System.currentTimeMillis() - this.rejoinAt < REJOIN_MS);
 		if ((!fromLeader && !firstState) || p.length < 3) {
 			pl.kerf.project.ModLog.log("party", "state from " + from + " ignored (leader=" + this.leader() + ", pendingJoin=" + this.pendingJoin + ")");
@@ -1469,10 +1636,13 @@ public final class Party extends Module {
 		// Klawisze głosowania działają tylko, gdy czeka na ciebie głosowanie (poza tym Y i N nic nie robią).
 		boolean pending = this.on() && this.vote != null && this.vote.myAnswer == null && !this.vote.proposer.equals(this.me(client));
 		// Bez głosowania te same klawisze odpowiadają na zaproszenie: Y dołącza (tylko poza party, żeby nie wyjść z niego przypadkiem), N odrzuca.
+		List<Request> waiting = this.on() && !pending ? this.requests() : List.of();
 		boolean invited = this.on() && !pending && !this.pendingInvites().isEmpty();
 		while (yesKey != null && yesKey.consumeClick()) {
 			if (pending) {
 				this.answer(true);
+			} else if (!waiting.isEmpty()) {
+				this.answerRequest(waiting.get(0).name(), true);
 			} else if (invited && !this.inParty()) {
 				this.accept(null);
 			}
@@ -1481,6 +1651,8 @@ public final class Party extends Module {
 		while (noKey != null && noKey.consumeClick()) {
 			if (pending) {
 				this.answer(false);
+			} else if (!waiting.isEmpty()) {
+				this.answerRequest(waiting.get(0).name(), false);
 			} else if (invited && !this.inParty()) {
 				this.decline(null);
 			}
@@ -1494,6 +1666,7 @@ public final class Party extends Module {
 		this.rejoin(client);
 		this.hello(client);
 		this.retryAccept();
+		this.forgetAsked();
 		this.shots.tick(client);
 		if (this.voteSoundTicks > 0 && --this.voteSoundTicks == 0) {
 			this.playVoteSound(client, 1.35F);
@@ -2024,7 +2197,12 @@ public final class Party extends Module {
 		}
 
 		for (String[] inv = this.friends.pollPartyInvite(); inv != null; inv = this.friends.pollPartyInvite()) {
-			if (this.on() && inv[2].startsWith("inv ")) {
+			String[] words = inv[2].split(" ");
+			if (this.on() && words[0].equals("ask")) {
+				this.askedBy(client, inv[0]);
+			} else if (this.on() && words[0].equals("no") && words.length > 1) {
+				this.refused(inv[0], words[1]);
+			} else if (this.on() && inv[2].startsWith("inv ")) {
 				this.inviteRooms.put(inv[0], inv[1]);
 				this.relayHeard.put(inv[0].toLowerCase(java.util.Locale.ROOT), System.currentTimeMillis());
 				this.receive(client, TOKEN + inv[2], inv[0]);
@@ -2096,9 +2274,24 @@ public final class Party extends Module {
 		return this.on() && client.player != null && this.vote != null && this.vote.myAnswer == null && !this.vote.proposer.equals(this.me(client)) ? this.vote : null;
 	}
 
+	/** The question for the popup when there is no vote: who wants to join (null = nobody). */
+	public Request pendingRequest(Minecraft client) {
+		return this.on() && client.player != null && this.pendingFor(client) == null ? this.requests().stream().findFirst().orElse(null) : null;
+	}
+
+	public boolean requestAnswer() {
+		return this.requestAnswer;
+	}
+
+	/** Answer from the popup: to the vote, or to the player who wants to join. */
+	public boolean answerPopup(boolean yes) {
+		Request request = this.pendingRequest(Minecraft.getInstance());
+		return request == null ? this.answer(yes) : this.answerRequest(request.name(), yes);
+	}
+
 	/** Okienko "leader chce włączyć koordynaty" (element HUD "Party Vote", który przesuwa się w edytorze HUD); rysuje się na wierzchu. */
 	public void renderPopup(GuiGraphics context, Minecraft client) {
-		if (Modules.PARTY_VOTE.on() && this.pendingFor(client) != null) {
+		if (Modules.PARTY_VOTE.on() && (this.pendingFor(client) != null || this.pendingRequest(client) != null)) {
 			Modules.PARTY_VOTE.render(context, client, client.getDeltaTracker(), false);
 		}
 	}

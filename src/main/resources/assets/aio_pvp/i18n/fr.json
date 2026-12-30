@@ -1269,5 +1269,21 @@
   "Kolor przycisku Wstecz": "Couleur du bouton précédent",
   "Tło przycisku Play/Pauza": "Fond de lecture/pause",
   "Kolor ikony Play/Pauza": "Couleur de l'icône lecture/pause",
-  "Kolor przycisku Dalej": "Couleur du bouton suivant"
+  "Kolor przycisku Dalej": "Couleur du bouton suivant",
+  "Poproś": "Demander",
+  "Czeka": "Attente",
+  "Prośba wysłana. Czekasz na odpowiedź lidera.": "Demande envoyée. En attente de la réponse du chef.",
+  "Najpierw wyjdź ze swojego party.": "Quitte d'abord ton groupe.",
+  "Poproś o dołączenie do party tego gracza. Zdecyduje lider.": "Demande à rejoindre le groupe de ce joueur. Le chef décide.",
+  "chce dołączyć": "veut rejoindre",
+  "chce dołączyć do party": "veut rejoindre le groupe",
+  "chce dołączyć do party, pyta przez: ": "veut rejoindre le groupe, demande via : ",
+  " chce dołączyć do party. Y = przyjmij, N = odrzuć (albo menu party).": " veut rejoindre le groupe. Y = accepter, N = refuser (ou le menu du groupe).",
+  " chce dołączyć do party. Pytanie poszło do lidera: ": " veut rejoindre le groupe. La demande a été transmise au chef : ",
+  ": zapytać możesz tylko znajomego, który jest teraz online.": " : tu ne peux demander qu'à un ami en ligne en ce moment.",
+  "Wysłano prośbę o dołączenie do party: ": "Demande pour rejoindre le groupe envoyée à : ",
+  " nie jest teraz w party.": " n'est pas dans un groupe en ce moment.",
+  ": lider party jest teraz niedostępny.": " : le chef du groupe est injoignable pour le moment.",
+  ": lider nie zgodził się na dołączenie.": " : le chef a refusé ta demande.",
+  ": brak odpowiedzi na prośbę o dołączenie. Wszyscy potrzebują najnowszego Kerf Client.": " : aucune réponse à ta demande. Tout le monde a besoin du dernier Kerf Client."
 }

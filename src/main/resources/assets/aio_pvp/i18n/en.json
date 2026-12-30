@@ -1360,5 +1360,21 @@
   "Tło przycisku Play/Pauza": "Play/Pause button background",
   "Kolor ikony Play/Pauza": "Play/Pause icon color",
   "Kolor przycisku Dalej": "Next button color",
-  "Włącz Spotify lub muzykę w przeglądarce": "Start Spotify or music in a browser"
+  "Włącz Spotify lub muzykę w przeglądarce": "Start Spotify or music in a browser",
+  "Poproś": "Ask",
+  "Czeka": "Waiting",
+  "Prośba wysłana. Czekasz na odpowiedź lidera.": "Question sent. Waiting for the leader to answer.",
+  "Najpierw wyjdź ze swojego party.": "Leave your own party first.",
+  "Poproś o dołączenie do party tego gracza. Zdecyduje lider.": "Ask to join this player's party. The leader decides.",
+  "chce dołączyć": "wants to join",
+  "chce dołączyć do party": "wants to join the party",
+  "chce dołączyć do party, pyta przez: ": "wants to join the party, asked through: ",
+  " chce dołączyć do party. Y = przyjmij, N = odrzuć (albo menu party).": " wants to join the party. Y = accept, N = decline (or the party menu).",
+  " chce dołączyć do party. Pytanie poszło do lidera: ": " wants to join the party. The question went to the leader: ",
+  ": zapytać możesz tylko znajomego, który jest teraz online.": ": you can only ask a friend who is online right now.",
+  "Wysłano prośbę o dołączenie do party: ": "Asked to join the party of: ",
+  " nie jest teraz w party.": " is not in a party right now.",
+  ": lider party jest teraz niedostępny.": ": the party leader cannot be reached right now.",
+  ": lider nie zgodził się na dołączenie.": ": the leader did not let you join.",
+  ": brak odpowiedzi na prośbę o dołączenie. Wszyscy potrzebują najnowszego Kerf Client.": ": no answer to your question about joining. Everyone needs the newest Kerf Client."
 }

@@ -1269,5 +1269,21 @@
   "Kolor przycisku Wstecz": "Farbe des Zurück-Knopfs",
   "Tło przycisku Play/Pauza": "Hintergrund von Play/Pause",
   "Kolor ikony Play/Pauza": "Farbe des Play/Pause-Symbols",
-  "Kolor przycisku Dalej": "Farbe des Weiter-Knopfs"
+  "Kolor przycisku Dalej": "Farbe des Weiter-Knopfs",
+  "Poproś": "Anfragen",
+  "Czeka": "Wartet",
+  "Prośba wysłana. Czekasz na odpowiedź lidera.": "Anfrage gesendet. Der Anführer muss noch antworten.",
+  "Najpierw wyjdź ze swojego party.": "Verlasse zuerst deine eigene Party.",
+  "Poproś o dołączenie do party tego gracza. Zdecyduje lider.": "Frage, ob du der Party dieses Spielers beitreten darfst. Der Anführer entscheidet.",
+  "chce dołączyć": "möchte beitreten",
+  "chce dołączyć do party": "möchte der Party beitreten",
+  "chce dołączyć do party, pyta przez: ": "möchte der Party beitreten, gefragt über: ",
+  " chce dołączyć do party. Y = przyjmij, N = odrzuć (albo menu party).": " möchte der Party beitreten. Y = annehmen, N = ablehnen (oder das Party-Menü).",
+  " chce dołączyć do party. Pytanie poszło do lidera: ": " möchte der Party beitreten. Die Anfrage ging an den Anführer: ",
+  ": zapytać możesz tylko znajomego, który jest teraz online.": ": Du kannst nur Freunde fragen, die gerade online sind.",
+  "Wysłano prośbę o dołączenie do party: ": "Beitrittsanfrage gesendet an: ",
+  " nie jest teraz w party.": " ist gerade in keiner Party.",
+  ": lider party jest teraz niedostępny.": ": Der Anführer der Party ist gerade nicht erreichbar.",
+  ": lider nie zgodził się na dołączenie.": ": Der Anführer hat den Beitritt abgelehnt.",
+  ": brak odpowiedzi na prośbę o dołączenie. Wszyscy potrzebują najnowszego Kerf Client.": ": keine Antwort auf deine Beitrittsanfrage. Alle brauchen den neuesten Kerf Client."
 }

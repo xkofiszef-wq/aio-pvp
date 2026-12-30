@@ -1269,5 +1269,21 @@
   "Kolor przycisku Wstecz": "Önceki düğmesinin rengi",
   "Tło przycisku Play/Pauza": "Oynat/duraklat arka planı",
   "Kolor ikony Play/Pauza": "Oynat/duraklat simgesinin rengi",
-  "Kolor przycisku Dalej": "Sonraki düğmesinin rengi"
+  "Kolor przycisku Dalej": "Sonraki düğmesinin rengi",
+  "Poproś": "İste",
+  "Czeka": "Bekliyor",
+  "Prośba wysłana. Czekasz na odpowiedź lidera.": "İstek gönderildi. Liderin cevabı bekleniyor.",
+  "Najpierw wyjdź ze swojego party.": "Önce kendi partinden ayrıl.",
+  "Poproś o dołączenie do party tego gracza. Zdecyduje lider.": "Bu oyuncunun partisine katılmayı iste. Kararı lider verir.",
+  "chce dołączyć": "katılmak istiyor",
+  "chce dołączyć do party": "partiye katılmak istiyor",
+  "chce dołączyć do party, pyta przez: ": "partiye katılmak istiyor, soran: ",
+  " chce dołączyć do party. Y = przyjmij, N = odrzuć (albo menu party).": " partiye katılmak istiyor. Y = kabul et, N = reddet (veya parti menüsü).",
+  " chce dołączyć do party. Pytanie poszło do lidera: ": " partiye katılmak istiyor. İstek lidere iletildi: ",
+  ": zapytać możesz tylko znajomego, który jest teraz online.": ": yalnızca şu anda çevrimiçi olan bir arkadaşına sorabilirsin.",
+  "Wysłano prośbę o dołączenie do party: ": "Partiye katılma isteği gönderildi: ",
+  " nie jest teraz w party.": " şu anda bir partide değil.",
+  ": lider party jest teraz niedostępny.": ": parti lideri şu anda ulaşılamıyor.",
+  ": lider nie zgodził się na dołączenie.": ": lider katılmana izin vermedi.",
+  ": brak odpowiedzi na prośbę o dołączenie. Wszyscy potrzebują najnowszego Kerf Client.": ": katılma isteğine cevap gelmedi. Herkesin en yeni Kerf Client sürümüne ihtiyacı var."
 }

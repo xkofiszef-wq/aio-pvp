@@ -1269,5 +1269,21 @@
   "Kolor przycisku Wstecz": "Barva tlačítka Předchozí",
   "Tło przycisku Play/Pauza": "Pozadí tlačítka Přehrát/Pauza",
   "Kolor ikony Play/Pauza": "Barva ikony Přehrát/Pauza",
-  "Kolor przycisku Dalej": "Barva tlačítka Další"
+  "Kolor przycisku Dalej": "Barva tlačítka Další",
+  "Poproś": "Požádat",
+  "Czeka": "Čeká",
+  "Prośba wysłana. Czekasz na odpowiedź lidera.": "Žádost odeslána. Čeká se na odpověď vůdce.",
+  "Najpierw wyjdź ze swojego party.": "Nejdřív opusť svou party.",
+  "Poproś o dołączenie do party tego gracza. Zdecyduje lider.": "Požádej o vstup do party tohoto hráče. Rozhodne vůdce.",
+  "chce dołączyć": "se chce připojit",
+  "chce dołączyć do party": "se chce připojit k party",
+  "chce dołączyć do party, pyta przez: ": "se chce připojit k party, ptá se přes: ",
+  " chce dołączyć do party. Y = przyjmij, N = odrzuć (albo menu party).": " se chce připojit k party. Y = přijmout, N = odmítnout (nebo menu party).",
+  " chce dołączyć do party. Pytanie poszło do lidera: ": " se chce připojit k party. Žádost dostal vůdce: ",
+  ": zapytać możesz tylko znajomego, który jest teraz online.": ": požádat můžeš jen přítele, který je teď online.",
+  "Wysłano prośbę o dołączenie do party: ": "Žádost o vstup do party odeslána hráči: ",
+  " nie jest teraz w party.": " teď není v žádné party.",
+  ": lider party jest teraz niedostępny.": ": vůdce party teď není dostupný.",
+  ": lider nie zgodził się na dołączenie.": ": vůdce tě do party nepustil.",
+  ": brak odpowiedzi na prośbę o dołączenie. Wszyscy potrzebują najnowszego Kerf Client.": ": žádná odpověď na žádost o vstup. Všichni potřebují nejnovější Kerf Client."
 }

@@ -1269,5 +1269,21 @@
   "Kolor przycisku Wstecz": "上一首按钮颜色",
   "Tło przycisku Play/Pauza": "播放/暂停按钮背景",
   "Kolor ikony Play/Pauza": "播放/暂停图标颜色",
-  "Kolor przycisku Dalej": "下一首按钮颜色"
+  "Kolor przycisku Dalej": "下一首按钮颜色",
+  "Poproś": "申请",
+  "Czeka": "等待中",
+  "Prośba wysłana. Czekasz na odpowiedź lidera.": "申请已发送，正在等待队长答复。",
+  "Najpierw wyjdź ze swojego party.": "请先离开你自己的队伍。",
+  "Poproś o dołączenie do party tego gracza. Zdecyduje lider.": "申请加入该玩家的队伍，由队长决定。",
+  "chce dołączyć": "想加入",
+  "chce dołączyć do party": "想加入队伍",
+  "chce dołączyć do party, pyta przez: ": "想加入队伍，转达人：",
+  " chce dołączyć do party. Y = przyjmij, N = odrzuć (albo menu party).": " 想加入队伍。Y = 同意，N = 拒绝（或使用队伍菜单）。",
+  " chce dołączyć do party. Pytanie poszło do lidera: ": " 想加入队伍。申请已转给队长：",
+  ": zapytać możesz tylko znajomego, który jest teraz online.": "：只能向当前在线的好友申请。",
+  "Wysłano prośbę o dołączenie do party: ": "已发送入队申请给：",
+  " nie jest teraz w party.": " 现在不在队伍中。",
+  ": lider party jest teraz niedostępny.": "：队长现在无法联系。",
+  ": lider nie zgodził się na dołączenie.": "：队长没有同意你加入。",
+  ": brak odpowiedzi na prośbę o dołączenie. Wszyscy potrzebują najnowszego Kerf Client.": "：入队申请没有得到答复。所有人都需要最新版 Kerf Client。"
 }

@@ -37,6 +37,7 @@ public final class PartyVoteHud extends HudModule {
 	private long enterAt;
 	private long leaveAt;
 	private boolean wasPending;
+	private boolean wasRequest;
 	/** Who asked and for what in the last vote, shown while the popup leaves; answer = the button that was used. */
 	private String[] last;
 	private Boolean answer;
@@ -135,6 +136,11 @@ public final class PartyVoteHud extends HudModule {
 			return new String[] {vote.proposer, Lang.t(vote.permanent() ? " chce zrobić stałe party" : " chce włączyć koordynaty w party").trim()};
 		}
 
+		Party.Request request = Modules.PARTY.pendingRequest(client);
+		if (request != null) {
+			return new String[] {request.name(), request.via() == null ? Lang.t("chce dołączyć do party") : Lang.t("chce dołączyć do party, pyta przez: ") + request.via()};
+		}
+
 		if (editing) {
 			return new String[] {"Leader", Lang.t(" chce włączyć koordynaty w party").trim()};
 		}
@@ -156,7 +162,9 @@ public final class PartyVoteHud extends HudModule {
 	@Override
 	protected void draw(GuiGraphics context, Minecraft client, DeltaTracker tickCounter, boolean editing) {
 		String[] title = this.title(client, editing);
-		boolean pending = Modules.PARTY.pendingFor(client) != null;
+		Party.Vote vote = Modules.PARTY.pendingFor(client);
+		Party.Request request = Modules.PARTY.pendingRequest(client);
+		boolean pending = vote != null || request != null;
 		long now = System.currentTimeMillis();
 		if (pending && !this.wasPending) {
 			this.enterAt = now;
@@ -166,10 +174,11 @@ public final class PartyVoteHud extends HudModule {
 
 		if (!pending && this.wasPending) {
 			this.leaveAt = now;
-			this.answer = Modules.PARTY.vote() == null ? null : Modules.PARTY.vote().myAnswer;
+			this.answer = this.wasRequest ? (Boolean) Modules.PARTY.requestAnswer() : Modules.PARTY.vote() == null ? null : Modules.PARTY.vote().myAnswer;
 		}
 
 		this.wasPending = pending;
+		this.wasRequest = pending ? request != null : this.wasRequest;
 		if (pending && title != null) {
 			this.last = title;
 		}
@@ -182,9 +191,9 @@ public final class PartyVoteHud extends HudModule {
 		}
 
 		Font font = client.font;
-		Party.Vote vote = Modules.PARTY.pendingFor(client);
-		int seconds = vote == null ? this.lastSeconds : (int) Math.max(0, (vote.expires - System.currentTimeMillis()) / 1000L);
-		if (vote != null) {
+		long expires = vote != null ? vote.expires : request != null ? request.expires() : 0L;
+		int seconds = !pending ? this.lastSeconds : (int) Math.max(0, (expires - System.currentTimeMillis()) / 1000L);
+		if (pending) {
 			this.lastSeconds = seconds;
 		}
 
@@ -208,7 +217,7 @@ public final class PartyVoteHud extends HudModule {
 		this.button(context, font, PAD, by, bw, this.faded(Modules.PARTY.voteYes.argb(), true), Party.yesKey.getTranslatedKeyMessage().getString(), Lang.t("Tak"));
 		this.button(context, font, nx, by, bw, this.faded(Modules.PARTY.voteNo.argb(), false), Party.noKey.getTranslatedKeyMessage().getString(), Lang.t("Nie"));
 		// Time left as a bar that gets shorter.
-		float part = vote == null ? seconds / 60.0F : Math.max(0.0F, Math.min(1.0F, (vote.expires - now) / (float) Party.VOTE_MS));
+		float part = !pending ? seconds / 60.0F : Math.max(0.0F, Math.min(1.0F, (expires - now) / (float) Party.VOTE_MS));
 		context.fill(PAD, HEIGHT - 8, w - PAD, HEIGHT - 6, Theme.alpha(main, 0x28));
 		context.fill(PAD, HEIGHT - 8, PAD + Math.round((w - 2 * PAD) * part), HEIGHT - 6, seconds <= 10 ? Theme.DANGER : themed ? Theme.ACCENT : 0xD0FFFFFF);
 		context.pose().popMatrix();
@@ -243,7 +252,7 @@ public final class PartyVoteHud extends HudModule {
 		for (int i = 0; i < 2; i++) {
 			float[] b = this.buttons[i];
 			if (b[2] > 0 && Ui.inside(mx, my, (int) b[0], (int) b[1], (int) b[2], (int) b[3])) {
-				return Modules.PARTY.answer(i == 0);
+				return Modules.PARTY.answerPopup(i == 0);
 			}
 		}
 

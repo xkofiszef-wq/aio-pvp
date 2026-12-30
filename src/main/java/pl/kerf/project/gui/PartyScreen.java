@@ -438,42 +438,56 @@ public class PartyScreen extends Screen implements MenuScale.Scaled, KerfMenu.Sl
 			context.fill(rx + 3, ry + 3, rx + 3 + 22, ry + 3 + 22, frame);
 			this.friendHead(context, client, e, rx + 4, ry + 4, 20);
 			int btnW = row.kind() == 1 ? 54 : row.kind() == 0 && (this.friendInvitedMe(e.name()) || this.showInvite(client, e)) ? 48 : 0;
-			context.drawString(this.font, Ui.ellipsis(this.font, e.name(), rw - 56 - btnW), rx + 30, ry + 4, on || row.kind() != 0 ? Theme.TEXT : Theme.TEXT_3, false);
+			int askW = this.showAsk(client, row) ? ASK_W : 0;
+			int unreadCount = row.kind() == 0 ? f.unread(e.uuid()) : 0;
+			String badge = unreadCount > 9 ? "9+" : String.valueOf(unreadCount);
+			int badgeW = unreadCount > 0 ? this.font.width(badge) + 8 : 0;
+			int buttonsW = btnW + (askW > 0 ? askW + 4 : 0);
+			context.drawString(this.font, Ui.ellipsis(this.font, e.name(), rw - 34 - badgeW), rx + 30, ry + 2, on || row.kind() != 0 ? Theme.TEXT : Theme.TEXT_3, false);
 			String line = switch (row.kind()) {
 				case 1 -> Lang.t("Zaprasza cię");
 				case 2 -> Lang.t("Wysłano zaproszenie");
 				default -> !e.online() ? Lang.t("Offline") : e.server().isEmpty() ? Lang.t("Online") : Lang.t("Online") + ", " + e.server();
 			};
-			context.drawString(this.font, Ui.ellipsis(this.font, line, rw - 56 - btnW), rx + 30, ry + 15, row.kind() == 0 ? (e.online() ? ONLINE_GREEN : Theme.TEXT_4) : Theme.WARNING, false);
-			int unreadCount = row.kind() == 0 ? f.unread(e.uuid()) : 0;
-			if (unreadCount > 0) {
-				String badge = unreadCount > 9 ? "9+" : String.valueOf(unreadCount);
-				int badgeW = this.font.width(badge) + 8;
-				int badgeX = rx + rw - 18 - 4 - btnW - badgeW - 4;
-				Draw.roundExact(context, badgeX, ry + 8, badgeW, 12, 6, Theme.ACCENT);
-				context.drawString(this.font, badge, badgeX + 4, ry + 10, onAccent(), false);
+			int lineW = rw - 56 - buttonsW;
+			boolean cut = this.font.width(line) > lineW;
+			if (cut && Ui.inside(mouseX, mouseY, rx, ry, 30 + lineW, FRIEND_ROW - 2)) {
+				this.hint(context, line, mouseX, mouseY);
+			}
+
+			// No room for the server next to two buttons: it is in the tooltip.
+			context.drawString(this.font, Ui.ellipsis(this.font, cut && row.kind() == 0 ? Lang.t("Online") : line, lineW), rx + 30, ry + 15, row.kind() == 0 ? (e.online() ? ONLINE_GREEN : Theme.TEXT_4) : Theme.WARNING, false);
+			if (badgeW > 0) {
+				Draw.roundExact(context, rx + rw - 4 - badgeW, ry + 1, badgeW, 10, 5, Theme.ACCENT);
+				context.drawString(this.font, badge, rx + rw - badgeW, ry + 2, onAccent(), false);
 			}
 
 			int bx = rx + rw - 18;
-			boolean hover = Ui.inside(mouseX, mouseY, bx, ry + 6, 14, 14);
-			context.fill(bx, ry + 6, bx + 14, ry + 20, hover ? Theme.DANGER : Theme.SURFACE_3);
-			Draw.icon(context, Draw.Icon.CLOSE, bx + 3, ry + 9, Theme.TEXT);
+			boolean hover = Ui.inside(mouseX, mouseY, bx, ry + ROW_BUTTONS, 14, 14);
+			context.fill(bx, ry + ROW_BUTTONS, bx + 14, ry + ROW_BUTTONS + 14, hover ? Theme.DANGER : Theme.SURFACE_3);
+			Draw.icon(context, Draw.Icon.CLOSE, bx + 3, ry + ROW_BUTTONS + 3, Theme.TEXT);
 			if (btnW > 0) {
 				int ax = bx - 4 - btnW;
-				boolean over = Ui.inside(mouseX, mouseY, ax, ry + 6, btnW, 14);
+				boolean over = Ui.inside(mouseX, mouseY, ax, ry + ROW_BUTTONS, btnW, 14);
 				boolean denied = row.kind() == 0 && !this.friendInvitedMe(e.name()) && !this.party().canInvite(client);
-				context.fill(ax, ry + 6, ax + btnW, ry + 20, over || denied ? Theme.SURFACE_3 : Theme.ACCENT);
+				context.fill(ax, ry + ROW_BUTTONS, ax + btnW, ry + ROW_BUTTONS + 14, over || denied ? Theme.SURFACE_3 : Theme.ACCENT);
 				String label = Lang.t(row.kind() == 1 ? "Przyjmij" : this.friendInvitedMe(e.name()) ? "Dołącz" : "Zaproś");
-				context.drawString(this.font, label, ax + (btnW - this.font.width(label)) / 2, ry + 9, denied ? Theme.TEXT_4 : onAccent(), false);
+				context.drawString(this.font, label, ax + (btnW - this.font.width(label)) / 2, ry + ROW_BUTTONS + 3, denied ? Theme.TEXT_4 : onAccent(), false);
 				if (over && denied) {
-					Component why = Component.literal(Lang.t("Zapraszać może tylko leader i inviter."));
-					// A tooltip is drawn later, without the offset of this page in the menu.
-					var spot = context.pose().transformPosition(mouseX, mouseY, new org.joml.Vector2f());
-					//? if <26.4 {
-					context.setTooltipForNextFrame(this.font, why, (int) spot.x, (int) spot.y);
-					//?} else {
-					/*context.setTooltipForNextFrame(why, (int) spot.x, (int) spot.y);
-					*///?}
+					this.hint(context, "Zapraszać może tylko leader i inviter.", mouseX, mouseY);
+				}
+			}
+
+			if (askW > 0) {
+				int ax = bx - 4 - buttonsW;
+				boolean over = Ui.inside(mouseX, mouseY, ax, ry + ROW_BUTTONS, askW, 14);
+				boolean waits = this.party().waitsFor(e.name());
+				boolean denied = waits || this.party().inParty();
+				context.fill(ax, ry + ROW_BUTTONS, ax + askW, ry + ROW_BUTTONS + 14, over && !denied ? Theme.SURFACE_HOVER : Theme.SURFACE_3);
+				String label = Ui.ellipsis(this.font, Lang.t(waits ? "Czeka" : "Poproś"), askW - 4);
+				context.drawString(this.font, label, ax + (askW - this.font.width(label)) / 2, ry + ROW_BUTTONS + 3, denied ? Theme.TEXT_4 : Theme.TEXT, false);
+				if (over) {
+					this.hint(context, waits ? "Prośba wysłana. Czekasz na odpowiedź lidera." : denied ? "Najpierw wyjdź ze swojego party." : "Poproś o dołączenie do party tego gracza. Zdecyduje lider.", mouseX, mouseY);
 				}
 			}
 		}
@@ -556,6 +570,26 @@ public class PartyScreen extends Screen implements MenuScale.Scaled, KerfMenu.Sl
 		}
 	}
 
+	private void hint(GuiGraphics context, String text, int mouseX, int mouseY) {
+		Component why = Component.literal(Lang.t(text));
+		// A tooltip is drawn later, without the offset of this page in the menu.
+		var spot = context.pose().transformPosition(mouseX, mouseY, new org.joml.Vector2f());
+		//? if <26.4 {
+		context.setTooltipForNextFrame(this.font, why, (int) spot.x, (int) spot.y);
+		//?} else {
+		/*context.setTooltipForNextFrame(why, (int) spot.x, (int) spot.y);
+		*///?}
+	}
+
+	private static final int ASK_W = 48;
+	/** The name has the first line of a row for itself; the buttons stand in the second one. */
+	private static final int ROW_BUTTONS = 12;
+
+	/** Asking to join stands next to inviting; gray in a party and while the question waits. */
+	private boolean showAsk(Minecraft client, FriendRow row) {
+		return row.kind() == 0 && !this.friendInvitedMe(row.entry().name()) && this.showInvite(client, row.entry());
+	}
+
 	/** The button is there for every online friend; without the right to invite it is gray and says why. */
 	private boolean showInvite(Minecraft client, pl.kerf.project.module.FriendsClient.Entry e) {
 		return e.online() && this.party().on() && client.player != null && !e.name().equalsIgnoreCase(client.player.getName().getString());
@@ -591,14 +625,14 @@ public class PartyScreen extends Screen implements MenuScale.Scaled, KerfMenu.Sl
 			int rx = this.leftX + 6;
 			int ry = this.listTop + i * FRIEND_ROW;
 			int bx = rx + this.leftW - 12 - 18;
-			if (Ui.inside(click.x(), click.y(), bx, ry + 6, 14, 14)) {
+			if (Ui.inside(click.x(), click.y(), bx, ry + ROW_BUTTONS, 14, 14)) {
 				this.party().friends().remove(e.uuid());
 				Ui.click();
 				return true;
 			}
 
 			int btnW = row.kind() == 1 ? 54 : row.kind() == 0 && (this.friendInvitedMe(e.name()) || this.showInvite(client, e)) ? 48 : 0;
-			if (btnW > 0 && Ui.inside(click.x(), click.y(), bx - 4 - btnW, ry + 6, btnW, 14)) {
+			if (btnW > 0 && Ui.inside(click.x(), click.y(), bx - 4 - btnW, ry + ROW_BUTTONS, btnW, 14)) {
 				if (row.kind() == 1) {
 					this.party().friends().accept(e.uuid());
 				} else if (this.friendInvitedMe(e.name())) {
@@ -608,6 +642,14 @@ public class PartyScreen extends Screen implements MenuScale.Scaled, KerfMenu.Sl
 				}
 
 				Ui.click();
+				return true;
+			}
+
+			if (this.showAsk(client, row) && Ui.inside(click.x(), click.y(), bx - 4 - btnW - 4 - ASK_W, ry + ROW_BUTTONS, ASK_W, 14)) {
+				if (this.party().askToJoin(e.name())) {
+					Ui.click();
+				}
+
 				return true;
 			}
 
@@ -792,6 +834,18 @@ public class PartyScreen extends Screen implements MenuScale.Scaled, KerfMenu.Sl
 		}
 
 		int shown = 0;
+		for (Party.Request request : this.party().requests()) {
+			if (shown++ >= 2) {
+				break;
+			}
+
+			FlatButton yes = FlatButton.builder(Component.literal(Lang.t("Tak")), button -> this.party().answerRequest(request.name(), true)).dimensions(0, 0, 36, 16).style(FlatButton.Style.PRIMARY).build();
+			FlatButton no = FlatButton.builder(Component.literal(Lang.t("Nie")), button -> this.party().answerRequest(request.name(), false)).dimensions(0, 0, 36, 16).build();
+			this.addRenderableWidget(yes);
+			this.addRenderableWidget(no);
+			column.add(Stack.row(4, Label.line(this.font, request.name() + " " + Lang.t("chce dołączyć"), Theme.TEXT).w(Node.FILL).margin(new Insets(0, 4, 0, 0)), Leaf.widget(yes).w(36).h(16), Leaf.widget(no).w(36).h(16)).h(20));
+		}
+
 		for (Map.Entry<String, Long> invite : this.party().pendingInvites().entrySet()) {
 			if (shown++ >= 2) {
 				break;

@@ -1269,5 +1269,21 @@
   "Kolor przycisku Wstecz": "Cor do botão anterior",
   "Tło przycisku Play/Pauza": "Fundo de tocar/pausar",
   "Kolor ikony Play/Pauza": "Cor do ícone tocar/pausar",
-  "Kolor przycisku Dalej": "Cor do botão próximo"
+  "Kolor przycisku Dalej": "Cor do botão próximo",
+  "Poproś": "Pedir",
+  "Czeka": "Espera",
+  "Prośba wysłana. Czekasz na odpowiedź lidera.": "Pedido enviado. Aguardando a resposta do líder.",
+  "Najpierw wyjdź ze swojego party.": "Saia do seu grupo primeiro.",
+  "Poproś o dołączenie do party tego gracza. Zdecyduje lider.": "Peça para entrar no grupo deste jogador. O líder decide.",
+  "chce dołączyć": "quer entrar",
+  "chce dołączyć do party": "quer entrar no grupo",
+  "chce dołączyć do party, pyta przez: ": "quer entrar no grupo, pediu por: ",
+  " chce dołączyć do party. Y = przyjmij, N = odrzuć (albo menu party).": " quer entrar no grupo. Y = aceitar, N = recusar (ou o menu do grupo).",
+  " chce dołączyć do party. Pytanie poszło do lidera: ": " quer entrar no grupo. O pedido foi para o líder: ",
+  ": zapytać możesz tylko znajomego, który jest teraz online.": ": você só pode pedir a um amigo que está online agora.",
+  "Wysłano prośbę o dołączenie do party: ": "Pedido para entrar no grupo enviado para: ",
+  " nie jest teraz w party.": " não está em um grupo agora.",
+  ": lider party jest teraz niedostępny.": ": o líder do grupo não está disponível agora.",
+  ": lider nie zgodził się na dołączenie.": ": o líder não deixou você entrar.",
+  ": brak odpowiedzi na prośbę o dołączenie. Wszyscy potrzebują najnowszego Kerf Client.": ": sem resposta ao seu pedido. Todos precisam do Kerf Client mais recente."
 }
