@@ -1294,5 +1294,7 @@
   " nie jest teraz w party.": " não está em um grupo agora.",
   ": lider party jest teraz niedostępny.": ": o líder do grupo não está disponível agora.",
   ": lider nie zgodził się na dołączenie.": ": o líder não deixou você entrar.",
-  ": brak odpowiedzi na prośbę o dołączenie. Wszyscy potrzebują najnowszego Kerf Client.": ": sem resposta ao seu pedido. Todos precisam do Kerf Client mais recente."
+  ": brak odpowiedzi na prośbę o dołączenie. Wszyscy potrzebują najnowszego Kerf Client.": ": sem resposta ao seu pedido. Todos precisam do Kerf Client mais recente.",
+  "Mieszanie": "Mistura",
+  "Vanillowe mieszanie: białe piksele odwracają kolory tła, jak zwykły celownik": "Mistura vanilla: os pixels brancos invertem as cores atrás deles, como a mira normal"
 }

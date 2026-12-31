@@ -1385,5 +1385,7 @@
   " nie jest teraz w party.": " is not in a party right now.",
   ": lider party jest teraz niedostępny.": ": the party leader cannot be reached right now.",
   ": lider nie zgodził się na dołączenie.": ": the leader did not let you join.",
-  ": brak odpowiedzi na prośbę o dołączenie. Wszyscy potrzebują najnowszego Kerf Client.": ": no answer to your question about joining. Everyone needs the newest Kerf Client."
+  ": brak odpowiedzi na prośbę o dołączenie. Wszyscy potrzebują najnowszego Kerf Client.": ": no answer to your question about joining. Everyone needs the newest Kerf Client.",
+  "Mieszanie": "Blending",
+  "Vanillowe mieszanie: białe piksele odwracają kolory tła, jak zwykły celownik": "Vanilla blending: white pixels invert the colors behind them, like the normal crosshair"
 }

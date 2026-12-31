@@ -452,7 +452,7 @@ public class PartyScreen extends Screen implements MenuScale.Scaled, KerfMenu.Sl
 			int lineW = rw - 56 - buttonsW;
 			boolean cut = this.font.width(line) > lineW;
 			if (cut && Ui.inside(mouseX, mouseY, rx, ry, 30 + lineW, FRIEND_ROW - 2)) {
-				this.hint(context, line, mouseX, mouseY);
+				hint(context, line, mouseX, mouseY);
 			}
 
 			// No room for the server next to two buttons: it is in the tooltip.
@@ -474,7 +474,7 @@ public class PartyScreen extends Screen implements MenuScale.Scaled, KerfMenu.Sl
 				String label = Lang.t(row.kind() == 1 ? "Przyjmij" : this.friendInvitedMe(e.name()) ? "Dołącz" : "Zaproś");
 				context.drawString(this.font, label, ax + (btnW - this.font.width(label)) / 2, ry + ROW_BUTTONS + 3, denied ? Theme.TEXT_4 : onAccent(), false);
 				if (over && denied) {
-					this.hint(context, "Lider ma starszą wersję moda: zapraszać może tylko on.", mouseX, mouseY);
+					hint(context, "Lider ma starszą wersję moda: zapraszać może tylko on.", mouseX, mouseY);
 				}
 			}
 
@@ -487,7 +487,7 @@ public class PartyScreen extends Screen implements MenuScale.Scaled, KerfMenu.Sl
 				String label = Ui.ellipsis(this.font, Lang.t(waits ? "Czeka" : "Poproś"), askW - 4);
 				context.drawString(this.font, label, ax + (askW - this.font.width(label)) / 2, ry + ROW_BUTTONS + 3, denied ? Theme.TEXT_4 : Theme.TEXT, false);
 				if (over) {
-					this.hint(context, waits ? "Prośba wysłana. Czekasz na odpowiedź lidera." : denied ? "Najpierw wyjdź ze swojego party." : "Poproś o dołączenie do party tego gracza. Zdecyduje lider.", mouseX, mouseY);
+					hint(context, waits ? "Prośba wysłana. Czekasz na odpowiedź lidera." : denied ? "Najpierw wyjdź ze swojego party." : "Poproś o dołączenie do party tego gracza. Zdecyduje lider.", mouseX, mouseY);
 				}
 			}
 		}
@@ -570,12 +570,12 @@ public class PartyScreen extends Screen implements MenuScale.Scaled, KerfMenu.Sl
 		}
 	}
 
-	private void hint(GuiGraphics context, String text, int mouseX, int mouseY) {
+	static void hint(GuiGraphics context, String text, int mouseX, int mouseY) {
 		Component why = Component.literal(Lang.t(text));
 		// A tooltip is drawn later, without the offset of this page in the menu.
 		var spot = context.pose().transformPosition(mouseX, mouseY, new org.joml.Vector2f());
 		//? if <26.4 {
-		context.setTooltipForNextFrame(this.font, why, (int) spot.x, (int) spot.y);
+		context.setTooltipForNextFrame(Minecraft.getInstance().font, why, (int) spot.x, (int) spot.y);
 		//?} else {
 		/*context.setTooltipForNextFrame(why, (int) spot.x, (int) spot.y);
 		*///?}

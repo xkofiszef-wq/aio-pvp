@@ -1294,5 +1294,7 @@
   " nie jest teraz w party.": " 现在不在队伍中。",
   ": lider party jest teraz niedostępny.": "：队长现在无法联系。",
   ": lider nie zgodził się na dołączenie.": "：队长没有同意你加入。",
-  ": brak odpowiedzi na prośbę o dołączenie. Wszyscy potrzebują najnowszego Kerf Client.": "：入队申请没有得到答复。所有人都需要最新版 Kerf Client。"
+  ": brak odpowiedzi na prośbę o dołączenie. Wszyscy potrzebują najnowszego Kerf Client.": "：入队申请没有得到答复。所有人都需要最新版 Kerf Client。",
+  "Mieszanie": "混合",
+  "Vanillowe mieszanie: białe piksele odwracają kolory tła, jak zwykły celownik": "原版混合：白色像素会反转其后面的颜色，与普通准星相同"
 }

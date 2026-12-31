@@ -1294,5 +1294,7 @@
   " nie jest teraz w party.": " teď není v žádné party.",
   ": lider party jest teraz niedostępny.": ": vůdce party teď není dostupný.",
   ": lider nie zgodził się na dołączenie.": ": vůdce tě do party nepustil.",
-  ": brak odpowiedzi na prośbę o dołączenie. Wszyscy potrzebują najnowszego Kerf Client.": ": žádná odpověď na žádost o vstup. Všichni potřebují nejnovější Kerf Client."
+  ": brak odpowiedzi na prośbę o dołączenie. Wszyscy potrzebują najnowszego Kerf Client.": ": žádná odpověď na žádost o vstup. Všichni potřebují nejnovější Kerf Client.",
+  "Mieszanie": "Prolínání",
+  "Vanillowe mieszanie: białe piksele odwracają kolory tła, jak zwykły celownik": "Vanilla prolínání: bílé pixely převrací barvy za sebou jako běžný zaměřovač"
 }

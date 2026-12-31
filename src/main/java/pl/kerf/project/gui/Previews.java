@@ -401,12 +401,12 @@ public final class Previews {
 			context.pose().pushMatrix();
 			context.pose().translate(px, cy - 4);
 			context.pose().scale(2.0F, 2.0F);
-			int color = target && module.recolor.on() ? module.color.argb() : 0xFFFFFFFF;
+			boolean colored = target && module.recolor.on();
 			if (module.custom.on()) {
 				// Gdy włączony jest własny celownik, podgląd pokazuje jego, nie vanillowy plus.
-				CustomCrosshairRenderer.draw(context, module.grid(target).get(), -7.5F, -7.5F, 1.0F);
+				CustomCrosshairRenderer.drawPreview(context, module.grid(target).get(), -7.5F, -7.5F, 1.0F);
 			} else {
-				context.blitSprite(pl.kerf.project.render.Pipelines.GUI_TEXTURED, CROSSHAIR, -8, -8, 15, 15, color);
+				context.blitSprite(colored ? pl.kerf.project.render.Pipelines.GUI_TEXTURED : pl.kerf.project.render.Pipelines.CROSSHAIR, CROSSHAIR, -8, -8, 15, 15, colored ? module.color.argb() : 0xFFFFFFFF);
 			}
 
 			context.pose().popMatrix();

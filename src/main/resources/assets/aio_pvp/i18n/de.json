@@ -1294,5 +1294,7 @@
   " nie jest teraz w party.": " ist gerade in keiner Party.",
   ": lider party jest teraz niedostępny.": ": Der Anführer der Party ist gerade nicht erreichbar.",
   ": lider nie zgodził się na dołączenie.": ": Der Anführer hat den Beitritt abgelehnt.",
-  ": brak odpowiedzi na prośbę o dołączenie. Wszyscy potrzebują najnowszego Kerf Client.": ": keine Antwort auf deine Beitrittsanfrage. Alle brauchen den neuesten Kerf Client."
+  ": brak odpowiedzi na prośbę o dołączenie. Wszyscy potrzebują najnowszego Kerf Client.": ": keine Antwort auf deine Beitrittsanfrage. Alle brauchen den neuesten Kerf Client.",
+  "Mieszanie": "Mischung",
+  "Vanillowe mieszanie: białe piksele odwracają kolory tła, jak zwykły celownik": "Vanilla-Farbmischung: weiße Pixel kehren die Farben dahinter um, wie beim normalen Fadenkreuz"
 }

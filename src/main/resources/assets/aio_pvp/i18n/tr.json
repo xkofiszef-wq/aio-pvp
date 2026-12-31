@@ -1294,5 +1294,7 @@
   " nie jest teraz w party.": " şu anda bir partide değil.",
   ": lider party jest teraz niedostępny.": ": parti lideri şu anda ulaşılamıyor.",
   ": lider nie zgodził się na dołączenie.": ": lider katılmana izin vermedi.",
-  ": brak odpowiedzi na prośbę o dołączenie. Wszyscy potrzebują najnowszego Kerf Client.": ": katılma isteğine cevap gelmedi. Herkesin en yeni Kerf Client sürümüne ihtiyacı var."
+  ": brak odpowiedzi na prośbę o dołączenie. Wszyscy potrzebują najnowszego Kerf Client.": ": katılma isteğine cevap gelmedi. Herkesin en yeni Kerf Client sürümüne ihtiyacı var.",
+  "Mieszanie": "Karışım",
+  "Vanillowe mieszanie: białe piksele odwracają kolory tła, jak zwykły celownik": "Vanilla karışım: beyaz pikseller, normal nişangah gibi arkalarındaki renkleri ters çevirir"
 }

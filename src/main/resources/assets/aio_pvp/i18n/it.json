@@ -1294,5 +1294,7 @@
   " nie jest teraz w party.": " non è in un gruppo adesso.",
   ": lider party jest teraz niedostępny.": ": il capo del gruppo non è raggiungibile adesso.",
   ": lider nie zgodził się na dołączenie.": ": il capo non ti ha fatto entrare.",
-  ": brak odpowiedzi na prośbę o dołączenie. Wszyscy potrzebują najnowszego Kerf Client.": ": nessuna risposta alla tua richiesta. Tutti hanno bisogno dell'ultimo Kerf Client."
+  ": brak odpowiedzi na prośbę o dołączenie. Wszyscy potrzebują najnowszego Kerf Client.": ": nessuna risposta alla tua richiesta. Tutti hanno bisogno dell'ultimo Kerf Client.",
+  "Mieszanie": "Fusione",
+  "Vanillowe mieszanie: białe piksele odwracają kolory tła, jak zwykły celownik": "Fusione vanilla: i pixel bianchi invertono i colori dietro di loro, come il mirino normale"
 }

@@ -25,6 +25,11 @@ public final class CustomCrosshairRenderer {
 		draw(context, grid, x, y, pixel, null);
 	}
 
+	/** A preview of the drawing as the game shows it: with the vanilla blending when it is on. */
+	public static void drawPreview(GuiGraphics context, int[] grid, float x, float y, float pixel) {
+		draw(context, grid, x, y, pixel, Modules.CROSSHAIR.blending.on() ? Pipelines.CROSSHAIR : null);
+	}
+
 	/** With {@code inverted} (the pipeline of the vanilla crosshair) white pixels invert what is behind them; colored ones keep their color. */
 	//? if <26.4 {
 	private static void draw(GuiGraphics context, int[] grid, float x, float y, float pixel, RenderPipeline inverted) {

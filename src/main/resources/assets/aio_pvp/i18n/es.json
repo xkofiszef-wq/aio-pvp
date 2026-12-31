@@ -1294,5 +1294,7 @@
   " nie jest teraz w party.": " no está en un grupo ahora.",
   ": lider party jest teraz niedostępny.": ": el líder del grupo no está disponible ahora.",
   ": lider nie zgodził się na dołączenie.": ": el líder no te ha dejado unirte.",
-  ": brak odpowiedzi na prośbę o dołączenie. Wszyscy potrzebują najnowszego Kerf Client.": ": sin respuesta a tu petición de unirte. Todos necesitan la última versión de Kerf Client."
+  ": brak odpowiedzi na prośbę o dołączenie. Wszyscy potrzebują najnowszego Kerf Client.": ": sin respuesta a tu petición de unirte. Todos necesitan la última versión de Kerf Client.",
+  "Mieszanie": "Mezcla",
+  "Vanillowe mieszanie: białe piksele odwracają kolory tła, jak zwykły celownik": "Mezcla vanilla: los píxeles blancos invierten los colores de detrás, como la mira normal"
 }

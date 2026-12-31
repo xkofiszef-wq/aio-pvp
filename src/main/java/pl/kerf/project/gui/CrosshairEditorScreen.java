@@ -455,16 +455,21 @@ public class CrosshairEditorScreen extends Screen implements MenuScale.Scaled {
 
 	// --- panel narzędzi ---
 
+	/** Rows and gaps are 2 px smaller when the whole column does not fit in a low window. */
+	private int squeeze() {
+		return this.bottom - this.top < (Theme.slab ? 222 : 236) ? 2 : 0;
+	}
+
 	private int toolRowY(int index) {
-		return this.top + (Theme.slab ? 8 : 22) + index * 16;
+		return this.top + (Theme.slab ? 8 : 22) + index * (16 - this.squeeze());
 	}
 
 	private int mirrorY0() {
-		return this.toolRowY(TOOL_NAMES.length) + 14;
+		return this.toolRowY(TOOL_NAMES.length) + 14 - this.squeeze();
 	}
 
 	private int brushY() {
-		return this.mirrorY0() + 2 * 16 + 14;
+		return this.mirrorY0() + 2 * (16 - this.squeeze()) + 14 - this.squeeze();
 	}
 
 	/** For tests: middle of the brush color. */
@@ -474,6 +479,15 @@ public class CrosshairEditorScreen extends Screen implements MenuScale.Scaled {
 
 	private int paletteY() {
 		return this.brushY() + 22;
+	}
+
+	private int blendY() {
+		return this.paletteY() + 42 - this.squeeze();
+	}
+
+	/** For tests: middle of the blending switch. */
+	public double[] blendForTest() {
+		return new double[] {this.toolsX + this.toolsW / 2.0, this.blendY() + 7};
 	}
 
 	private boolean clickTools(double mx, double my) {
@@ -491,8 +505,14 @@ public class CrosshairEditorScreen extends Screen implements MenuScale.Scaled {
 			return true;
 		}
 
-		if (Ui.inside(mx, my, x, this.mirrorY0() + 16, w, 14)) {
+		if (Ui.inside(mx, my, x, this.mirrorY0() + 16 - this.squeeze(), w, 14)) {
 			mirrorY = !mirrorY;
+			return true;
+		}
+
+		if (Ui.inside(mx, my, x, this.blendY(), w, 14)) {
+			Ui.click();
+			this.module.blending.set(!this.module.blending.on());
 			return true;
 		}
 
@@ -572,6 +592,10 @@ public class CrosshairEditorScreen extends Screen implements MenuScale.Scaled {
 			this.drawPreview(context);
 		}
 
+		if (Ui.inside(mouseX, mouseY, this.toolsX + 6, this.blendY(), this.toolsW - 12, 14)) {
+			PartyScreen.hint(context, "Vanillowe mieszanie: białe piksele odwracają kolory tła, jak zwykły celownik", mouseX, mouseY);
+		}
+
 		//? if <26.1.2 {
 		super.render(context, mouseX, mouseY, deltaTicks);
 		//?} else if <26.4 {
@@ -636,7 +660,7 @@ public class CrosshairEditorScreen extends Screen implements MenuScale.Scaled {
 
 		Draw.text(context, this.font, Lang.t("Lustro"), x, this.mirrorY0() - 11, Theme.TEXT_3);
 		for (int i = 0; i < 2; i++) {
-			int y = this.mirrorY0() + i * 16;
+			int y = this.mirrorY0() + i * (16 - this.squeeze());
 			boolean on = i == 0 ? mirrorX : mirrorY;
 			boolean hover = Ui.inside(mouseX, mouseY, x, y, w, 14);
 			Draw.text(context, this.font, Lang.t(i == 0 ? "Poziomo" : "Pionowo"), x, y + 3, on || hover ? Theme.TEXT : Theme.TEXT_2);
@@ -661,7 +685,11 @@ public class CrosshairEditorScreen extends Screen implements MenuScale.Scaled {
 			}
 		}
 
-		int helpY = this.paletteY() + 48;
+		boolean blend = this.module.blending.on();
+		boolean overBlend = Ui.inside(mouseX, mouseY, x, this.blendY(), w, 14);
+		Draw.text(context, this.font, Draw.fit(this.font, Lang.t("Mieszanie"), w - 24), x, this.blendY() + 3, blend || overBlend ? Theme.TEXT : Theme.TEXT_2);
+		Draw.toggle(context, x + w - 20, this.blendY() + 2, blend ? 1.0F : 0.0F);
+		int helpY = this.blendY() + 20;
 		for (String help : new String[] {"LPM: maluj", "PPM: gumka", "Ctrl+Z: cofnij"}) {
 			if (helpY + 10 < this.bottom - 6) {
 				Draw.text(context, this.font, Lang.t(help), x, helpY, Theme.TEXT_3);
@@ -681,7 +709,7 @@ public class CrosshairEditorScreen extends Screen implements MenuScale.Scaled {
 			y += 12;
 			context.enableScissor(this.previewX, y, this.previewX + this.previewW, y + h);
 			WorldShot.scene(context, this.previewX, y, this.previewW, h);
-			CustomCrosshairRenderer.draw(context, this.grids[s], (float) Math.floor(this.previewX + (this.previewW - size) / 2.0F), (float) Math.floor(y + (h - size) / 2.0F), this.module.scale.f());
+			CustomCrosshairRenderer.drawPreview(context, this.grids[s], (float) Math.floor(this.previewX + (this.previewW - size) / 2.0F), (float) Math.floor(y + (h - size) / 2.0F), this.module.scale.f());
 			context.disableScissor();
 			y += h + 6;
 		}
@@ -746,7 +774,7 @@ public class CrosshairEditorScreen extends Screen implements MenuScale.Scaled {
 
 		context.drawString(this.font, Lang.t("Lustro"), x, this.mirrorY0() - 11, Theme.TEXT_3);
 		this.toolButton(context, mouseX, mouseY, x, this.mirrorY0(), w, Lang.t("Poziomo  ") + (mirrorX ? "ON" : "OFF"), mirrorX);
-		this.toolButton(context, mouseX, mouseY, x, this.mirrorY0() + 16, w, Lang.t("Pionowo  ") + (mirrorY ? "ON" : "OFF"), mirrorY);
+		this.toolButton(context, mouseX, mouseY, x, this.mirrorY0() + 16 - this.squeeze(), w, Lang.t("Pionowo  ") + (mirrorY ? "ON" : "OFF"), mirrorY);
 
 		context.drawString(this.font, Lang.t("Kolor"), x, this.brushY() - 11, Theme.TEXT_3);
 		int by = this.brushY();
@@ -767,7 +795,8 @@ public class CrosshairEditorScreen extends Screen implements MenuScale.Scaled {
 			context.fill(px + 2, py + 2, px + 16, py + 16, PALETTE[i]);
 		}
 
-		int helpY = this.paletteY() + 46;
+		this.toolButton(context, mouseX, mouseY, x, this.blendY(), w, Lang.t("Mieszanie") + "  " + (this.module.blending.on() ? "ON" : "OFF"), this.module.blending.on());
+		int helpY = this.blendY() + 20;
 		if (helpY + 30 < this.height - Ui.PAD) {
 			context.drawString(this.font, Lang.t("LPM: maluj"), x, helpY, 0xFF7A7A86);
 			context.drawString(this.font, Lang.t("PPM: gumka"), x, helpY + 10, 0xFF7A7A86);
@@ -834,7 +863,7 @@ public class CrosshairEditorScreen extends Screen implements MenuScale.Scaled {
 				int bx = x + i * (box + 4);
 				context.fill(bx, y, bx + box, y + box, BACKGROUNDS[i]);
 				float size = N * scale;
-				CustomCrosshairRenderer.draw(context, this.grids[s], (float) Math.floor(bx + (box - size) / 2.0F), (float) Math.floor(y + (box - size) / 2.0F), scale);
+				CustomCrosshairRenderer.drawPreview(context, this.grids[s], (float) Math.floor(bx + (box - size) / 2.0F), (float) Math.floor(y + (box - size) / 2.0F), scale);
 			}
 
 			y += box + 4;

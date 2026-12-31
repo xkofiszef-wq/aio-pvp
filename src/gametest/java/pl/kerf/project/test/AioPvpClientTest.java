@@ -1776,6 +1776,7 @@ public class AioPvpClientTest implements FabricClientGameTest {
 
 			if ("crosshair".equals(mode)) {
 				crosshairTour(context, singleplayer.getServer()::runCommand);
+				blendingTour(context);
 				return;
 			}
 
@@ -2485,6 +2486,85 @@ public class AioPvpClientTest implements FabricClientGameTest {
 		command.accept("team remove hidden");
 		expect(red[0] == 0 && red[1] == 0 && red[2] > 100 && red[3] > 100 && red[4] > 100 && red[5] == 0, "hearts of a player without a name: " + java.util.Arrays.toString(red));
 		expect(info[0] > 50 && info[1] > 50 && info[2] == 0 && info[3] == 0, "Enemy Info of a player without a name: " + java.util.Arrays.toString(info));
+	}
+
+	/** The blending switch of the crosshair editor: the previews show what the game does. */
+	private static void blendingTour(ClientGameTestContext context) {
+		boolean was = context.computeOnClient(client -> Modules.CROSSHAIR.blending.on());
+		String pixels = context.computeOnClient(client -> Modules.CROSSHAIR.pixels.get());
+		context.runOnClient(client -> {
+			Modules.CROSSHAIR.blending.set(false);
+			Modules.CROSSHAIR.custom.set(true);
+			Modules.CROSSHAIR.pixels.set(pl.kerf.project.config.PixelGrid.plus(0xFFFFFFFF));
+		});
+		for (String look : new String[] {"slab", "classic", "small"}) {
+			if (look.equals("small")) {
+				window(context, 854, 480, 2);
+			}
+
+			context.runOnClient(client -> {
+				if (look.equals("classic")) {
+					classicMenu();
+				} else {
+					Modules.GUI_THEME.menu.set(0);
+					Modules.GUI_THEME.sync();
+				}
+			});
+			// The menu takes the picture of the world for the previews.
+			context.setScreen(() -> pl.kerf.project.gui.PanelScreen.open(null));
+			context.waitTicks(10);
+			context.setScreen(() -> new pl.kerf.project.gui.CrosshairEditorScreen(null));
+			int[] white = new int[2];
+			for (int on = 0; on < 2; on++) {
+				boolean blend = on == 1;
+				context.waitTicks(4);
+				double[] area = context.computeOnClient(client -> {
+					var screen = screen(client);
+					expect(Modules.CROSSHAIR.blending.on() == blend, "crosshair editor: the blending switch");
+					return new double[] {num(screen, "previewX") / (double) screen.width, (num(screen, "previewX") + num(screen, "previewW")) / (double) screen.width,
+						(int) call(screen, "patternsY") / (double) screen.height};
+				});
+				try {
+					var image = javax.imageio.ImageIO.read(context.takeScreenshot("05_blend_" + look + (blend ? "_on" : "_off")).toFile());
+					for (int y = 0; y < image.getHeight() / 2; y++) {
+						for (int x = (int) (area[0] * image.getWidth()); x < (int) (area[1] * image.getWidth()); x++) {
+							white[on] += (image.getRGB(x, y) & 0xFFFFFF) == 0xFFFFFF ? 1 : 0;
+						}
+					}
+				} catch (java.io.IOException e) {
+					throw new AssertionError(e);
+				}
+
+				context.runOnClient(client -> {
+					var editor = (pl.kerf.project.gui.CrosshairEditorScreen) screen(client);
+					double[] at = editor.blendForTest();
+					expect(at[1] + 7 <= num(editor, "bottom"), "crosshair editor: the switch is outside in " + look);
+					menuPress(editor, at[0], at[1], 0);
+				});
+			}
+
+			System.out.println("BLEND " + look + " white pixels off " + white[0] + ", on " + white[1]);
+			expect(white[0] > white[1] + 15, "crosshair editor: the preview does not blend in " + look + ": " + white[0] + ", " + white[1]);
+		}
+
+		window(context, 1920, 1080, 2);
+		context.setScreen(() -> pl.kerf.project.gui.PanelScreen.open(null));
+		context.runOnClient(client -> {
+			Modules.CROSSHAIR.blending.set(true);
+			kerfMenu(client).openPageForTest(pl.kerf.project.gui.CrosshairEditorScreen::new);
+		});
+		context.waitTicks(4);
+		context.takeScreenshot("05_blend_page");
+		context.setScreen(() -> pl.kerf.project.gui.PanelScreen.open(null));
+		context.runOnClient(client -> kerfMenu(client).openForTest(Modules.CROSSHAIR));
+		context.waitTicks(10);
+		context.takeScreenshot("05_blend_menu");
+		context.runOnClient(client -> {
+			Modules.CROSSHAIR.blending.set(was);
+			Modules.CROSSHAIR.custom.reset();
+			Modules.CROSSHAIR.pixels.set(pixels);
+		});
+		context.setScreen(() -> null);
 	}
 
 	/** HUD Caching must not change the crosshair: same pixels with it and without, also when the window does not divide by the GUI scale. */

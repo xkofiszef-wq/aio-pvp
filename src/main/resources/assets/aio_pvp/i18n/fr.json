@@ -1294,5 +1294,7 @@
   " nie jest teraz w party.": " n'est pas dans un groupe en ce moment.",
   ": lider party jest teraz niedostępny.": " : le chef du groupe est injoignable pour le moment.",
   ": lider nie zgodził się na dołączenie.": " : le chef a refusé ta demande.",
-  ": brak odpowiedzi na prośbę o dołączenie. Wszyscy potrzebują najnowszego Kerf Client.": " : aucune réponse à ta demande. Tout le monde a besoin du dernier Kerf Client."
+  ": brak odpowiedzi na prośbę o dołączenie. Wszyscy potrzebują najnowszego Kerf Client.": " : aucune réponse à ta demande. Tout le monde a besoin du dernier Kerf Client.",
+  "Mieszanie": "Mélange",
+  "Vanillowe mieszanie: białe piksele odwracają kolory tła, jak zwykły celownik": "Mélange vanilla : les pixels blancs inversent les couleurs derrière eux, comme le viseur normal"
 }

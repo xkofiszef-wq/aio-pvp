@@ -19,8 +19,10 @@ public final class Pipelines {
 	//? if <26.4 {
 	public static final RenderPipeline GUI_TEXTURED = RenderPipelines.GUI_TEXTURED;
 	public static final RenderPipeline GUI_TEXTURED_PREMULTIPLIED_ALPHA = RenderPipelines.GUI_TEXTURED_PREMULTIPLIED_ALPHA;
+	public static final RenderPipeline CROSSHAIR = RenderPipelines.CROSSHAIR;
 	//?} else {
 	/*public static final GuiPipeline GUI_TEXTURED = GuiPipeline.TEXTURED;
 	public static final GuiPipeline GUI_TEXTURED_PREMULTIPLIED_ALPHA = GuiPipeline.TEXTURED_PREMULTIPLIED_ALPHA;
+	public static final GuiPipeline CROSSHAIR = GuiPipeline.CROSSHAIR;
 	*///?}
 }

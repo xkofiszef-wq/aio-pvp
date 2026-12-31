@@ -1294,5 +1294,7 @@
   " nie jest teraz w party.": " зараз не в групі.",
   ": lider party jest teraz niedostępny.": ": лідер групи зараз недоступний.",
   ": lider nie zgodził się na dołączenie.": ": лідер відхилив запит.",
-  ": brak odpowiedzi na prośbę o dołączenie. Wszyscy potrzebują najnowszego Kerf Client.": ": немає відповіді на запит. Усім потрібна остання версія Kerf Client."
+  ": brak odpowiedzi na prośbę o dołączenie. Wszyscy potrzebują najnowszego Kerf Client.": ": немає відповіді на запит. Усім потрібна остання версія Kerf Client.",
+  "Mieszanie": "Змішування",
+  "Vanillowe mieszanie: białe piksele odwracają kolory tła, jak zwykły celownik": "Ванільне змішування: білі пікселі інвертують кольори за ними, як звичайний приціл"
 }
