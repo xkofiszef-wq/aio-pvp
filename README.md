@@ -31,7 +31,7 @@ Works with Sodium, Iris, ImmediatelyFast and many other popular mods. See [Compa
 ## Installation
 
 1. Install Fabric Loader for your Minecraft version.
-2. Put Fabric API and `kerf-client-<version>+<minecraft version>.jar` (for example `kerf-client-1.1.1+1.21.11.jar`) into your `mods` folder.
+2. Put Fabric API and `kerf-client-<version>+<minecraft version>.jar` (for example `kerf-client-1.1.2+1.21.11.jar`) into your `mods` folder.
 3. Start the game.
 
 ## How to use
